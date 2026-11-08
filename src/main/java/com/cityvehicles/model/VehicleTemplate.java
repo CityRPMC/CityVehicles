@@ -25,8 +25,29 @@ public record VehicleTemplate(
         String drivePermission,
         int trunkRows,
         Material legacySkinMaterial,
-        Integer legacyCustomModelData
+        Integer legacyCustomModelData,
+        VisualSpec visual
 ) {
+    /**
+     * Constructor for templates rendered with the legacy block-display cube rig (no pack visual).
+     */
+    public VehicleTemplate(
+            String id, String displayName, VehicleCategory category, SourceFormat sourceFormat,
+            VehicleStatSpec stats, Map<String, BoneNode> bones, List<DisplayCubeSpec> cubes,
+            List<SeatSpec> seats, Map<String, BoneAnimation> animations, List<Integer> showroomColors,
+            double buyPrice, String buyPermission, String drivePermission, int trunkRows,
+            Material legacySkinMaterial, Integer legacyCustomModelData
+    ) {
+        this(id, displayName, category, sourceFormat, stats, bones, cubes, seats, animations, showroomColors,
+                buyPrice, buyPermission, drivePermission, trunkRows, legacySkinMaterial, legacyCustomModelData, null);
+    }
+
+    public VehicleTemplate withVisual(VisualSpec newVisual) {
+        return new VehicleTemplate(id, displayName, category, sourceFormat, stats, bones, cubes, seats, animations,
+                showroomColors, buyPrice, buyPermission, drivePermission, trunkRows, legacySkinMaterial,
+                legacyCustomModelData, newVisual);
+    }
+
     public enum SourceFormat {
         BBMODEL_ZERO_PACK,
         VEHICLES_PLUS_HJSON,

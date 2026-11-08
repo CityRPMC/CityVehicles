@@ -1,7 +1,7 @@
 name: CityVehicles
 version: '${version}'
 main: com.cityvehicles.CityVehiclesPlugin
-api-version: '26.2'
+api-version: '26.3'
 author: CityVehicles
 description: Next-generation resource-pack-free 3D Display Entity & Skeletal Vehicle Engine for Paper 26.3+
 softdepend:
@@ -14,7 +14,7 @@ softdepend:
 commands:
   vehicles:
     description: Core CityVehicles command, guide, garage, spawning, locking, radio, shop, and studio
-    aliases: [v, cv, vehicle, cityvehicles, mtv, vp]
+    aliases: [v, cv, vehicle, cityvehicles]
     usage: /vehicles <guide|garage|shop|fuel|spawn|recover|hitch|unhitch|studio|workshop>
   garage:
     description: Open personal or shared garages and manage role permissions

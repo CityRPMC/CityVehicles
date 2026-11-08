@@ -25,10 +25,14 @@ import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -341,6 +345,24 @@ public class VehicleInteractionListener implements Listener {
         }
 
         vehicleManager.handlePassengerDismount(vehicle, player);
+    }
+
+    /**
+     * Vehicle entities are non-persistent, so the server deletes them when their chunk unloads.
+     * Store the vehicle back in its garage instead of leaving an invisible "ghost" registered.
+     */
+    @EventHandler
+    public void onEntitiesUnload(EntitiesUnloadEvent event) {
+        Set<UUID> toDespawn = new HashSet<>();
+        for (Entity entity : event.getEntities()) {
+            vehicleManager.getVehicleByEntity(entity).ifPresent(v -> toDespawn.add(v.getVehicleUuid()));
+        }
+        if (toDespawn.isEmpty()) return;
+        Bukkit.getScheduler().runTask(JavaPlugin.getProvidingPlugin(VehicleInteractionListener.class), () -> {
+            for (UUID vehicleUuid : toDespawn) {
+                vehicleManager.despawnVehicle(vehicleUuid);
+            }
+        });
     }
 
     @EventHandler

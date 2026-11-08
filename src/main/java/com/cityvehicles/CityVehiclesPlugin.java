@@ -91,8 +91,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.vehicleRenderer = new VehicleRenderer(
                 1,
                 1,
-                getConfig().getInt("rendering.view-distance-blocks", 96)
+                getConfig().getInt("rendering.view-distance-blocks", 96),
+                getLogger()
         );
+        applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         apiInstance = this.vehicleManager;
         Bukkit.getServicesManager().register(VehiclesAPI.class, this.vehicleManager, this, ServicePriority.Normal);
@@ -105,6 +107,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         int bundledVpCount = migrator.loadBundledTemplatesFromJar(getClassLoader(), vehicleManager.getTemplateRegistryMap());
         getLogger().info("Loaded " + bundledVpCount + " pre-bundled VehiclesPlus 3D templates from JAR!");
+        int customCount = loadCustomVehicleFiles(migrator);
+        if (customCount > 0) {
+            getLogger().info("Loaded " + customCount + " custom vehicle files from plugins/CityVehicles/vehicles/.");
+        }
 
         // 4. Also check external ../VehiclesPlus directory for any newly added .hjson files or live DB delta
         if (getConfig().getBoolean("storage.auto-migrate-vehiclesplus", true)) {
@@ -190,6 +196,49 @@ public class CityVehiclesPlugin extends JavaPlugin {
         if (vehicleManager != null) {
             vehicleManager.despawnAllForShutdown();
         }
+    }
+
+    /**
+     * Loads every {@code .hjson} file under {@code plugins/CityVehicles/vehicles/}. Files use the VehiclesPlus format
+     * and may add a {@code modelEngine} block to render a ModelEngine (MEG) model instead of a skin item.
+     */
+    private int loadCustomVehicleFiles(VehiclesPlusMigrator migrator) {
+        Path dir = getDataFolder().toPath().resolve("vehicles");
+        try {
+            Files.createDirectories(dir);
+            if (getResource("vehicles/example-modelengine-car.hjson.example") != null
+                    && !Files.exists(dir.resolve("example-modelengine-car.hjson.example"))) {
+                saveResource("vehicles/example-modelengine-car.hjson.example", false);
+            }
+        } catch (Exception e) {
+            getLogger().warning("Could not create vehicles folder: " + e.getMessage());
+            return 0;
+        }
+        int loaded = 0;
+        try (var files = Files.walk(dir)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".hjson")).toList()) {
+                try {
+                    VehicleTemplate tpl = migrator.parseHjsonTemplate(file);
+                    vehicleManager.registerTemplate(tpl);
+                    loaded++;
+                } catch (Exception e) {
+                    getLogger().warning("Failed to load vehicle file " + dir.relativize(file) + ": " + e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            getLogger().warning("Could not read vehicles folder: " + e.getMessage());
+        }
+        return loaded;
+    }
+
+    /** Reads the VehiclesPlus armor-stand calibration from config and pushes it to the renderer. */
+    public void applyVehiclesPlusCalibration() {
+        vehicleRenderer.setVehiclesPlusCalibration(
+                (float) getConfig().getDouble("vehiclesplus.skin-height", 1.6875),
+                (float) getConfig().getDouble("vehiclesplus.skin-scale", 0.625),
+                (float) getConfig().getDouble("vehiclesplus.skin-yaw-offset", 0.0),
+                (float) getConfig().getDouble("vehiclesplus.seat-height", 1.975)
+        );
     }
 
     private void loadBundledBlueprints() {

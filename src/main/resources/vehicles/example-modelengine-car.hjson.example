@@ -1,0 +1,104 @@
+// Example ModelEngine (MEG) vehicle for CityVehicles.
+// Rename this file so it ends in .hjson, change the model id, then restart the server.
+//
+// Everything except the "modelEngine" block uses the exact VehiclesPlus format, so stats,
+// seats and driving behave the same as your VehiclesPlus cars.
+{
+  id: example_meg_car
+  displayName: Example MEG Car
+  typeId: cars
+  price: 25000
+
+  modelEngine:
+  {
+    // Blueprint id (the .bbmodel file name in plugins/ModelEngine/blueprints)
+    model: example_car
+
+    // Optional animation names from the .bbmodel. Delete any line your model does not have.
+    // drive: looped while moving, playback speed follows vehicle speed
+    driveAnimation: drive
+    // idle: looped while the engine runs and the car is stopped
+    idleAnimation: idle
+    // played when someone gets in / out
+    doorOpenAnimation: door_open
+    doorCloseAnimation: door_close
+
+    // Bones turned left/right with the steering angle.
+    // Tip: put each front wheel inside its own "steer" parent bone and let the drive
+    // animation spin the child wheel bone, so steering and spinning don't fight.
+    steeringBones:
+    [
+      wheel_fl_steer
+      wheel_fr_steer
+      steering_wheel
+    ]
+
+    // Drive animation playback speed per km/h (0.05 = normal speed at 20 km/h)
+    driveSpeedPerKmh: 0.05
+  }
+
+  // Seats use VehiclesPlus offsets: xoffset = forward/back, zoffset = left/right, yoffset = up/down
+  parts:
+  [
+    {
+      type: seat
+      xoffset: 0.2
+      yoffset: -1
+      zoffset: 0.45
+      steer: true
+    }
+    {
+      type: seat
+      xoffset: 0.2
+      yoffset: -1
+      zoffset: -0.45
+      steer: false
+    }
+  ]
+
+  maxSpeed:
+  {
+    base: 100
+    upgradable: true
+    max: 140
+    step: 5
+    stepCost: 3500
+  }
+  fuelTank:
+  {
+    base: 40
+    upgradable: true
+    max: 60
+    step: 5
+    stepCost: 2500
+  }
+  turningRadius:
+  {
+    base: 8
+    upgradable: true
+    max: 11
+    step: 1
+    stepCost: 2500
+  }
+  acceleration:
+  {
+    base: 60
+    upgradable: true
+    max: 90
+    step: 5
+    stepCost: 2500
+  }
+  hitbox:
+  {
+    length: 4
+    width: 2
+    height: 1.5
+  }
+  fuel:
+  {
+    typeId: gasoline
+    usage: 0.35
+  }
+  drift: true
+  health: 100
+}

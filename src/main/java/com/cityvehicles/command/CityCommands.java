@@ -1,5 +1,6 @@
 package com.cityvehicles.command;
 
+import com.cityvehicles.CityVehiclesPlugin;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.InfiniteVehiclesImporter;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
@@ -23,6 +24,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -333,6 +335,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<green>✔ Given voucher for <gold>" + tplId + "</gold>."));
                 }
             }
+            case "calibrate" -> handleCalibrate(sender, args);
             case "stats" -> sender.sendMessage(MM.deserialize(String.format(
                     "<aqua>📊 CityVehicles Status: <gold>%d</gold> Blueprints | <gold>%d</gold> Owned Vehicles | <gold>%d</gold> Garages | <gold>%d</gold> Active in World",
                     vehicleManager.getAllTemplates().size(),
@@ -345,6 +348,37 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /**
+     * Live-tunes how VehiclesPlus skins and seats line up, then saves the value to config.yml.
+     * Usage: /vadmin calibrate <skin-height|skin-scale|skin-yaw-offset|seat-height> <value>
+     */
+    private void handleCalibrate(CommandSender sender, String[] args) {
+        List<String> keys = List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height");
+        CityVehiclesPlugin plugin = JavaPlugin.getPlugin(CityVehiclesPlugin.class);
+        if (args.length < 3 || !keys.contains(args[1].toLowerCase())) {
+            sender.sendMessage(MM.deserialize("<yellow>Usage: /vadmin calibrate <" + String.join("|", keys) + "> <value>"));
+            for (String key : keys) {
+                sender.sendMessage(MM.deserialize("<gray>  " + key + " = <white>" + plugin.getConfig().getDouble("vehiclesplus." + key)));
+            }
+            return;
+        }
+        double value;
+        try {
+            value = Double.parseDouble(args[2]);
+        } catch (NumberFormatException e) {
+            sender.sendMessage(MM.deserialize("<red>Not a number."));
+            return;
+        }
+        plugin.getConfig().set("vehiclesplus." + args[1].toLowerCase(), value);
+        plugin.saveConfig();
+        plugin.applyVehiclesPlusCalibration();
+        for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
+            vehicleManager.getRenderer().invalidateTransforms(av);
+            vehicleManager.getRenderer().updateTransforms(av, 0.05);
+        }
+        sender.sendMessage(MM.deserialize("<green>Set vehiclesplus." + args[1].toLowerCase() + " = " + value + " and applied to all spawned vehicles."));
+    }
+
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase();
@@ -354,9 +388,12 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "garage" -> List.of("open", "share");
                 case "fuel" -> List.of("shop", "fill");
                 case "vworkshop" -> List.of("pos1", "pos2", "scan", "gizmo", "compile", "showroom");
-                case "vadmin" -> List.of("migrate", "importbb", "importiv", "givevoucher", "stats");
+                case "vadmin" -> List.of("migrate", "importbb", "importiv", "givevoucher", "calibrate", "stats");
                 default -> new ArrayList<>(vehicleManager.getTemplateRegistryMap().keySet());
             };
+        }
+        if (args.length == 2 && "calibrate".equalsIgnoreCase(args[0])) {
+            return List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height");
         }
         if (args.length == 2 && ("spawn".equalsIgnoreCase(args[0]) || "showroom".equalsIgnoreCase(args[0]) || "givevoucher".equalsIgnoreCase(args[0]))) {
             return new ArrayList<>(vehicleManager.getTemplateRegistryMap().keySet());

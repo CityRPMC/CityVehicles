@@ -118,8 +118,10 @@ public class PhysicsEngine {
                 || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001;
 
         double maxSpeedKmh = owned.getEffectiveMaxSpeedKmh(template);
-        double accelRate = owned.getEffectiveAcceleration(template) * 0.12;
-        double brakeRate = stats.brakeForce() * 0.18;
+        // VehiclesPlus-style tuning: "acceleration" ~= km/h gained per second divided by ~3.5,
+        // so acceleration 75 reaches 85 km/h in roughly four seconds.
+        double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * config.getDouble("physics.acceleration-multiplier", 1.0);
+        double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * config.getDouble("physics.brake-multiplier", 1.0);
         double surfaceMult = stats.surfaceMultipliers().getOrDefault(surface, surface.getDefaultSpeedMultiplier());
         maxSpeedKmh *= surfaceMult;
 
@@ -143,11 +145,7 @@ public class PhysicsEngine {
                     speed = Math.max(maxReverse, speed - accelRate * 0.85);
                 }
             } else {
-                // Natural rolling drag
-                speed *= 0.94;
-                if (Math.abs(speed) < 0.4) {
-                    speed = 0.0;
-                }
+                speed = applyRollingResistance(speed);
             }
 
             // Consume fuel proportionally to throttle & speed
@@ -156,8 +154,7 @@ public class PhysicsEngine {
                 owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
             }
         } else {
-            speed *= 0.88;
-            if (Math.abs(speed) < 0.4) speed = 0.0;
+            speed = applyRollingResistance(applyRollingResistance(speed));
         }
 
         // Auto-shift 5-speed gearbox based on speed ratio
@@ -203,17 +200,31 @@ public class PhysicsEngine {
             }
         } else {
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() * 0.78f);
+            if (jump && canDrift) {
+                // Handbrake without steering: hard stop
+                double hb = brakeRate * 1.4;
+                speed = Math.abs(speed) <= hb ? 0.0 : speed - Math.signum(speed) * hb;
+                vehicle.setCurrentSpeedKmh(speed);
+            }
         }
 
-        // Apply yaw rotation from steering
-        if (Math.abs(speed) > 0.5 || category == VehicleCategory.HELICOPTER || category == VehicleCategory.TANK) {
-            double turnFactor = owned.getEffectiveTurningRadius(template) * 0.35;
-            if (drifting) {
-                turnFactor *= config.getDouble("physics.handbrake.drift-yaw-boost", 1.65);
+        // Apply yaw rotation from steering. Like VehiclesPlus, land vehicles only turn while rolling,
+        // turning rate ramps in at low speed, and steering is mirrored when reversing.
+        boolean turnsInPlace = category == VehicleCategory.HELICOPTER || category == VehicleCategory.TANK;
+        if (steerInput != 0f && (Math.abs(speed) > 0.5 || turnsInPlace)) {
+            double turnRate = owned.getEffectiveTurningRadius(template) * 0.5 * config.getDouble("physics.steering-multiplier", 1.0);
+            if (!turnsInPlace) {
+                double lowSpeedRamp = Math.min(1.0, Math.abs(speed) / 12.0);
+                double highSpeedDamping = 1.0 - 0.35 * Math.min(1.0, Math.abs(speed) / Math.max(1.0, maxSpeedKmh));
+                turnRate *= lowSpeedRamp * highSpeedDamping;
             }
-            float directionSign = speed >= 0 ? 1.0f : -1.0f;
-            float deltaYaw = (float) (steerInput * turnFactor * directionSign);
-            loc.setYaw((loc.getYaw() + deltaYaw) % 360f);
+            if (drifting) {
+                turnRate *= config.getDouble("physics.handbrake.drift-yaw-boost", 1.65);
+            }
+            float directionSign = speed >= 0 || turnsInPlace ? 1.0f : -1.0f;
+            float deltaYaw = (float) (steerInput * turnRate * directionSign);
+            loc.setYaw(normalizeYaw(loc.getYaw() + deltaYaw));
+            vehicle.setLocation(loc);
         }
 
         // Bike banking roll into turns
@@ -337,51 +348,7 @@ public class PhysicsEngine {
                 vehicle.setLocation(nextLoc);
             }
         } else {
-            double nextX = loc.getX() + dx;
-            double nextZ = loc.getZ() + dz;
-            double currentY = loc.getY();
-
-            int bx = Location.locToBlock(nextX);
-            int bz = Location.locToBlock(nextZ);
-
-            // Check if a solid wall (> 1.05 blocks higher than current wheel base) blocks the path ahead
-            Block upperWall = world.getBlockAt(bx, Location.locToBlock(currentY + 1.15), bz);
-            if (!upperWall.isPassable() && upperWall.getType().isSolid() && getBlockTopY(upperWall) > currentY + 1.05) {
-                Location impactLoc = new Location(world, nextX, currentY, nextZ, loc.getYaw(), loc.getPitch());
-                handleCollision(vehicle, Math.abs(speed), impactLoc, null);
-                vehicle.setLocation(loc);
-            } else {
-                // Find the highest supporting surface top (road, slab, stair, curb) at (nextX, nextZ) <= currentY + 1.05
-                double supportTopY = Double.NaN;
-                int startBy = Location.locToBlock(currentY + 1.0);
-                int endBy = Location.locToBlock(currentY - 1.5);
-                for (int by = startBy; by >= endBy; by--) {
-                    Block candidate = world.getBlockAt(bx, by, bz);
-                    if (!candidate.isPassable() && candidate.getType().isSolid()) {
-                        double topY = getBlockTopY(candidate);
-                        if (topY <= currentY + 1.05) {
-                            supportTopY = topY;
-                            break;
-                        }
-                    }
-                }
-
-                double nextY;
-                if (!Double.isNaN(supportTopY)) {
-                    if (supportTopY >= currentY - 0.55) {
-                        // Smoothly snap to road, slab (+0.5), stair, or 1-block curb without pogo-sticking
-                        nextY = supportTopY;
-                    } else {
-                        // Smoothly fall toward supporting surface below
-                        nextY = Math.max(supportTopY, currentY - 0.24);
-                    }
-                } else {
-                    nextY = currentY + verticalDelta;
-                }
-
-                Location nextLoc = new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch());
-                vehicle.setLocation(nextLoc);
-            }
+            moveLandVehicle(vehicle, loc, world, dx, dz, speed, stats);
         }
 
         // Check entity collisions if moving fast
@@ -417,6 +384,86 @@ public class PhysicsEngine {
         }
     }
 
+    /**
+     * Land movement in the style of VehiclesPlus: the car keeps to the ground, rolls up any step up to
+     * {@code physics.step-height}, falls with real gravity, and stops dead against walls.
+     * Walls are probed at the front (or rear when reversing) bumper corners, not just the center.
+     */
+    private void moveLandVehicle(ActiveVehicle vehicle, Location loc, World world, double dx, double dz,
+                                 double speed, VehicleStatSpec stats) {
+        double stepHeight = config.getDouble("physics.step-height", 1.0);
+        double currentY = loc.getY();
+        double halfLength = Math.max(0.5, stats.hitboxLength() * 0.5);
+        double halfWidth = Math.max(0.3, stats.hitboxWidth() * 0.5 * 0.8);
+        double bodyHeight = Math.max(1.0, stats.hitboxHeight());
+
+        double nextX = loc.getX() + dx;
+        double nextZ = loc.getZ() + dz;
+
+        if (Math.abs(speed) > 0.01) {
+            double bumper = speed >= 0 ? halfLength : -halfLength;
+            Location probeCenter = new Location(world, nextX, currentY, nextZ, loc.getYaw(), 0f);
+            for (double side : new double[]{-halfWidth, 0.0, halfWidth}) {
+                Location probe = VehicleRenderer.computeWorldOffset(probeCenter, side, 0, bumper);
+                if (isWallAt(world, probe.getX(), probe.getZ(), currentY, stepHeight, bodyHeight)) {
+                    vehicle.setCurrentSpeedKmh(0.0);
+                    vehicle.setVerticalVelocity(0.0);
+                    handleCollision(vehicle, Math.abs(speed), probe, null);
+                    vehicle.setCurrentSpeedKmh(0.0);
+                    nextX = loc.getX();
+                    nextZ = loc.getZ();
+                    break;
+                }
+            }
+        }
+
+        // Highest walkable surface under the new center that is within step reach
+        int bx = Location.locToBlock(nextX);
+        int bz = Location.locToBlock(nextZ);
+        double supportTopY = Double.NaN;
+        for (int by = Location.locToBlock(currentY + stepHeight); by >= Location.locToBlock(currentY - 3.0); by--) {
+            Block candidate = world.getBlockAt(bx, by, bz);
+            if (candidate.isPassable() || !candidate.getType().isSolid()) continue;
+            double topY = getBlockTopY(candidate);
+            if (topY <= currentY + stepHeight + 0.01) {
+                supportTopY = topY;
+                break;
+            }
+        }
+
+        double gravity = config.getDouble("physics.gravity", 0.08);
+        double vy = vehicle.getVerticalVelocity();
+        double nextY;
+        if (!Double.isNaN(supportTopY) && supportTopY >= currentY - 0.05) {
+            nextY = supportTopY; // on the ground or stepping up
+            vy = 0.0;
+        } else {
+            vy = Math.max(-2.0, (vy - gravity) * 0.98);
+            nextY = currentY + vy;
+            if (!Double.isNaN(supportTopY) && nextY <= supportTopY) {
+                nextY = supportTopY; // landed
+                vy = 0.0;
+            }
+        }
+        vehicle.setVerticalVelocity(vy);
+        vehicle.setLocation(new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch()));
+    }
+
+    private static boolean isWallAt(World world, double x, double z, double baseY, double stepHeight, double bodyHeight) {
+        int bx = Location.locToBlock(x);
+        int bz = Location.locToBlock(z);
+        int fromBy = Location.locToBlock(baseY + 0.05);
+        int toBy = Location.locToBlock(baseY + bodyHeight);
+        for (int by = fromBy; by <= toBy; by++) {
+            Block block = world.getBlockAt(bx, by, bz);
+            if (block.isPassable() || !block.getType().isSolid()) continue;
+            if (getBlockTopY(block) > baseY + stepHeight + 0.01) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private double computeGroundGravity(Location loc, Block belowBlock) {
         if (loc.getBlock().getType() == Material.WATER) {
             return config.getDouble("physics.water.sink-gravity", -0.08);
@@ -425,6 +472,19 @@ public class PhysicsEngine {
             return -0.24;
         }
         return 0.0;
+    }
+
+    private static double applyRollingResistance(double speed) {
+        double drag = 0.35 + Math.abs(speed) * 0.012;
+        if (Math.abs(speed) <= drag) return 0.0;
+        return speed - Math.signum(speed) * drag;
+    }
+
+    private static float normalizeYaw(float yaw) {
+        yaw %= 360f;
+        if (yaw >= 180f) yaw -= 360f;
+        if (yaw < -180f) yaw += 360f;
+        return yaw;
     }
 
     private static double getBlockTopY(Block block) {

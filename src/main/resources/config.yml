@@ -24,8 +24,23 @@ rendering:
   enable-tire-smoke: true
   enable-wheel-spin-animation: true
 
+# How VehiclesPlus skins and seats are placed. These mirror VehiclesPlus' armor-stand layout.
+# Fine-tune live in-game with: /vadmin calibrate <key> <value>
+vehiclesplus:
+  skin-height: 1.6875
+  skin-scale: 0.625
+  skin-yaw-offset: 0.0
+  seat-height: 1.975
+
 physics:
   tick-rate: 1
+  # Driving feel (1.0 = default VehiclesPlus-like tuning)
+  acceleration-multiplier: 1.0
+  brake-multiplier: 1.0
+  steering-multiplier: 1.0
+  # Highest step (in blocks) a land vehicle drives straight up. 0.5 = slabs only, 1.0 = full blocks.
+  step-height: 1.0
+  gravity: 0.08
   gearbox:
     enabled: true
     auto-shift-assist: true

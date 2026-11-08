@@ -15,10 +15,12 @@ import com.cityvehicles.model.SurfaceType;
 import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleStatSpec;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VisualSpec;
 import com.cityvehicles.render.MinecraftJsonModelCompiler;
 import com.cityvehicles.render.ProceduralModelGenerator;
 import com.cityvehicles.storage.DatabaseManager;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -80,6 +82,7 @@ public final class VehiclesPlusMigrator {
         List<float[]> wheelOffsets = new ArrayList<>();
         List<Integer> showroomColors = new ArrayList<>();
         List<ModelPartRef> modelPartRefs = new ArrayList<>();
+        List<VisualSpec.ItemPart> itemParts = new ArrayList<>();
         Material legacyMat = Material.LEATHER_BOOTS;
         Integer legacyCmd = null;
 
@@ -111,7 +114,10 @@ public final class VehiclesPlusMigrator {
                 if (pType.contains("seat")) {
                     int idx = seats.size();
                     boolean steer = getBool(pObj, "steer", idx == 0);
-                    seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, oz, Math.max(0.2, oy + 1.45), ox, 0f, "chassis"));
+                    // Raw VehiclesPlus offsets (xoffset = forward, zoffset = sideways). The renderer adds the
+                    // VehiclesPlus seat base height so seats sit exactly where VehiclesPlus puts them.
+                    seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, oz, oy, ox,
+                            (float) getDouble(pObj, "rotationOffset", 0.0), "chassis"));
                 } else if (pType.contains("wheel")) {
                     boolean steerable = getBool(pObj, "steering", getBool(pObj, "steerable", ox > 0));
                     wheelOffsets.add(new float[]{(float) oz, (float) Math.max(0.0, oy + 1.0), (float) ox, steerable ? 1f : 0f});
@@ -120,17 +126,29 @@ public final class VehiclesPlusMigrator {
                     String matName = getStr(itemObj, "material", "LEATHER_BOOTS");
                     Material partMat = parseMaterialSafe(matName, Material.LEATHER_BOOTS);
                     int partCmd = itemObj.has("custommodeldata") ? (int) getDouble(itemObj, "custommodeldata", 0) : 0;
+                    String itemModel = getStr(itemObj, "itemModel", getStr(itemObj, "item_model", null));
 
                     if (pType.contains("skin") || legacyCmd == null) {
                         legacyMat = partMat;
                         if (partCmd > 0) legacyCmd = partCmd;
                     }
-                    if (partCmd > 0) {
-                        BoneRole partRole = pType.contains("rotor") ? BoneRole.ROTOR_MAIN
-                                : (pType.contains("turret") ? BoneRole.TURRET_YAW : BoneRole.CHASSIS);
+                    BoneRole partRole = pType.contains("rotor") ? BoneRole.ROTOR_MAIN
+                            : (pType.contains("turret") ? BoneRole.TURRET_YAW : BoneRole.CHASSIS);
+                    if (partCmd > 0 || itemModel != null) {
                         String boneName = pType.contains("rotor") ? "rotor"
                                 : (pType.contains("turret") ? "turret" : "chassis");
-                        modelPartRefs.add(new ModelPartRef(partCmd, boneName, partRole, (float) oz, (float) Math.max(0.0, oy), (float) ox));
+                        if (partCmd > 0) {
+                            modelPartRefs.add(new ModelPartRef(partCmd, boneName, partRole, (float) oz, (float) Math.max(0.0, oy), (float) ox));
+                        }
+                        itemParts.add(new VisualSpec.ItemPart(
+                                pType + "_" + itemParts.size(),
+                                partRole,
+                                partMat,
+                                partCmd > 0 ? partCmd : null,
+                                itemModel != null ? NamespacedKey.fromString(itemModel.toLowerCase()) : null,
+                                (float) oz, (float) oy, (float) ox,
+                                (float) getDouble(pObj, "rotationOffset", 0.0)
+                        ));
                     }
                     if (itemObj.has("color") && itemObj.get("color").isJsonObject()) {
                         JsonObject col = itemObj.getAsJsonObject("color");
@@ -154,7 +172,7 @@ public final class VehiclesPlusMigrator {
                 if (!seatEl.isJsonObject()) continue;
                 JsonObject sObj = seatEl.getAsJsonObject();
                 double x = getDouble(sObj, "xOffset", 0.0);
-                double y = getDouble(sObj, "yOffset", 0.35);
+                double y = getDouble(sObj, "yOffset", -1.0);
                 double z = getDouble(sObj, "zOffset", 0.0);
                 boolean steer = getBool(sObj, "steer", idx == 0);
                 seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, x, y, z, 0f, "chassis"));
@@ -162,7 +180,7 @@ public final class VehiclesPlusMigrator {
             }
         }
         if (seats.isEmpty()) {
-            seats.add(new SeatSpec("p_driver", 0, true, 0.0, 0.35, 0.0, 0f, "chassis"));
+            seats.add(new SeatSpec("p_driver", 0, true, 0.0, -1.0, 0.0, 0f, "chassis"));
         }
 
         if (wheelOffsets.isEmpty() && root.has("wheels") && root.get("wheels").isJsonArray()) {
@@ -204,6 +222,11 @@ public final class VehiclesPlusMigrator {
 
         // 4. Build 100% resource-pack-free 3D BlockDisplay rig from precompiled Nexo 3D JSON models
         ProceduralModelGenerator.GeneratedRig rig = buildPrecompiledOrProceduralRig(id, category, showroomColors.getFirst(), wheelOffsets, modelPartRefs);
+
+        VisualSpec visual = parseModelEngineVisual(root);
+        if (visual == null && !itemParts.isEmpty()) {
+            visual = new VisualSpec.ItemParts(itemParts);
+        }
 
         // Extract upgradable stats (supports both stepCost and upgradeCost)
         double[] maxSpeed = readUpgradableStat(root.get("maxSpeed"), 100.0, 40.0, 5.0, 1500.0);
@@ -284,7 +307,50 @@ public final class VehiclesPlusMigrator {
                 drivePerm,
                 trunkRows,
                 legacyMat,
-                legacyCmd
+                legacyCmd,
+                visual
+        );
+    }
+
+    /**
+     * Reads an optional {@code modelEngine} block, letting a VehiclesPlus-format file use a ModelEngine blueprint:
+     * <pre>
+     * modelEngine: {
+     *   model: my_car
+     *   driveAnimation: drive
+     *   idleAnimation: idle
+     *   doorOpenAnimation: door_open
+     *   doorCloseAnimation: door_close
+     *   steeringBones: [ wheel_fl, wheel_fr, steering_wheel ]
+     *   driveSpeedPerKmh: 0.05
+     * }
+     * </pre>
+     */
+    private static VisualSpec parseModelEngineVisual(JsonObject root) {
+        JsonObject me = null;
+        for (String key : List.of("modelEngine", "modelengine", "meg")) {
+            if (root.has(key) && root.get(key).isJsonObject()) {
+                me = root.getAsJsonObject(key);
+                break;
+            }
+        }
+        if (me == null) return null;
+        String model = getStr(me, "model", null);
+        if (model == null || model.isBlank()) return null;
+        List<String> steering = new ArrayList<>();
+        if (me.has("steeringBones") && me.get("steeringBones").isJsonArray()) {
+            for (JsonElement el : me.getAsJsonArray("steeringBones")) {
+                steering.add(el.getAsString());
+            }
+        }
+        return new VisualSpec.ModelEngine(
+                model,
+                getStr(me, "driveAnimation", null),
+                getStr(me, "idleAnimation", null),
+                getStr(me, "doorOpenAnimation", null),
+                getStr(me, "doorCloseAnimation", null),
+                steering,
+                getDouble(me, "driveSpeedPerKmh", 0.05)
         );
     }
 

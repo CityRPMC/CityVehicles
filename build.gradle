@@ -15,13 +15,15 @@ java {
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://mvn.lumine.io/repository/maven-public/' }
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:26.2.build.135-stable'
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.244-stable'
+    compileOnly('com.ticxo.modelengine:ModelEngine:R4.2.0') { transitive = false }
     implementation 'org.xerial:sqlite-jdbc:3.46.0.0'
 
-    testImplementation 'io.papermc.paper:paper-api:26.2.build.135-stable'
+    testImplementation 'io.papermc.paper:paper-api:26.3.build.244-stable'
     testImplementation 'org.xerial:sqlite-jdbc:3.46.0.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

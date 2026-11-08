@@ -38,6 +38,8 @@ public class VehicleManager implements VehiclesAPI {
     private final Map<String, VehicleTemplate> templates = new ConcurrentHashMap<>();
     private final Map<UUID, OwnedVehicle> ownedVehicles = new ConcurrentHashMap<>();
     private final Map<String, Garage> garages = new ConcurrentHashMap<>();
+    /** Personal garage per owner, so migrated garages named after players are found by UUID. */
+    private final Map<UUID, Garage> personalGarageByOwner = new ConcurrentHashMap<>();
 
     // Active runtime vehicle caches
     private final Map<UUID, ActiveVehicle> activeByVehicleUuid = new ConcurrentHashMap<>();
@@ -52,6 +54,7 @@ public class VehicleManager implements VehiclesAPI {
     public void loadFromDatabase() throws SQLException {
         for (Garage g : database.loadAllGarages()) {
             garages.put(g.getName().toLowerCase(), g);
+            indexPersonalGarage(g);
         }
         for (OwnedVehicle v : database.loadAllVehicles()) {
             ownedVehicles.put(v.getVehicleUuid(), v);
@@ -59,6 +62,10 @@ public class VehicleManager implements VehiclesAPI {
                 Garage g = garages.get(v.getGarageName().toLowerCase());
                 if (g != null) {
                     g.getVehicleUuids().add(v.getVehicleUuid());
+                    // VehiclesPlus garages are named after players, so migrated vehicles inherit the garage owner
+                    if (v.getOwnerUuid() == null && g.getOwnerUuid() != null && g.isPersonal()) {
+                        v.setOwnerUuid(g.getOwnerUuid());
+                    }
                 }
             }
         }
@@ -115,7 +122,26 @@ public class VehicleManager implements VehiclesAPI {
         }
     }
 
+    private void indexPersonalGarage(Garage g) {
+        if (!g.isPersonal() || g.getOwnerUuid() == null) return;
+        // Prefer the garage that actually holds vehicles when an owner has several personal garages
+        personalGarageByOwner.merge(g.getOwnerUuid(), g,
+                (existing, candidate) -> candidate.getVehicleUuids().size() > existing.getVehicleUuids().size() ? candidate : existing);
+    }
+
     public Garage getOrCreatePersonalGarage(UUID ownerUuid, String fallbackName) {
+        if (ownerUuid != null) {
+            Garage existing = personalGarageByOwner.get(ownerUuid);
+            if (existing != null) {
+                return existing;
+            }
+        }
+        Garage created = getOrCreateGarageByName(ownerUuid, fallbackName);
+        indexPersonalGarage(created);
+        return created;
+    }
+
+    private Garage getOrCreateGarageByName(UUID ownerUuid, String fallbackName) {
         String key = (fallbackName != null && !fallbackName.isBlank())
                 ? fallbackName.toLowerCase()
                 : (ownerUuid != null ? ownerUuid.toString().toLowerCase() : "server");
@@ -213,6 +239,7 @@ public class VehicleManager implements VehiclesAPI {
         for (UUID entityUuid : active.getAllSpawnedEntityUuids()) {
             activeByEntityUuid.remove(entityUuid);
         }
+        renderer.destroy(active);
         active.removeAllEntities();
         activeByVehicleUuid.remove(vehicleUuid);
 
@@ -228,6 +255,7 @@ public class VehicleManager implements VehiclesAPI {
             ActiveVehicle active = activeByVehicleUuid.remove(uuid);
             if (active != null) {
                 active.syncTrunkToOwnedVehicle();
+                renderer.destroy(active);
                 active.removeAllEntities();
             }
         }
@@ -250,8 +278,7 @@ public class VehicleManager implements VehiclesAPI {
         Entity mount = Bukkit.getEntity(mountUuid);
         if (mount == null) return false;
 
-        // Play MWOF door opening animation if present
-        vehicle.playAnimation("openingdoors");
+        renderer.playDoorAnimation(vehicle, true);
         if (passenger.getWorld() != null) {
             passenger.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 1.2f);
         }
@@ -276,7 +303,7 @@ public class VehicleManager implements VehiclesAPI {
     public void handlePassengerDismount(ActiveVehicle vehicle, Player passenger) {
         activeByPlayerUuid.remove(passenger.getUniqueId());
         vehicle.getSeatedPlayers().entrySet().removeIf(e -> e.getValue().equals(passenger.getUniqueId()));
-        vehicle.playAnimation("closingdoors");
+        renderer.playDoorAnimation(vehicle, false);
     }
 
     @Override

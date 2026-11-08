@@ -53,6 +53,9 @@ public class ActiveVehicle {
 
     // Transient Bukkit Entity UUIDs (all spawned with setPersistent(false))
     private UUID rootInteractionUuid;
+    private UUID modelCarrierUuid;
+    private Object externalModelHandle;
+    private float lastRenderedYaw = Float.NaN;
     private final Map<String, UUID> cubeDisplayUuids = new ConcurrentHashMap<>();
     private final Map<String, Transformation> lastCubeTransformations = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> seatMountUuids = new ConcurrentHashMap<>();
@@ -288,6 +291,32 @@ public class ActiveVehicle {
         this.rootInteractionUuid = rootInteractionUuid;
     }
 
+    /** Invisible display entity that carries all pack-model part displays as passengers. */
+    public UUID getModelCarrierUuid() {
+        return modelCarrierUuid;
+    }
+
+    public void setModelCarrierUuid(UUID modelCarrierUuid) {
+        this.modelCarrierUuid = modelCarrierUuid;
+    }
+
+    /** Opaque handle owned by an external model renderer (e.g. the ModelEngine bridge). */
+    public Object getExternalModelHandle() {
+        return externalModelHandle;
+    }
+
+    public void setExternalModelHandle(Object externalModelHandle) {
+        this.externalModelHandle = externalModelHandle;
+    }
+
+    public float getLastRenderedYaw() {
+        return lastRenderedYaw;
+    }
+
+    public void setLastRenderedYaw(float lastRenderedYaw) {
+        this.lastRenderedYaw = lastRenderedYaw;
+    }
+
     public Map<String, UUID> getCubeDisplayUuids() {
         return cubeDisplayUuids;
     }
@@ -378,6 +407,7 @@ public class ActiveVehicle {
     public Collection<UUID> getAllSpawnedEntityUuids() {
         Set<UUID> all = ConcurrentHashMap.newKeySet();
         if (rootInteractionUuid != null) all.add(rootInteractionUuid);
+        if (modelCarrierUuid != null) all.add(modelCarrierUuid);
         all.addAll(cubeDisplayUuids.values());
         all.addAll(seatMountUuids.values());
         all.addAll(zoneHitboxUuids.values());
@@ -393,6 +423,9 @@ public class ActiveVehicle {
         }
         cubeDisplayUuids.clear();
         lastCubeTransformations.clear();
+        modelCarrierUuid = null;
+        externalModelHandle = null;
+        lastRenderedYaw = Float.NaN;
         seatMountUuids.clear();
         zoneHitboxUuids.clear();
         seatedPlayers.clear();
