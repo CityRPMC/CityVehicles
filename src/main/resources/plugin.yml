@@ -1,0 +1,55 @@
+name: CityVehicles
+version: '${version}'
+main: com.cityvehicles.CityVehiclesPlugin
+api-version: '26.2'
+author: CityVehicles
+description: Next-generation resource-pack-free 3D Display Entity & Skeletal Vehicle Engine for Paper 26.3+
+softdepend:
+  - Vault
+  - PlaceholderAPI
+  - WorldGuard
+  - WorldEdit
+  - ModelEngine
+
+commands:
+  vehicles:
+    description: Core CityVehicles command, guide, garage, spawning, locking, radio, shop, and studio
+    aliases: [v, cv, vehicle, cityvehicles, mtv, vp]
+    usage: /vehicles <guide|garage|shop|fuel|spawn|recover|hitch|unhitch|studio|workshop>
+  garage:
+    description: Open personal or shared garages and manage role permissions
+    aliases: [g, garages, vgarage, cvgarage]
+    usage: /garage [open|share|members|roles|transfer]
+  fuel:
+    description: Buy fuel jerrycans, open fuel shop, or refuel inside a gas station
+    aliases: [vfuel, cvfuel, gas]
+    usage: /fuel [buy|shop|fill]
+  vworkshop:
+    description: In-game 3D voxel vehicle workshop scanner, bone tagger, and gizmo editor
+    aliases: [vw, cvworkshop, vehicleworkshop]
+    usage: /vworkshop <pos1|pos2|scan|tag|gizmo|compile|showroom>
+  vstudio:
+    description: Launch the embedded 3D Web Vehicle Studio with a one-time token link
+    aliases: [cvs, cvstudio, vehiclestudio]
+    usage: /vstudio [templateId]
+  vadmin:
+    description: Admin vehicle management, importers (VehiclesPlus, InfiniteVehicles, BbModel), and diagnostics
+    aliases: [va, cva, cvadmin, vehicleadmin]
+    usage: /vadmin <migrate|importbb|importiv|givevoucher|clamp|impound|stats>
+
+permissions:
+  cityvehicles.use:
+    description: Basic vehicle driving, guide, and garage access
+    default: true
+  cityvehicles.garage:
+    description: Access to /garage
+    default: true
+  cityvehicles.workshop:
+    description: Access to the in-game player vehicle workshop
+    default: true
+  cityvehicles.studio:
+    description: Access to the 3D Web Studio
+    default: op
+  cityvehicles.admin:
+    description: Full admin access for CityVehicles
+    default: op

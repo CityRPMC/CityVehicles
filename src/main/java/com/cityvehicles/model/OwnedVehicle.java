@@ -1,0 +1,318 @@
+package com.cityvehicles.model;
+
+import org.bukkit.inventory.ItemStack;
+
+import java.util.UUID;
+
+/**
+ * Represents a player-owned or server-spawned vehicle instance persisted in the normalized database.
+ */
+public class OwnedVehicle {
+    private final UUID vehicleUuid;
+    private String templateId;
+    private UUID ownerUuid;
+    private String garageName;
+    private String customName;
+    private int paintRgb;
+    private String rimDesignId;
+    private String licensePlate;
+
+    private double currentFuel;
+    private double currentHealth;
+    private double speedBonus;
+    private double fuelTankBonus;
+    private double accelerationBonus;
+    private double turningBonus;
+
+    private boolean locked;
+    private boolean wheelClamped;
+    private boolean impounded;
+    private String impoundReason;
+    private boolean broken;
+    private boolean drifted;
+    private boolean sirensEnabled;
+    private boolean lightsEnabled;
+    private String activeRadioStation;
+
+    private ItemStack[] trunkContents;
+    private boolean persistentSpawn;
+    private String persistentWorld;
+    private double persistentX;
+    private double persistentY;
+    private double persistentZ;
+    private float persistentYaw;
+
+    public OwnedVehicle(UUID vehicleUuid, String templateId, UUID ownerUuid) {
+        this.vehicleUuid = vehicleUuid;
+        this.templateId = templateId;
+        this.ownerUuid = ownerUuid;
+        this.garageName = ownerUuid != null ? ownerUuid.toString() : "server";
+        this.customName = templateId;
+        this.paintRgb = -1;
+        this.rimDesignId = "default";
+        this.licensePlate = generatePlate(vehicleUuid);
+        this.currentFuel = 65.0;
+        this.currentHealth = 200.0;
+        this.locked = true;
+        this.drifted = true;
+        this.lightsEnabled = true;
+        this.trunkContents = new ItemStack[27];
+    }
+
+    private static String generatePlate(UUID uuid) {
+        String hex = uuid.toString().replace("-", "").toUpperCase();
+        return hex.substring(0, 3) + "-" + hex.substring(3, 6);
+    }
+
+    public UUID getVehicleUuid() {
+        return vehicleUuid;
+    }
+
+    public String getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(String templateId) {
+        this.templateId = templateId;
+    }
+
+    public UUID getOwnerUuid() {
+        return ownerUuid;
+    }
+
+    public void setOwnerUuid(UUID ownerUuid) {
+        this.ownerUuid = ownerUuid;
+    }
+
+    public String getGarageName() {
+        return garageName;
+    }
+
+    public void setGarageName(String garageName) {
+        this.garageName = garageName;
+    }
+
+    public String getCustomName() {
+        return customName;
+    }
+
+    public void setCustomName(String customName) {
+        this.customName = customName;
+    }
+
+    public int getPaintRgb() {
+        return paintRgb;
+    }
+
+    public void setPaintRgb(int paintRgb) {
+        this.paintRgb = paintRgb < 0 ? -1 : (paintRgb & 0xFFFFFF);
+    }
+
+    public String getRimDesignId() {
+        return rimDesignId;
+    }
+
+    public void setRimDesignId(String rimDesignId) {
+        this.rimDesignId = rimDesignId;
+    }
+
+    public String getLicensePlate() {
+        return licensePlate;
+    }
+
+    public void setLicensePlate(String licensePlate) {
+        this.licensePlate = licensePlate;
+    }
+
+    public double getCurrentFuel() {
+        return currentFuel;
+    }
+
+    public void setCurrentFuel(double currentFuel) {
+        this.currentFuel = Math.max(0.0, currentFuel);
+    }
+
+    public double getCurrentHealth() {
+        return currentHealth;
+    }
+
+    public void setCurrentHealth(double currentHealth) {
+        this.currentHealth = Math.max(0.0, currentHealth);
+    }
+
+    public double getSpeedBonus() {
+        return speedBonus;
+    }
+
+    public void setSpeedBonus(double speedBonus) {
+        this.speedBonus = Math.max(0.0, speedBonus);
+    }
+
+    public double getFuelTankBonus() {
+        return fuelTankBonus;
+    }
+
+    public void setFuelTankBonus(double fuelTankBonus) {
+        this.fuelTankBonus = Math.max(0.0, fuelTankBonus);
+    }
+
+    public double getAccelerationBonus() {
+        return accelerationBonus;
+    }
+
+    public void setAccelerationBonus(double accelerationBonus) {
+        this.accelerationBonus = Math.max(0.0, accelerationBonus);
+    }
+
+    public double getTurningBonus() {
+        return turningBonus;
+    }
+
+    public void setTurningBonus(double turningBonus) {
+        this.turningBonus = Math.max(0.0, turningBonus);
+    }
+
+    public boolean isLocked() {
+        return locked;
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+    }
+
+    public boolean isWheelClamped() {
+        return wheelClamped;
+    }
+
+    public void setWheelClamped(boolean wheelClamped) {
+        this.wheelClamped = wheelClamped;
+    }
+
+    public boolean isImpounded() {
+        return impounded;
+    }
+
+    public void setImpounded(boolean impounded) {
+        this.impounded = impounded;
+    }
+
+    public String getImpoundReason() {
+        return impoundReason;
+    }
+
+    public void setImpoundReason(String impoundReason) {
+        this.impoundReason = impoundReason;
+    }
+
+    public boolean isBroken() {
+        return broken;
+    }
+
+    public void setBroken(boolean broken) {
+        this.broken = broken;
+    }
+
+    public boolean isDrifted() {
+        return drifted;
+    }
+
+    public void setDrifted(boolean drifted) {
+        this.drifted = drifted;
+    }
+
+    public boolean isSirensEnabled() {
+        return sirensEnabled;
+    }
+
+    public void setSirensEnabled(boolean sirensEnabled) {
+        this.sirensEnabled = sirensEnabled;
+    }
+
+    public boolean isLightsEnabled() {
+        return lightsEnabled;
+    }
+
+    public void setLightsEnabled(boolean lightsEnabled) {
+        this.lightsEnabled = lightsEnabled;
+    }
+
+    public String getActiveRadioStation() {
+        return activeRadioStation;
+    }
+
+    public void setActiveRadioStation(String activeRadioStation) {
+        this.activeRadioStation = activeRadioStation;
+    }
+
+    public ItemStack[] getTrunkContents() {
+        return trunkContents;
+    }
+
+    public void setTrunkContents(ItemStack[] trunkContents) {
+        this.trunkContents = trunkContents;
+    }
+
+    public boolean isPersistentSpawn() {
+        return persistentSpawn;
+    }
+
+    public void setPersistentSpawn(boolean persistentSpawn) {
+        this.persistentSpawn = persistentSpawn;
+    }
+
+    public String getPersistentWorld() {
+        return persistentWorld;
+    }
+
+    public void setPersistentWorld(String persistentWorld) {
+        this.persistentWorld = persistentWorld;
+    }
+
+    public double getPersistentX() {
+        return persistentX;
+    }
+
+    public void setPersistentX(double persistentX) {
+        this.persistentX = persistentX;
+    }
+
+    public double getPersistentY() {
+        return persistentY;
+    }
+
+    public void setPersistentY(double persistentY) {
+        this.persistentY = persistentY;
+    }
+
+    public double getPersistentZ() {
+        return persistentZ;
+    }
+
+    public void setPersistentZ(double persistentZ) {
+        this.persistentZ = persistentZ;
+    }
+
+    public float getPersistentYaw() {
+        return persistentYaw;
+    }
+
+    public void setPersistentYaw(float persistentYaw) {
+        this.persistentYaw = persistentYaw;
+    }
+
+    public double getEffectiveMaxSpeedKmh(VehicleTemplate template) {
+        return template.stats().baseMaxSpeedKmh() + speedBonus;
+    }
+
+    public double getEffectiveFuelTankLiters(VehicleTemplate template) {
+        return template.stats().baseFuelTankLiters() + fuelTankBonus;
+    }
+
+    public double getEffectiveAcceleration(VehicleTemplate template) {
+        return template.stats().baseAcceleration() + accelerationBonus;
+    }
+
+    public double getEffectiveTurningRadius(VehicleTemplate template) {
+        return template.stats().baseTurningRadius() + turningBonus;
+    }
+}

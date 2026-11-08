@@ -1,0 +1,200 @@
+{
+  id: ATV
+  displayName: ATV
+  typeId: bikes
+  typeStrategies: []
+  price: 35000
+  permissions:
+  {
+    buy: vp.buy.ATV
+    adjust: vp.adjust.ATV
+    spawn: vp.spawn.ATV
+    ride: vp.ride.ATV
+    sitWithoutRidePermission: true
+  }
+  availableColors:
+  [
+    {
+      red: 200
+      green: 200
+      blue: 200
+    }
+  ]
+  parts:
+  [
+    {
+      type: bikeskin
+      xoffset: 0
+      yoffset: 0
+      zoffset: 0
+      rotationOffset: 0
+      item:
+      {
+        name: §aBikeSkin
+        material: LEATHER_BOOTS
+        custommodeldata: 220
+        unbreakable: true
+        color:
+        {
+          red: 200
+          green: 200
+          blue: 200
+        }
+      }
+      position: HEAD
+      wheelieOffset: 0
+    }
+    {
+      type: bikeseat
+      xoffset: -0.5
+      yoffset: -0.7
+      zoffset: 0
+      rotationOffset: 0
+      steer: true
+      guiitem:
+      {
+        damage: 1
+        material: DIAMOND_HOE
+        unbreakable: true
+        flags:
+        [
+          HIDE_UNBREAKABLE
+          HIDE_ADDITIONAL_TOOLTIP
+        ]
+      }
+    }
+    {
+      type: bikeseat
+      xoffset: -1
+      yoffset: -0.7
+      zoffset: 0
+      rotationOffset: 0
+      steer: true
+      guiitem:
+      {
+        damage: 1
+        material: DIAMOND_HOE
+        unbreakable: true
+        flags:
+        [
+          HIDE_UNBREAKABLE
+          HIDE_ADDITIONAL_TOOLTIP
+        ]
+      }
+    }
+  ]
+  maxSpeed:
+  {
+    base: 60
+    upgradable: true
+    max: 100
+    step: 10
+    stepCost: 2500
+    unit: km/h
+  }
+  fuelTank:
+  {
+    base: 25
+    upgradable: true
+    max: 50
+    step: 5
+    stepCost: 1500
+    unit: L
+  }
+  turningRadius:
+  {
+    base: 8
+    upgradable: true
+    max: 13
+    step: 1
+    stepCost: 1500
+    unit: ""
+  }
+  acceleration:
+  {
+    base: 60
+    upgradable: true
+    max: 90
+    step: 5
+    stepCost: 2000
+    unit: ""
+  }
+  hitbox:
+  {
+    length: 3
+    width: 2
+    height: 1
+  }
+  fuel:
+  {
+    typeId: gasoline
+    usage: 4.5
+  }
+  exhaust:
+  {
+    enabled: false
+    particle: LARGE_SMOKE
+    xoffset: -5
+    zoffset: 0
+    yoffset: 0
+  }
+  horn:
+  {
+    enabled: false
+    sound:
+    {
+      sound: BLOCK_NOTE_BLOCK_BASS
+      volume: 1
+      pitch: 1
+      duration: 1
+    }
+  }
+  sounds:
+  {
+    idle:
+    {
+      sound: car.idle
+      volume: 1
+      pitch: 1
+      duration: 6
+    }
+    start:
+    {
+      sound: car.start
+      volume: 1
+      pitch: 1
+      duration: 2
+    }
+    accelerate:
+    {
+      sound: car.accelerate
+      volume: 1
+      pitch: 1
+      duration: 2
+    }
+    driving:
+    {
+      sound: car.driving
+      volume: 1
+      pitch: 1
+      duration: 2
+    }
+    slowingDown:
+    {
+      sound: car.slowingdown
+      volume: 1
+      pitch: 1
+      duration: 2
+    }
+  }
+  realisticSteering: true
+  trunkSize: 0
+  drift: true
+  exitWhileMoving: true
+  health: 100
+  gearbox:
+  {
+    realistic: true
+    cooldown: 10
+  }
+}

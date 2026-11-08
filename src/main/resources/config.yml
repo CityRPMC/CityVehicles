@@ -1,0 +1,101 @@
+# ==============================================================================
+# CityVehicles - Unified Next-Gen Vehicle Engine Configuration
+# Combines VehiclesPlus + MTVehicles + MWOF Skeletal Rigs + InfiniteVehicles
+# ==============================================================================
+
+storage:
+  # SQLite WAL by default; supports MySQL/MariaDB via jdbcUrl
+  type: SQLITE
+  file: data.db
+  auto-migrate-vehiclesplus: true
+  vehiclesplus-db-path: "../VehiclesPlus/data.db"
+  vehiclesplus-directory: "../VehiclesPlus"
+
+rendering:
+  # Render Mode:
+  # ZERO_PACK_COMPOUND - 100% resource-pack-free 3D BlockDisplay/ItemDisplay cubes (even for .bbmodel & HJSON!)
+  # HYBRID             - Uses zero-pack BlockDisplay for .bbmodel & compound models, and CustomModelData for legacy items if enabled
+  mode: ZERO_PACK_COMPOUND
+  interpolation-duration-ticks: 1
+  teleport-duration-ticks: 1
+  view-distance-blocks: 96
+  enable-dynamic-lights: true
+  enable-exhaust-particles: true
+  enable-tire-smoke: true
+  enable-wheel-spin-animation: true
+
+physics:
+  tick-rate: 1
+  gearbox:
+    enabled: true
+    auto-shift-assist: true
+    gears: 5
+  handbrake:
+    drift-grip-multiplier: 0.55
+    drift-yaw-boost: 1.65
+  water:
+    stall-land-vehicles: true
+    sink-gravity: -0.08
+    roadside-tow-cost: 250.0
+  # Per architectural spec: collisions are VISUAL-ONLY by default!
+  collisions:
+    visual-sparks-and-sound: true
+    knockback-deceleration: true
+    rollover-animation-on-hard-impact: true
+    damage-vehicle-health: false
+    engine-fire-when-critical: false
+    pedestrian-trample-damage: false
+    pedestrian-knockback: false
+    block-break-for-drills: true
+
+fuel:
+  enabled: true
+  worldguard-gas-station-flag: "vehicle-gas-station"
+  require-gas-station-for-pump: false
+  price-per-liter: 3.50
+  types:
+    GASOLINE:
+      display-name: "<gold>Unleaded Gasoline"
+      price-per-liter: 3.50
+      efficiency-multiplier: 1.0
+    DIESEL:
+      display-name: "<yellow>Heavy-Duty Diesel"
+      price-per-liter: 3.10
+      efficiency-multiplier: 1.25
+    AVIATION_JET:
+      display-name: "<aqua>Aviation Jet-A1 Fuel"
+      price-per-liter: 6.00
+      efficiency-multiplier: 1.4
+
+radio:
+  enabled: true
+  hearing-radius: 28.0
+  stations:
+    - id: "synthwave_fm"
+      name: "88.5 Synthwave FM"
+      bpm: 120
+      notes: ["F#4", "A4", "B4", "C#5", "B4", "A4", "F#4", "E4"]
+    - id: "night_drive"
+      name: "94.1 Night Drive Lo-Fi"
+      bpm: 95
+      notes: ["C4", "E4", "G4", "B4", "A4", "G4", "E4", "D4"]
+    - id: "bass_arena"
+      name: "101.9 Bass Arena"
+      bpm: 140
+      notes: ["E3", "E3", "G3", "A3", "B3", "D4", "B3", "A3"]
+    - id: "retro_cruiser"
+      name: "106.3 Retro Cruiser"
+      bpm: 110
+      notes: ["A3", "C#4", "E4", "A4", "G#4", "E4", "C#4", "B3"]
+
+workshop:
+  max-scan-dimension: 24
+  voxel-scale: 0.25
+  require-mechanical-parts-for-survival: false
+
+web-studio:
+  enabled: true
+  bind-host: "127.0.0.1"
+  port: 8765
+  public-url: "http://localhost:8765"
+  session-ttl-seconds: 1800

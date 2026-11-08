@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityVehicles — 3D Web Vehicle Studio</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --panel: #171f2c;
+      --border: #28354a;
+      --accent: #38bdf8;
+      --accent-green: #22c55e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 300px 1fr 340px;
+      grid-template-rows: 56px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+    header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; color: var(--accent); }
+    .toolbar { display: flex; gap: 10px; align-items: center; }
+    select, input, button {
+      background: #0d121a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      background: #1e293b;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: var(--accent-green); color: #052e16; border-color: var(--accent-green); }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    aside.right { border-right: none; border-left: 1px solid var(--border); }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .cube-list { display: flex; flex-direction: column; gap: 4px; max-height: 65vh; overflow-y: auto; }
+    .cube-item {
+      padding: 6px 10px;
+      border-radius: 5px;
+      background: #111722;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .cube-item.active { border-color: var(--accent); background: #1a273b; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .vec3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    #viewport { width: 100%; height: 100%; position: relative; }
+    #status-pill {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(15, 20, 28, 0.85);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>🚗 CITYVEHICLES — 3D ZERO-PACK VEHICLE STUDIO</h1>
+    <div class="toolbar">
+      <select id="templateSelect"></select>
+      <label>Paint Preview: <input type="color" id="paintPicker" value="#d32f2f" /></label>
+      <button id="addCubeBtn">+ Add Display Cube</button>
+      <button id="syncBtn" class="primary">⬆ Push to Live Server</button>
+    </div>
+  </header>
+
+  <aside>
+    <h2>Bone & Display Hierarchy (<span id="cubeCount">0</span> cubes)</h2>
+    <div class="cube-list" id="cubeList"></div>
+  </aside>
+
+  <main id="viewport">
+    <div id="status-pill">Ready — Drag to orbit, click any 3D cube to inspect</div>
+  </main>
+
+  <aside class="right">
+    <h2>Blueprint Metadata</h2>
+    <div class="field">
+      <label>Template ID</label>
+      <input type="text" id="tplId" />
+    </div>
+    <div class="field">
+      <label>Display Name</label>
+      <input type="text" id="tplName" />
+    </div>
+    <div class="field">
+      <label>Vehicle Category</label>
+      <select id="tplCategory">
+        <option>CAR</option><option>BIKE</option><option>BOAT</option>
+        <option>PLANE</option><option>HELICOPTER</option><option>HOVERCRAFT</option>
+        <option>SUBMARINE</option><option>TANK</option><option>DRILL</option><option>FORKLIFT</option>
+      </select>
+    </div>
+
+    <h2>Selected Cube Inspector</h2>
+    <div class="field">
+      <label>Parent Bone</label>
+      <input type="text" id="cubeBone" />
+    </div>
+    <div class="field">
+      <label>BlockDisplay Material</label>
+      <input type="text" id="cubeMat" />
+    </div>
+    <div class="field">
+      <label>From (X, Y, Z blocks)</label>
+      <div class="vec3">
+        <input type="number" step="0.05" id="fromX" />
+        <input type="number" step="0.05" id="fromY" />
+        <input type="number" step="0.05" id="fromZ" />
+      </div>
+    </div>
+    <div class="field">
+      <label>To (X, Y, Z blocks)</label>
+      <div class="vec3">
+        <input type="number" step="0.05" id="toX" />
+        <input type="number" step="0.05" id="toY" />
+        <input type="number" step="0.05" id="toZ" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Rotation Euler (deg)</label>
+      <div class="vec3">
+        <input type="number" step="2" id="rotX" />
+        <input type="number" step="2" id="rotY" />
+        <input type="number" step="2" id="rotZ" />
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token') || '';
+    const initialTemplate = params.get('template') || '';
+
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f141c);
+
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.05, 200);
+    camera.position.set(3.8, 2.6, 4.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.7, 0);
+    controls.update();
+
+    scene.add(new THREE.GridHelper(10, 20, 0x38bdf8, 0x1e293b));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(5, 10, 7);
+    scene.add(dirLight);
+
+    const vehicleGroup = new THREE.Group();
+    scene.add(vehicleGroup);
+
+    let currentTemplate = null;
+    let selectedIndex = 0;
+
+    async function loadTemplateList() {
+      const res = await fetch('/api/templates');
+      const list = await res.json();
+      const sel = document.getElementById('templateSelect');
+      sel.innerHTML = '';
+      for (const item of list) {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = `${item.id} (${item.cubeCount} cubes)`;
+        sel.appendChild(opt);
+      }
+      const target = initialTemplate || (list[0] && list[0].id) || 'carolla';
+      sel.value = target;
+      await loadTemplate(target);
+      sel.addEventListener('change', () => loadTemplate(sel.value));
+    }
+
+    async function loadTemplate(id) {
+      const res = await fetch(`/api/template?id=${encodeURIComponent(id)}`);
+      if (!res.ok) return;
+      currentTemplate = await res.json();
+      document.getElementById('tplId').value = currentTemplate.id;
+      document.getElementById('tplName').value = currentTemplate.displayName;
+      document.getElementById('tplCategory').value = currentTemplate.category;
+      selectedIndex = 0;
+      rebuildScene();
+    }
+
+    function rebuildScene() {
+      while (vehicleGroup.children.length) vehicleGroup.remove(vehicleGroup.children[0]);
+      const listEl = document.getElementById('cubeList');
+      listEl.innerHTML = '';
+      if (!currentTemplate || !currentTemplate.cubes) return;
+
+      document.getElementById('cubeCount').textContent = currentTemplate.cubes.length;
+      const paintHex = parseInt(document.getElementById('paintPicker').value.replace('#', ''), 16);
+
+      currentTemplate.cubes.forEach((cube, idx) => {
+        const w = Math.max(0.02, Math.abs(cube.to[0] - cube.from[0]));
+        const h = Math.max(0.02, Math.abs(cube.to[1] - cube.from[1]));
+        const d = Math.max(0.02, Math.abs(cube.to[2] - cube.from[2]));
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const colorInt = cube.dyeable ? paintHex : (cube.rgbTint || 0xcccccc);
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorInt,
+          roughness: 0.35,
+          metalness: 0.15,
+          emissive: idx === selectedIndex ? 0x1e3a8a : 0x000000
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(
+          (cube.from[0] + cube.to[0]) * 0.5,
+          (cube.from[1] + cube.to[1]) * 0.5,
+          (cube.from[2] + cube.to[2]) * 0.5
+        );
+        if (cube.rotationEulerDeg) {
+          mesh.rotation.set(
+            THREE.MathUtils.degToRad(cube.rotationEulerDeg[0]),
+            THREE.MathUtils.degToRad(cube.rotationEulerDeg[1]),
+            THREE.MathUtils.degToRad(cube.rotationEulerDeg[2])
+          );
+        }
+        vehicleGroup.add(mesh);
+
+        const row = document.createElement('div');
+        row.className = 'cube-item' + (idx === selectedIndex ? ' active' : '');
+        row.innerHTML = `<span>${cube.name || cube.id}</span><span>${cube.parentBone}</span>`;
+        row.onclick = () => { selectedIndex = idx; populateInspector(); rebuildScene(); };
+        listEl.appendChild(row);
+      });
+      populateInspector();
+    }
+
+    function populateInspector() {
+      if (!currentTemplate || !currentTemplate.cubes[selectedIndex]) return;
+      const c = currentTemplate.cubes[selectedIndex];
+      document.getElementById('cubeBone').value = c.parentBone || 'paintjob';
+      document.getElementById('cubeMat').value = c.blockMaterial || 'WHITE_CONCRETE';
+      document.getElementById('fromX').value = c.from[0];
+      document.getElementById('fromY').value = c.from[1];
+      document.getElementById('fromZ').value = c.from[2];
+      document.getElementById('toX').value = c.to[0];
+      document.getElementById('toY').value = c.to[1];
+      document.getElementById('toZ').value = c.to[2];
+      document.getElementById('rotX').value = (c.rotationEulerDeg && c.rotationEulerDeg[0]) || 0;
+      document.getElementById('rotY').value = (c.rotationEulerDeg && c.rotationEulerDeg[1]) || 0;
+      document.getElementById('rotZ').value = (c.rotationEulerDeg && c.rotationEulerDeg[2]) || 0;
+    }
+
+    ['cubeBone','cubeMat','fromX','fromY','fromZ','toX','toY','toZ','rotX','rotY','rotZ'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        if (!currentTemplate || !currentTemplate.cubes[selectedIndex]) return;
+        const c = currentTemplate.cubes[selectedIndex];
+        c.parentBone = document.getElementById('cubeBone').value;
+        c.blockMaterial = document.getElementById('cubeMat').value;
+        c.from = [parseFloat(fromX.value)||0, parseFloat(fromY.value)||0, parseFloat(fromZ.value)||0];
+        c.to = [parseFloat(toX.value)||0, parseFloat(toY.value)||0, parseFloat(toZ.value)||0];
+        c.rotationEulerDeg = [parseFloat(rotX.value)||0, parseFloat(rotY.value)||0, parseFloat(rotZ.value)||0];
+        rebuildScene();
+      });
+    });
+
+    document.getElementById('paintPicker').addEventListener('input', rebuildScene);
+
+    document.getElementById('addCubeBtn').addEventListener('click', () => {
+      if (!currentTemplate) return;
+      currentTemplate.cubes.push({
+        id: 'cube_' + currentTemplate.cubes.length,
+        name: 'custom_part',
+        parentBone: 'paintjob',
+        blockMaterial: 'WHITE_CONCRETE',
+        rgbTint: 0xffffff,
+        from: [-0.25, 0.4, -0.25],
+        to: [0.25, 0.8, 0.25],
+        pivot: [0, 0.6, 0],
+        rotationEulerDeg: [0, 0, 0],
+        dyeable: true,
+        emissive: false
+      });
+      selectedIndex = currentTemplate.cubes.length - 1;
+      rebuildScene();
+    });
+
+    document.getElementById('syncBtn').addEventListener('click', async () => {
+      if (!currentTemplate) return;
+      currentTemplate.id = document.getElementById('tplId').value;
+      currentTemplate.displayName = document.getElementById('tplName').value;
+      currentTemplate.category = document.getElementById('tplCategory').value;
+      const res = await fetch(`/api/template?token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentTemplate)
+      });
+      const data = await res.json();
+      document.getElementById('status-pill').textContent = res.ok
+        ? `✔ Synced ${data.templateId} (${data.cubes} cubes) to live server!`
+        : `✖ Sync failed: ${data.error}`;
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    animate();
+    loadTemplateList();
+  </script>
+</body>
+</html>

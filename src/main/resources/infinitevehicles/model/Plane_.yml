@@ -1,0 +1,7010 @@
+id: plane
+type: COMPOUND
+hitbox:
+  width: 22.0
+  height: 10.0
+  depth: 22.0
+seats:
+  seat-0:
+    main: false
+    offset:
+      x: 0.0
+      y: 3.405864202477742
+      z: 8.341628614617266
+particles: { }
+sounds: { }
+parts:
+  smooth_quartz_slab-34366467:
+    identifier: 114d4bb4-4948-409a-a709-d98bbafa2cf7
+    id: smooth_quartz_slab-34366467
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 3.467391304347826
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-6454634:
+    identifier: b28a7f79-5ac1-45e7-a21d-66b7210102dd
+    id: smooth_quartz-6454634
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 9.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-122068605:
+    identifier: c16858b4-1187-495f-8e52-7df8dea7cad1
+    id: smooth_quartz-122068605
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-8632428:
+    identifier: 6b8a5fa0-43bf-42c0-a37b-2c2ae1788781
+    id: smooth_quartz-8632428
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-66904681:
+    identifier: 0d999a31-17c5-451a-8501-bfe6a3fafe13
+    id: smooth_quartz-66904681
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 1.4673913043478262
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-61841383:
+    identifier: e7aec487-c074-4ba3-9a62-721fe718edbf
+    id: smooth_quartz_stairs-61841383
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 6.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-24168758:
+    identifier: 39eb51b0-1048-4019-9b83-636c2866f6aa
+    id: smooth_quartz-24168758
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 6.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-22007603:
+    identifier: 92d4ef99-afb4-41b1-ad2f-fc9adfef355b
+    id: smooth_quartz_slab-22007603
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -14.532608695652174
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-69564823:
+    identifier: f2df26d2-c37b-4a0e-80a2-f4694abb10e1
+    id: smooth_quartz_slab-69564823
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-14353236:
+    identifier: 7627bc4c-79aa-4ba9-8d09-f99f034bd4d4
+    id: smooth_quartz-14353236
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-99262876:
+    identifier: 5a894d10-21d6-43b6-9dd1-6bc94f4cd560
+    id: polished_blackstone_button-99262876
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=north,powered=false]
+    offset:
+      x: -0.532608695652174
+      y: 0.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-36313670:
+    identifier: 1dd92cc0-e510-4ad5-85d1-13befd94fa87
+    id: smooth_quartz_slab-36313670
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -7.532608695652174
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-62853932:
+    identifier: 044806fe-9f3a-493e-96aa-29c08f2749c0
+    id: smooth_quartz_stairs-62853932
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-43595200:
+    identifier: 08e1c02e-ef36-4e11-ad61-2ba475d77b2c
+    id: iron_trapdoor-43595200
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-80303503:
+    identifier: 675a2bbe-24df-49b4-8bf7-d4fdcfa28b95
+    id: smooth_quartz_slab-80303503
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 3.467391304347826
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-98186918:
+    identifier: 07a14d7d-5a56-4bfb-abee-804c0db950aa
+    id: iron_trapdoor-98186918
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-88427846:
+    identifier: 4c08c6ff-cd4e-4c98-a664-b353476309b5
+    id: smooth_quartz_stairs-88427846
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-35969980:
+    identifier: cdb38ced-7b82-4c15-be6c-7db1cff61dd9
+    id: smooth_quartz-35969980
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-60699101:
+    identifier: 03e9e774-678a-4bbd-be08-f0de754aecb8
+    id: smooth_quartz_slab-60699101
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-103828632:
+    identifier: 3d80d905-13ce-4762-9dc0-66a9b4adbf64
+    id: smooth_quartz_slab-103828632
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-80289339:
+    identifier: 7c04831e-949c-4e95-8f2f-92cc528b977c
+    id: smooth_quartz-80289339
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-53296252:
+    identifier: 229227a6-1ce6-450d-9ae9-7dc72797ecd7
+    id: smooth_quartz_slab-53296252
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -4.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-83496464:
+    identifier: d494dd85-601e-40bb-a78c-8b9571240f99
+    id: smooth_quartz_slab-83496464
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 7.467391304347826
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-50026175:
+    identifier: a71a33c6-556c-4808-9c13-4f6d21d269d1
+    id: smooth_quartz_slab-50026175
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 13.467391304347826
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-122490763:
+    identifier: 5b4321af-b66f-483e-b70d-ad6a00dc6394
+    id: smooth_quartz_stairs-122490763
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-48670396:
+    identifier: f8461c4d-0e66-4a96-a776-401338705f49
+    id: smooth_quartz_stairs-48670396
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-65126041:
+    identifier: 638ecb53-e754-4d75-bed8-76643714ad97
+    id: smooth_quartz-65126041
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-27527569:
+    identifier: 26609f94-9987-4034-8b51-eccec09d1451
+    id: iron_trapdoor-27527569
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 1.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-6930718:
+    identifier: 8b39e6c1-a845-476a-a60b-2a348fd6d3a8
+    id: smooth_quartz_slab-6930718
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 7.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-2430202:
+    identifier: 099fa23f-3312-41c5-8d45-5e18ac056de5
+    id: iron_trapdoor-2430202
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 4.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-5093999:
+    identifier: 2d8d4655-698c-42e2-a98e-51ecff752868
+    id: smooth_quartz_stairs-5093999
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=inner_left,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 5.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-34916786:
+    identifier: bcaed000-5bc6-4cd0-b5d1-38c10a52283b
+    id: smooth_quartz_slab-34916786
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -10.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-50677576:
+    identifier: 371fa766-7f95-400e-b492-65098d94279d
+    id: smooth_quartz_slab-50677576
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 13.467391304347826
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-20104787:
+    identifier: 0bc1aee3-e6dc-4caa-9c8a-e5b03131af95
+    id: smooth_quartz_slab-20104787
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-81953155:
+    identifier: d18b6422-14ee-4af2-8674-dc7bcd93ac9e
+    id: smooth_quartz-81953155
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 4.467391304347826
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-100734106:
+    identifier: ae91b7f3-a950-4baa-8c03-19b30d40d556
+    id: smooth_quartz_slab-100734106
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 7.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-92650352:
+    identifier: 6f75c863-dd13-4252-9b55-49779135374d
+    id: smooth_quartz-92650352
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-53732483:
+    identifier: ee0627af-291a-48d4-955e-590018c4831f
+    id: smooth_quartz_slab-53732483
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-122854829:
+    identifier: 4c49b787-15f5-4849-b26e-fba22bf7a421
+    id: iron_trapdoor-122854829
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-105846783:
+    identifier: 8ab9fd98-8308-4228-9941-f210b749b6d1
+    id: smooth_quartz_slab-105846783
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -7.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-99931546:
+    identifier: 92431ce6-fcaf-4b7f-9867-386be0cd5cc6
+    id: tinted_glass-99931546
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-76369066:
+    identifier: 83213e34-9b2a-4b5b-8aef-1767ee88cb07
+    id: smooth_quartz_stairs-76369066
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-69769586:
+    identifier: 1123ba67-6bec-40c9-945f-bfb7266d3e90
+    id: smooth_quartz_slab-69769586
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-77177009:
+    identifier: 7c6603a8-3e93-4ca3-9b1a-9ee9e89f26d9
+    id: smooth_quartz_stairs-77177009
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-88183013:
+    identifier: 9b3931ca-9291-49b0-8fab-58d80154a3df
+    id: smooth_quartz_slab-88183013
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-96721845:
+    identifier: 69ef091c-c865-4b8f-a0c7-eac5b4241d90
+    id: iron_trapdoor-96721845
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: -8.532608695652174
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-60897014:
+    identifier: 95e34075-3695-49ed-980c-f5da06bd1c3f
+    id: smooth_quartz-60897014
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  diorite_wall-73811963:
+    identifier: ed65ab61-1660-4822-b4db-7494db22e204
+    id: diorite_wall-73811963
+    material: DIORITE_WALL
+    data:
+      data-type: block-data
+      value: minecraft:diorite_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=none]
+    offset:
+      x: 6.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-65949274:
+    identifier: cb50823b-df0e-4e89-9e77-33d23c076612
+    id: smooth_quartz-65949274
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-50013705:
+    identifier: a1d2bf6a-d2e1-4e7e-af91-7ac7d0208b2b
+    id: iron_trapdoor-50013705
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 7.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-9885270:
+    identifier: 18794c80-ebaf-4a57-8e62-f690932b5560
+    id: tinted_glass-9885270
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-52295870:
+    identifier: 144f2e84-a4b0-49ba-89a2-92a71b86924c
+    id: smooth_quartz-52295870
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-52793401:
+    identifier: 35dcdb79-6468-4d6e-81dd-3d2ac61099d8
+    id: smooth_quartz_slab-52793401
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -13.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-115173856:
+    identifier: 69a41608-d940-46eb-abfa-f90d9b874a33
+    id: smooth_quartz_stairs-115173856
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-113261207:
+    identifier: 70b0ec2a-5f81-4c3c-8d0a-ea4ac9e5919e
+    id: smooth_quartz_slab-113261207
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-122996811:
+    identifier: 72f8e71a-8457-48d6-9cca-6b53e83fb5ef
+    id: smooth_quartz-122996811
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-6623520:
+    identifier: bbe0b2ad-1c14-4bde-8936-f31d382ce9f3
+    id: smooth_quartz-6623520
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-119453628:
+    identifier: 9034a2dc-5008-4b74-b607-fbc081afdba9
+    id: smooth_quartz_stairs-119453628
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-56759676:
+    identifier: 8a418738-6771-43ca-9855-5c1f1a6cdf34
+    id: smooth_quartz-56759676
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-39550887:
+    identifier: f3b9e2fd-aa4a-450e-84be-016a801d01d0
+    id: smooth_quartz-39550887
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-103226904:
+    identifier: d15bfadc-8210-41f4-ae20-ec17ab72517c
+    id: smooth_quartz-103226904
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-92409117:
+    identifier: 7975c207-c3a7-4704-b225-0d9c4348d39a
+    id: iron_trapdoor-92409117
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-88477957:
+    identifier: b9d7f23c-45b5-4909-bbb8-3dbfaaef622d
+    id: smooth_quartz_slab-88477957
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 14.467391304347826
+      y: 2.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-50493819:
+    identifier: 83f6dd10-afa8-4c33-9967-2d5962a74abb
+    id: smooth_quartz_stairs-50493819
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-91907742:
+    identifier: 678d3577-1928-43d0-a40b-264142e79174
+    id: smooth_quartz_slab-91907742
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -14.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-121296338:
+    identifier: 3535fd49-cc58-4c3f-902c-985eb504bfec
+    id: smooth_quartz_slab-121296338
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-75637562:
+    identifier: d3eb89ef-8c85-4a9e-84b3-3f456bf3b73a
+    id: tinted_glass-75637562
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-60715164:
+    identifier: cecb1581-af7f-4e40-86ff-6bd59d04f530
+    id: smooth_quartz_slab-60715164
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-52139957:
+    identifier: 8f229ed4-f8e4-4dca-8e64-93fe0ada252a
+    id: smooth_quartz-52139957
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 6.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-11446170:
+    identifier: b662cb67-daaf-4183-bab0-dfc4e75fa8f3
+    id: smooth_quartz_stairs-11446170
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 7.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-16280914:
+    identifier: e0f7e61d-0353-47de-b180-6d75336ed128
+    id: smooth_quartz_stairs-16280914
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-67412177:
+    identifier: ac230e67-67fa-443d-88b8-3edee6c393c7
+    id: smooth_quartz_stairs-67412177
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=inner_left,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 6.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-50411125:
+    identifier: 0e81042c-b7b1-4380-b0c2-361f8825a7fe
+    id: smooth_quartz-50411125
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-55139256:
+    identifier: fbb6abf7-5141-40d9-9dfd-bdf6f28d12b0
+    id: smooth_quartz_slab-55139256
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -7.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-110649619:
+    identifier: 7b4dfe12-bfd5-448f-82a2-3efacfc3e9fe
+    id: iron_trapdoor-110649619
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 7.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-60176961:
+    identifier: 4bc301fc-6b28-44ac-8281-c3aa60d3419f
+    id: smooth_quartz_slab-60176961
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-14109405:
+    identifier: ffce65c7-f2d4-4711-930c-508fa711cc6c
+    id: smooth_quartz_stairs-14109405
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-91771612:
+    identifier: 0b033a42-f42a-47dd-b710-468175727f6e
+    id: smooth_quartz-91771612
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-121275621:
+    identifier: 26d1eca9-0e3b-4c7b-9586-f56fa07e4392
+    id: smooth_quartz_slab-121275621
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-103897332:
+    identifier: 53fd2763-ebcf-4bcc-9db2-91ea54fe61d0
+    id: smooth_quartz_stairs-103897332
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-120828253:
+    identifier: 3606066c-5a2c-441d-9e5f-a243c546a33b
+    id: smooth_quartz_slab-120828253
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-120358683:
+    identifier: 5c853ffd-f652-4380-9bcd-65f006822ee7
+    id: smooth_quartz_slab-120358683
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-37626037:
+    identifier: be27426d-c8ac-421c-8622-94c2dfa5c351
+    id: smooth_quartz-37626037
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-75383283:
+    identifier: 467a0786-181f-4353-a480-cb6f57daa796
+    id: polished_blackstone_button-75383283
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=south,powered=false]
+    offset:
+      x: -0.532608695652174
+      y: 0.0
+      z: 11.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-75803724:
+    identifier: 5fbfc1fe-8476-46e7-9a0b-cd69bcd32c79
+    id: smooth_quartz_stairs-75803724
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-52927389:
+    identifier: 6e3691ca-480e-43d6-af2e-eb38707f4496
+    id: smooth_quartz_slab-52927389
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-82640077:
+    identifier: 0d621969-d618-4205-9175-6a1c521dc8a6
+    id: smooth_quartz_slab-82640077
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 2.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-23964805:
+    identifier: 2f1d4e3b-8bc7-4119-bd8e-be40b310393f
+    id: smooth_quartz_slab-23964805
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -9.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-45215902:
+    identifier: 4ad6dd6a-b20d-4002-8c81-6beaa7b7d191
+    id: smooth_quartz_slab-45215902
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 12.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-78252239:
+    identifier: c4f271ce-37f8-47a6-bb71-0b355c0474a0
+    id: iron_trapdoor-78252239
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 4.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-102615514:
+    identifier: b78ecfd2-481a-457a-81bb-0e70a1758e99
+    id: smooth_quartz_stairs-102615514
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 5.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-93963609:
+    identifier: 59717e1f-4243-4f51-973c-a8b90947ab2f
+    id: smooth_quartz_slab-93963609
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-112272929:
+    identifier: 97a35bce-1fae-4963-91af-57fe0af68536
+    id: smooth_quartz_slab-112272929
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-102992125:
+    identifier: e46379d9-97dc-4317-a444-e800d74adebd
+    id: iron_trapdoor-102992125
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 4.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-42369356:
+    identifier: d107cbb4-37a8-44e5-9a58-42f1c912e17e
+    id: smooth_quartz-42369356
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-6991978:
+    identifier: 4eca3e13-1a66-4b9a-98d3-d902e3b47684
+    id: smooth_quartz_slab-6991978
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-35661924:
+    identifier: 430cd4f3-fdd1-4a1d-ac06-f6d36f8f2b96
+    id: iron_trapdoor-35661924
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-101111317:
+    identifier: 88469d08-385c-4990-9d85-154eca51be46
+    id: smooth_quartz-101111317
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-6016775:
+    identifier: 1c96d43e-90c9-48b6-9ac7-82e1d725938e
+    id: iron_trapdoor-6016775
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-53694595:
+    identifier: 5c44fe79-3437-4539-abab-b2f45c76ae8f
+    id: iron_trapdoor-53694595
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-113941584:
+    identifier: 6de50075-7c95-48f9-b3ae-0f3d263ef509
+    id: smooth_quartz_slab-113941584
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-88860941:
+    identifier: 295f1378-a7d8-46a9-b980-3dec0b2564cc
+    id: smooth_quartz-88860941
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-45278863:
+    identifier: 1dffc215-3524-4f2d-9e74-b21418065f70
+    id: iron_trapdoor-45278863
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 4.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-12437212:
+    identifier: d7284f7b-7d9b-4368-ad2f-8c3ff4228849
+    id: smooth_quartz_stairs-12437212
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-90297609:
+    identifier: 73b7bb7e-8dd8-4224-bc70-af068ceee18d
+    id: smooth_quartz-90297609
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-96582724:
+    identifier: 73c85056-3c59-4810-b73f-5c255cc4487c
+    id: smooth_quartz-96582724
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -2.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-7585597:
+    identifier: 785e920f-d930-4d89-8942-f59b35c93286
+    id: smooth_quartz_slab-7585597
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 10.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-69190130:
+    identifier: d80e6070-147d-40c5-8975-40a61569803a
+    id: iron_trapdoor-69190130
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 1.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-47529000:
+    identifier: 2368074c-b6f9-47e4-9c99-19387a4b36b3
+    id: iron_trapdoor-47529000
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-1176469:
+    identifier: 8a0d7bb1-6602-4032-b93e-1c90d2707253
+    id: smooth_quartz_stairs-1176469
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 5.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-69494006:
+    identifier: 11e1da8b-8f77-44db-9204-4cc5a7f2b616
+    id: smooth_quartz-69494006
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-43820992:
+    identifier: 164d3f64-f32f-483a-98b9-04bbff252b2d
+    id: smooth_quartz_slab-43820992
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 3.467391304347826
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-119466514:
+    identifier: 0aa40aa7-94bd-437a-828e-a2cb6583c103
+    id: smooth_quartz_slab-119466514
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-80222848:
+    identifier: b3698ec3-fb65-4fd2-bbe3-91407907c39b
+    id: smooth_quartz-80222848
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-29711654:
+    identifier: e3621503-fd37-42af-9ab4-f21015a223ae
+    id: tinted_glass-29711654
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-52171191:
+    identifier: ecb5469b-216a-4f2b-bdec-359c050702e0
+    id: smooth_quartz_stairs-52171191
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-103753:
+    identifier: 87493466-7b51-4245-9fdd-18aadc76ebe6
+    id: iron_trapdoor-103753
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-14165034:
+    identifier: 6a2c090e-46bb-41cb-b01d-feb4ff0178d2
+    id: smooth_quartz-14165034
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-81537353:
+    identifier: ac653c0f-1ba4-467d-80e9-542d4dc567c3
+    id: smooth_quartz_slab-81537353
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -7.532608695652174
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-33568296:
+    identifier: 1fa3dcaf-dc93-40b7-b803-5b0f1db04bf1
+    id: smooth_quartz-33568296
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-98719067:
+    identifier: 2e3580bd-357a-4b2b-8cb5-654176588766
+    id: smooth_quartz_slab-98719067
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-48598694:
+    identifier: 0c8ddfec-2061-451b-9511-356a388103d0
+    id: iron_trapdoor-48598694
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 7.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-73821149:
+    identifier: fa7e9743-0ee0-4dca-ad48-13743cbf78c3
+    id: tinted_glass-73821149
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-3754517:
+    identifier: 6531ea7b-857b-40c1-9ede-a5d3bd8545eb
+    id: smooth_quartz-3754517
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 7.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-122799675:
+    identifier: af5d0d61-5570-4bb0-b4a8-18f2731a5a73
+    id: smooth_quartz_stairs-122799675
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 6.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-21613433:
+    identifier: 9ac7025d-a870-49b8-bc60-29573f1c1dcf
+    id: smooth_quartz_slab-21613433
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-98594217:
+    identifier: 2b2ae055-4e79-4a73-8aef-16825cef496b
+    id: smooth_quartz_slab-98594217
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -11.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-86151205:
+    identifier: 7fe1f3dd-adc7-43d7-8cae-ec8f3e5134cd
+    id: smooth_quartz_stairs-86151205
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-117166817:
+    identifier: 65b63f44-60aa-4f2d-8973-ebd629178931
+    id: smooth_quartz_stairs-117166817
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-83214136:
+    identifier: a2022036-8364-4e68-88ef-322d854d5f22
+    id: smooth_quartz_stairs-83214136
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-108473689:
+    identifier: 206a8254-07cc-47e9-8d6a-3b116cdc8039
+    id: smooth_quartz_slab-108473689
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 9.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-6280811:
+    identifier: bac58a01-47e5-4e47-b9de-d80e06163793
+    id: smooth_quartz_slab-6280811
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-109614023:
+    identifier: 883b83c9-4e8a-490e-a3d8-3712945f3aaf
+    id: smooth_quartz-109614023
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-43085989:
+    identifier: 4d435977-cf38-485b-a144-7cd1c845cdd5
+    id: smooth_quartz-43085989
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-60089029:
+    identifier: 81987a16-bd89-4600-b23b-65fddc797f32
+    id: smooth_quartz_slab-60089029
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 4.467391304347826
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-91626623:
+    identifier: df6d5149-ecd0-475b-87d6-5e5bac899edb
+    id: smooth_quartz_slab-91626623
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-23939224:
+    identifier: 6e9464ab-7a82-4788-a0de-7c160a0fec22
+    id: smooth_quartz-23939224
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-60307891:
+    identifier: 177503fd-953e-4368-b699-2ce541350963
+    id: smooth_quartz_slab-60307891
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-120663627:
+    identifier: dbf6052b-8473-4090-b381-94e3a44639c5
+    id: smooth_quartz-120663627
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 7.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-112663091:
+    identifier: 31715d76-af36-42b1-b10c-db239bc46f72
+    id: smooth_quartz-112663091
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-11423582:
+    identifier: b74d10b8-1593-48dc-9b9c-8e8370168819
+    id: polished_blackstone_button-11423582
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=north,powered=false]
+    offset:
+      x: -7.532608695652174
+      y: 0.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-54831611:
+    identifier: 5bd0291b-aa60-4128-8057-d8a73be2ec87
+    id: smooth_quartz_stairs-54831611
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 6.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-42191523:
+    identifier: cd52ff6c-9cbc-4d83-882a-97481624a6f1
+    id: smooth_quartz_slab-42191523
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-93045707:
+    identifier: f0b63f67-1ec7-440d-b16f-92583f62bffe
+    id: smooth_quartz_slab-93045707
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-116641786:
+    identifier: 6622aa59-8512-4230-a046-ec34aca41d82
+    id: smooth_quartz_stairs-116641786
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-19614226:
+    identifier: 4eedc623-207d-4876-9230-57b22d548cd9
+    id: iron_trapdoor-19614226
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-66738146:
+    identifier: 92f75fa9-fd64-40ec-96f2-f176c36c3828
+    id: smooth_quartz_slab-66738146
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-104650200:
+    identifier: 4b7d4487-c12d-4477-8aee-e8e6a8fe96e4
+    id: smooth_quartz_stairs-104650200
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 6.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  diorite_wall-83485243:
+    identifier: 255a82bf-d7c3-4f1f-91f5-82ef2805905a
+    id: diorite_wall-83485243
+    material: DIORITE_WALL
+    data:
+      data-type: block-data
+      value: minecraft:diorite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]
+    offset:
+      x: -7.532608695652174
+      y: 1.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-32667582:
+    identifier: f14340c6-3cec-4ca1-bf44-848b87181c7e
+    id: iron_trapdoor-32667582
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 7.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-119196787:
+    identifier: 302f8bf9-7d44-43e6-8ddb-2d8fe80889c4
+    id: smooth_quartz_slab-119196787
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-69883583:
+    identifier: 50e619af-5fb3-4fc0-8101-b8a6e3564b64
+    id: smooth_quartz_slab-69883583
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -12.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-64679339:
+    identifier: 508f94b1-7c45-451a-a5b0-c7120185845e
+    id: smooth_quartz-64679339
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-83854335:
+    identifier: 3132348e-54b7-4ad0-bbde-f4d6a4df5b52
+    id: smooth_quartz-83854335
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-47142753:
+    identifier: ff94b914-1a57-409a-8463-7a9c5236977e
+    id: iron_trapdoor-47142753
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-22254589:
+    identifier: d6415bc2-7205-4bd7-83e6-3d4dd24c5b86
+    id: smooth_quartz-22254589
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-63962086:
+    identifier: 0437eaa8-e3bb-4f4f-8c44-284af1190c53
+    id: iron_trapdoor-63962086
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 0.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-54182916:
+    identifier: cc807298-6349-4866-a50c-e362f976bbc9
+    id: iron_trapdoor-54182916
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-13391407:
+    identifier: 91f72208-d6f1-4157-bbc7-225709121a07
+    id: smooth_quartz-13391407
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -3.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-64103365:
+    identifier: a8710cf1-bb35-4ae3-b890-3f63a6f0e64e
+    id: smooth_quartz_slab-64103365
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-106606349:
+    identifier: 1a8abc9a-d610-4df8-a0fe-44ed64488db8
+    id: smooth_quartz_slab-106606349
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-117644252:
+    identifier: 81f9aacc-e961-4828-aa90-a5360bcc661c
+    id: smooth_quartz_slab-117644252
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 1.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-6932682:
+    identifier: 5012a4fd-b1f3-49fe-9d59-54fde1fd2658
+    id: smooth_quartz_slab-6932682
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 2.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-43004093:
+    identifier: 4b9564d0-229e-4508-b932-d313b27fde8b
+    id: smooth_quartz_slab-43004093
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 8.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-5644669:
+    identifier: 29523938-29e5-4fc4-803c-9b6dfc9b4103
+    id: smooth_quartz-5644669
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -4.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-27575439:
+    identifier: 99c2c1e0-c208-4710-8f3f-332fe157eb73
+    id: smooth_quartz_slab-27575439
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 9.467391304347826
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-96361629:
+    identifier: a366a97f-e19e-4ee4-b225-1d92599dec54
+    id: smooth_quartz_slab-96361629
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -8.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-58411888:
+    identifier: 635c21d5-da0a-4b30-8798-8e224fa25bd7
+    id: iron_trapdoor-58411888
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-28379456:
+    identifier: 69d6980b-195c-4fb9-bc20-3875ce93728c
+    id: smooth_quartz-28379456
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-120034176:
+    identifier: b39f2ea2-70f5-4b66-be3b-5ff86b43c607
+    id: smooth_quartz_slab-120034176
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -4.532608695652174
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-85667155:
+    identifier: 092db2b3-5de3-4613-bed9-326e75fbca7a
+    id: smooth_quartz_slab-85667155
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-63885925:
+    identifier: fe9bfc06-6e74-4092-b272-bc0d12b738f5
+    id: smooth_quartz_slab-63885925
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-48917687:
+    identifier: ad83385d-af28-4a1c-8bdd-6c5f863c7e45
+    id: smooth_quartz-48917687
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-25026211:
+    identifier: e187b605-ee73-429a-b071-7ac75b023b7b
+    id: smooth_quartz_slab-25026211
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-96738642:
+    identifier: 7f294b9b-cdb1-4179-a34e-7d58541f89d1
+    id: smooth_quartz_slab-96738642
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 9.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-28664021:
+    identifier: 32f7cb4b-5b85-4704-9c53-66e690c7bd9e
+    id: smooth_quartz-28664021
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-57690685:
+    identifier: 9df254df-c0b2-490a-ab19-9642207aef2f
+    id: smooth_quartz_slab-57690685
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -13.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-81542969:
+    identifier: b934fa8d-9331-49df-89db-2c16660380d2
+    id: smooth_quartz_slab-81542969
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 8.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-72951522:
+    identifier: b6c4b11f-fa69-4446-87bd-11d793aaf7ff
+    id: smooth_quartz_stairs-72951522
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-93451861:
+    identifier: fed2b96f-2dfd-476f-a00e-792308a326e6
+    id: smooth_quartz_slab-93451861
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-107921930:
+    identifier: 6b040887-b9d3-44dd-b494-2fd06640412b
+    id: smooth_quartz-107921930
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-14166047:
+    identifier: e4017951-e703-462f-bace-9c4258d24c91
+    id: smooth_quartz_slab-14166047
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -4.532608695652174
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-102930313:
+    identifier: 6ffa01be-0ed3-4f99-8d04-6d2e034c0a40
+    id: smooth_quartz-102930313
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-17323974:
+    identifier: 3451bbbf-cf67-4c34-b4ee-aa6561387485
+    id: iron_trapdoor-17323974
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-29516071:
+    identifier: 09a833a4-e4c7-418a-b0d0-bef871e8e812
+    id: smooth_quartz_slab-29516071
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 4.467391304347826
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-69229984:
+    identifier: 09014e86-315e-4d92-b92f-08ca10e36d8b
+    id: smooth_quartz_slab-69229984
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 4.467391304347826
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-72498419:
+    identifier: 0da8aff1-c742-4772-8057-d59bddbaa39c
+    id: smooth_quartz-72498419
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-28814542:
+    identifier: 9381c3d0-2c3d-48f5-b5cf-18b6e7277142
+    id: smooth_quartz_slab-28814542
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-8252622:
+    identifier: cee2def9-6aa0-4479-8e22-b1cf820d20d7
+    id: smooth_quartz-8252622
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-91162751:
+    identifier: 0af96be3-6d6f-4e45-a196-77793f725efb
+    id: smooth_quartz_slab-91162751
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-117580735:
+    identifier: a8fd6d02-d134-45ce-b4d0-30c899691f11
+    id: smooth_quartz-117580735
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-9260873:
+    identifier: 1ebdfa8e-1332-40d9-84ea-ef436c8b7c6e
+    id: smooth_quartz_slab-9260873
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-16963823:
+    identifier: 6a73f03c-5e64-4e45-8fb9-1913aca9951d
+    id: smooth_quartz-16963823
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-119225406:
+    identifier: e8236f6d-14dd-4a72-afcd-a0b17d395c77
+    id: smooth_quartz_slab-119225406
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 10.467391304347826
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-105759261:
+    identifier: a4a1849d-cea9-45c5-b6fd-db777f463ddc
+    id: iron_trapdoor-105759261
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-74211689:
+    identifier: cb708fce-1fc0-4cf0-99b4-6778165355e0
+    id: smooth_quartz-74211689
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-31656147:
+    identifier: 57c68114-29ee-4b92-9434-1779c8d677c6
+    id: smooth_quartz_slab-31656147
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-72095270:
+    identifier: a6033dd7-3dd1-4aae-a29e-e78ff7a2c203
+    id: smooth_quartz_slab-72095270
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 12.467391304347826
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-89632029:
+    identifier: 99f0f9f6-10a6-4828-8049-f1f355ab66ec
+    id: tinted_glass-89632029
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-112912693:
+    identifier: bc78b330-3256-4c77-818d-f3f2028756b2
+    id: smooth_quartz_stairs-112912693
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-9508254:
+    identifier: f46669e8-2ac6-4403-a2da-f0a1f881d900
+    id: smooth_quartz_stairs-9508254
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-29552182:
+    identifier: a7c46c86-fd1d-41ab-aeaa-81f2c9dcf558
+    id: smooth_quartz_slab-29552182
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -15.532608695652174
+      y: 2.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-41849310:
+    identifier: 723483d9-cd5a-48fb-8c77-daf24f136037
+    id: smooth_quartz_stairs-41849310
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-31050479:
+    identifier: 2f4fd759-1e8c-4023-9193-893c93bd4918
+    id: smooth_quartz_slab-31050479
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -12.532608695652174
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-47430551:
+    identifier: bc3b3b08-2477-4f6d-913d-95fa44264b09
+    id: smooth_quartz_slab-47430551
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -10.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-31046117:
+    identifier: 8cbc98b2-fa79-4a62-8234-59dc64aeca74
+    id: iron_trapdoor-31046117
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 1.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-46568861:
+    identifier: 6d22a5ab-21b5-4725-a1f8-9343860d94f7
+    id: smooth_quartz-46568861
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-8463951:
+    identifier: 10b1f98c-f15f-4e8a-a53a-5a50e3ef3f3d
+    id: iron_trapdoor-8463951
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 1.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-58010587:
+    identifier: c69fd113-7d09-42a2-a24e-713bcfc96818
+    id: smooth_quartz_slab-58010587
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 12.467391304347826
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-50364514:
+    identifier: d4be327b-1ccd-4672-9fe0-6722a024adcc
+    id: smooth_quartz_stairs-50364514
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-113928191:
+    identifier: 35323c3a-f5e7-4cb3-b18f-08f21901a38c
+    id: polished_blackstone_button-113928191
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=north,powered=false]
+    offset:
+      x: 6.467391304347826
+      y: 0.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-51386149:
+    identifier: 9b04847b-20e2-45f1-8470-53a30a259f27
+    id: iron_trapdoor-51386149
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 4.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-27669822:
+    identifier: ee04cfc9-ece5-4521-a7d2-e60b467b31aa
+    id: smooth_quartz_slab-27669822
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -8.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-7335813:
+    identifier: b96cd350-b1db-4dea-ad0c-691aae0c01a7
+    id: smooth_quartz_slab-7335813
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-29438263:
+    identifier: 730e1339-32a1-42da-8871-de318e3fc9dd
+    id: smooth_quartz_slab-29438263
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -13.532608695652174
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-77946709:
+    identifier: 80e8db8b-202e-4680-b143-86e2728fbdc9
+    id: smooth_quartz_slab-77946709
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 10.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-83679616:
+    identifier: 11a7ed74-009d-40dc-b4bb-35a00f4ecb62
+    id: smooth_quartz-83679616
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-24737850:
+    identifier: 6ba08938-9c82-4ad0-91d1-d747522c4c2a
+    id: iron_trapdoor-24737850
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 0.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-88752329:
+    identifier: fe9a0604-edcf-43c4-8460-6a120fa8d5f7
+    id: smooth_quartz_slab-88752329
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-67997138:
+    identifier: e46ebd9f-b665-4117-a322-f377737487ba
+    id: smooth_quartz_slab-67997138
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 9.467391304347826
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-76280408:
+    identifier: 04f03200-f545-43f7-a1a9-cd6c5a03b7ed
+    id: iron_trapdoor-76280408
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 4.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-21137812:
+    identifier: 524ce193-4f48-4986-854b-588d8afd46c9
+    id: iron_trapdoor-21137812
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 1.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-69811457:
+    identifier: 94a363cd-6858-4cc3-8076-8e81f7286623
+    id: iron_trapdoor-69811457
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 1.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-71524698:
+    identifier: e26f2598-e75c-49b3-ac83-443ea6f26814
+    id: smooth_quartz-71524698
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  diorite_wall-75505091:
+    identifier: 772a9e85-ed6e-429a-b3bc-e22b1a3cbd1b
+    id: diorite_wall-75505091
+    material: DIORITE_WALL
+    data:
+      data-type: block-data
+      value: minecraft:diorite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]
+    offset:
+      x: 6.467391304347826
+      y: 1.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-72148798:
+    identifier: e5b34588-cc79-457c-844f-807f541ace77
+    id: iron_trapdoor-72148798
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 4.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-45806143:
+    identifier: 7562fbaf-fba2-4a6f-88aa-8b87fbb8a693
+    id: smooth_quartz_slab-45806143
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-75556095:
+    identifier: 78e6d5d3-0518-4234-83cd-aba5c4d36176
+    id: smooth_quartz_slab-75556095
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 3.467391304347826
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-10420807:
+    identifier: 0a778894-ece3-4a5e-9e22-a00f1296e29f
+    id: smooth_quartz_slab-10420807
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-67675236:
+    identifier: 020c84b9-02d6-4a6a-901b-8a794e24757c
+    id: smooth_quartz_stairs-67675236
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 6.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-81061674:
+    identifier: 49b931eb-4d18-4a9f-890e-78e70a3aa173
+    id: smooth_quartz_slab-81061674
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-36858127:
+    identifier: e7ea1a8d-fbae-425a-a907-83525b189b1c
+    id: smooth_quartz_slab-36858127
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-29115680:
+    identifier: 2585204e-dd4b-4158-9e7d-3cda511a3558
+    id: smooth_quartz_stairs-29115680
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-71208284:
+    identifier: 976b6c3c-80b9-4319-95ad-6527bd40ed09
+    id: smooth_quartz_slab-71208284
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-23488326:
+    identifier: fb793916-5008-4c20-a8a1-d04be81988a4
+    id: smooth_quartz_slab-23488326
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-103840095:
+    identifier: a0a42d09-2c0a-4172-8da3-9623595cb0ac
+    id: smooth_quartz-103840095
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-121662542:
+    identifier: 98637571-bda8-4b8c-83a9-81039a0ad115
+    id: smooth_quartz_slab-121662542
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-67797136:
+    identifier: 83f2eecd-eeb8-4344-8f7b-40588d05565b
+    id: tinted_glass-67797136
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-93110280:
+    identifier: 4b07650e-933a-4a2b-9f24-13fdf3f77862
+    id: smooth_quartz_stairs-93110280
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-3435854:
+    identifier: 7fd74ca1-a7f6-405d-9972-eac62507ace6
+    id: smooth_quartz_slab-3435854
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 11.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-22133392:
+    identifier: b2682ddf-4b07-4092-9c7c-f890bcd1f382
+    id: smooth_quartz_slab-22133392
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-43588230:
+    identifier: 44e9d16b-d575-4883-a591-5050aed005b8
+    id: smooth_quartz-43588230
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-19971009:
+    identifier: e072adc3-a3d4-4ecf-bd07-76c2f73a728b
+    id: iron_trapdoor-19971009
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_basalt-85791404:
+    identifier: 1e3c0e21-f4c9-4525-af77-cad6111f5048
+    id: polished_basalt-85791404
+    material: POLISHED_BASALT
+    data:
+      data-type: block-data
+      value: minecraft:polished_basalt[axis=z]
+    offset:
+      x: -7.532608695652174
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-123022817:
+    identifier: f51d4a22-ee98-4850-8a6d-0acd1c6ea2ea
+    id: smooth_quartz_slab-123022817
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-54320099:
+    identifier: 845e25ae-9efe-4de6-85c3-a0adc6c0c91e
+    id: smooth_quartz_slab-54320099
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -4.532608695652174
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-83541515:
+    identifier: 51cb8182-a156-4f49-89bf-2ec09e2dc82e
+    id: smooth_quartz_slab-83541515
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-29344648:
+    identifier: f0a73241-c727-43fe-833f-ad97b96bad27
+    id: tinted_glass-29344648
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-26692240:
+    identifier: cf305cac-398f-45a0-99cd-1c49566fbdf6
+    id: smooth_quartz_slab-26692240
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -11.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-55881518:
+    identifier: e6113271-99c4-4752-a672-c2e04f9309f0
+    id: smooth_quartz_slab-55881518
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -10.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-85076664:
+    identifier: 306698da-5f23-4837-ba3a-585c4c8e029c
+    id: iron_trapdoor-85076664
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-42106688:
+    identifier: ac490fcc-4ba3-4b76-a45b-fd9ffcac3481
+    id: smooth_quartz_slab-42106688
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-22710407:
+    identifier: aa715415-c4d2-4dd7-a7b6-3d22f60b8f79
+    id: smooth_quartz_stairs-22710407
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-34631873:
+    identifier: 548726d1-135b-4d3a-a8aa-fc04d721a6dd
+    id: smooth_quartz-34631873
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-121524167:
+    identifier: e25f6d39-067f-43fd-b59e-5627e342e934
+    id: smooth_quartz_slab-121524167
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-30341756:
+    identifier: 6b07f332-c606-4e65-a185-1007fe156acd
+    id: smooth_quartz-30341756
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-98784027:
+    identifier: 6f2ec584-410b-4e89-9c2a-a50535e9882f
+    id: iron_trapdoor-98784027
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-112043763:
+    identifier: a9b80d3a-8e78-4b77-9a32-9a3068d09807
+    id: smooth_quartz_slab-112043763
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 10.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-3457627:
+    identifier: 66c88af1-0e4f-4ad5-a1d3-c3b1dca22af8
+    id: smooth_quartz_slab-3457627
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -13.532608695652174
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-75676719:
+    identifier: f6ccff73-3c5d-41ec-a210-1aa302b92ef4
+    id: smooth_quartz_slab-75676719
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-10785738:
+    identifier: e49a9f89-7fd7-4590-99d6-3b6ee3ae9266
+    id: smooth_quartz_slab-10785738
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 3.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-79449628:
+    identifier: 61cf2086-3cab-4e12-b9f8-4c3745c792fa
+    id: iron_trapdoor-79449628
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]
+    offset:
+      x: 7.467391304347826
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-86847646:
+    identifier: 9827b84f-b57d-49d8-951c-995770611b1e
+    id: smooth_quartz_slab-86847646
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 11.467391304347826
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-100978701:
+    identifier: ee74cc98-ea2d-4748-99a3-d8281a903ce5
+    id: smooth_quartz_slab-100978701
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-31828037:
+    identifier: 3b097f4e-96e1-4d08-b43a-d46021b48635
+    id: iron_trapdoor-31828037
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 7.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-804517:
+    identifier: fcab1300-8750-4b7a-b6b1-f7bcf09d08ed
+    id: smooth_quartz_slab-804517
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -10.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-69882390:
+    identifier: f73f0125-643a-44e8-8813-c1b0f837e6a9
+    id: smooth_quartz_slab-69882390
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-21758455:
+    identifier: e0aea806-929f-450a-a865-6be7de4a7ad6
+    id: smooth_quartz_slab-21758455
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-10880157:
+    identifier: 2de5c773-80b0-46fd-b677-5f0285b72d16
+    id: smooth_quartz_slab-10880157
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 4.467391304347826
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-99505556:
+    identifier: 7ef38bee-08f4-4833-a05a-bb7e36ff8168
+    id: iron_trapdoor-99505556
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 1.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-33326660:
+    identifier: da5ea4a2-1bb2-41a1-99a0-47e4b8093216
+    id: smooth_quartz_slab-33326660
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 11.467391304347826
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-84998427:
+    identifier: f0bee17b-e7e7-4e64-ab00-c87777c55f63
+    id: smooth_quartz_slab-84998427
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-33957216:
+    identifier: 35109bd4-ca65-47c3-b269-c6632cf9ae71
+    id: smooth_quartz_slab-33957216
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 3.467391304347826
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-96254475:
+    identifier: 709196aa-1573-43e9-97d7-77251b6bf777
+    id: smooth_quartz-96254475
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-104998457:
+    identifier: adfc2ec3-5b4e-433d-bd0c-3a9787382916
+    id: smooth_quartz_slab-104998457
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-114731341:
+    identifier: da536b53-2d75-4049-ae8b-2be9e3306e91
+    id: smooth_quartz_slab-114731341
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-12040876:
+    identifier: 661fad43-411d-4600-8432-8697a1f44ab5
+    id: smooth_quartz-12040876
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-18146827:
+    identifier: 5db8f528-616c-40b8-a261-7acb2b1a41c4
+    id: smooth_quartz_slab-18146827
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-90342437:
+    identifier: 8c7e3453-0fd1-4c7b-8798-709059425e8a
+    id: smooth_quartz_slab-90342437
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-38929380:
+    identifier: e866e649-e8c3-4db8-9234-876600c9f247
+    id: smooth_quartz_slab-38929380
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -9.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-12349074:
+    identifier: 287e1ead-40f5-4504-ba10-8dca4b67c7a5
+    id: smooth_quartz_slab-12349074
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 2.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-122141695:
+    identifier: a39e084c-33b8-4871-8e25-e37ec5b43eb8
+    id: polished_blackstone_button-122141695
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=south,powered=false]
+    offset:
+      x: 6.467391304347826
+      y: 0.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-16383:
+    identifier: e31fa4d6-1318-42d7-acbf-7ac772e52f09
+    id: smooth_quartz_slab-16383
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 2.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_blackstone_button-109925876:
+    identifier: af3d040d-79b9-4011-a063-f46defa94ae9
+    id: polished_blackstone_button-109925876
+    material: POLISHED_BLACKSTONE_BUTTON
+    data:
+      data-type: block-data
+      value: minecraft:polished_blackstone_button[face=wall,facing=south,powered=false]
+    offset:
+      x: -7.532608695652174
+      y: 0.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-84028224:
+    identifier: f63f03f6-7099-41eb-8c24-08156d0a00ac
+    id: smooth_quartz_stairs-84028224
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 5.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-64655941:
+    identifier: c00fff86-e018-428f-8a12-e6d20cca52b4
+    id: smooth_quartz_stairs-64655941
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 11.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-15351970:
+    identifier: de537a71-56f4-451e-a936-ad9d6db5fd33
+    id: smooth_quartz-15351970
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_basalt-69840314:
+    identifier: cef012b1-01e9-45c3-9187-8c95aed63058
+    id: polished_basalt-69840314
+    material: POLISHED_BASALT
+    data:
+      data-type: block-data
+      value: minecraft:polished_basalt[axis=z]
+    offset:
+      x: -0.532608695652174
+      y: 0.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-10854937:
+    identifier: b5277ddd-f475-4201-99d9-45d7f42b4c58
+    id: smooth_quartz_slab-10854937
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 11.467391304347826
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  diorite_wall-73496975:
+    identifier: 44d91495-168d-4342-b33a-cae843eb92a5
+    id: diorite_wall-73496975
+    material: DIORITE_WALL
+    data:
+      data-type: block-data
+      value: minecraft:diorite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]
+    offset:
+      x: -7.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-57797273:
+    identifier: 214a83b4-7c13-419c-8b62-4557c9925af7
+    id: smooth_quartz-57797273
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-74528366:
+    identifier: 51fa20da-ae72-49a1-bdf0-bb1f8e4397d3
+    id: smooth_quartz-74528366
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-50396874:
+    identifier: 1c77b7c5-0983-41e3-9532-bed4788b64dd
+    id: smooth_quartz_stairs-50396874
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-45439887:
+    identifier: 23e258d3-ab43-4dd1-a71c-141c819d203d
+    id: smooth_quartz-45439887
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: 6.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-57305290:
+    identifier: 65578835-533b-4cb1-859e-df330a486db4
+    id: iron_trapdoor-57305290
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-89104484:
+    identifier: 33fd6eb3-012e-4c14-a760-e6babdb995a3
+    id: smooth_quartz_slab-89104484
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 13.467391304347826
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-75132716:
+    identifier: 5a39fc75-9f5e-4778-a037-42d4aeda60a6
+    id: smooth_quartz_slab-75132716
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -12.532608695652174
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-67619862:
+    identifier: 8ce49f66-7b93-4684-94bb-b7b8548c5586
+    id: smooth_quartz_slab-67619862
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 6.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-73849579:
+    identifier: 6a5a4700-ab13-477c-b8bd-d4c94e5d0538
+    id: smooth_quartz_slab-73849579
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-19854842:
+    identifier: 19c0d034-2e6c-429e-a3e3-9d2a297dbd76
+    id: smooth_quartz-19854842
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-14925258:
+    identifier: 5145dc37-a5e3-44dd-a49d-f11588741170
+    id: iron_trapdoor-14925258
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-19543537:
+    identifier: a4ef8bb6-dd93-4f24-9ad1-510bdf6fb4d0
+    id: smooth_quartz-19543537
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-114257772:
+    identifier: 7e30dad5-7390-4018-a322-6f3fa0cb7764
+    id: smooth_quartz_slab-114257772
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -14.532608695652174
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-65469975:
+    identifier: cee46267-0f70-4d21-9055-41a6e472f093
+    id: smooth_quartz-65469975
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-70654323:
+    identifier: 21b0f431-34c5-4811-bfc0-00b675720649
+    id: iron_trapdoor-70654323
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-85109864:
+    identifier: e3a9109a-daf0-48e3-b701-373cbd6f1a7c
+    id: smooth_quartz-85109864
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: -3.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-13682128:
+    identifier: a231e041-32f4-4b43-9061-6b31362310e1
+    id: smooth_quartz_stairs-13682128
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 6.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-102785915:
+    identifier: 425faadd-fa5a-4694-bf49-b1361002b2e7
+    id: smooth_quartz-102785915
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-89376440:
+    identifier: b89923d7-d938-49b0-8b23-1bc2f6c0d7f4
+    id: smooth_quartz-89376440
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-75827740:
+    identifier: 0ed14376-f083-4422-8fc7-1cbc583c2b8a
+    id: iron_trapdoor-75827740
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 7.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-27833027:
+    identifier: 66d6125f-af6a-4a92-88df-727918206007
+    id: smooth_quartz_stairs-27833027
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-35394765:
+    identifier: 48a836af-dc6e-43e8-9847-7acf3d268514
+    id: iron_trapdoor-35394765
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-5423844:
+    identifier: 34060440-8c75-48d0-bd65-f20d8bdd7955
+    id: smooth_quartz_slab-5423844
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -2.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-122044833:
+    identifier: e83fb117-b02e-42f5-be74-8cbe6d974a25
+    id: smooth_quartz_slab-122044833
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 7.467391304347826
+      y: 3.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-10464303:
+    identifier: 52d4aebe-eada-4de4-8198-9bddd2e27e1b
+    id: smooth_quartz_slab-10464303
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 7.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-92790206:
+    identifier: cf65feda-7b09-49f8-b9f7-d226de2ef0e6
+    id: smooth_quartz_slab-92790206
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-75045573:
+    identifier: 77b217ca-576f-4965-b95f-f0b99e8d5f31
+    id: iron_trapdoor-75045573
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-79609311:
+    identifier: 50f507e7-4d2a-4c17-b6bb-d070f089b41f
+    id: smooth_quartz-79609311
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-57606231:
+    identifier: 63af49b4-dc51-4677-85c4-58b2b47740c8
+    id: smooth_quartz-57606231
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-69114240:
+    identifier: 696421f7-1600-4fce-8d13-5b4791921bb6
+    id: smooth_quartz_stairs-69114240
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 3.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-115243946:
+    identifier: 8a821d15-5662-4fda-bf46-dc3b3c4e0983
+    id: smooth_quartz-115243946
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: 9.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-98727332:
+    identifier: 06725923-dc6a-4d34-b15b-df29836e9821
+    id: iron_trapdoor-98727332
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 0.46739130434782605
+      y: 5.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-62886549:
+    identifier: c24b9034-1e88-4529-a4e3-5d640b792cae
+    id: smooth_quartz-62886549
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 3.467391304347826
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-94151271:
+    identifier: 4ef6c0e0-2c1b-4733-9e94-b02b9a67a8eb
+    id: smooth_quartz_slab-94151271
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-109192237:
+    identifier: 9408d219-0b78-475f-8354-41111fd22feb
+    id: smooth_quartz_slab-109192237
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -11.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-17332269:
+    identifier: c83fe62a-2ce2-4468-9d4d-6d5b110e0e45
+    id: smooth_quartz_stairs-17332269
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 5.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-103042115:
+    identifier: 3ca2380a-0c17-41df-9c17-405c6a807fa0
+    id: smooth_quartz_slab-103042115
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 1.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-21945440:
+    identifier: 35df46d1-033e-4c35-b6dd-2511eb83141d
+    id: smooth_quartz-21945440
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 8.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-13515176:
+    identifier: c18bc73d-61db-4560-843a-ba1445ad6d96
+    id: smooth_quartz_stairs-13515176
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-38507587:
+    identifier: f77db808-0515-4ce9-9d41-227936c51131
+    id: smooth_quartz-38507587
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-4122803:
+    identifier: ed1fbe09-4479-4dc3-84da-ff5eb36e0ad6
+    id: iron_trapdoor-4122803
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 5.0
+      z: 4.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  polished_basalt-24888447:
+    identifier: 4f4db7da-5a69-409b-8d3f-e1461e8b6578
+    id: polished_basalt-24888447
+    material: POLISHED_BASALT
+    data:
+      data-type: block-data
+      value: minecraft:polished_basalt[axis=z]
+    offset:
+      x: 6.467391304347826
+      y: 0.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-116084659:
+    identifier: f4964d5e-e6f5-4faf-a1aa-e68d2fda8398
+    id: smooth_quartz_slab-116084659
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 3.0
+      z: -4.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-6852768:
+    identifier: efbf6c16-4421-4b9c-9461-0310c9079808
+    id: tinted_glass-6852768
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -0.532608695652174
+      y: 4.0
+      z: 8.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-116098369:
+    identifier: ba0b4e9a-3650-447d-a0d1-5916dd01bc47
+    id: smooth_quartz-116098369
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -5.532608695652174
+      y: 8.0
+      z: -9.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-12570362:
+    identifier: 7d257af7-016e-4bbd-a9bf-c8d839cf72c9
+    id: smooth_quartz_slab-12570362
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 1.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  diorite_wall-22374932:
+    identifier: b4d38433-d2f4-41dd-a75f-e06a6acfc724
+    id: diorite_wall-22374932
+    material: DIORITE_WALL
+    data:
+      data-type: block-data
+      value: minecraft:diorite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]
+    offset:
+      x: -0.532608695652174
+      y: 1.0
+      z: 10.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-11004174:
+    identifier: 7e59f78c-d23a-4072-aba3-6eadb51fba86
+    id: iron_trapdoor-11004174
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=east,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 4.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-81705076:
+    identifier: 01732e45-b568-446c-af7e-9bbdb49b9188
+    id: smooth_quartz_slab-81705076
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=double,waterlogged=false]
+    offset:
+      x: -6.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-19934539:
+    identifier: 7b962add-77db-4e08-8af9-091bc4ed0946
+    id: smooth_quartz-19934539
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 3.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-73901852:
+    identifier: b6f887dd-535c-484a-bfd6-2c28ed7c2a08
+    id: smooth_quartz-73901852
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 0.46739130434782605
+      y: 3.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-62870632:
+    identifier: adc91dc6-c8c8-45a8-aae6-27c6273bc7a7
+    id: smooth_quartz_slab-62870632
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -4.532608695652174
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-17977141:
+    identifier: 249c3fb0-90fc-438c-892f-8225ffea4165
+    id: smooth_quartz-17977141
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-46256543:
+    identifier: b43fcea9-d681-4e61-a3a3-cf7fcdba717f
+    id: iron_trapdoor-46256543
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 7.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-2299795:
+    identifier: 7fc48f3e-c8f1-4e91-8888-feff3e8d84df
+    id: smooth_quartz_stairs-2299795
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 6.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-9344174:
+    identifier: bbe23eae-1d22-4aa5-862d-ebb3a7f4e01d
+    id: smooth_quartz_slab-9344174
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-117285111:
+    identifier: 8661a6d5-da63-49d0-845b-942e86bf0396
+    id: iron_trapdoor-117285111
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-85445242:
+    identifier: 08e5fadb-d365-4006-a3ae-b2ef954f3343
+    id: smooth_quartz_stairs-85445242
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=west,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: 1.4673913043478262
+      y: 6.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-13425289:
+    identifier: 6c793b9e-3718-4339-92b0-896128530385
+    id: smooth_quartz_slab-13425289
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 2.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-9051829:
+    identifier: 8f8f317b-b874-437f-9605-3730cd9e7bf8
+    id: smooth_quartz_stairs-9051829
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]
+    offset:
+      x: 6.467391304347826
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-35305972:
+    identifier: 3ca47cd2-02d0-4247-a3e4-b33a72f90d6d
+    id: iron_trapdoor-35305972
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=false,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 7.0
+      z: -6.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-92343160:
+    identifier: 727b96fa-740e-4b3c-af2b-5f52d417d367
+    id: smooth_quartz_slab-92343160
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 1.0
+      z: 1.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  tinted_glass-89755020:
+    identifier: 6557d5be-6dad-4413-90f2-853d9c3f5b77
+    id: tinted_glass-89755020
+    material: TINTED_GLASS
+    data:
+      data-type: block-data
+      value: minecraft:tinted_glass
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-12483228:
+    identifier: f6f7a43b-b0c5-4385-9449-b26a4b0a3d42
+    id: smooth_quartz_slab-12483228
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 5.467391304347826
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-114487004:
+    identifier: 7f526ef5-9d1b-4e19-8fc4-dd5f536c65a9
+    id: smooth_quartz_slab-114487004
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -9.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-115598423:
+    identifier: bb3ee454-67d8-4183-8d10-88590122d21c
+    id: smooth_quartz-115598423
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 9.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-115233736:
+    identifier: 20c5b707-5e7f-4710-88a0-5d8071a5de13
+    id: smooth_quartz_stairs-115233736
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -1.5326086956521738
+      y: 4.0
+      z: 5.690217391304348
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  iron_trapdoor-97964514:
+    identifier: 65b63a5c-5044-4353-9754-7c2f3aafc683
+    id: iron_trapdoor-97964514
+    material: IRON_TRAPDOOR
+    data:
+      data-type: block-data
+      value: minecraft:iron_trapdoor[facing=south,half=top,open=false,powered=false,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 1.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-30771592:
+    identifier: e686c990-5468-4184-8459-b4735a6a0b79
+    id: smooth_quartz_slab-30771592
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: 2.467391304347826
+      y: 8.0
+      z: -7.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-1504462:
+    identifier: 9995307b-cf26-4061-bbd1-38b38b574cf3
+    id: smooth_quartz-1504462
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: -0.532608695652174
+      y: 6.0
+      z: -5.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-48790197:
+    identifier: 3b3afe3f-8f16-43a1-9d01-4e6b3e3d2f5a
+    id: smooth_quartz_slab-48790197
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: -8.532608695652174
+      y: 2.0
+      z: -1.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-38413414:
+    identifier: 5a4f392e-1811-40df-8469-3adbc5ccba6b
+    id: smooth_quartz_slab-38413414
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 12.467391304347826
+      y: 2.0
+      z: -2.3097826086956523
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-114351635:
+    identifier: 33318fc9-f53c-46e8-bbda-7fe3dc764a59
+    id: smooth_quartz_slab-114351635
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -3.532608695652174
+      y: 3.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-27714278:
+    identifier: 977fbea4-962b-463f-9756-d57724bafeb7
+    id: smooth_quartz_slab-27714278
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=top,waterlogged=false]
+    offset:
+      x: 8.467391304347826
+      y: 2.0
+      z: -0.3097826086956522
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz-12998682:
+    identifier: f4acd40c-f47c-4d3b-9ec8-9a9827e393b5
+    id: smooth_quartz-12998682
+    material: SMOOTH_QUARTZ
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz
+    offset:
+      x: 2.467391304347826
+      y: 8.0
+      z: -8.309782608695652
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_stairs-30113549:
+    identifier: c861e0b3-c42a-44e7-a796-deabb4124379
+    id: smooth_quartz_stairs-30113549
+    material: SMOOTH_QUARTZ_STAIRS
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+    offset:
+      x: -5.532608695652174
+      y: 2.0
+      z: 0.6902173913043478
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-15590228:
+    identifier: 52cf9723-eb7d-4b97-b3ba-09bc5c082ca4
+    id: smooth_quartz_slab-15590228
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 3.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+  smooth_quartz_slab-90984164:
+    identifier: 627c5f0e-9ca3-4bb8-bd09-595b364045c1
+    id: smooth_quartz_slab-90984164
+    material: SMOOTH_QUARTZ_SLAB
+    data:
+      data-type: block-data
+      value: minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]
+    offset:
+      x: -0.532608695652174
+      y: 5.0
+      z: 2.6902173913043477
+    rotation:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    scale:
+      x: 1.0
+      y: 1.0
+      z: 1.0
+bones: { }
+animations: { }

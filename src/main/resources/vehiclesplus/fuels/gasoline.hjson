@@ -1,0 +1,15 @@
+{
+  name: gasoline
+  item:
+  {
+    material: LEATHER_HELMET
+    custommodeldata: 1
+    color:
+    {
+      red: 160
+      green: 101
+      blue: 64
+    }
+  }
+  pricePerLiter: 1.5
+}
