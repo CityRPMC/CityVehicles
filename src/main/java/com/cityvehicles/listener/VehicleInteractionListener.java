@@ -268,8 +268,9 @@ public class VehicleInteractionListener implements Listener {
             case PAINT_SPRAY_GUN, PAINT_BUCKET -> {
                 int newRgb = itemManager.getPaintRgb(held);
                 vehicleManager.getRenderer().applyPaintColor(vehicle, newRgb);
-                String hex = String.format("#%06X", newRgb);
-                Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(newRgb), 1.6f);
+                vehicleManager.saveOwnedVehicle(owned);
+                String hex = String.format("#%06X", newRgb & 0xFFFFFF);
+                Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(newRgb & 0xFFFFFF), 1.6f);
                 player.getWorld().spawnParticle(Particle.DUST, vehicle.getLocation().add(0, 0.9, 0), 30, 0.8, 0.4, 0.8, dust);
                 player.getWorld().playSound(vehicle.getLocation(), Sound.ENTITY_BREEZE_SHOOT, 0.7f, 1.6f);
                 player.sendMessage(MM.deserialize("<green>🎨 Sprayed vehicle bodywork with <color:" + hex + ">████ " + hex + "</color>!"));

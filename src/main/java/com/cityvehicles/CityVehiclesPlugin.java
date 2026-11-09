@@ -64,6 +64,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         try {
             Files.createDirectories(getDataFolder().toPath().resolve("blueprints"));
+            installBundledTintablePack();
         } catch (Exception ignored) {
         }
 
@@ -239,6 +240,30 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 (float) getConfig().getDouble("vehiclesplus.skin-yaw-offset", 0.0),
                 (float) getConfig().getDouble("vehiclesplus.seat-height", 1.975)
         );
+    }
+
+    /**
+     * Extracts the pre-generated tintable Nexo external pack into {@code plugins/CityVehicles/pack/}
+     * and auto-installs it into {@code plugins/Nexo/pack/external_packs/} if Nexo is present on the server.
+     */
+    private void installBundledTintablePack() {
+        try (InputStream packIn = getResource("pack/CityVehicles-TintablePack.zip")) {
+            if (packIn == null) return;
+            Path localPack = getDataFolder().toPath().resolve("pack/CityVehicles-TintablePack.zip");
+            Files.createDirectories(localPack.getParent());
+            Files.copy(packIn, localPack, StandardCopyOption.REPLACE_EXISTING);
+
+            Path nexoDir = getDataFolder().toPath().resolve("../Nexo").normalize();
+            if (Files.isDirectory(nexoDir)) {
+                Path externalPacksDir = nexoDir.resolve("pack/external_packs");
+                Files.createDirectories(externalPacksDir);
+                Path target = externalPacksDir.resolve("CityVehicles-TintablePack.zip");
+                Files.copy(localPack, target, StandardCopyOption.REPLACE_EXISTING);
+                getLogger().info("Installed CityVehicles-TintablePack.zip into plugins/Nexo/pack/external_packs/ (run '/nexo reload pack' to apply).");
+            }
+        } catch (Exception e) {
+            getLogger().warning("Could not install CityVehicles-TintablePack.zip: " + e.getMessage());
+        }
     }
 
     private void loadBundledBlueprints() {

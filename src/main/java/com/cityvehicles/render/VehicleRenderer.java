@@ -288,6 +288,11 @@ public class VehicleRenderer {
         if (meta != null) {
             if (part.itemModel() != null) {
                 meta.setItemModel(part.itemModel());
+            } else if (paintRgb >= 0 && part.customModelData() != null) {
+                var tintModel = TintablePackGenerator.getTintableItemModel(part.customModelData());
+                if (tintModel != null) {
+                    meta.setItemModel(tintModel);
+                }
             }
             if (part.customModelData() != null) {
                 CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
@@ -295,7 +300,7 @@ public class VehicleRenderer {
                 meta.setCustomModelDataComponent(cmd);
             }
             if (paintRgb >= 0 && meta instanceof LeatherArmorMeta leather) {
-                leather.setColor(Color.fromRGB(paintRgb));
+                leather.setColor(Color.fromRGB(paintRgb & 0xFFFFFF));
             }
             stack.setItemMeta(meta);
         }
@@ -383,23 +388,40 @@ public class VehicleRenderer {
     }
 
     /**
-     * Re-colors all dyeable body parts in real time (e.g. when sprayed with the MWOF Paint Spray Gun or Paint Bucket).
+     * Re-colors all dyeable body parts in real time (e.g. when sprayed with the MWOF Paint Spray Gun, Paint Bucket,
+     * or repainted in the Garage / Tuning menu). Pass {@code newPaintRgb = -1} to restore factory original colors.
      */
     public void applyPaintColor(ActiveVehicle vehicle, int newPaintRgb) {
         vehicle.getOwnedVehicle().setPaintRgb(newPaintRgb);
-        Material paintMat = BlockColorPalette.matchPaintMaterial(newPaintRgb);
 
+        if (vehicle.getTemplate().visual() instanceof VisualSpec.ItemParts spec) {
+            for (VisualSpec.ItemPart part : spec.parts()) {
+                UUID entityId = vehicle.getCubeDisplayUuids().get(part.id());
+                if (entityId != null && Bukkit.getEntity(entityId) instanceof ItemDisplay id) {
+                    id.setItemStack(createPartItem(part, newPaintRgb));
+                }
+            }
+            return;
+        }
+
+        if (vehicle.getTemplate().visual() instanceof VisualSpec.ModelEngine && modelEngine != null) {
+            modelEngine.applyPaint(vehicle, newPaintRgb);
+            return;
+        }
+
+        Material paintMat = newPaintRgb >= 0 ? BlockColorPalette.matchPaintMaterial(newPaintRgb) : null;
         for (DisplayCubeSpec cube : vehicle.getTemplate().cubes()) {
             if (!cube.dyeable()) continue;
             UUID entityId = vehicle.getCubeDisplayUuids().get(cube.id());
             if (entityId == null) continue;
             Entity entity = Bukkit.getEntity(entityId);
             if (entity instanceof BlockDisplay bd) {
-                bd.setBlock(paintMat.createBlockData());
+                Material effectiveBlock = paintMat != null ? paintMat : cube.blockMaterial();
+                bd.setBlock(effectiveBlock.createBlockData());
             } else if (entity instanceof ItemDisplay id) {
                 ItemStack stack = id.getItemStack();
                 if (stack != null && stack.getItemMeta() instanceof LeatherArmorMeta leatherMeta) {
-                    leatherMeta.setColor(Color.fromRGB(newPaintRgb));
+                    leatherMeta.setColor(newPaintRgb >= 0 ? Color.fromRGB(newPaintRgb & 0xFFFFFF) : null);
                     stack.setItemMeta(leatherMeta);
                     id.setItemStack(stack);
                 }

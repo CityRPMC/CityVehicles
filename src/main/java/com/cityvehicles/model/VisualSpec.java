@@ -55,6 +55,7 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
      * @param doorOpenAnimation    played when a passenger enters
      * @param doorCloseAnimation   played when a passenger leaves
      * @param steeringBones        bones rotated around Y by the steering angle (front wheels, steering wheel)
+     * @param paintBones           bones tinted when the vehicle is painted (empty = auto-detect body bones)
      * @param driveSpeedPerKmh     animation speed multiplier per km/h for {@code driveAnimation}
      */
     record ModelEngine(
@@ -64,13 +65,27 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             String doorOpenAnimation,
             String doorCloseAnimation,
             List<String> steeringBones,
+            List<String> paintBones,
             double driveSpeedPerKmh
     ) implements VisualSpec {
         public ModelEngine {
             steeringBones = steeringBones == null ? List.of() : List.copyOf(steeringBones);
+            paintBones = paintBones == null ? List.of() : List.copyOf(paintBones);
             if (driveSpeedPerKmh <= 0) {
                 driveSpeedPerKmh = 0.05;
             }
+        }
+
+        public ModelEngine(
+                String modelId,
+                String driveAnimation,
+                String idleAnimation,
+                String doorOpenAnimation,
+                String doorCloseAnimation,
+                List<String> steeringBones,
+                double driveSpeedPerKmh
+        ) {
+            this(modelId, driveAnimation, idleAnimation, doorOpenAnimation, doorCloseAnimation, steeringBones, List.of(), driveSpeedPerKmh);
         }
     }
 }

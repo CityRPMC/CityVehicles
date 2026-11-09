@@ -10,8 +10,11 @@ import com.ticxo.modelengine.api.model.ActiveModel;
 import com.ticxo.modelengine.api.model.ModeledEntity;
 import com.ticxo.modelengine.api.model.bone.ManualAnimator;
 import com.ticxo.modelengine.api.model.bone.ModelBone;
+import org.bukkit.Color;
 import org.bukkit.Location;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.logging.Logger;
 
 /**
@@ -21,6 +24,13 @@ import java.util.logging.Logger;
  * enabled, so CityVehicles still runs on servers without it.
  */
 final class ModelEngineBridge {
+
+    private static final List<String> NON_PAINT_BONE_KEYWORDS = List.of(
+            "wheel", "tire", "tyre", "rim", "window", "glass", "windshield",
+            "light", "lamp", "headlight", "taillight", "seat", "chair", "interior",
+            "dashboard", "steer", "plate", "license", "engine", "exhaust", "grill",
+            "mirror", "wiper", "rotor", "propeller", "track", "tread"
+    );
 
     private final Logger logger;
     private final int renderRadius;
@@ -59,7 +69,49 @@ final class ModelEngineBridge {
             model.getBone(boneName).ifPresent(bone -> bone.setManualAnimator(new SteeringAnimator(vehicle)));
         }
         vehicle.setExternalModelHandle(new Handle(dummy, modeledEntity, model, spec));
+        if (vehicle.getOwnedVehicle().getPaintRgb() >= 0) {
+            applyPaint(vehicle, vehicle.getOwnedVehicle().getPaintRgb());
+        }
         return true;
+    }
+
+    void applyPaint(ActiveVehicle vehicle, int paintRgb) {
+        if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
+        Color tint = paintRgb >= 0 ? Color.fromRGB(paintRgb & 0xFFFFFF) : Color.WHITE;
+        VisualSpec.ModelEngine spec = handle.spec();
+
+        if (!spec.paintBones().isEmpty()) {
+            for (String boneName : spec.paintBones()) {
+                handle.model().getBone(boneName).ifPresent(bone -> bone.setDefaultTint(tint));
+            }
+            return;
+        }
+
+        int tintedCount = 0;
+        for (ModelBone bone : handle.model().getBones().values()) {
+            String boneId = bone.getBoneId();
+            if (spec.steeringBones().contains(boneId) || isNonPaintBone(boneId)) {
+                continue;
+            }
+            bone.setDefaultTint(tint);
+            tintedCount++;
+        }
+        if (tintedCount == 0) {
+            for (ModelBone bone : handle.model().getBones().values()) {
+                if (!spec.steeringBones().contains(bone.getBoneId())) {
+                    bone.setDefaultTint(tint);
+                }
+            }
+        }
+    }
+
+    private static boolean isNonPaintBone(String boneId) {
+        if (boneId == null) return false;
+        String lower = boneId.toLowerCase(Locale.ROOT);
+        for (String kw : NON_PAINT_BONE_KEYWORDS) {
+            if (lower.contains(kw)) return true;
+        }
+        return false;
     }
 
     void update(ActiveVehicle vehicle, boolean engineRunning) {

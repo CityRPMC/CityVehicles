@@ -79,11 +79,15 @@ public class GuiManager implements Listener {
             boolean isActive = vehicleManager.getActiveVehicle(vUuid).isPresent();
 
             Material iconMat = isActive ? Material.LIME_WOOL : (ov.isImpounded() ? Material.RED_WOOL : Material.MINECART);
-            String hex = String.format("#%06X", ov.getPaintRgb());
             List<String> lore = new ArrayList<>();
             lore.add("<gray>Model: <white>" + ov.getTemplateId());
             lore.add("<gray>Plate: <yellow>" + ov.getLicensePlate());
-            lore.add("<gray>Paint: <color:" + hex + ">███ " + hex);
+            if (ov.getPaintRgb() >= 0) {
+                String hex = String.format("#%06X", ov.getPaintRgb() & 0xFFFFFF);
+                lore.add("<gray>Paint: <color:" + hex + ">███ " + hex);
+            } else {
+                lore.add("<gray>Paint: <white>Factory Original");
+            }
             lore.add(String.format("<gray>Fuel: <gold>%.1fL <dark_gray>| <gray>HP: <red>%.0f", ov.getCurrentFuel(), ov.getCurrentHealth()));
             if (ov.isImpounded()) {
                 lore.add("<red>⚠ IMPOUNDED: <white>" + ov.getImpoundReason());
@@ -244,18 +248,40 @@ public class GuiManager implements Listener {
                 "<gray>Restores 100% HP, clears water stall, and tops up fuel"
         )));
 
-        // Paint swatches row (slots 19..25)
-        int[] swatches = {0xD32F2F, 0x1976D2, 0x388E3C, 0xFBC02D, 0xF57C00, 0x8E24AA, 0x212121};
-        Material[] swatchMats = {Material.RED_CONCRETE, Material.BLUE_CONCRETE, Material.GREEN_CONCRETE,
-                Material.YELLOW_CONCRETE, Material.ORANGE_CONCRETE, Material.PURPLE_CONCRETE, Material.BLACK_CONCRETE};
+        // Slot 18: Factory Original Reset, Slots 19..26: Showroom + Classic Paint Swatches
+        inv.setItem(18, makeButton(Material.GLASS_BOTTLE, "<white>🔄 Factory Original Paint", List.of(
+                "<gray>Restores the vehicle's default unpainted finish",
+                "<yellow>Click <gray>to reset paint color"
+        )));
+        int[] swatches = buildSwatchesForTemplate(tpl);
         for (int i = 0; i < swatches.length; i++) {
-            String hex = String.format("#%06X", swatches[i]);
-            inv.setItem(19 + i, makeButton(swatchMats[i], "<color:" + hex + ">🎨 Repaint " + hex, List.of(
+            String hex = String.format("#%06X", swatches[i] & 0xFFFFFF);
+            Material swatchMat = com.cityvehicles.render.BlockColorPalette.matchPaintMaterial(swatches[i]);
+            inv.setItem(19 + i, makeButton(swatchMat, "<color:" + hex + ">🎨 Repaint " + hex, List.of(
                     "<yellow>Click <gray>to apply this paint finish immediately"
             )));
         }
 
         player.openInventory(inv);
+    }
+
+    private static int[] buildSwatchesForTemplate(VehicleTemplate tpl) {
+        int[] defaults = {0xD32F2F, 0x1976D2, 0x388E3C, 0xFBC02D, 0xF57C00, 0x8E24AA, 0xECEFF1, 0x212121};
+        List<Integer> combined = new ArrayList<>();
+        if (tpl != null && tpl.showroomColors() != null) {
+            for (int c : tpl.showroomColors()) {
+                int clean = c & 0xFFFFFF;
+                if (clean != 0 && !combined.contains(clean) && combined.size() < 8) {
+                    combined.add(clean);
+                }
+            }
+        }
+        for (int d : defaults) {
+            if (!combined.contains(d) && combined.size() < 8) {
+                combined.add(d);
+            }
+        }
+        return combined.stream().mapToInt(Integer::intValue).toArray();
     }
 
     public void openDealershipShop(Player player) {
@@ -469,8 +495,14 @@ public class GuiManager implements Listener {
                 vehicleManager.getActiveVehicle(ov.getVehicleUuid()).ifPresent(av -> av.setWaterStalled(false));
                 player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 1.0f, 1.1f);
             }
+            case 18 -> {
+                ov.setPaintRgb(-1);
+                vehicleManager.getActiveVehicle(ov.getVehicleUuid())
+                        .ifPresent(av -> vehicleManager.getRenderer().applyPaintColor(av, -1));
+                player.playSound(player.getLocation(), Sound.ITEM_BUCKET_EMPTY, 1.0f, 1.2f);
+            }
             default -> {
-                int[] swatches = {0xD32F2F, 0x1976D2, 0x388E3C, 0xFBC02D, 0xF57C00, 0x8E24AA, 0x212121};
+                int[] swatches = buildSwatchesForTemplate(tpl);
                 if (slot >= 19 && slot < 19 + swatches.length) {
                     int newColor = swatches[slot - 19];
                     ov.setPaintRgb(newColor);
@@ -480,6 +512,7 @@ public class GuiManager implements Listener {
                 }
             }
         }
+        vehicleManager.saveOwnedVehicle(ov);
         openUpgradeTuningMenu(player, ov);
     }
 

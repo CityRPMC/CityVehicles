@@ -12,6 +12,7 @@ import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.render.BbModelZeroPackCompiler;
+import com.cityvehicles.render.TintablePackGenerator;
 import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.web.WebStudioServer;
 import com.cityvehicles.workshop.WorkshopManager;
@@ -169,7 +170,51 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<yellow>⛓ Unhitched towed vehicle."));
                 }
             }
-            default -> player.sendMessage(MM.deserialize("<aqua>CityVehicles: <yellow>/vehicles <guide|garage|shop|fuel|spawn|recover|hitch|unhitch|studio|workshop>"));
+            case "paint", "color", "tint" -> {
+                if (args.length < 2) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v paint <#RRGGBB|reset>"));
+                    return true;
+                }
+                ActiveVehicle target = vehicleManager.getVehicleForPassenger(player).orElse(null);
+                if (target == null) {
+                    double bestDistSq = 36.0;
+                    for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
+                        if (av.getLocation().getWorld() == player.getWorld()) {
+                            double d = av.getLocation().distanceSquared(player.getLocation());
+                            if (d < bestDistSq) {
+                                bestDistSq = d;
+                                target = av;
+                            }
+                        }
+                    }
+                }
+                if (target == null) {
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 6 blocks of a vehicle to paint it."));
+                    return true;
+                }
+                String rawColor = args[1].trim();
+                int paintRgb;
+                if ("reset".equalsIgnoreCase(rawColor) || "default".equalsIgnoreCase(rawColor) || "original".equalsIgnoreCase(rawColor)) {
+                    paintRgb = -1;
+                } else {
+                    try {
+                        String hexStr = rawColor.startsWith("#") ? rawColor.substring(1) : rawColor;
+                        paintRgb = Integer.parseInt(hexStr, 16) & 0xFFFFFF;
+                    } catch (NumberFormatException e) {
+                        player.sendMessage(MM.deserialize("<red>Invalid hex color. Example: <yellow>/v paint #FF2200</yellow> or <yellow>/v paint reset</yellow>"));
+                        return true;
+                    }
+                }
+                vehicleManager.getRenderer().applyPaintColor(target, paintRgb);
+                vehicleManager.saveOwnedVehicle(target.getOwnedVehicle());
+                if (paintRgb < 0) {
+                    player.sendMessage(MM.deserialize("<green>🎨 Restored <gold>" + target.getOwnedVehicle().getCustomName() + "</gold> to its Factory Original finish!"));
+                } else {
+                    String hex = String.format("#%06X", paintRgb);
+                    player.sendMessage(MM.deserialize("<green>🎨 Painted <gold>" + target.getOwnedVehicle().getCustomName() + "</gold> <color:" + hex + ">████ " + hex + "</color>!"));
+                }
+            }
+            default -> player.sendMessage(MM.deserialize("<aqua>CityVehicles: <yellow>/vehicles <guide|garage|shop|fuel|spawn|paint|recover|hitch|unhitch|studio|workshop>"));
         }
         return true;
     }
@@ -336,6 +381,25 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
             }
             case "calibrate" -> handleCalibrate(sender, args);
+            case "generatepack" -> {
+                Path nexoPack = args.length > 1
+                        ? Path.of(args[1])
+                        : dataFolder.resolve("../Nexo/pack/pack.zip").normalize();
+                Path outZip = dataFolder.resolve("pack/CityVehicles-TintablePack.zip");
+                try {
+                    var report = new TintablePackGenerator().generateFromNexoPack(nexoPack, outZip, null);
+                    Path nexoExternal = dataFolder.resolve("../Nexo/pack/external_packs/CityVehicles-TintablePack.zip").normalize();
+                    if ( java.nio.file.Files.isDirectory(nexoExternal.getParent())) {
+                        java.nio.file.Files.copy(outZip, nexoExternal, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    sender.sendMessage(MM.deserialize(String.format(
+                            "<green>✔ Generated Tintable Pack (<gold>%d</gold> models, <gold>%d</gold> body faces, <gold>%d</gold> textures) at <yellow>%s</yellow>! Run <gold>/nexo reload pack</gold>.",
+                            report.modelsProcessed(), report.tintableFacesMarked(), report.texturesGenerated(), outZip
+                    )));
+                } catch (Exception e) {
+                    sender.sendMessage(MM.deserialize("<red>Failed to generate tintable pack: " + e.getMessage()));
+                }
+            }
             case "stats" -> sender.sendMessage(MM.deserialize(String.format(
                     "<aqua>📊 CityVehicles Status: <gold>%d</gold> Blueprints | <gold>%d</gold> Owned Vehicles | <gold>%d</gold> Garages | <gold>%d</gold> Active in World",
                     vehicleManager.getAllTemplates().size(),
@@ -384,13 +448,16 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         String cmd = command.getName().toLowerCase();
         if (args.length == 1) {
             return switch (cmd) {
-                case "vehicles", "vehicle", "v", "cv" -> List.of("guide", "garage", "shop", "fuel", "spawn", "recover", "hitch", "unhitch", "studio", "workshop");
+                case "vehicles", "vehicle", "v", "cv" -> List.of("guide", "garage", "shop", "fuel", "spawn", "paint", "recover", "hitch", "unhitch", "studio", "workshop");
                 case "garage" -> List.of("open", "share");
                 case "fuel" -> List.of("shop", "fill");
                 case "vworkshop" -> List.of("pos1", "pos2", "scan", "gizmo", "compile", "showroom");
-                case "vadmin" -> List.of("migrate", "importbb", "importiv", "givevoucher", "calibrate", "stats");
+                case "vadmin" -> List.of("migrate", "importbb", "importiv", "givevoucher", "calibrate", "generatepack", "stats");
                 default -> new ArrayList<>(vehicleManager.getTemplateRegistryMap().keySet());
             };
+        }
+        if (args.length == 2 && "paint".equalsIgnoreCase(args[0])) {
+            return List.of("#D32F2F", "#1976D2", "#388E3C", "#FBC02D", "#F57C00", "#8E24AA", "#ECEFF1", "#212121", "reset");
         }
         if (args.length == 2 && "calibrate".equalsIgnoreCase(args[0])) {
             return List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height");

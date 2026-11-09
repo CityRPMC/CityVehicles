@@ -343,6 +343,12 @@ public final class VehiclesPlusMigrator {
                 steering.add(el.getAsString());
             }
         }
+        List<String> paintBones = new ArrayList<>();
+        if (me.has("paintBones") && me.get("paintBones").isJsonArray()) {
+            for (JsonElement el : me.getAsJsonArray("paintBones")) {
+                paintBones.add(el.getAsString());
+            }
+        }
         return new VisualSpec.ModelEngine(
                 model,
                 getStr(me, "driveAnimation", null),
@@ -350,6 +356,7 @@ public final class VehiclesPlusMigrator {
                 getStr(me, "doorOpenAnimation", null),
                 getStr(me, "doorCloseAnimation", null),
                 steering,
+                paintBones,
                 getDouble(me, "driveSpeedPerKmh", 0.05)
         );
     }

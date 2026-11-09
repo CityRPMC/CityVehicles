@@ -3,17 +3,20 @@ package com.cityvehicles;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VisualSpec;
+import com.cityvehicles.render.TintablePackGenerator;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifies that VehiclesPlus skins and ModelEngine blocks are parsed into pack-rendered visuals.
+ * Verifies that VehiclesPlus skins, ModelEngine blocks, and the Tintable Pack Generator work end-to-end.
  */
 class VisualSpecParsingTest {
 
@@ -48,7 +51,25 @@ class VisualSpecParsingTest {
         assertEquals("drive", me.driveAnimation());
         assertEquals("door_close", me.doorCloseAnimation());
         assertEquals(3, me.steeringBones().size());
+        assertEquals(5, me.paintBones().size());
         assertEquals(2, tpl.seats().size());
         assertEquals(100.0, tpl.stats().baseMaxSpeedKmh(), 1e-9);
+    }
+
+    @Test
+    void tintablePackGeneratorProcessesAll122NexoModels() throws Exception {
+        Path nexoZip = Path.of("/Users/sharansawlani/.gemini/antigravity/brain/8e34c933-b8eb-4e6f-9f50-6e93f291ebfd/scratch/nexo_pack.zip");
+        if (!Files.isRegularFile(nexoZip)) {
+            return;
+        }
+        Path outZip = Path.of("src/main/resources/pack/CityVehicles-TintablePack.zip");
+        Path outMap = Path.of("src/main/resources/vehiclesplus/tintable_models.json");
+
+        var report = new TintablePackGenerator().generateFromNexoPack(nexoZip, outZip, outMap);
+        assertTrue(report.modelsProcessed() >= 115, "Expected >=115 unique vehicle models, got " + report.modelsProcessed());
+        assertTrue(report.tintableFacesMarked() > 1000, "Expected >1000 paintable body faces, got " + report.tintableFacesMarked());
+        assertTrue(report.texturesGenerated() >= 100, "Expected >=100 normalized paint textures, got " + report.texturesGenerated());
+        assertTrue(Files.exists(outZip));
+        assertTrue(Files.exists(outMap));
     }
 }

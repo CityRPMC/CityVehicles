@@ -122,6 +122,14 @@ public class VehicleManager implements VehiclesAPI {
         }
     }
 
+    public void saveOwnedVehicle(OwnedVehicle vehicle) {
+        if (vehicle == null) return;
+        try {
+            database.saveVehicle(vehicle);
+        } catch (SQLException ignored) {
+        }
+    }
+
     private void indexPersonalGarage(Garage g) {
         if (!g.isPersonal() || g.getOwnerUuid() == null) return;
         // Prefer the garage that actually holds vehicles when an owner has several personal garages

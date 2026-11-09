@@ -33,6 +33,17 @@
       steering_wheel
     ]
 
+    // Optional: bones tinted when the car is painted (/v paint, Spray Gun, or Garage Tuning).
+    // Leave empty or delete to auto-tint all body bones while skipping wheels/glass/lights/seats.
+    paintBones:
+    [
+      body
+      hood
+      trunk
+      door_left
+      door_right
+    ]
+
     // Drive animation playback speed per km/h (0.05 = normal speed at 20 km/h)
     driveSpeedPerKmh: 0.05
   }
