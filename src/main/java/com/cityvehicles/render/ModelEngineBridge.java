@@ -15,13 +15,14 @@ import org.bukkit.Location;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
- * Renders ModelEngine blueprints for vehicles through the public ModelEngine API.
+ * Renders ModelEngine ({@code MEG}) blueprints for vehicles through the public ModelEngine R4 API.
  *
- * <p>This is the only class that references ModelEngine types. It is only loaded when the ModelEngine plugin is
- * enabled, so CityVehicles still runs on servers without it.
+ * <p>This is the only class referencing ModelEngine types and is only loaded when the ModelEngine plugin is
+ * enabled on the server, so CityVehicles runs cleanly with or without ModelEngine installed.
  */
 final class ModelEngineBridge {
 
@@ -36,7 +37,20 @@ final class ModelEngineBridge {
     private final int renderRadius;
 
     /** Per-vehicle state kept in {@link ActiveVehicle#getExternalModelHandle()}. */
-    private record Handle(Dummy<?> dummy, ModeledEntity modeledEntity, ActiveModel model, VisualSpec.ModelEngine spec) {}
+    private static final class Handle {
+        final Dummy<?> dummy;
+        final ModeledEntity modeledEntity;
+        final ActiveModel model;
+        final VisualSpec.ModelEngine spec;
+        Boolean lastLightsState;
+
+        Handle(Dummy<?> dummy, ModeledEntity modeledEntity, ActiveModel model, VisualSpec.ModelEngine spec) {
+            this.dummy = dummy;
+            this.modeledEntity = modeledEntity;
+            this.model = model;
+            this.spec = spec;
+        }
+    }
 
     ModelEngineBridge(Logger logger, int renderRadius) {
         this.logger = logger;
@@ -45,8 +59,8 @@ final class ModelEngineBridge {
 
     boolean spawn(ActiveVehicle vehicle, VisualSpec.ModelEngine spec) {
         if (ModelEngineAPI.getBlueprint(spec.modelId()) == null) {
-            logger.warning("ModelEngine model '" + spec.modelId() + "' for vehicle '" + vehicle.getTemplate().id()
-                    + "' was not found. Falling back to block rig.");
+            logger.warning("ModelEngine blueprint '" + spec.modelId() + "' for vehicle '" + vehicle.getTemplate().id()
+                    + "' was not found in plugins/ModelEngine/blueprints/. Falling back to simple display.");
             return false;
         }
         Location loc = vehicle.getLocation();
@@ -68,27 +82,31 @@ final class ModelEngineBridge {
         for (String boneName : spec.steeringBones()) {
             model.getBone(boneName).ifPresent(bone -> bone.setManualAnimator(new SteeringAnimator(vehicle)));
         }
-        vehicle.setExternalModelHandle(new Handle(dummy, modeledEntity, model, spec));
+
+        Handle handle = new Handle(dummy, modeledEntity, model, spec);
+        vehicle.setExternalModelHandle(handle);
+
         if (vehicle.getOwnedVehicle().getPaintRgb() >= 0) {
             applyPaint(vehicle, vehicle.getOwnedVehicle().getPaintRgb());
         }
+        applyHeadlights(handle, vehicle.getOwnedVehicle().isLightsEnabled());
         return true;
     }
 
     void applyPaint(ActiveVehicle vehicle, int paintRgb) {
         if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
         Color tint = paintRgb >= 0 ? Color.fromRGB(paintRgb & 0xFFFFFF) : Color.WHITE;
-        VisualSpec.ModelEngine spec = handle.spec();
+        VisualSpec.ModelEngine spec = handle.spec;
 
         if (!spec.paintBones().isEmpty()) {
             for (String boneName : spec.paintBones()) {
-                handle.model().getBone(boneName).ifPresent(bone -> bone.setDefaultTint(tint));
+                handle.model.getBone(boneName).ifPresent(bone -> bone.setDefaultTint(tint));
             }
             return;
         }
 
         int tintedCount = 0;
-        for (ModelBone bone : handle.model().getBones().values()) {
+        for (ModelBone bone : handle.model.getBones().values()) {
             String boneId = bone.getBoneId();
             if (spec.steeringBones().contains(boneId) || isNonPaintBone(boneId)) {
                 continue;
@@ -97,12 +115,34 @@ final class ModelEngineBridge {
             tintedCount++;
         }
         if (tintedCount == 0) {
-            for (ModelBone bone : handle.model().getBones().values()) {
+            for (ModelBone bone : handle.model.getBones().values()) {
                 if (!spec.steeringBones().contains(bone.getBoneId())) {
                     bone.setDefaultTint(tint);
                 }
             }
         }
+    }
+
+    private static void applyHeadlights(Handle handle, boolean lightsOn) {
+        if (handle.spec.headlightBones().isEmpty()) return;
+        if (handle.lastLightsState != null && handle.lastLightsState == lightsOn) return;
+        handle.lastLightsState = lightsOn;
+        int lightVal = lightsOn ? 15 : -1;
+        for (String boneName : handle.spec.headlightBones()) {
+            handle.model.getBone(boneName).ifPresent(bone -> {
+                bone.setBlockLight(lightVal);
+                bone.setSkyLight(lightVal);
+            });
+        }
+    }
+
+    Location getSeatBoneWorldLocation(ActiveVehicle vehicle, String boneName) {
+        if (boneName == null || !(vehicle.getExternalModelHandle() instanceof Handle handle)) {
+            return null;
+        }
+        Optional<ModelBone> opt = handle.model.getBone(boneName);
+        if (opt.isEmpty()) return null;
+        return opt.get().getLocation();
     }
 
     private static boolean isNonPaintBone(String boneId) {
@@ -118,14 +158,16 @@ final class ModelEngineBridge {
         if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
         Location loc = vehicle.getLocation();
         float yaw = loc.getYaw() - vehicle.getSlipAngleDeg();
-        handle.dummy().setLocation(loc);
-        handle.dummy().setYBodyRot(yaw);
-        handle.dummy().setYHeadRot(yaw);
+        handle.dummy.setLocation(loc);
+        handle.dummy.setYBodyRot(yaw);
+        handle.dummy.setYHeadRot(yaw);
 
-        AnimationHandler animations = handle.model().getAnimationHandler();
+        applyHeadlights(handle, vehicle.getOwnedVehicle().isLightsEnabled());
+
+        AnimationHandler animations = handle.model.getAnimationHandler();
         double speedKmh = Math.abs(vehicle.getCurrentSpeedKmh());
-        String drive = handle.spec().driveAnimation();
-        String idle = handle.spec().idleAnimation();
+        String drive = handle.spec.driveAnimation();
+        String idle = handle.spec.idleAnimation();
 
         if (drive != null) {
             if (speedKmh > 0.5) {
@@ -134,7 +176,7 @@ final class ModelEngineBridge {
                     property = animations.playAnimation(drive, 0.1, 0.1, 1.0, false);
                 }
                 if (property != null) {
-                    property.setSpeed(speedKmh * handle.spec().driveSpeedPerKmh());
+                    property.setSpeed(speedKmh * handle.spec.driveSpeedPerKmh());
                 }
             } else if (animations.isPlayingAnimation(drive)) {
                 animations.stopAnimation(drive);
@@ -153,16 +195,16 @@ final class ModelEngineBridge {
 
     void playDoorAnimation(ActiveVehicle vehicle, boolean open) {
         if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
-        String anim = open ? handle.spec().doorOpenAnimation() : handle.spec().doorCloseAnimation();
+        String anim = open ? handle.spec.doorOpenAnimation() : handle.spec.doorCloseAnimation();
         if (anim != null) {
-            handle.model().getAnimationHandler().playAnimation(anim, 0.05, 0.05, 1.0, true);
+            handle.model.getAnimationHandler().playAnimation(anim, 0.05, 0.05, 1.0, true);
         }
     }
 
     void destroy(ActiveVehicle vehicle) {
         if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
-        handle.modeledEntity().destroy();
-        ModelEngineAPI.removeModeledEntity(handle.dummy().getUUID());
+        handle.modeledEntity.destroy();
+        ModelEngineAPI.removeModeledEntity(handle.dummy.getUUID());
         vehicle.setExternalModelHandle(null);
     }
 

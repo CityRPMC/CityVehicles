@@ -1,17 +1,17 @@
 package com.cityvehicles;
 
-import com.cityvehicles.importer.InfiniteVehiclesImporter;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
-import com.cityvehicles.model.BoneAnimation;
 import com.cityvehicles.model.BoneRole;
-import com.cityvehicles.model.DisplayCubeSpec;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.RimDesign;
+import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VehicleCategory;
+import com.cityvehicles.model.VehicleSoundSpec;
 import com.cityvehicles.model.VehicleTemplate;
-import com.cityvehicles.render.BbModelZeroPackCompiler;
+import com.cityvehicles.model.VisualSpec;
+import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.render.BlockColorPalette;
-import com.cityvehicles.render.MinecraftJsonModelCompiler;
 import com.cityvehicles.storage.DatabaseManager;
 import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
@@ -19,141 +19,149 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CityVehiclesTest {
 
     @Test
-    void testCompileCarollaBbModelZeroPack() throws Exception {
-        Path carollaPath = Path.of("src/main/resources/blueprints/carolla.bbmodel");
-        assertTrue(Files.exists(carollaPath), "carolla.bbmodel should be bundled in resources");
+    void testBundledVehiclesPlusTemplatesSoundsWheelsAndRims() {
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        BbModelZeroPackCompiler compiler = new BbModelZeroPackCompiler();
-        VehicleTemplate template = compiler.compileFromPath(carollaPath, "carolla", "MWOF Carolla 2.0", VehicleCategory.CAR);
+        assertTrue(loaded >= 100, "Expected >= 100 bundled .hjson templates, got: " + loaded);
 
-        assertEquals("carolla", template.id());
-        assertEquals(VehicleCategory.CAR, template.category());
-        assertEquals(VehicleTemplate.SourceFormat.BBMODEL_ZERO_PACK, template.sourceFormat());
+        // Verify legacy & color codes are stripped cleanly from display names
+        for (VehicleTemplate tpl : registry.values()) {
+            assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
+                    "Display name should strip legacy color codes: " + tpl.displayName());
+            long driverCount = tpl.seats().stream().filter(SeatSpec::driver).count();
+            assertEquals(1, driverCount, "Every template must have exactly 1 driver seat: " + tpl.id());
+        }
 
-        // Verify 377 visual 3D cubes compiled (381 total minus 4 invisible collision/hitpoint helper boxes)
-        assertTrue(template.cubes().size() >= 370, "Expected at least 370 3D Display cubes compiled from carolla.bbmodel, got: " + template.cubes().size());
+        // Verify sounds, horn, and exhaust parsed from .hjson
+        long withEngineSounds = registry.values().stream()
+                .filter(t -> t.sounds().idle() != null || t.sounds().driving() != null)
+                .count();
+        assertTrue(withEngineSounds >= 50, "Expected >= 50 templates with custom engine sound loops, got: " + withEngineSounds);
 
-        // Verify dyeable paintjob cubes and split left/right wheel, door, hood, and trunk bones
-        long dyeableCount = template.cubes().stream().filter(DisplayCubeSpec::dyeable).count();
-        assertTrue(dyeableCount >= 100, "Expected at least 100 dyeable paintjob cubes, got: " + dyeableCount);
-
-        assertTrue(template.bones().containsKey("paintjob"));
-        assertTrue(template.bones().containsKey("frontwheels_left"));
-        assertTrue(template.bones().containsKey("frontwheels_right"));
-        assertTrue(template.bones().containsKey("rearwheels_left"));
-        assertTrue(template.bones().containsKey("rearwheels_right"));
-        assertTrue(template.bones().containsKey("frontdoor"));
-        assertTrue(template.bones().containsKey("reardoors"));
-        assertTrue(template.bones().containsKey("boot"));
-        assertTrue(template.bones().containsKey("engine"));
-
-        // Verify all 4 seats (p_driver, p_seat1, p_seat2, p_seat3) extracted from outliner
-        assertEquals(4, template.seats().size(), "Expected 4 seats extracted from carolla.bbmodel");
-        assertTrue(template.driverSeat().driver());
-
-        // Verify all 15 animations compiled
-        assertEquals(15, template.animations().size(), "Expected 15 skeletal animations compiled from carolla.bbmodel");
-        BoneAnimation openDoors = template.animations().get("openingdoors");
-        assertNotNull(openDoors);
-        float[] doorRotEnd = openDoors.sampleRotation("frontdoor", openDoors.lengthSeconds());
-        assertTrue(Math.abs(doorRotEnd[1]) > 10f || Math.abs(doorRotEnd[2]) > 10f, "Door animation should rotate frontdoor bone");
+        // Verify default rim loads cleanly
+        Map<String, RimDesign> rims = new LinkedHashMap<>();
+        migrator.loadRims(getClass().getClassLoader(), null, null, rims);
+        assertTrue(rims.containsKey("default"), "Bundled default.hjson rim should load");
     }
 
     @Test
-    void testBlockColorPalettePerceptualMatching() {
+    void testTurretPlaneAndWheelHjsonFeatures() {
+        String tankHjson = """
+                {
+                  name: test_tank
+                  displayName: "&cHeavy &7Battle Tank"
+                  typeId: tanks
+                  exitWhileMoving: false
+                  typeStrategies: [
+                    { liftoffSpeed: 62.5 }
+                  ]
+                  sounds: {
+                    idle: { sound: tank.idle, volume: 1.0, pitch: 0.9, duration: 2.0 }
+                    driving: { sound: BLOCK_NOTE_BLOCK_BASS, volume: 1.0, pitch: 0.8, duration: 1.0 }
+                  }
+                  horn: {
+                    enabled: true
+                    sound: { sound: car.horn, volume: 1.2, pitch: 1.0 }
+                  }
+                  exhaust: {
+                    enabled: true
+                    particle: SMOKE_LARGE
+                    xoffset: -2.1
+                    yoffset: 0.6
+                    zoffset: -0.5
+                  }
+                  parts: [
+                    { type: skin, item: { material: LEATHER_BOOTS, custommodeldata: 243 } }
+                    { type: wheel, xoffset: 1.4, yoffset: -0.4, zoffset: 0.9, steering: true }
+                    { type: wheel, xoffset: -1.4, yoffset: -0.4, zoffset: 0.9, steering: false }
+                    { type: seat, xoffset: 0.5, yoffset: -0.8, zoffset: 0.4, steer: true }
+                    { type: turretseat, xoffset: -0.4, yoffset: 0.2, zoffset: 0.0, steer: false, controllingTurret: main_cannon }
+                    { type: turret, identifier: main_cannon, explosionSize: 3.5, ammo: { material: FIRE_CHARGE }, item: { material: LEATHER_BOOTS, custommodeldata: 244 } }
+                  ]
+                }
+                """;
+        VehicleTemplate tpl = new VehiclesPlusMigrator().parseHjsonTemplateFromString(tankHjson, "test_tank");
+        assertEquals("Heavy Battle Tank", tpl.displayName());
+        assertEquals(VehicleCategory.TANK, tpl.category());
+        assertFalse(tpl.stats().exitWhileMoving());
+        assertEquals(62.5, tpl.stats().liftoffSpeedKmh(), 1e-6);
+        assertEquals("tank.idle", tpl.sounds().idle().soundKey());
+        assertTrue(tpl.sounds().driving().soundKey().contains("note_block.bass"));
+        assertTrue(tpl.sounds().hornEnabled());
+        assertTrue(tpl.sounds().exhaustEnabled());
+        assertEquals(-0.5, tpl.sounds().exhaustLocalX(), 1e-6);
+        assertEquals(-2.1, tpl.sounds().exhaustLocalZ(), 1e-6);
+
+        assertEquals(2, tpl.seats().size());
+        assertTrue(tpl.seats().get(0).driver());
+        assertTrue(tpl.seats().get(1).isTurretGunner());
+        assertEquals("main_cannon", tpl.seats().get(1).controllingTurretId());
+
+        VisualSpec.ItemParts parts = assertInstanceOf(VisualSpec.ItemParts.class, tpl.visual());
+        assertEquals(4, parts.parts().size());
+        assertEquals(1, parts.parts().stream().filter(p -> p.role() == BoneRole.FRONT_WHEEL).count());
+        assertEquals(1, parts.parts().stream().filter(p -> p.role() == BoneRole.REAR_WHEEL).count());
+        VisualSpec.ItemPart turret = parts.parts().stream().filter(p -> p.role() == BoneRole.TURRET_YAW).findFirst().orElseThrow();
+        assertEquals(Material.FIRE_CHARGE, turret.ammoMaterial());
+        assertEquals(3.5f, turret.explosionPower(), 1e-4f);
+    }
+
+    @Test
+    void testMigrateLiveVehiclesPlusDatabaseIntoTempDir(@TempDir Path tempDir) throws Exception {
+        Path liveVpDb = Path.of("/Users/sharansawlani/.gemini/antigravity/brain/8e34c933-b8eb-4e6f-9f50-6e93f291ebfd/scratch/data.db");
+        if (!Files.isRegularFile(liveVpDb)) {
+            return;
+        }
+        Path targetDbFile = tempDir.resolve("migrated_cityvehicles.db");
+        DatabaseManager targetDb = new DatabaseManager(targetDbFile);
+        targetDb.initializeSchema();
+
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+
+        VehiclesPlusMigrator.MigrationReport report = migrator.migrateAll(null, liveVpDb, targetDb, registry);
+        assertEquals(1580, report.vehiclesMigrated(), "Should migrate all 1,580 owned vehicles");
+        assertTrue(report.emptyGaragesSkipped() > 14000, "Should skip 14,000+ empty placeholder garages");
+        assertTrue(report.garagesMigrated() > 400 && report.garagesMigrated() < 1000,
+                "Should keep only active garages, got: " + report.garagesMigrated());
+
+        List<OwnedVehicle> loadedVehicles = targetDb.loadAllVehicles();
+        List<Garage> loadedGarages = targetDb.loadAllGarages();
+        assertEquals(1580, loadedVehicles.size());
+        assertEquals(report.garagesMigrated(), loadedGarages.size());
+
+        long withResolvedOwner = loadedVehicles.stream().filter(v -> v.getOwnerUuid() != null).count();
+        assertEquals(1325, withResolvedOwner, "All 1,325 garage-linked vehicles must resolve their owner UUID");
+
+        // Verify async dirty queue + shutdown flush round-trip
+        UUID testId = UUID.randomUUID();
+        OwnedVehicle newCar = new OwnedVehicle(testId, "cyber-duck", UUID.randomUUID());
+        newCar.setPaintRgb(0x1976D2);
+        targetDb.queueSaveVehicle(newCar);
+        targetDb.shutdownAndFlush(null, null);
+
+        List<OwnedVehicle> afterAsync = targetDb.loadAllVehicles();
+        assertEquals(1581, afterAsync.size());
+    }
+
+    @Test
+    void testPermissionsAndColorPaletteHelpers() {
+        assertEquals("cityvehicles.buy.cyber-duck", CityPermissions.nodeFor("buy", "Cyber-Duck"));
+        assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));
         assertEquals(Material.RED_CONCRETE, BlockColorPalette.matchPaintMaterial(0x8E2020));
         assertEquals(Material.BLACK_CONCRETE, BlockColorPalette.matchPaintMaterial(0x080A0F));
-        assertEquals(Material.SEA_LANTERN, BlockColorPalette.matchMaterial(0xFFFFFF, 255, BoneRole.HEADLIGHT));
-        assertEquals(Material.REDSTONE_BLOCK, BlockColorPalette.matchMaterial(0xFF0000, 255, BoneRole.BRAKELIGHT));
-        assertTrue(BlockColorPalette.matchMaterial(0x6699D8, 120, BoneRole.GLASS_WINDOW).name().contains("GLASS"));
-    }
-
-    @Test
-    void testMigrateLiveVehiclesPlusDatabaseAndHjson(@TempDir Path tempDir) throws Exception {
-        // 1. Pre-compile all 122 3D vehicle models from Nexo pack into src/main/resources/vehiclesplus/compiled_models.json
-        Path nexoPackZip = Path.of("/Users/sharansawlani/.gemini/antigravity/brain/8e34c933-b8eb-4e6f-9f50-6e93f291ebfd/scratch/nexo_pack.zip");
-        Path compiledResourcePath = Path.of("src/main/resources/vehiclesplus/compiled_models.json");
-        if (Files.exists(nexoPackZip)) {
-            int compiledCount = MinecraftJsonModelCompiler.compileNexoPackToResource(nexoPackZip, compiledResourcePath);
-            System.out.println("Pre-compiled " + compiledCount + " 3D Nexo vehicle models into compiled_models.json ("
-                    + (Files.size(compiledResourcePath) / 1024) + " KB)");
-            assertTrue(compiledCount >= 120, "Should pre-compile at least 120 3D models from nexo_pack.zip");
-            Path buildResourceCopy = Path.of("build/resources/main/vehiclesplus/compiled_models.json");
-            if (Files.exists(buildResourceCopy.getParent())) {
-                Files.copy(compiledResourcePath, buildResourceCopy, StandardCopyOption.REPLACE_EXISTING);
-            }
-        }
-        assertTrue(Files.exists(compiledResourcePath), "compiled_models.json should exist in resources");
-
-        // 2. Test loading all bundled VehiclesPlus .hjson models with their real 3D Nexo cube rigs
-        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
-        Map<String, VehicleTemplate> bundledRegistry = new LinkedHashMap<>();
-        int bundledLoaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), bundledRegistry);
-        System.out.println("Loaded bundled VehiclesPlus .hjson templates: " + bundledLoaded);
-        assertTrue(bundledLoaded >= 90, "Expected at least 90 bundled VehiclesPlus .hjson templates loaded, got: " + bundledLoaded);
-
-        VehicleTemplate cyberDuck = bundledRegistry.get("cyber-duck");
-        assertNotNull(cyberDuck, "Cyber-Duck template should be present");
-        assertTrue(cyberDuck.cubes().size() >= 400, "Cyber-Duck should have all real 3D cubes from tesla_cybertruck.json");
-
-        VehicleTemplate wiatka = bundledRegistry.get("wiatka_m150");
-        assertNotNull(wiatka, "wiatka_m150 template should be present");
-        assertEquals(66, wiatka.cubes().size(), "wiatka_m150 should have all 66 real 3D cubes from wiatka_m150.json");
-
-        // 3. Test migrating the live VehiclesPlus SQLite database and writing seeded_data.db into resources
-        Path liveVpDb = Path.of("/Users/sharansawlani/.gemini/antigravity/brain/8e34c933-b8eb-4e6f-9f50-6e93f291ebfd/scratch/data.db");
-        if (Files.exists(liveVpDb)) {
-            Path targetDbFile = Path.of("src/main/resources/seeded_data.db");
-            Files.deleteIfExists(targetDbFile);
-            DatabaseManager targetDb = new DatabaseManager(targetDbFile);
-            targetDb.initializeSchema();
-
-            Map<String, VehicleTemplate> registry = new LinkedHashMap<>(bundledRegistry);
-            VehiclesPlusMigrator.MigrationReport report = migrator.migrateAll(null, liveVpDb, targetDb, registry);
-            try (var conn = targetDb.getConnection(); var stmt = conn.createStatement()) {
-                stmt.execute("PRAGMA wal_checkpoint(TRUNCATE);");
-                stmt.execute("PRAGMA journal_mode=DELETE;");
-                stmt.execute("VACUUM;");
-            }
-
-            assertEquals(1580, report.vehiclesMigrated(), "Should migrate all 1,580 owned vehicles from live data.db");
-            assertEquals(14861, report.garagesMigrated(), "Should migrate all 14,861 garages from live data.db");
-
-            List<OwnedVehicle> loadedVehicles = targetDb.loadAllVehicles();
-            List<Garage> loadedGarages = targetDb.loadAllGarages();
-            assertEquals(1580, loadedVehicles.size());
-            assertEquals(14861, loadedGarages.size());
-            assertEquals(-1, loadedVehicles.getFirst().getPaintRgb(), "Migrated vehicles should default to -1 (native 3D texture palette)");
-
-            long oldSize = Files.size(liveVpDb);
-            long newSize = Files.size(targetDbFile);
-            System.out.printf("Live VehiclesPlus DB migration verified: %d vehicles, %d garages in %dms (Size: %.2f MB -> %.2f MB)%n",
-                    report.vehiclesMigrated(), report.garagesMigrated(), report.durationMs(),
-                    oldSize / (1024.0 * 1024.0), newSize / (1024.0 * 1024.0));
-            assertTrue(newSize < oldSize, "Normalized CityVehicles DB should be smaller than bloated legacy DB");
-        }
-    }
-
-    @Test
-    void testImportInfiniteVehiclesCompoundYaml() {
-        Path ivModel = Path.of("src/main/resources/infinitevehicles/model/Cybertruck_.yml");
-        if (Files.exists(ivModel)) {
-            InfiniteVehiclesImporter importer = new InfiniteVehiclesImporter();
-            VehicleTemplate tpl = importer.importFromYamlFiles(ivModel, null);
-            assertNotNull(tpl);
-            assertTrue(tpl.cubes().size() > 100, "Should import 150+ compound sections from Cybertruck_.yml");
-            assertTrue(tpl.cubes().stream().anyMatch(c -> c.blockDataString() != null && c.blockDataString().contains("facing=")),
-                    "Should preserve exact BlockData state strings (facing, half, open) from InfiniteVehicles YAML");
-        }
     }
 }

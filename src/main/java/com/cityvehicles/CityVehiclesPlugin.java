@@ -2,57 +2,47 @@ package com.cityvehicles;
 
 import com.cityvehicles.api.VehiclesAPI;
 import com.cityvehicles.command.CityCommands;
+import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.gui.GuiManager;
-import com.cityvehicles.importer.InfiniteVehiclesImporter;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
+import com.cityvehicles.integration.CityVehiclesExpansion;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.listener.VehicleInteractionListener;
 import com.cityvehicles.manager.VehicleManager;
-import com.cityvehicles.model.SeatSpec;
-import com.cityvehicles.model.VehicleCategory;
-import com.cityvehicles.model.VehicleStatSpec;
+import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.physics.PhysicsEngine;
-import com.cityvehicles.render.BbModelZeroPackCompiler;
-import com.cityvehicles.render.ProceduralModelGenerator;
 import com.cityvehicles.render.VehicleRenderer;
 import com.cityvehicles.storage.DatabaseManager;
-import com.cityvehicles.web.WebStudioServer;
-import com.cityvehicles.workshop.WorkshopManager;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Main plugin entrypoint for CityVehicles (optimized for Paper 26.3+).
- * Comes pre-bundled with all 98+ live VehiclesPlus .hjson vehicle models, the pre-migrated
- * 1,580 owned vehicles & 14,861 garages database, MWOF Carolla .bbmodel rig, and InfiniteVehicles compound models.
+ * Main plugin entrypoint for CityVehicles (Paper 26.3+, Java 25).
+ * Combines 1:1 VehiclesPlus physics & config compatibility with dual Nexo ({@code ItemDisplay})
+ * and ModelEngine ({@code MEG}) rendering, live RGB body tinting, Vault economy, and LuckPerms permissions.
  */
 public class CityVehiclesPlugin extends JavaPlugin {
 
     private static VehiclesAPI apiInstance;
 
     private DatabaseManager databaseManager;
-    private VehicleManager vehicleManager;
+    private EconomyBridge economyBridge;
     private VehicleRenderer vehicleRenderer;
+    private VehicleManager vehicleManager;
     private PhysicsEngine physicsEngine;
     private RadioManager radioManager;
     private VehicleItemManager itemManager;
     private GuiManager guiManager;
-    private WorkshopManager workshopManager;
-    private WebStudioServer webStudioServer;
 
     public static VehiclesAPI getAPI() {
         return apiInstance;
@@ -62,36 +52,35 @@ public class CityVehiclesPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
+        Path dataDir = getDataFolder().toPath();
+        boolean freshDatabase;
         try {
-            Files.createDirectories(getDataFolder().toPath().resolve("blueprints"));
+            Files.createDirectories(dataDir.resolve("vehicles"));
+            Files.createDirectories(dataDir.resolve("rims"));
             installBundledTintablePack();
         } catch (Exception ignored) {
         }
 
-        // 1. Seed pre-migrated live database (1,580 vehicles & 14,861 garages) if data.db does not exist yet
-        Path dbFile = getDataFolder().toPath().resolve(getConfig().getString("storage.file", "data.db"));
-        if (!Files.exists(dbFile)) {
-            try (InputStream seededIn = getResource("seeded_data.db")) {
-                if (seededIn != null) {
-                    Files.copy(seededIn, dbFile, StandardCopyOption.REPLACE_EXISTING);
-                    getLogger().info("Installed pre-bundled CityVehicles database (1,580 vehicles & 14,861 garages)!");
-                }
-            } catch (Exception e) {
-                getLogger().warning("Could not copy seeded_data.db: " + e.getMessage());
-            }
-        }
-
-        this.databaseManager = new DatabaseManager(dbFile);
+        // 1. Initialize Normalized SQLite WAL Database (with async dirty-write queue)
+        Path dbFile = dataDir.resolve(getConfig().getString("storage.file", "data.db"));
+        freshDatabase = !Files.exists(dbFile);
+        this.databaseManager = new DatabaseManager(dbFile, getLogger());
         try {
             this.databaseManager.initializeSchema();
         } catch (Exception e) {
             getLogger().severe("Failed to initialize SQLite schema: " + e.getMessage());
         }
 
-        // 2. Initialize 3D Display Entity Renderer & VehicleManager
+        // 2. Hook Vault Economy
+        this.economyBridge = new EconomyBridge(
+                getLogger(),
+                getConfig().getBoolean("economy.require-vault", true)
+        );
+
+        // 3. Initialize 3D Renderer & VehicleManager
         this.vehicleRenderer = new VehicleRenderer(
-                1,
-                1,
+                getConfig().getInt("rendering.interpolation-duration-ticks", 1),
+                getConfig().getInt("rendering.teleport-duration-ticks", 1),
                 getConfig().getInt("rendering.view-distance-blocks", 96),
                 getLogger()
         );
@@ -100,85 +89,57 @@ public class CityVehiclesPlugin extends JavaPlugin {
         apiInstance = this.vehicleManager;
         Bukkit.getServicesManager().register(VehiclesAPI.class, this.vehicleManager, this, ServicePriority.Normal);
 
-        // 3. Load built-in presets, bundled .bbmodel rigs, bundled InfiniteVehicles compound rigs, and all 98+ bundled VehiclesPlus .hjson models!
-        registerBuiltInCategoryTemplates();
-        loadBundledBlueprints();
-        loadBundledInfiniteVehiclesModels();
-
+        // 4. Load Bundled & Custom .hjson Vehicle Templates, Rims, and Optional First-Run VehiclesPlus DB Migration
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
-        int bundledVpCount = migrator.loadBundledTemplatesFromJar(getClassLoader(), vehicleManager.getTemplateRegistryMap());
-        getLogger().info("Loaded " + bundledVpCount + " pre-bundled VehiclesPlus 3D templates from JAR!");
-        int customCount = loadCustomVehicleFiles(migrator);
-        if (customCount > 0) {
-            getLogger().info("Loaded " + customCount + " custom vehicle files from plugins/CityVehicles/vehicles/.");
-        }
+        loadTemplatesAndRims(migrator, freshDatabase);
 
-        // 4. Also check external ../VehiclesPlus directory for any newly added .hjson files or live DB delta
-        if (getConfig().getBoolean("storage.auto-migrate-vehiclesplus", true)) {
-            Path vpDir = getDataFolder().toPath().resolve(getConfig().getString("storage.vehiclesplus-directory", "../VehiclesPlus")).normalize();
-            if (Files.isDirectory(vpDir)) {
-                try {
-                    var report = migrator.migrateAll(vpDir, null, databaseManager, vehicleManager.getTemplateRegistryMap());
-                    if (report.templatesImported() > 0) {
-                        getLogger().info("Synchronized " + report.templatesImported() + " external VehiclesPlus templates from disk.");
-                    }
-                } catch (Exception e) {
-                    getLogger().warning("VehiclesPlus sync note: " + e.getMessage());
-                }
-            }
-        }
-
-        // 5. Load all persisted garages and owned vehicles into memory
+        // 5. Load Persisted Garages & Owned Vehicles into Memory
         try {
             this.vehicleManager.loadFromDatabase();
             getLogger().info("Loaded " + vehicleManager.getAllOwnedVehicles().size() + " owned vehicles and "
-                    + vehicleManager.getAllGarages().size() + " garages!");
+                    + vehicleManager.getAllGarages().size() + " active garages.");
         } catch (Exception e) {
             getLogger().warning("Error loading vehicles from database: " + e.getMessage());
         }
 
-        // 6. Initialize Custom Items, Radio, Workshop, GUIs, and 26.3+ Optimized Physics Engine
+        // 6. Initialize Items, Radio, GUIs, Listeners, and 20Hz Physics Engine
         this.itemManager = new VehicleItemManager(this);
         this.radioManager = new RadioManager();
-        this.workshopManager = new WorkshopManager();
-        this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager);
+        this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(
-                new VehicleInteractionListener(vehicleManager, itemManager, guiManager, workshopManager),
+                new VehicleInteractionListener(this, vehicleManager, itemManager, guiManager, economyBridge),
                 this
         );
 
-        // 7. Start 20Hz Physics Loop (with Zero-Tick Idle Sleep & Chunk Culling) & Radio Loop
+        // 7. Start 20Hz Physics Loop, Radio Loop, Startup Parked Spawner, & Periodic Async Autosave
         int tickRate = Math.max(1, getConfig().getInt("physics.tick-rate", 1));
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 physicsEngine.tickAll(vehicleManager.getActiveVehicles(), vehicleManager.getActiveByUuidMap()), 1L, tickRate);
-        Bukkit.getScheduler().runTaskTimer(this, () ->
-                radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
-
-        // 8. Start Embedded 3D Web Studio Server
-        if (getConfig().getBoolean("web-studio.enabled", true)) {
-            this.webStudioServer = new WebStudioServer(
-                    vehicleManager,
-                    getConfig().getString("web-studio.bind-host", "127.0.0.1"),
-                    getConfig().getInt("web-studio.port", 8765),
-                    getConfig().getString("web-studio.public-url", "http://localhost:8765")
-            );
-            try {
-                this.webStudioServer.start();
-                getLogger().info("3D Web Vehicle Studio listening on " + getConfig().getString("web-studio.public-url", "http://localhost:8765"));
-            } catch (Exception e) {
-                getLogger().warning("Could not bind Web Studio port: " + e.getMessage());
-            }
+        if (getConfig().getBoolean("radio.enabled", true)) {
+            Bukkit.getScheduler().runTaskTimer(this, () ->
+                    radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
         }
 
-        // 9. Register Commands (/vehicles, /v, /cv, /garage, /fuel, /vworkshop, /vstudio, /vadmin)
+        long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            economyBridge.hookVault();
+            int parked = vehicleManager.spawnPersistentVehiclesInLoadedChunks();
+            if (parked > 0) {
+                getLogger().info("Respawned " + parked + " persistent parked vehicles in loaded chunks.");
+            }
+        }, 20L);
+
+        // 8. Register Commands (/vehicles, /garage, /fuel, /cvadmin)
         CityCommands commands = new CityCommands(
-                vehicleManager, databaseManager, itemManager, guiManager,
-                workshopManager, webStudioServer, getDataFolder().toPath()
+                this, vehicleManager, databaseManager, itemManager, guiManager,
+                physicsEngine, economyBridge, dataDir
         );
-        for (String cmdName : List.of("vehicles", "garage", "fuel", "vworkshop", "vstudio", "vadmin")) {
+        for (String cmdName : List.of("vehicles", "garage", "fuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
                 cmd.setExecutor(commands);
@@ -186,23 +147,77 @@ public class CityVehiclesPlugin extends JavaPlugin {
             }
         }
 
-        getLogger().info("CityVehicles (Paper 26.3+ Ready) enabled with " + vehicleManager.getAllTemplates().size() + " 3D zero-pack vehicle blueprints!");
+        // 9. Register Optional PlaceholderAPI Expansion (%cityvehicles_*%)
+        registerPlaceholderApiIfPresent();
+
+        getLogger().info("CityVehicles enabled with " + vehicleManager.getAllTemplates().size()
+                + " vehicle templates and " + vehicleManager.getAllRimDesigns().size() + " rim designs!");
     }
 
     @Override
     public void onDisable() {
-        if (webStudioServer != null) {
-            webStudioServer.stop();
-        }
         if (vehicleManager != null) {
             vehicleManager.despawnAllForShutdown();
         }
+        apiInstance = null;
     }
 
-    /**
-     * Loads every {@code .hjson} file under {@code plugins/CityVehicles/vehicles/}. Files use the VehiclesPlus format
-     * and may add a {@code modelEngine} block to render a ModelEngine (MEG) model instead of a skin item.
-     */
+    private void loadTemplatesAndRims(VehiclesPlusMigrator migrator, boolean allowInitialDbImport) {
+        Path dataDir = getDataFolder().toPath();
+        Path vpDir = dataDir.resolve(getConfig().getString("storage.vehiclesplus-directory", "../VehiclesPlus")).normalize();
+
+        int bundledCount = migrator.loadBundledTemplatesFromJar(getClassLoader(), vehicleManager.getTemplateRegistryMap(), getLogger());
+        getLogger().info("Loaded " + bundledCount + " bundled .hjson vehicle templates.");
+
+        migrator.loadRims(getClassLoader(), dataDir, Files.isDirectory(vpDir) ? vpDir : null, vehicleManager.getRimRegistryMap());
+
+        if (getConfig().getBoolean("storage.auto-migrate-vehiclesplus", true)) {
+            Path vpDb = dataDir.resolve(getConfig().getString("storage.vehiclesplus-db-path", "../VehiclesPlus/data.db")).normalize();
+            Path dbToMigrate = (allowInitialDbImport && Files.isRegularFile(vpDb)) ? vpDb : null;
+            if (Files.isDirectory(vpDir) || dbToMigrate != null) {
+                try {
+                    var report = migrator.migrateAll(
+                            Files.isDirectory(vpDir) ? vpDir : null,
+                            dbToMigrate,
+                            databaseManager,
+                            vehicleManager.getTemplateRegistryMap()
+                    );
+                    if (report.templatesImported() > 0 || report.vehiclesMigrated() > 0) {
+                        getLogger().info(String.format(
+                                "VehiclesPlus sync complete: %d external templates, %d vehicles migrated, %d active garages (%d empty skipped).",
+                                report.templatesImported(), report.vehiclesMigrated(),
+                                report.garagesMigrated(), report.emptyGaragesSkipped()
+                        ));
+                    }
+                } catch (Exception e) {
+                    getLogger().warning("VehiclesPlus sync note: " + e.getMessage());
+                }
+            }
+        }
+
+        int customCount = loadCustomVehicleFiles(migrator);
+        if (customCount > 0) {
+            getLogger().info("Loaded " + customCount + " custom vehicle templates from plugins/CityVehicles/vehicles/.");
+        }
+    }
+
+    /** Hot-reloads config.yml, calibration, rims, and all .hjson templates without restarting the server. */
+    public int reloadAllConfigurations() {
+        reloadConfig();
+        applyVehiclesPlusCalibration();
+        economyBridge.hookVault();
+
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
+        loadTemplatesAndRims(migrator, false);
+
+        for (ActiveVehicle active : vehicleManager.getActiveVehicles()) {
+            vehicleManager.getTemplate(active.getOwnedVehicle().getTemplateId()).ifPresent(active::setTemplate);
+            vehicleRenderer.invalidateTransforms(active);
+            vehicleRenderer.updateTransforms(active, 0.05);
+        }
+        return vehicleManager.getAllTemplates().size();
+    }
+
     private int loadCustomVehicleFiles(VehiclesPlusMigrator migrator) {
         Path dir = getDataFolder().toPath().resolve("vehicles");
         try {
@@ -212,7 +227,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 saveResource("vehicles/example-modelengine-car.hjson.example", false);
             }
         } catch (Exception e) {
-            getLogger().warning("Could not create vehicles folder: " + e.getMessage());
+            getLogger().warning("Could not initialize vehicles folder: " + e.getMessage());
             return 0;
         }
         int loaded = 0;
@@ -223,16 +238,15 @@ public class CityVehiclesPlugin extends JavaPlugin {
                     vehicleManager.registerTemplate(tpl);
                     loaded++;
                 } catch (Exception e) {
-                    getLogger().warning("Failed to load vehicle file " + dir.relativize(file) + ": " + e.getMessage());
+                    getLogger().warning("Failed to parse " + dir.relativize(file) + ": " + e.getMessage());
                 }
             }
         } catch (Exception e) {
-            getLogger().warning("Could not read vehicles folder: " + e.getMessage());
+            getLogger().warning("Could not scan vehicles folder: " + e.getMessage());
         }
         return loaded;
     }
 
-    /** Reads the VehiclesPlus armor-stand calibration from config and pushes it to the renderer. */
     public void applyVehiclesPlusCalibration() {
         vehicleRenderer.setVehiclesPlusCalibration(
                 (float) getConfig().getDouble("vehiclesplus.skin-height", 1.6875),
@@ -242,10 +256,6 @@ public class CityVehiclesPlugin extends JavaPlugin {
         );
     }
 
-    /**
-     * Extracts the pre-generated tintable Nexo external pack into {@code plugins/CityVehicles/pack/}
-     * and auto-installs it into {@code plugins/Nexo/pack/external_packs/} if Nexo is present on the server.
-     */
     private void installBundledTintablePack() {
         try (InputStream packIn = getResource("pack/CityVehicles-TintablePack.zip")) {
             if (packIn == null) return;
@@ -266,83 +276,15 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
     }
 
-    private void loadBundledBlueprints() {
-        BbModelZeroPackCompiler compiler = new BbModelZeroPackCompiler();
-        try (InputStream in = getResource("blueprints/carolla.bbmodel")) {
-            if (in != null) {
-                VehicleTemplate carolla = compiler.compileFromStream(in, "carolla", "MWOF Carolla 2.0 (Zero-Pack 3D)", VehicleCategory.CAR);
-                vehicleManager.registerTemplate(carolla);
-            }
-        } catch (Exception e) {
-            getLogger().warning("Failed to compile bundled carolla.bbmodel: " + e.getMessage());
+    private void registerPlaceholderApiIfPresent() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            return;
         }
-    }
-
-    private void loadBundledInfiniteVehiclesModels() {
-        InfiniteVehiclesImporter importer = new InfiniteVehiclesImporter();
-        List<String> modelFiles = List.of(
-                "Car_.yml", "Choppa_.yml", "Cybertruck_.yml", "Desert_.yml", "F1-car-model.yml",
-                "Fire_.yml", "Forklift-model.yml", "Formula_.yml", "Helicopter_.yml", "Lorry.yml",
-                "Motor2.yml", "Motor_.yml", "Oldcar_.yml", "Pinkcar_.yml", "Plane_.yml",
-                "Policecar_.yml", "Quad.yml", "Quadbike1.yml", "Quadbike2.yml", "SUV.yml",
-                "Tank_.yml", "Truck_.yml", "Ups_.yml", "ambulance.yml", "big-car.yml",
-                "f1-car.yml", "fancy-car.yml", "fishing-boat.yml", "fising-boat-2.yml", "gwagon.yml",
-                "jetski.yml", "monster-truck.yml", "motocross-bike.yml", "motorcycle.yml", "pirate-boat.yml",
-                "raptor.yml", "simple-civil-car-2.yml", "simple-civil-car.yml", "submarine.yml", "tractor.yml",
-                "ufo.yml", "viking-ship.yml", "wood-airplane.yml", "wood-helicopter.yml", "yacht.yml"
-        );
-        for (String modelFile : modelFiles) {
-            try (InputStream modelIn = getResource("infinitevehicles/model/" + modelFile)) {
-                if (modelIn == null) continue;
-                YamlConfiguration modelCfg = YamlConfiguration.loadConfiguration(new InputStreamReader(modelIn, StandardCharsets.UTF_8));
-                String baseId = modelFile.replace("-model.yml", "").replace("_.yml", "").replace(".yml", "").toLowerCase();
-                YamlConfiguration vehCfg = new YamlConfiguration();
-                try (InputStream vehIn = getResource("infinitevehicles/vehicle/" + baseId + ".yml")) {
-                    if (vehIn != null) {
-                        vehCfg = YamlConfiguration.loadConfiguration(new InputStreamReader(vehIn, StandardCharsets.UTF_8));
-                    }
-                }
-                VehicleTemplate tpl = importer.parseConfigurations(modelCfg, vehCfg, "iv_" + baseId);
-                vehicleManager.registerTemplate(tpl);
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    private void registerBuiltInCategoryTemplates() {
-        record Preset(String id, String name, VehicleCategory category, int rgb, double price) {}
-        List<Preset> presets = List.of(
-                new Preset("gt_supercar", "Apex GT Supercar", VehicleCategory.CAR, 0xD32F2F, 45000.0),
-                new Preset("police_cruiser", "Interceptor Police Cruiser", VehicleCategory.CAR, 0x1976D2, 32000.0),
-                new Preset("street_bike", "Shadow 1000RR Sportbike", VehicleCategory.BIKE, 0x212121, 16000.0),
-                new Preset("speed_boat", "Vortex Offshore Speedboat", VehicleCategory.BOAT, 0x0288D1, 28000.0),
-                new Preset("sky_hawk_plane", "SkyHawk Twin-Prop Aircraft", VehicleCategory.PLANE, 0xECEFF1, 75000.0),
-                new Preset("rescue_chopper", "Valkyrie VTOL Helicopter", VehicleCategory.HELICOPTER, 0xF57C00, 85000.0),
-                new Preset("amphib_hover", "Tempest Amphibious Hovercraft", VehicleCategory.HOVERCRAFT, 0x00897B, 38000.0),
-                new Preset("deep_sub", "Nautilus Deep-Sea Submarine", VehicleCategory.SUBMARINE, 0xFBC02D, 65000.0),
-                new Preset("ironclad_tank", "Aegis Main Battle Tank", VehicleCategory.TANK, 0x4C532A, 120000.0),
-                new Preset("bore_drill", "Mole Heavy Tunnel Drill", VehicleCategory.DRILL, 0xFBC02D, 55000.0),
-                new Preset("heavy_forklift", "Titan Warehouse Forklift & Tow", VehicleCategory.FORKLIFT, 0xF57C00, 22000.0)
-        );
-        for (Preset p : presets) {
-            var rig = ProceduralModelGenerator.generateCompoundRig(p.id(), p.category(), p.rgb(), List.of());
-            VehicleTemplate tpl = new VehicleTemplate(
-                    p.id(), p.name(), p.category(),
-                    VehicleTemplate.SourceFormat.WORKSHOP_VOXEL_BLUEPRINT,
-                    VehicleStatSpec.defaultForCategory(p.category()),
-                    rig.bones(), rig.cubes(),
-                    List.of(
-                            new SeatSpec("p_driver", 0, true, -0.35, 0.35, 0.1, 0f, "paintjob"),
-                            new SeatSpec("p_seat1", 1, false, 0.35, 0.35, 0.1, 0f, "paintjob")
-                    ),
-                    Map.of(),
-                    List.of(p.rgb(), 0xD32F2F, 0x1976D2, 0x388E3C, 0xFBC02D, 0x212121, 0xECEFF1),
-                    p.price(),
-                    "cityvehicles.buy." + p.id(),
-                    "cityvehicles.drive." + p.id(),
-                    3, null, null
-            );
-            vehicleManager.registerTemplate(tpl);
+        try {
+            new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion()).register();
+            getLogger().info("Registered PlaceholderAPI expansion (%cityvehicles_*%).");
+        } catch (Throwable t) {
+            getLogger().warning("PlaceholderAPI found but expansion registration failed: " + t.getMessage());
         }
     }
 }

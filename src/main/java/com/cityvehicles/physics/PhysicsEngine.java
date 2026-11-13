@@ -2,19 +2,24 @@ package com.cityvehicles.physics;
 
 import com.cityvehicles.api.event.VehicleCollisionEvent;
 import com.cityvehicles.model.ActiveVehicle;
+import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.SurfaceType;
 import com.cityvehicles.model.VehicleCategory;
+import com.cityvehicles.model.VehicleSoundSpec;
 import com.cityvehicles.model.VehicleStatSpec;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VisualSpec;
 import com.cityvehicles.render.VehicleRenderer;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -22,16 +27,18 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SmallFireball;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Unified 20Hz Physics Engine supporting all 10 vehicle categories, 5-speed + Reverse gearbox,
- * Spacebar handbrake drifting, surface friction, water stalling, tow hitch articulation,
- * and visual-by-default collision handling.
+ * 20Hz VehiclesPlus-parity Physics Engine supporting all 10 vehicle categories, 5-speed + Reverse gearbox,
+ * engine audio state machine, horn, custom exhaust offsets, slope pitching, {@code 0.6} slab/stair step-height,
+ * Spacebar handbrake drifting, surface friction, water stalling, turret gunners, and tow hitches.
  */
 public class PhysicsEngine {
 
@@ -50,7 +57,6 @@ public class PhysicsEngine {
         for (ActiveVehicle vehicle : activeVehicles) {
             Location loc = vehicle.getLocation();
             World world = loc.getWorld();
-            // Paper 26.3+ optimization: never tick or query blocks in unloaded chunks
             if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
                 continue;
             }
@@ -58,12 +64,15 @@ public class PhysicsEngine {
                 continue;
             }
             boolean isIdleParked = vehicle.getDriverUuid() == null
+                    && vehicle.getTurretGunner() == null
                     && Math.abs(vehicle.getCurrentSpeedKmh()) < 0.01
-                    && vehicle.getActiveAnimations().isEmpty()
+                    && Math.abs(vehicle.getVerticalVelocity()) < 0.005
                     && !vehicle.getOwnedVehicle().isSirensEnabled()
                     && vehicle.getTowingVehicleUuid() == null;
             if (isIdleParked) {
-                // Zero-tick sleep mode for parked vehicles: 0 MSPT and 0 network packets
+                if (vehicle.getActiveSoundPhase() != null) {
+                    vehicle.setActiveSoundPhase(null, 0L);
+                }
                 continue;
             }
             tickVehicle(vehicle, byUuid);
@@ -72,6 +81,7 @@ public class PhysicsEngine {
     }
 
     private void tickVehicle(ActiveVehicle vehicle, Map<UUID, ActiveVehicle> byUuid) {
+        long tick = vehicle.incrementAndGetTick();
         Location loc = vehicle.getLocation();
         World world = loc.getWorld();
         if (world == null) return;
@@ -89,7 +99,6 @@ public class PhysicsEngine {
         boolean left = input != null && input.isLeft();
         boolean right = input != null && input.isRight();
         boolean jump = input != null && input.isJump();
-        boolean sneak = input != null && input.isSneak();
         boolean sprint = input != null && input.isSprint();
 
         // Check surface underneath
@@ -107,7 +116,7 @@ public class PhysicsEngine {
                 vehicle.setCurrentSpeedKmh(0);
                 world.playSound(loc, Sound.BLOCK_FIRE_EXTINGUISH, 1.0f, 0.8f);
                 if (driver != null) {
-                    driver.sendMessage(MM.deserialize("<red>⚠ Your vehicle stalled in deep water! Use <yellow>/vehicle recover</yellow> or a Tow Truck."));
+                    driver.sendMessage(MM.deserialize("<red>⚠ Your vehicle stalled in deep water! Use <yellow>/vehicles recover</yellow> or a Tow Truck."));
                 }
             }
         } else if (surface != SurfaceType.WATER && vehicle.isWaterStalled()) {
@@ -118,14 +127,14 @@ public class PhysicsEngine {
                 || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001;
 
         double maxSpeedKmh = owned.getEffectiveMaxSpeedKmh(template);
-        // VehiclesPlus-style tuning: "acceleration" ~= km/h gained per second divided by ~3.5,
-        // so acceleration 75 reaches 85 km/h in roughly four seconds.
         double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * config.getDouble("physics.acceleration-multiplier", 1.0);
         double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * config.getDouble("physics.brake-multiplier", 1.0);
         double surfaceMult = stats.surfaceMultipliers().getOrDefault(surface, surface.getDefaultSpeedMultiplier());
         maxSpeedKmh *= surfaceMult;
 
-        double speed = vehicle.getCurrentSpeedKmh();
+        double prevSpeed = vehicle.getCurrentSpeedKmh();
+        double speed = prevSpeed;
+        vehicle.setPrevSpeedKmh(prevSpeed);
 
         // 1. Throttle, Braking & 5-Speed Gearbox
         if (!immobilized && driver != null) {
@@ -148,9 +157,11 @@ public class PhysicsEngine {
                 speed = applyRollingResistance(speed);
             }
 
-            // Consume fuel proportionally to throttle & speed
+            // Calibrated fuel consumption
             if (config.getBoolean("fuel.enabled", true) && Math.abs(speed) > 0.5) {
-                double consumed = (stats.fuelConsumptionRate() * 0.0025) * (0.4 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
+                double mult = config.getDouble("fuel.consumption-multiplier", 1.0);
+                double consumed = (stats.fuelConsumptionRate() * 0.00035 * mult)
+                        * (0.35 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
                 owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
             }
         } else {
@@ -170,7 +181,13 @@ public class PhysicsEngine {
 
         vehicle.setCurrentSpeedKmh(speed);
 
-        // 2. Steering & Spacebar Handbrake Drift
+        // 2. Engine Audio State Machine & Horn
+        tickEngineAudio(vehicle, world, loc, template.sounds(), driver != null && !immobilized, forward || backward, speed, prevSpeed, maxSpeedKmh, tick);
+        if (driver != null && sprint && usesSprintForHorn(category)) {
+            triggerHorn(vehicle);
+        }
+
+        // 3. Steering & Spacebar Handbrake Drift
         float steerInput = 0f;
         if (left) steerInput -= 1f;
         if (right) steerInput += 1f;
@@ -190,7 +207,7 @@ public class PhysicsEngine {
         vehicle.setHandbrakeActive(drifting);
 
         if (drifting) {
-            speed *= 0.975; // slight drift scrub
+            speed *= 0.975;
             vehicle.setCurrentSpeedKmh(speed);
             float targetSlip = -steerInput * 22.0f;
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() + (targetSlip - vehicle.getSlipAngleDeg()) * 0.25f);
@@ -201,17 +218,16 @@ public class PhysicsEngine {
         } else {
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() * 0.78f);
             if (jump && canDrift) {
-                // Handbrake without steering: hard stop
                 double hb = brakeRate * 1.4;
                 speed = Math.abs(speed) <= hb ? 0.0 : speed - Math.signum(speed) * hb;
                 vehicle.setCurrentSpeedKmh(speed);
             }
         }
 
-        // Apply yaw rotation from steering. Like VehiclesPlus, land vehicles only turn while rolling,
-        // turning rate ramps in at low speed, and steering is mirrored when reversing.
-        boolean turnsInPlace = category == VehicleCategory.HELICOPTER || category == VehicleCategory.TANK;
-        if (steerInput != 0f && (Math.abs(speed) > 0.5 || turnsInPlace)) {
+        boolean turnsInPlace = !stats.realisticSteering()
+                || category == VehicleCategory.HELICOPTER
+                || category == VehicleCategory.TANK;
+        if (steerInput != 0f && (Math.abs(speed) > 0.5 || (turnsInPlace && driver != null && !immobilized))) {
             double turnRate = owned.getEffectiveTurningRadius(template) * 0.5 * config.getDouble("physics.steering-multiplier", 1.0);
             if (!turnsInPlace) {
                 double lowSpeedRamp = Math.min(1.0, Math.abs(speed) / 12.0);
@@ -235,7 +251,7 @@ public class PhysicsEngine {
             vehicle.setBodyRollDeg(vehicle.getBodyRollDeg() * 0.8f);
         }
 
-        // 3. Category-Specific Vertical & Special Articulation
+        // 4. Category-Specific Vertical & Turret Articulation
         double verticalDelta = 0.0;
         switch (category) {
             case HELICOPTER -> {
@@ -244,7 +260,7 @@ public class PhysicsEngine {
                     if (jump) verticalDelta = 0.28;
                     else if (sprint) verticalDelta = -0.24;
                     else verticalDelta = 0.0;
-                    vehicle.setBodyPitchDeg(forward ? 10f : (backward ? -8f : 0f));
+                    vehicle.setBodyPitchDeg(forward ? 8f : (backward ? -6f : 0f));
                 } else {
                     verticalDelta = belowBlock.getType().isSolid() ? 0.0 : -0.18;
                 }
@@ -252,7 +268,7 @@ public class PhysicsEngine {
             case PLANE -> {
                 if (!immobilized && driver != null) {
                     vehicle.setRotorSpinDeg(vehicle.getRotorSpinDeg() + (float) (15f + Math.abs(speed) * 0.6f));
-                    if (speed > 45.0 && jump) {
+                    if (Math.abs(speed) >= stats.liftoffSpeedKmh() && jump) {
                         verticalDelta = 0.32;
                         vehicle.setBodyPitchDeg(-14f);
                     } else if (!belowBlock.getType().isSolid()) {
@@ -277,26 +293,13 @@ public class PhysicsEngine {
             }
             case BOAT, HOVERCRAFT -> {
                 if (currentBlock.getType() == Material.WATER) {
-                    // Float cleanly at water surface
                     verticalDelta = 0.04;
                 } else if (!belowBlock.getType().isSolid()) {
                     verticalDelta = -0.20;
                 }
             }
             case TANK -> {
-                if (driver != null) {
-                    float relYaw = driver.getLocation().getYaw() - loc.getYaw();
-                    vehicle.setTurretYawDeg(relYaw);
-                    vehicle.setTurretPitchDeg(driver.getLocation().getPitch());
-                    if (jump && vehicle.incrementAndGetSirenTick() % 20 == 0) {
-                        // Fire tank shell projectile
-                        Location muzzle = VehicleRenderer.computeWorldOffset(loc, 0, 1.55, 2.8);
-                        SmallFireball shell = world.spawn(muzzle, SmallFireball.class);
-                        shell.setShooter(driver);
-                        shell.setDirection(driver.getLocation().getDirection().multiply(1.8));
-                        world.playSound(muzzle, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1.1f);
-                    }
-                }
+                tickTurretGunner(vehicle, world, loc, tick);
                 verticalDelta = computeGroundGravity(loc, belowBlock);
             }
             case DRILL -> {
@@ -321,10 +324,16 @@ public class PhysicsEngine {
                 }
                 verticalDelta = computeGroundGravity(loc, belowBlock);
             }
-            default -> verticalDelta = computeGroundGravity(loc, belowBlock);
+            default -> {
+                // Also support turret parts on non-TANK vehicles (e.g. armored cars)
+                if (hasTurretPart(template)) {
+                    tickTurretGunner(vehicle, world, loc, tick);
+                }
+                verticalDelta = computeGroundGravity(loc, belowBlock);
+            }
         }
 
-        // 4. Advance Forward Vector & Exact Bounding-Box Ground Snapping / Step-Up / Collision Detection
+        // 5. Advance Forward Vector & Bounding-Box Ground Snapping / Step-Up / Slope Pitching
         double blocksPerTick = speed * KMH_TO_BLOCKS_PER_TICK;
         vehicle.setWheelSpinAngleDeg(vehicle.getWheelSpinAngleDeg() + (float) (blocksPerTick * 48.0));
 
@@ -351,7 +360,19 @@ public class PhysicsEngine {
             moveLandVehicle(vehicle, loc, world, dx, dz, speed, stats);
         }
 
-        // Check entity collisions if moving fast
+        // Keep persistent parking coordinates synced
+        if (owned.isPersistentSpawn()) {
+            Location cur = vehicle.getLocation();
+            if (cur.getWorld() != null) {
+                owned.setPersistentWorld(cur.getWorld().getName());
+                owned.setPersistentX(cur.getX());
+                owned.setPersistentY(cur.getY());
+                owned.setPersistentZ(cur.getZ());
+                owned.setPersistentYaw(cur.getYaw());
+            }
+        }
+
+        // 6. Entity collisions if moving fast
         if (Math.abs(speed) > 18.0) {
             for (Entity nearby : world.getNearbyEntities(vehicle.getLocation(), stats.hitboxWidth() * 0.6, stats.hitboxHeight() * 0.6, stats.hitboxLength() * 0.6)) {
                 if (nearby instanceof LivingEntity living
@@ -363,20 +384,39 @@ public class PhysicsEngine {
             }
         }
 
-        // 5. Tow Hitch Articulation (smoothly pull any towed vehicle)
+        // 7. Police Sirens audio/particles
+        if (owned.isSirensEnabled() && tick % 10 == 0) {
+            float sirenPitch = (vehicle.incrementAndGetSirenTick() % 2 == 0) ? 1.55f : 1.15f;
+            world.playSound(vehicle.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, SoundCategory.MASTER, 0.9f, sirenPitch);
+        }
+
+        // 8. Tow Hitch Articulation
         if (vehicle.getTowedVehicleUuid() != null && byUuid != null) {
             ActiveVehicle towed = byUuid.get(vehicle.getTowedVehicleUuid());
-            if (towed != null) {
+            if (towed != null && towed.getLocation().getWorld() == world) {
                 Location hitchLoc = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), 0, 0, -stats.hitboxLength() * 0.95);
                 hitchLoc.setYaw(vehicle.getLocation().getYaw());
                 towed.setLocation(hitchLoc);
+                renderer.updateTransforms(towed, 0.05);
             }
         }
 
-        // 6. Exhaust particles & Actionbar HUD
-        if (config.getBoolean("rendering.enable-exhaust-particles", true) && driver != null && !immobilized) {
-            Location exhaustLoc = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), -0.45, 0.25, -stats.hitboxLength() * 0.48);
-            world.spawnParticle(Particle.SMOKE, exhaustLoc, 1, 0.04, 0.04, 0.04, 0.01);
+        // 9. Exhaust particles & Actionbar HUD
+        VehicleSoundSpec soundSpec = template.sounds();
+        if (config.getBoolean("rendering.enable-exhaust-particles", true)
+                && soundSpec.exhaustEnabled()
+                && driver != null
+                && !immobilized) {
+            Location exhaustLoc = VehicleRenderer.computeWorldOffset(
+                    vehicle.getLocation(),
+                    soundSpec.exhaustLocalX(),
+                    soundSpec.exhaustLocalY(),
+                    soundSpec.exhaustLocalZ(),
+                    vehicle.getBodyPitchDeg(),
+                    vehicle.getBodyRollDeg()
+            );
+            Particle p = resolveParticle(soundSpec.exhaustParticle());
+            world.spawnParticle(p, exhaustLoc, 1, 0.04, 0.04, 0.04, 0.01);
         }
 
         if (driver != null) {
@@ -385,13 +425,149 @@ public class PhysicsEngine {
     }
 
     /**
-     * Land movement in the style of VehiclesPlus: the car keeps to the ground, rolls up any step up to
-     * {@code physics.step-height}, falls with real gravity, and stops dead against walls.
-     * Walls are probed at the front (or rear when reversing) bumper corners, not just the center.
+     * Triggers the vehicle's horn sound if enabled and off cooldown.
+     */
+    public boolean triggerHorn(ActiveVehicle vehicle) {
+        VehicleSoundSpec sounds = vehicle.getTemplate().sounds();
+        if (!sounds.hornEnabled() || sounds.horn() == null) {
+            return false;
+        }
+        long now = vehicle.getTickCounter();
+        if (now < vehicle.getHornReadyTick()) {
+            return false;
+        }
+        Location loc = vehicle.getLocation();
+        World world = loc.getWorld();
+        if (world == null) return false;
+
+        VehicleSoundSpec.SoundClip horn = sounds.horn();
+        int cooldownTicks = Math.max(12, (int) Math.round(horn.durationSeconds() * 20.0));
+        vehicle.setHornReadyTick(now + cooldownTicks);
+        world.playSound(loc, horn.soundKey(), SoundCategory.MASTER, horn.volume(), horn.pitch());
+        return true;
+    }
+
+    private static boolean usesSprintForHorn(VehicleCategory category) {
+        return category == VehicleCategory.CAR
+                || category == VehicleCategory.BIKE
+                || category == VehicleCategory.TANK
+                || category == VehicleCategory.DRILL
+                || category == VehicleCategory.HOVERCRAFT;
+    }
+
+    private static void tickEngineAudio(
+            ActiveVehicle vehicle,
+            World world,
+            Location loc,
+            VehicleSoundSpec sounds,
+            boolean engineRunning,
+            boolean throttleHeld,
+            double speed,
+            double prevSpeed,
+            double maxSpeed,
+            long tick
+    ) {
+        if (!engineRunning) {
+            vehicle.setActiveSoundPhase(null, 0L);
+            return;
+        }
+        if (vehicle.getActiveSoundPhase() == null) {
+            if (sounds.start() != null) {
+                playClip(world, loc, sounds.start(), 1.0f);
+                vehicle.setActiveSoundPhase("start", tick + toTicks(sounds.start().durationSeconds()));
+                return;
+            }
+            vehicle.setActiveSoundPhase("idle", 0L);
+        }
+
+        String desiredPhase;
+        VehicleSoundSpec.SoundClip clip;
+        if (Math.abs(speed) < 1.0 && !throttleHeld) {
+            desiredPhase = "idle";
+            clip = sounds.idle();
+        } else if (throttleHeld && Math.abs(speed) > Math.abs(prevSpeed) + 0.15) {
+            desiredPhase = "accelerate";
+            clip = sounds.accelerate() != null ? sounds.accelerate() : sounds.driving();
+        } else if (!throttleHeld && Math.abs(speed) < Math.abs(prevSpeed) - 0.20) {
+            desiredPhase = "slowingDown";
+            clip = sounds.slowingDown() != null ? sounds.slowingDown() : sounds.driving();
+        } else {
+            desiredPhase = "driving";
+            clip = sounds.driving() != null ? sounds.driving() : sounds.idle();
+        }
+
+        if (clip == null) return;
+
+        boolean phaseUrgentChange = "idle".equals(vehicle.getActiveSoundPhase()) && "accelerate".equals(desiredPhase);
+        if (tick >= vehicle.getSoundPhaseUntilTick() || phaseUrgentChange) {
+            float speedRatio = (float) Math.min(1.25, Math.abs(speed) / Math.max(30.0, maxSpeed));
+            float pitchMod = "driving".equals(desiredPhase) ? (0.85f + 0.35f * speedRatio) : 1.0f;
+            playClip(world, loc, clip, pitchMod);
+            vehicle.setActiveSoundPhase(desiredPhase, tick + toTicks(clip.durationSeconds()));
+        }
+    }
+
+    private static void playClip(World world, Location loc, VehicleSoundSpec.SoundClip clip, float pitchMultiplier) {
+        float finalPitch = Math.max(0.5f, Math.min(2.0f, clip.pitch() * pitchMultiplier));
+        world.playSound(loc, clip.soundKey(), SoundCategory.MASTER, clip.volume(), finalPitch);
+    }
+
+    private static long toTicks(double seconds) {
+        return Math.max(6L, Math.round(seconds * 20.0));
+    }
+
+    private static boolean hasTurretPart(VehicleTemplate template) {
+        if (template.visual() instanceof VisualSpec.ItemParts parts) {
+            for (VisualSpec.ItemPart p : parts.parts()) {
+                if (p.role() == BoneRole.TURRET_YAW) return true;
+            }
+        }
+        return false;
+    }
+
+    private void tickTurretGunner(ActiveVehicle vehicle, World world, Location loc, long tick) {
+        Player gunner = vehicle.getTurretGunner();
+        if (gunner == null) return;
+
+        float relYaw = gunner.getLocation().getYaw() - loc.getYaw();
+        vehicle.setTurretYawDeg(relYaw);
+        vehicle.setTurretPitchDeg(gunner.getLocation().getPitch());
+
+        Input gInput = gunner.getCurrentInput();
+        if (gInput != null && gInput.isJump() && tick >= vehicle.getTurretReadyTick()) {
+            Material requiredAmmo = null;
+            if (vehicle.getTemplate().visual() instanceof VisualSpec.ItemParts parts) {
+                for (VisualSpec.ItemPart p : parts.parts()) {
+                    if (p.role() == BoneRole.TURRET_YAW && p.ammoMaterial() != null) {
+                        requiredAmmo = p.ammoMaterial();
+                        break;
+                    }
+                }
+            }
+            if (requiredAmmo != null && gunner.getGameMode() != GameMode.CREATIVE) {
+                if (!gunner.getInventory().contains(requiredAmmo, 1)) {
+                    vehicle.setTurretReadyTick(tick + 20L);
+                    gunner.sendActionBar(MM.deserialize("<red>⚠ Out of turret ammo (<yellow>" + requiredAmmo.name() + "</yellow>)!"));
+                    return;
+                }
+                gunner.getInventory().removeItem(new ItemStack(requiredAmmo, 1));
+            }
+            vehicle.setTurretReadyTick(tick + 25L);
+            Location muzzle = VehicleRenderer.computeWorldOffset(loc, 0, 1.55, vehicle.getTemplate().stats().hitboxLength() * 0.55);
+            SmallFireball shell = world.spawn(muzzle, SmallFireball.class);
+            shell.setShooter(gunner);
+            shell.setDirection(gunner.getLocation().getDirection().multiply(1.8));
+            world.playSound(muzzle, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.MASTER, 1.2f, 1.1f);
+        }
+    }
+
+    /**
+     * VehiclesPlus-style land movement with multi-axle ground sampling, natural slope pitching,
+     * and {@code 0.6} default step-height (climbs slabs and stairs smoothly, stops at full walls).
      */
     private void moveLandVehicle(ActiveVehicle vehicle, Location loc, World world, double dx, double dz,
                                  double speed, VehicleStatSpec stats) {
-        double stepHeight = config.getDouble("physics.step-height", 1.0);
+        double stepHeight = config.getDouble("physics.step-height", 0.6);
         double currentY = loc.getY();
         double halfLength = Math.max(0.5, stats.hitboxLength() * 0.5);
         double halfWidth = Math.max(0.3, stats.hitboxWidth() * 0.5 * 0.8);
@@ -417,36 +593,63 @@ public class PhysicsEngine {
             }
         }
 
-        // Highest walkable surface under the new center that is within step reach
-        int bx = Location.locToBlock(nextX);
-        int bz = Location.locToBlock(nextZ);
-        double supportTopY = Double.NaN;
-        for (int by = Location.locToBlock(currentY + stepHeight); by >= Location.locToBlock(currentY - 3.0); by--) {
-            Block candidate = world.getBlockAt(bx, by, bz);
-            if (candidate.isPassable() || !candidate.getType().isSolid()) continue;
-            double topY = getBlockTopY(candidate);
-            if (topY <= currentY + stepHeight + 0.01) {
-                supportTopY = topY;
-                break;
-            }
-        }
+        Location nextCenter = new Location(world, nextX, currentY, nextZ, loc.getYaw(), 0f);
+        double axleOffset = halfLength * 0.68;
+        Location frontAxle = VehicleRenderer.computeWorldOffset(nextCenter, 0, 0, axleOffset);
+        Location rearAxle = VehicleRenderer.computeWorldOffset(nextCenter, 0, 0, -axleOffset);
+
+        double centerSupport = findSupportTopY(world, nextX, nextZ, currentY, stepHeight);
+        double frontSupport = findSupportTopY(world, frontAxle.getX(), frontAxle.getZ(), currentY, stepHeight);
+        double rearSupport = findSupportTopY(world, rearAxle.getX(), rearAxle.getZ(), currentY, stepHeight);
+
+        double supportTopY = maxValid(centerSupport, maxValid(frontSupport, rearSupport));
 
         double gravity = config.getDouble("physics.gravity", 0.08);
         double vy = vehicle.getVerticalVelocity();
         double nextY;
-        if (!Double.isNaN(supportTopY) && supportTopY >= currentY - 0.05) {
-            nextY = supportTopY; // on the ground or stepping up
+        if (!Double.isNaN(supportTopY) && supportTopY >= currentY - 0.06) {
+            nextY = supportTopY;
             vy = 0.0;
         } else {
             vy = Math.max(-2.0, (vy - gravity) * 0.98);
             nextY = currentY + vy;
             if (!Double.isNaN(supportTopY) && nextY <= supportTopY) {
-                nextY = supportTopY; // landed
+                nextY = supportTopY;
                 vy = 0.0;
             }
         }
         vehicle.setVerticalVelocity(vy);
+
+        // Compute natural hill/stair pitch from front & rear axle heights
+        float targetPitch = 0f;
+        if (!Double.isNaN(frontSupport) && !Double.isNaN(rearSupport) && Math.abs(frontSupport - rearSupport) <= 1.6) {
+            double axleSpan = Math.max(1.0, axleOffset * 2.0);
+            targetPitch = (float) -Math.toDegrees(Math.atan2(frontSupport - rearSupport, axleSpan));
+            targetPitch = Math.max(-26f, Math.min(26f, targetPitch));
+        }
+        vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.35f);
+
         vehicle.setLocation(new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch()));
+    }
+
+    private static double findSupportTopY(World world, double x, double z, double currentY, double stepHeight) {
+        int bx = Location.locToBlock(x);
+        int bz = Location.locToBlock(z);
+        for (int by = Location.locToBlock(currentY + stepHeight); by >= Location.locToBlock(currentY - 3.0); by--) {
+            Block candidate = world.getBlockAt(bx, by, bz);
+            if (candidate.isPassable() || !candidate.getType().isSolid()) continue;
+            double topY = getBlockTopY(candidate);
+            if (topY <= currentY + stepHeight + 0.02) {
+                return topY;
+            }
+        }
+        return Double.NaN;
+    }
+
+    private static double maxValid(double a, double b) {
+        if (Double.isNaN(a)) return b;
+        if (Double.isNaN(b)) return a;
+        return Math.max(a, b);
     }
 
     private static boolean isWallAt(World world, double x, double z, double baseY, double stepHeight, double bodyHeight) {
@@ -457,7 +660,7 @@ public class PhysicsEngine {
         for (int by = fromBy; by <= toBy; by++) {
             Block block = world.getBlockAt(bx, by, bz);
             if (block.isPassable() || !block.getType().isSolid()) continue;
-            if (getBlockTopY(block) > baseY + stepHeight + 0.01) {
+            if (getBlockTopY(block) > baseY + stepHeight + 0.02) {
                 return true;
             }
         }
@@ -495,6 +698,17 @@ public class PhysicsEngine {
         return block.getY() + 1.0;
     }
 
+    private static Particle resolveParticle(String name) {
+        if (name == null || name.isBlank()) return Particle.SMOKE;
+        try {
+            return Particle.valueOf(name.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            if ("SMOKE_NORMAL".equalsIgnoreCase(name)) return Particle.SMOKE;
+            if ("SMOKE_LARGE".equalsIgnoreCase(name)) return Particle.LARGE_SMOKE;
+            return Particle.SMOKE;
+        }
+    }
+
     private void handleCollision(ActiveVehicle vehicle, double impactSpeedKmh, Location impactLoc, Entity hitEntity) {
         boolean damageVehicle = config.getBoolean("physics.collisions.damage-vehicle-health", false);
         boolean trampleEntity = config.getBoolean("physics.collisions.pedestrian-trample-damage", false);
@@ -506,7 +720,6 @@ public class PhysicsEngine {
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) return;
 
-        // Visual-only crash sparks, sound, deceleration, and optional rollover animation
         if (config.getBoolean("physics.collisions.knockback-deceleration", true)) {
             vehicle.setCurrentSpeedKmh(vehicle.getCurrentSpeedKmh() * -0.25);
         }
@@ -518,25 +731,18 @@ public class PhysicsEngine {
             world.playSound(impactLoc, Sound.BLOCK_ANVIL_LAND, 0.65f, 1.35f);
         }
 
-        if (impactSpeedKmh > 65.0 && config.getBoolean("physics.collisions.rollover-animation-on-hard-impact", true)) {
-            vehicle.playAnimation("rolling");
-        }
-
-        // Only apply vehicle HP damage if enabled in config or modified by an API listener
         if (event.getVehicleDamage() > 0.0) {
             OwnedVehicle owned = vehicle.getOwnedVehicle();
             double nextHp = Math.max(0.0, owned.getCurrentHealth() - event.getVehicleDamage());
             owned.setCurrentHealth(nextHp);
             if (nextHp <= 0.0) {
                 owned.setBroken(true);
-                vehicle.playAnimation("wreck");
                 if (config.getBoolean("physics.collisions.engine-fire-when-critical", false)) {
                     vehicle.setEngineOnFire(true);
                 }
             }
         }
 
-        // Only apply entity trample damage/knockback if enabled in config
         if (hitEntity instanceof LivingEntity living) {
             if (event.getEntityDamage() > 0.0) {
                 living.damage(event.getEntityDamage());

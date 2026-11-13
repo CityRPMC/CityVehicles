@@ -10,22 +10,25 @@ import org.bukkit.util.Transformation;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Runtime state of a spawned vehicle in the world, including physics state, 5-speed gearbox,
- * skeletal animation channels, and transient Display/Interaction entity bindings.
+ * audio loop timers, and transient Display/Interaction/ModelEngine bindings.
  */
 public class ActiveVehicle {
     private final OwnedVehicle ownedVehicle;
-    private final VehicleTemplate template;
+    private VehicleTemplate template;
     private Location location;
 
     // Physics & Gearbox state
     private double currentSpeedKmh;
+    private double prevSpeedKmh;
     private double verticalVelocity;
     private int currentGear = 1; // -1 = Reverse, 0 = Neutral, 1..5 = Forward gears
     private float steeringAngleDeg;
@@ -48,16 +51,20 @@ public class ActiveVehicle {
     private float forkliftHeightOffset;
     private int sirenTickCounter;
 
-    // Active keyframe animations: animationName -> elapsedSeconds
-    private final Map<String, Double> activeAnimations = new ConcurrentHashMap<>();
+    // Audio & Weapon cooldown state (in server ticks)
+    private long tickCounter;
+    private String activeSoundPhase;
+    private long soundPhaseUntilTick;
+    private long hornReadyTick;
+    private long turretReadyTick;
 
     // Transient Bukkit Entity UUIDs (all spawned with setPersistent(false))
     private UUID rootInteractionUuid;
+    private final List<UUID> bodyHitboxUuids = new CopyOnWriteArrayList<>();
     private UUID modelCarrierUuid;
     private Object externalModelHandle;
-    private float lastRenderedYaw = Float.NaN;
-    private final Map<String, UUID> cubeDisplayUuids = new ConcurrentHashMap<>();
-    private final Map<String, Transformation> lastCubeTransformations = new ConcurrentHashMap<>();
+    private final Map<String, UUID> partDisplayUuids = new ConcurrentHashMap<>();
+    private final Map<String, Transformation> lastPartTransformations = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> seatMountUuids = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> seatedPlayers = new ConcurrentHashMap<>();
     private final Map<String, UUID> zoneHitboxUuids = new ConcurrentHashMap<>();
@@ -74,13 +81,15 @@ public class ActiveVehicle {
         this.ownedVehicle = ownedVehicle;
         this.template = template;
         this.location = spawnLocation.clone();
-        int size = Math.max(9, Math.min(54, template.trunkRows() * 9));
-        this.trunkInventory = Bukkit.createInventory(null, size,
-                Component.text("Trunk: " + (ownedVehicle.getCustomName() != null ? ownedVehicle.getCustomName() : template.displayName())));
-        if (ownedVehicle.getTrunkContents() != null) {
-            var contents = ownedVehicle.getTrunkContents();
-            for (int i = 0; i < Math.min(size, contents.length); i++) {
-                this.trunkInventory.setItem(i, contents[i]);
+        if (template.hasTrunk()) {
+            int size = Math.max(9, Math.min(54, template.trunkSlots()));
+            this.trunkInventory = Bukkit.createInventory(null, size,
+                    Component.text("Trunk: " + (ownedVehicle.getCustomName() != null ? ownedVehicle.getCustomName() : template.displayName())));
+            if (ownedVehicle.getTrunkContents() != null) {
+                var contents = ownedVehicle.getTrunkContents();
+                for (int i = 0; i < Math.min(size, contents.length); i++) {
+                    this.trunkInventory.setItem(i, contents[i]);
+                }
             }
         }
     }
@@ -97,6 +106,10 @@ public class ActiveVehicle {
         return template;
     }
 
+    public void setTemplate(VehicleTemplate template) {
+        this.template = template;
+    }
+
     public Location getLocation() {
         return location.clone();
     }
@@ -111,6 +124,14 @@ public class ActiveVehicle {
 
     public void setCurrentSpeedKmh(double currentSpeedKmh) {
         this.currentSpeedKmh = currentSpeedKmh;
+    }
+
+    public double getPrevSpeedKmh() {
+        return prevSpeedKmh;
+    }
+
+    public void setPrevSpeedKmh(double prevSpeedKmh) {
+        this.prevSpeedKmh = prevSpeedKmh;
     }
 
     public double getVerticalVelocity() {
@@ -269,18 +290,41 @@ public class ActiveVehicle {
         return ++sirenTickCounter;
     }
 
-    public Map<String, Double> getActiveAnimations() {
-        return activeAnimations;
+    public long incrementAndGetTick() {
+        return ++tickCounter;
     }
 
-    public void playAnimation(String name) {
-        if (template.animations().containsKey(name)) {
-            activeAnimations.put(name, 0.0);
-        }
+    public long getTickCounter() {
+        return tickCounter;
     }
 
-    public void stopAnimation(String name) {
-        activeAnimations.remove(name);
+    public String getActiveSoundPhase() {
+        return activeSoundPhase;
+    }
+
+    public void setActiveSoundPhase(String activeSoundPhase, long untilTick) {
+        this.activeSoundPhase = activeSoundPhase;
+        this.soundPhaseUntilTick = untilTick;
+    }
+
+    public long getSoundPhaseUntilTick() {
+        return soundPhaseUntilTick;
+    }
+
+    public long getHornReadyTick() {
+        return hornReadyTick;
+    }
+
+    public void setHornReadyTick(long hornReadyTick) {
+        this.hornReadyTick = hornReadyTick;
+    }
+
+    public long getTurretReadyTick() {
+        return turretReadyTick;
+    }
+
+    public void setTurretReadyTick(long turretReadyTick) {
+        this.turretReadyTick = turretReadyTick;
     }
 
     public UUID getRootInteractionUuid() {
@@ -291,7 +335,10 @@ public class ActiveVehicle {
         this.rootInteractionUuid = rootInteractionUuid;
     }
 
-    /** Invisible display entity that carries all pack-model part displays as passengers. */
+    public List<UUID> getBodyHitboxUuids() {
+        return bodyHitboxUuids;
+    }
+
     public UUID getModelCarrierUuid() {
         return modelCarrierUuid;
     }
@@ -300,7 +347,6 @@ public class ActiveVehicle {
         this.modelCarrierUuid = modelCarrierUuid;
     }
 
-    /** Opaque handle owned by an external model renderer (e.g. the ModelEngine bridge). */
     public Object getExternalModelHandle() {
         return externalModelHandle;
     }
@@ -309,20 +355,12 @@ public class ActiveVehicle {
         this.externalModelHandle = externalModelHandle;
     }
 
-    public float getLastRenderedYaw() {
-        return lastRenderedYaw;
+    public Map<String, UUID> getPartDisplayUuids() {
+        return partDisplayUuids;
     }
 
-    public void setLastRenderedYaw(float lastRenderedYaw) {
-        this.lastRenderedYaw = lastRenderedYaw;
-    }
-
-    public Map<String, UUID> getCubeDisplayUuids() {
-        return cubeDisplayUuids;
-    }
-
-    public Map<String, Transformation> getLastCubeTransformations() {
-        return lastCubeTransformations;
+    public Map<String, Transformation> getLastPartTransformations() {
+        return lastPartTransformations;
     }
 
     public Map<Integer, UUID> getSeatMountUuids() {
@@ -353,13 +391,40 @@ public class ActiveVehicle {
         }
     }
 
+    /**
+     * Finds the active driver UUID by checking {@link SeatSpec#driver()} across all seats in order.
+     */
     public UUID getDriverUuid() {
-        return seatedPlayers.get(0);
+        for (SeatSpec seat : template.seats()) {
+            if (seat.driver()) {
+                UUID occupant = seatedPlayers.get(seat.index());
+                if (occupant != null) {
+                    return occupant;
+                }
+            }
+        }
+        return null;
     }
 
     public Player getDriver() {
         UUID driverUuid = getDriverUuid();
         return driverUuid != null ? Bukkit.getPlayer(driverUuid) : null;
+    }
+
+    /**
+     * Finds the player operating a turret seat (or falls back to the driver if the tank has no separate gunner seat).
+     */
+    public Player getTurretGunner() {
+        for (SeatSpec seat : template.seats()) {
+            if (seat.isTurretGunner()) {
+                UUID occ = seatedPlayers.get(seat.index());
+                if (occ != null) {
+                    Player p = Bukkit.getPlayer(occ);
+                    if (p != null) return p;
+                }
+            }
+        }
+        return getDriver();
     }
 
     public UUID getTowedVehicleUuid() {
@@ -407,8 +472,9 @@ public class ActiveVehicle {
     public Collection<UUID> getAllSpawnedEntityUuids() {
         Set<UUID> all = ConcurrentHashMap.newKeySet();
         if (rootInteractionUuid != null) all.add(rootInteractionUuid);
+        all.addAll(bodyHitboxUuids);
         if (modelCarrierUuid != null) all.add(modelCarrierUuid);
-        all.addAll(cubeDisplayUuids.values());
+        all.addAll(partDisplayUuids.values());
         all.addAll(seatMountUuids.values());
         all.addAll(zoneHitboxUuids.values());
         return Collections.unmodifiableCollection(all);
@@ -421,11 +487,11 @@ public class ActiveVehicle {
                 entity.remove();
             }
         }
-        cubeDisplayUuids.clear();
-        lastCubeTransformations.clear();
+        bodyHitboxUuids.clear();
+        partDisplayUuids.clear();
+        lastPartTransformations.clear();
         modelCarrierUuid = null;
         externalModelHandle = null;
-        lastRenderedYaw = Float.NaN;
         seatMountUuids.clear();
         zoneHitboxUuids.clear();
         seatedPlayers.clear();

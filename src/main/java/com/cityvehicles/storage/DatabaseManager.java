@@ -1,11 +1,11 @@
 package com.cityvehicles.storage;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import org.bukkit.inventory.ItemStack;
 
 import java.lang.reflect.Type;
@@ -25,11 +25,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Logger;
 
 /**
- * Normalized SQLite (WAL mode) persistence layer for CityVehicles.
- * Strips the redundant per-instance part/item bloat of legacy plugins, reducing storage size by >85%
- * while preserving 100% of owned vehicle stats, trunk items, and 16-permission garage roles.
+ * Normalized SQLite (WAL mode) persistence layer for CityVehicles with an asynchronous dirty-write queue
+ * so gameplay never blocks the Paper main thread on disk I/O.
  */
 public class DatabaseManager {
 
@@ -39,13 +43,34 @@ public class DatabaseManager {
     private static final Type VEHICLES_LIST_TYPE = new TypeToken<List<String>>() {}.getType();
 
     private final String jdbcUrl;
+    private final Logger logger;
+    private final ExecutorService asyncWriter;
+
+    private final Map<UUID, OwnedVehicle> dirtyVehicles = new ConcurrentHashMap<>();
+    private final Map<String, Garage> dirtyGarages = new ConcurrentHashMap<>();
+    private final Set<UUID> pendingVehicleDeletes = ConcurrentHashMap.newKeySet();
+    private final Set<String> pendingGarageDeletes = ConcurrentHashMap.newKeySet();
+
+    public DatabaseManager(Path sqliteFile, Logger logger) {
+        this.jdbcUrl = "jdbc:sqlite:" + sqliteFile.toAbsolutePath();
+        this.logger = logger;
+        this.asyncWriter = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "CityVehicles-SQLite-Writer");
+            t.setDaemon(true);
+            return t;
+        });
+    }
 
     public DatabaseManager(Path sqliteFile) {
-        this.jdbcUrl = "jdbc:sqlite:" + sqliteFile.toAbsolutePath();
+        this(sqliteFile, Logger.getLogger("CityVehicles"));
     }
 
     public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(jdbcUrl);
+        Connection conn = DriverManager.getConnection(jdbcUrl);
+        try (Statement st = conn.createStatement()) {
+            st.execute("PRAGMA busy_timeout = 5000;");
+        }
+        return conn;
     }
 
     public void initializeSchema() throws SQLException {
@@ -90,7 +115,6 @@ public class DatabaseManager {
 
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_owner ON cv_vehicles(owner_uuid);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_garage ON cv_vehicles(garage_name);");
-            stmt.execute("UPDATE cv_vehicles SET paint_rgb = -1 WHERE paint_rgb = 13840175;");
 
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS cv_garages (
@@ -105,6 +129,122 @@ public class DatabaseManager {
             """);
 
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_garages_owner ON cv_garages(owner_uuid);");
+        }
+    }
+
+    /** Queues a vehicle for non-blocking background persistence. */
+    public void queueSaveVehicle(OwnedVehicle v) {
+        if (v == null) return;
+        pendingVehicleDeletes.remove(v.getVehicleUuid());
+        dirtyVehicles.put(v.getVehicleUuid(), v);
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+    }
+
+    /** Queues a garage for non-blocking background persistence. */
+    public void queueSaveGarage(Garage g) {
+        if (g == null) return;
+        String key = g.getName().toLowerCase();
+        pendingGarageDeletes.remove(key);
+        dirtyGarages.put(key, g);
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+    }
+
+    /** Queues deletion of a vehicle on the background writer thread. */
+    public void queueDeleteVehicle(UUID vehicleUuid) {
+        if (vehicleUuid == null) return;
+        dirtyVehicles.remove(vehicleUuid);
+        pendingVehicleDeletes.add(vehicleUuid);
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+    }
+
+    /** Queues deletion of a garage on the background writer thread. */
+    public void queueDeleteGarage(String garageName) {
+        if (garageName == null) return;
+        dirtyGarages.remove(garageName.toLowerCase());
+        pendingGarageDeletes.add(garageName);
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+    }
+
+    /** Triggers an async flush of all queued dirty records (called periodically by autosave). */
+    public void flushAsync() {
+        if (dirtyVehicles.isEmpty() && dirtyGarages.isEmpty()
+                && pendingVehicleDeletes.isEmpty() && pendingGarageDeletes.isEmpty()) {
+            return;
+        }
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+    }
+
+    /** Drains the async writer and flushes any remaining records synchronously during plugin shutdown. */
+    public void shutdownAndFlush(Collection<OwnedVehicle> finalVehicles, Collection<Garage> finalGarages) {
+        if (finalVehicles != null) {
+            for (OwnedVehicle v : finalVehicles) {
+                dirtyVehicles.put(v.getVehicleUuid(), v);
+            }
+        }
+        if (finalGarages != null) {
+            for (Garage g : finalGarages) {
+                dirtyGarages.put(g.getName().toLowerCase(), g);
+            }
+        }
+        asyncWriter.execute(this::flushDirtyBatchInternal);
+        asyncWriter.shutdown();
+        try {
+            if (!asyncWriter.awaitTermination(10, TimeUnit.SECONDS)) {
+                flushDirtyBatchInternal();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            flushDirtyBatchInternal();
+        }
+    }
+
+    private synchronized void flushDirtyBatchInternal() {
+        if (dirtyVehicles.isEmpty() && dirtyGarages.isEmpty()
+                && pendingVehicleDeletes.isEmpty() && pendingGarageDeletes.isEmpty()) {
+            return;
+        }
+        List<OwnedVehicle> vBatch = new ArrayList<>();
+        for (UUID id : new ArrayList<>(dirtyVehicles.keySet())) {
+            OwnedVehicle v = dirtyVehicles.remove(id);
+            if (v != null) vBatch.add(v);
+        }
+        List<Garage> gBatch = new ArrayList<>();
+        for (String key : new ArrayList<>(dirtyGarages.keySet())) {
+            Garage g = dirtyGarages.remove(key);
+            if (g != null) gBatch.add(g);
+        }
+        List<UUID> vDeletes = new ArrayList<>(pendingVehicleDeletes);
+        pendingVehicleDeletes.removeAll(vDeletes);
+        List<String> gDeletes = new ArrayList<>(pendingGarageDeletes);
+        pendingGarageDeletes.removeAll(gDeletes);
+
+        try (Connection conn = getConnection()) {
+            if (!vDeletes.isEmpty()) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM cv_vehicles WHERE vehicle_uuid = ?")) {
+                    for (UUID id : vDeletes) {
+                        ps.setString(1, id.toString());
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+            }
+            if (!gDeletes.isEmpty()) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM cv_garages WHERE LOWER(name) = LOWER(?)")) {
+                    for (String gName : gDeletes) {
+                        ps.setString(1, gName);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+            }
+            if (!gBatch.isEmpty()) {
+                saveGarageBatch(conn, gBatch);
+            }
+            if (!vBatch.isEmpty()) {
+                saveVehicleBatch(conn, vBatch);
+            }
+        } catch (SQLException e) {
+            logger.warning("SQLite batch write error: " + e.getMessage());
         }
     }
 
@@ -152,7 +292,7 @@ public class DatabaseManager {
                 ps.setInt(21, v.isSirensEnabled() ? 1 : 0);
                 ps.setInt(22, v.isLightsEnabled() ? 1 : 0);
                 ps.setString(23, v.getActiveRadioStation());
-                ps.setString(24, serializeItemsBase64(v.getTrunkContents()));
+                ps.setString(24, serializeItemsBase64(v.getTrunkContents(), logger));
                 ps.setInt(25, v.isPersistentSpawn() ? 1 : 0);
                 ps.setString(26, v.getPersistentWorld());
                 ps.setDouble(27, v.getPersistentX());
@@ -201,7 +341,7 @@ public class DatabaseManager {
                 v.setSirensEnabled(rs.getInt("sirens_enabled") != 0);
                 v.setLightsEnabled(rs.getInt("lights_enabled") != 0);
                 v.setActiveRadioStation(rs.getString("active_radio_station"));
-                v.setTrunkContents(deserializeItemsBase64(rs.getString("trunk_base64")));
+                v.setTrunkContents(deserializeItemsBase64(rs.getString("trunk_base64"), logger));
                 v.setPersistentSpawn(rs.getInt("persistent_spawn") != 0);
                 v.setPersistentWorld(rs.getString("persistent_world"));
                 v.setPersistentX(rs.getDouble("persistent_x"));
@@ -212,14 +352,6 @@ public class DatabaseManager {
             }
         }
         return result;
-    }
-
-    public void deleteVehicle(UUID vehicleUuid) throws SQLException {
-        try (Connection conn = getConnection();
-             PreparedStatement ps = conn.prepareStatement("DELETE FROM cv_vehicles WHERE vehicle_uuid = ?")) {
-            ps.setString(1, vehicleUuid.toString());
-            ps.executeUpdate();
-        }
     }
 
     public void saveGarage(Garage garage) throws SQLException {
@@ -326,7 +458,7 @@ public class DatabaseManager {
         return result;
     }
 
-    public static String serializeItemsBase64(ItemStack[] items) {
+    public static String serializeItemsBase64(ItemStack[] items, Logger logger) {
         if (items == null || items.length == 0) {
             return null;
         }
@@ -343,19 +475,25 @@ public class DatabaseManager {
         try {
             byte[] bytes = ItemStack.serializeItemsAsBytes(items);
             return Base64.getEncoder().encodeToString(bytes);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (logger != null) {
+                logger.warning("Could not serialize trunk items: " + t.getMessage());
+            }
             return null;
         }
     }
 
-    public static ItemStack[] deserializeItemsBase64(String base64) {
+    public static ItemStack[] deserializeItemsBase64(String base64, Logger logger) {
         if (base64 == null || base64.isBlank()) {
             return new ItemStack[27];
         }
         try {
             byte[] bytes = Base64.getDecoder().decode(base64);
             return ItemStack.deserializeItemsFromBytes(bytes);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (logger != null) {
+                logger.warning("Could not deserialize trunk items: " + t.getMessage());
+            }
             return new ItemStack[27];
         }
     }

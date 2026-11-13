@@ -6,19 +6,18 @@ import org.bukkit.NamespacedKey;
 import java.util.List;
 
 /**
- * Describes how a vehicle template is drawn in the world.
- *
+ * Describes how a vehicle template is rendered in the world:
  * <ul>
- *   <li>{@link ItemParts} — one {@code ItemDisplay} per part showing a resource-pack item model
- *       (VehiclesPlus skins via CustomModelData, or any {@code item_model} key).</li>
- *   <li>{@link ModelEngine} — a ModelEngine blueprint (bones + animations) rendered by ModelEngine itself.</li>
+ *   <li>{@link ItemParts} — one {@code ItemDisplay} per part riding an invisible carrier entity
+ *       (supports Nexo/VehiclesPlus {@code skin}, {@code bikeskin}, {@code wheel}, {@code rotor}, and {@code turret} parts).</li>
+ *   <li>{@link ModelEngine} — a ModelEngine ({@code MEG}) {@code .bbmodel} blueprint with skeletal animations,
+ *       steering bones, optional seat bones, and live bone tinting.</li>
  * </ul>
- * Templates without a visual spec fall back to the legacy block-display cube rig.
  */
 public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.ModelEngine {
 
     /**
-     * A single pack-rendered part. Offsets are vehicle-local blocks (x = right, y = up, z = forward).
+     * A single pack-rendered part. Offsets are vehicle-local blocks ({@code x} = right, {@code y} = up, {@code z} = forward).
      */
     record ItemPart(
             String id,
@@ -29,7 +28,11 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             float offsetX,
             float offsetY,
             float offsetZ,
-            float yawOffsetDeg
+            float yawOffsetDeg,
+            boolean paintable,
+            String turretId,
+            float explosionPower,
+            Material ammoMaterial
     ) {
         public ItemPart {
             if (material == null) {
@@ -38,6 +41,21 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             if (role == null) {
                 role = BoneRole.CHASSIS;
             }
+        }
+
+        public ItemPart(
+                String id,
+                BoneRole role,
+                Material material,
+                Integer customModelData,
+                NamespacedKey itemModel,
+                float offsetX,
+                float offsetY,
+                float offsetZ,
+                float yawOffsetDeg
+        ) {
+            this(id, role, material, customModelData, itemModel, offsetX, offsetY, offsetZ, yawOffsetDeg,
+                    role == BoneRole.CHASSIS, null, 0f, null);
         }
     }
 
@@ -48,15 +66,17 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
     }
 
     /**
-     * A ModelEngine blueprint. Animation names may be {@code null} when the model does not provide them.
+     * A ModelEngine ({@code MEG}) blueprint configuration.
      *
-     * @param driveAnimation       looping animation whose speed follows vehicle speed (e.g. wheel spin)
-     * @param idleAnimation        looping animation played while the engine runs and the vehicle is stationary
-     * @param doorOpenAnimation    played when a passenger enters
-     * @param doorCloseAnimation   played when a passenger leaves
-     * @param steeringBones        bones rotated around Y by the steering angle (front wheels, steering wheel)
-     * @param paintBones           bones tinted when the vehicle is painted (empty = auto-detect body bones)
-     * @param driveSpeedPerKmh     animation speed multiplier per km/h for {@code driveAnimation}
+     * @param modelId            blueprint id in {@code plugins/ModelEngine/blueprints/}
+     * @param driveAnimation     looping animation whose speed follows vehicle speed (e.g. wheel spin)
+     * @param idleAnimation      looping animation played while the engine runs and the vehicle is stationary
+     * @param doorOpenAnimation  played when a passenger enters
+     * @param doorCloseAnimation played when a passenger leaves
+     * @param steeringBones      bones rotated around Y by the steering angle (front wheels, steering wheel)
+     * @param paintBones         bones tinted when the vehicle is painted (empty = auto-detect body bones)
+     * @param headlightBones     optional bones whose emissive brightness toggles with headlights
+     * @param driveSpeedPerKmh   animation speed multiplier per km/h for {@code driveAnimation}
      */
     record ModelEngine(
             String modelId,
@@ -66,11 +86,13 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             String doorCloseAnimation,
             List<String> steeringBones,
             List<String> paintBones,
+            List<String> headlightBones,
             double driveSpeedPerKmh
     ) implements VisualSpec {
         public ModelEngine {
             steeringBones = steeringBones == null ? List.of() : List.copyOf(steeringBones);
             paintBones = paintBones == null ? List.of() : List.copyOf(paintBones);
+            headlightBones = headlightBones == null ? List.of() : List.copyOf(headlightBones);
             if (driveSpeedPerKmh <= 0) {
                 driveSpeedPerKmh = 0.05;
             }
@@ -83,9 +105,11 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
                 String doorOpenAnimation,
                 String doorCloseAnimation,
                 List<String> steeringBones,
+                List<String> paintBones,
                 double driveSpeedPerKmh
         ) {
-            this(modelId, driveAnimation, idleAnimation, doorOpenAnimation, doorCloseAnimation, steeringBones, List.of(), driveSpeedPerKmh);
+            this(modelId, driveAnimation, idleAnimation, doorOpenAnimation, doorCloseAnimation,
+                    steeringBones, paintBones, List.of(), driveSpeedPerKmh);
         }
     }
 }

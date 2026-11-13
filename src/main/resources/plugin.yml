@@ -3,53 +3,70 @@ version: '${version}'
 main: com.cityvehicles.CityVehiclesPlugin
 api-version: '26.3'
 author: CityVehicles
-description: Next-generation resource-pack-free 3D Display Entity & Skeletal Vehicle Engine for Paper 26.3+
+description: High-performance 3D Nexo & ModelEngine Vehicle Engine for Paper 26.3+
 softdepend:
   - Vault
   - PlaceholderAPI
-  - WorldGuard
-  - WorldEdit
   - ModelEngine
+  - Nexo
+libraries:
+  - org.xerial:sqlite-jdbc:3.46.0.0
 
 commands:
   vehicles:
-    description: Core CityVehicles command, guide, garage, spawning, locking, radio, shop, and studio
-    aliases: [v, cv, vehicle, cityvehicles]
-    usage: /vehicles <guide|garage|shop|fuel|spawn|recover|hitch|unhitch|studio|workshop>
+    description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, and towing
+    aliases: [cv, v, vehicle, cityvehicles]
+    usage: /vehicles <guide|garage|shop|fuel|paint|horn|lock|lights|rename|recover|hitch|unhitch>
   garage:
-    description: Open personal or shared garages and manage role permissions
-    aliases: [g, garages, vgarage, cvgarage]
-    usage: /garage [open|share|members|roles|transfer]
+    description: Open personal or shared garages and manage roles and members
+    aliases: [garages, cvgarage]
+    usage: /garage [open|create|delete|share|unshare|members|rename|transfer|addcar]
   fuel:
-    description: Buy fuel jerrycans, open fuel shop, or refuel inside a gas station
-    aliases: [vfuel, cvfuel, gas]
-    usage: /fuel [buy|shop|fill]
-  vworkshop:
-    description: In-game 3D voxel vehicle workshop scanner, bone tagger, and gizmo editor
-    aliases: [vw, cvworkshop, vehicleworkshop]
-    usage: /vworkshop <pos1|pos2|scan|tag|gizmo|compile|showroom>
-  vstudio:
-    description: Launch the embedded 3D Web Vehicle Studio with a one-time token link
-    aliases: [cvs, cvstudio, vehiclestudio]
-    usage: /vstudio [templateId]
-  vadmin:
-    description: Admin vehicle management, importers (VehiclesPlus, InfiniteVehicles, BbModel), and diagnostics
-    aliases: [va, cva, cvadmin, vehicleadmin]
-    usage: /vadmin <migrate|importbb|importiv|givevoucher|clamp|impound|stats>
+    description: Open the Fuel & Automotive Utility Shop or refill a Jerrycan
+    aliases: [cvfuel, gas]
+    usage: /fuel [shop|fill]
+  cvadmin:
+    description: CityVehicles administration, spawning, showroom placement, VehiclesPlus migration, and reload
+    aliases: [vadmin, cva, vehicleadmin]
+    usage: /cvadmin <spawn|showroom|removeshowroom|givevoucher|migrate|reload|calibrate|generatepack|impound|release|stats>
 
 permissions:
+  cityvehicles.admin:
+    description: Full administrative access to /cvadmin and all vehicle/garage overrides
+    default: op
+  cityvehicles.police:
+    description: Police enforcement permissions (wheel clamps, sirens, impounding)
+    default: op
   cityvehicles.use:
-    description: Basic vehicle driving, guide, and garage access
+    description: Access to /vehicles and basic vehicle interactions
+    default: true
+  cityvehicles.dealership:
+    description: Access to browse the Vehicle Dealership GUI
     default: true
   cityvehicles.garage:
-    description: Access to /garage
+    description: Access to /garage and personal garages
     default: true
-  cityvehicles.workshop:
-    description: Access to the in-game player vehicle workshop
+  cityvehicles.garage.share:
+    description: Create shared garages and invite members
     default: true
-  cityvehicles.studio:
-    description: Access to the 3D Web Studio
-    default: op
-  cityvehicles.admin:
-    description: Full admin access for CityVehicles
-    default: op
+  cityvehicles.fuel:
+    description: Access to /fuel and the Fuel & Utility Shop
+    default: true
+  cityvehicles.paint:
+    description: Repaint owned vehicles via /cv paint, Garage swatches, or Paint Spray Gun
+    default: true
+  cityvehicles.tow:
+    description: Hitch and tow vehicles with /cv hitch
+    default: true
+  cityvehicles.buy.*:
+    description: Wildcard permission to purchase vehicles (override per model via cityvehicles.buy.<id>)
+    default: true
+  cityvehicles.spawn.*:
+    description: Wildcard permission to spawn owned vehicles (override per model via cityvehicles.spawn.<id>)
+    default: true
+  cityvehicles.ride.*:
+    description: Wildcard permission to drive vehicles (override per model via cityvehicles.ride.<id>)
+    default: true
+  cityvehicles.tune.*:
+    description: Wildcard permission to upgrade/tune vehicles (override per model via cityvehicles.tune.<id>)
+    default: true

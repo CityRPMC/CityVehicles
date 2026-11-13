@@ -1,14 +1,21 @@
 package com.cityvehicles.item;
 
+import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VisualSpec;
+import com.cityvehicles.render.TintablePackGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -18,8 +25,8 @@ import java.util.UUID;
 
 /**
  * Manages all custom items for CityVehicles using PersistentDataContainer tags:
- * Keyfobs, Vehicle Vouchers, Fuel Jerrycans, MWOF Paint Spray Guns, Paint Buckets,
- * Repair Kits, Fire Extinguishers, Police Wheel Clamps, and Workshop Wrenches.
+ * Keyfobs, Vehicle Vouchers, Fuel Jerrycans, Paint Spray Guns, Paint Buckets,
+ * Repair Kits, Fire Extinguishers, Police Wheel Clamps, and 3D Vehicle GUI icons.
  */
 public class VehicleItemManager {
 
@@ -33,8 +40,7 @@ public class VehicleItemManager {
         PAINT_BUCKET,
         REPAIR_KIT,
         FIRE_EXTINGUISHER,
-        WHEEL_CLAMP,
-        WORKSHOP_WRENCH
+        WHEEL_CLAMP
     }
 
     private static final int[] SPRAY_PRESET_COLORS = {
@@ -57,7 +63,6 @@ public class VehicleItemManager {
     private final NamespacedKey fuelMaxKey;
     private final NamespacedKey fuelTypeKey;
     private final NamespacedKey paintRgbKey;
-    private final NamespacedKey boneTagModeKey;
 
     public VehicleItemManager(Plugin plugin) {
         this.kindKey = new NamespacedKey(plugin, "item_kind");
@@ -67,7 +72,6 @@ public class VehicleItemManager {
         this.fuelMaxKey = new NamespacedKey(plugin, "fuel_max");
         this.fuelTypeKey = new NamespacedKey(plugin, "fuel_type");
         this.paintRgbKey = new NamespacedKey(plugin, "paint_rgb");
-        this.boneTagModeKey = new NamespacedKey(plugin, "bone_tag_mode");
     }
 
     public ItemKind getItemKind(ItemStack stack) {
@@ -83,10 +87,67 @@ public class VehicleItemManager {
         }
     }
 
+    /**
+     * Builds a 3D vehicle icon {@link ItemStack} for the Dealership and Garage GUIs, preserving
+     * Nexo/pack {@code CustomModelData}, {@code item_model}, and custom RGB body paint tinting.
+     */
+    public ItemStack createVehicleDisplayIcon(VehicleTemplate tpl, int paintRgb, String titleMini, TagResolver titleTags, List<Component> lore) {
+        Material mat = Material.MINECART;
+        Integer cmd = null;
+        NamespacedKey itemModel = null;
+
+        if (tpl != null) {
+            if (tpl.visual() instanceof VisualSpec.ItemParts parts && !parts.parts().isEmpty()) {
+                VisualSpec.ItemPart primary = parts.parts().getFirst();
+                for (VisualSpec.ItemPart p : parts.parts()) {
+                    if (p.paintable()) {
+                        primary = p;
+                        break;
+                    }
+                }
+                mat = primary.material();
+                cmd = primary.customModelData();
+                itemModel = primary.itemModel();
+            } else if (tpl.iconCustomModelData() != null) {
+                mat = tpl.iconMaterial();
+                cmd = tpl.iconCustomModelData();
+            } else if (tpl.iconMaterial() != Material.LEATHER_BOOTS) {
+                mat = tpl.iconMaterial();
+            }
+        }
+
+        ItemStack stack = new ItemStack(mat);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            if (itemModel != null) {
+                meta.setItemModel(itemModel);
+            } else if (paintRgb >= 0 && cmd != null) {
+                NamespacedKey tintModel = TintablePackGenerator.getTintableItemModel(cmd);
+                if (tintModel != null) {
+                    meta.setItemModel(tintModel);
+                }
+            }
+            if (cmd != null) {
+                CustomModelDataComponent cmdComp = meta.getCustomModelDataComponent();
+                cmdComp.setFloats(List.of(cmd.floatValue()));
+                meta.setCustomModelDataComponent(cmdComp);
+            }
+            if (paintRgb >= 0 && meta instanceof LeatherArmorMeta leather) {
+                leather.setColor(Color.fromRGB(paintRgb & 0xFFFFFF));
+            }
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
+            meta.displayName(noItalic(titleMini, titleTags));
+            meta.lore(lore);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
     public ItemStack createKeyfob(UUID vehicleUuid, String vehicleName) {
         ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(noItalic("<aqua>🔑 Remote Keyfob <gray>(" + vehicleName + ")"));
+        String safeName = vehicleName != null ? vehicleName : "Vehicle";
+        meta.displayName(noItalic("<aqua>🔑 Remote Keyfob <gray>(<name>)", Placeholder.unparsed("name", safeName)));
         meta.lore(List.of(
                 noItalic("<gray>Vehicle ID: <white>" + vehicleUuid.toString().substring(0, 8)),
                 noItalic("<yellow>Right-Click <gray>to lock/unlock doors remotely")
@@ -110,9 +171,10 @@ public class VehicleItemManager {
     public ItemStack createVoucher(String templateId, String displayName) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(noItalic("<gold>🎟 Vehicle Voucher: <yellow>" + displayName));
+        meta.displayName(noItalic("<gold>🎟 Vehicle Voucher: <yellow><name>",
+                Placeholder.unparsed("name", displayName != null ? displayName : templateId)));
         meta.lore(List.of(
-                noItalic("<gray>Blueprint: <white>" + templateId),
+                noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId)),
                 noItalic("<yellow>Right-Click <gray>to claim into your Garage!")
         ));
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.VOUCHER.name());
@@ -138,13 +200,13 @@ public class VehicleItemManager {
         double clamped = Math.max(0.0, Math.min(maxLiters, currentLiters));
         meta.displayName(noItalic(String.format("<gold>⛽ Fuel Jerrycan <yellow>(%.1fL / %.1fL)", clamped, maxLiters)));
         meta.lore(List.of(
-                noItalic("<gray>Fuel Grade: <white>" + fuelType),
+                noItalic("<gray>Fuel Grade: <white><grade>", Placeholder.unparsed("grade", fuelType != null ? fuelType : "GASOLINE")),
                 noItalic("<yellow>Right-Click Vehicle <gray>to refuel tank"),
-                noItalic("<yellow>Right-Click at Gas Station <gray>to refill can")
+                noItalic("<yellow>Use /fuel fill <gray>to refill can")
         ));
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(kindKey, PersistentDataType.STRING, ItemKind.JERRYCAN.name());
-        pdc.set(fuelTypeKey, PersistentDataType.STRING, fuelType);
+        pdc.set(fuelTypeKey, PersistentDataType.STRING, fuelType != null ? fuelType : "GASOLINE");
         pdc.set(fuelLitersKey, PersistentDataType.DOUBLE, clamped);
         pdc.set(fuelMaxKey, PersistentDataType.DOUBLE, maxLiters);
         item.setItemMeta(meta);
@@ -195,6 +257,7 @@ public class VehicleItemManager {
         if (meta instanceof LeatherArmorMeta leatherMeta) {
             leatherMeta.setColor(Color.fromRGB(cleanRgb));
         }
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_DYE);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind.name());
         meta.getPersistentDataContainer().set(paintRgbKey, PersistentDataType.INTEGER, cleanRgb);
         item.setItemMeta(meta);
@@ -227,7 +290,7 @@ public class VehicleItemManager {
         meta.displayName(noItalic("<green>🔧 Mechanic's Engine Repair Kit"));
         meta.lore(List.of(
                 noItalic("<gray>Restores vehicle HP & fixes water-stalled engines"),
-                noItalic("<yellow>Right-Click Vehicle Hood <gray>to repair")
+                noItalic("<yellow>Right-Click Vehicle <gray>to repair")
         ));
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.REPAIR_KIT.name());
         item.setItemMeta(meta);
@@ -260,29 +323,14 @@ public class VehicleItemManager {
         return item;
     }
 
-    public ItemStack createWorkshopWrench(String tagMode) {
-        ItemStack item = new ItemStack(Material.BREEZE_ROD);
-        ItemMeta meta = item.getItemMeta();
-        String mode = (tagMode == null || tagMode.isBlank()) ? "SCAN_BOUNDS" : tagMode;
-        meta.displayName(noItalic("<aqua>🛠 3D Vehicle Workshop Wrench <gray>[" + mode + "]"));
-        meta.lore(List.of(
-                noItalic("<yellow>Left-Click Block <gray>to set Bounding Box Pos1"),
-                noItalic("<yellow>Right-Click Block <gray>to set Pos2 or Tag Bone"),
-                noItalic("<yellow>Shift + Right-Click Air <gray>to cycle Bone Tag Mode")
-        ));
-        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.WORKSHOP_WRENCH.name());
-        meta.getPersistentDataContainer().set(boneTagModeKey, PersistentDataType.STRING, mode);
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public String getWrenchTagMode(ItemStack stack) {
-        if (stack == null || !stack.hasItemMeta()) return "SCAN_BOUNDS";
-        String val = stack.getItemMeta().getPersistentDataContainer().get(boneTagModeKey, PersistentDataType.STRING);
-        return val != null ? val : "SCAN_BOUNDS";
-    }
-
     private static Component noItalic(String miniMessage) {
         return MM.deserialize(miniMessage).decoration(TextDecoration.ITALIC, false);
+    }
+
+    private static Component noItalic(String miniMessage, TagResolver resolver) {
+        if (resolver == null) {
+            return noItalic(miniMessage);
+        }
+        return MM.deserialize(miniMessage, resolver).decoration(TextDecoration.ITALIC, false);
     }
 }

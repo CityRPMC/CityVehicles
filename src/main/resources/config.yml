@@ -1,31 +1,39 @@
 # ==============================================================================
-# CityVehicles - Unified Next-Gen Vehicle Engine Configuration
-# Combines VehiclesPlus + MTVehicles + MWOF Skeletal Rigs + InfiniteVehicles
+# CityVehicles — Production Configuration (Paper 26.3+)
+# Dual Nexo (ItemDisplay) + ModelEngine (MEG) Rendering with Live RGB Tinting
 # ==============================================================================
 
 storage:
-  # SQLite WAL by default; supports MySQL/MariaDB via jdbcUrl
-  type: SQLITE
   file: data.db
+  # Automatically import VehiclesPlus .hjson vehicle/rim configs and migrate VehiclesPlus/data.db
+  # on first startup (when CityVehicles/data.db is still empty)
   auto-migrate-vehiclesplus: true
-  vehiclesplus-db-path: "../VehiclesPlus/data.db"
   vehiclesplus-directory: "../VehiclesPlus"
+  vehiclesplus-db-path: "../VehiclesPlus/data.db"
+  autosave-interval-seconds: 60
+
+economy:
+  # When true, purchases/upgrades/repaints fail closed if Vault or an Economy provider is missing
+  require-vault: true
+  sell-refund-ratio: 0.60
+  paint-cost: 250.0
+  overhaul-cost: 350.0
+  jerrycan-gasoline-price: 90.0
+  jerrycan-diesel-price: 85.0
+  jerrycan-jet-price: 150.0
+  spray-gun-price: 350.0
+  paint-bucket-price: 200.0
+  repair-kit-price: 250.0
+  extinguisher-price: 120.0
 
 rendering:
-  # Render Mode:
-  # ZERO_PACK_COMPOUND - 100% resource-pack-free 3D BlockDisplay/ItemDisplay cubes (even for .bbmodel & HJSON!)
-  # HYBRID             - Uses zero-pack BlockDisplay for .bbmodel & compound models, and CustomModelData for legacy items if enabled
-  mode: ZERO_PACK_COMPOUND
   interpolation-duration-ticks: 1
   teleport-duration-ticks: 1
   view-distance-blocks: 96
-  enable-dynamic-lights: true
   enable-exhaust-particles: true
   enable-tire-smoke: true
-  enable-wheel-spin-animation: true
 
-# How VehiclesPlus skins and seats are placed. These mirror VehiclesPlus' armor-stand layout.
-# Fine-tune live in-game with: /vadmin calibrate <key> <value>
+# VehiclesPlus armor-stand layout calibration (live-tunable via /cvadmin calibrate <key> <value>)
 vehiclesplus:
   skin-height: 1.6875
   skin-scale: 0.625
@@ -34,29 +42,21 @@ vehiclesplus:
 
 physics:
   tick-rate: 1
-  # Driving feel (1.0 = default VehiclesPlus-like tuning)
   acceleration-multiplier: 1.0
   brake-multiplier: 1.0
   steering-multiplier: 1.0
-  # Highest step (in blocks) a land vehicle drives straight up. 0.5 = slabs only, 1.0 = full blocks.
-  step-height: 1.0
+  # 0.6 climbs slabs (0.5) and stairs cleanly while stopping at full 1.0-block curbs/walls
+  step-height: 0.6
   gravity: 0.08
-  gearbox:
-    enabled: true
-    auto-shift-assist: true
-    gears: 5
   handbrake:
-    drift-grip-multiplier: 0.55
     drift-yaw-boost: 1.65
   water:
     stall-land-vehicles: true
     sink-gravity: -0.08
     roadside-tow-cost: 250.0
-  # Per architectural spec: collisions are VISUAL-ONLY by default!
   collisions:
     visual-sparks-and-sound: true
     knockback-deceleration: true
-    rollover-animation-on-hard-impact: true
     damage-vehicle-health: false
     engine-fire-when-critical: false
     pedestrian-trample-damage: false
@@ -65,52 +65,19 @@ physics:
 
 fuel:
   enabled: true
-  worldguard-gas-station-flag: "vehicle-gas-station"
-  require-gas-station-for-pump: false
+  consumption-multiplier: 1.0
   price-per-liter: 3.50
   types:
     GASOLINE:
       display-name: "<gold>Unleaded Gasoline"
       price-per-liter: 3.50
-      efficiency-multiplier: 1.0
     DIESEL:
       display-name: "<yellow>Heavy-Duty Diesel"
       price-per-liter: 3.10
-      efficiency-multiplier: 1.25
     AVIATION_JET:
       display-name: "<aqua>Aviation Jet-A1 Fuel"
       price-per-liter: 6.00
-      efficiency-multiplier: 1.4
 
 radio:
   enabled: true
   hearing-radius: 28.0
-  stations:
-    - id: "synthwave_fm"
-      name: "88.5 Synthwave FM"
-      bpm: 120
-      notes: ["F#4", "A4", "B4", "C#5", "B4", "A4", "F#4", "E4"]
-    - id: "night_drive"
-      name: "94.1 Night Drive Lo-Fi"
-      bpm: 95
-      notes: ["C4", "E4", "G4", "B4", "A4", "G4", "E4", "D4"]
-    - id: "bass_arena"
-      name: "101.9 Bass Arena"
-      bpm: 140
-      notes: ["E3", "E3", "G3", "A3", "B3", "D4", "B3", "A3"]
-    - id: "retro_cruiser"
-      name: "106.3 Retro Cruiser"
-      bpm: 110
-      notes: ["A3", "C#4", "E4", "A4", "G#4", "E4", "C#4", "B3"]
-
-workshop:
-  max-scan-dimension: 24
-  voxel-scale: 0.25
-  require-mechanical-parts-for-survival: false
-
-web-studio:
-  enabled: true
-  bind-host: "127.0.0.1"
-  port: 8765
-  public-url: "http://localhost:8765"
-  session-ttl-seconds: 1800

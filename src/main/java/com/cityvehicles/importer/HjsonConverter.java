@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Zero-dependency HJSON-to-JSON converter for importing VehiclesPlus (.hjson) configurations.
- * Supports multi-line blocks where '{' or '[' appears on the line following 'key:',
- * # and // line comments, block comments, unquoted keys, and unquoted string values.
+ * Zero-dependency HJSON-to-JSON converter for importing VehiclesPlus ({@code .hjson}) configurations.
+ * Supports both multi-line HJSON blocks and inline {@code { key: val, key2: val2 }} objects/arrays,
+ * {@code #} and {@code //} line comments, {@code /* ... * /} block comments, unquoted keys, and unquoted strings.
  */
 public final class HjsonConverter {
 
@@ -25,7 +25,8 @@ public final class HjsonConverter {
             return "{}";
         }
         String stripped = stripComments(hjson);
-        String[] lines = stripped.split("\r?\n");
+        String expanded = expandInlineDelimiters(stripped);
+        String[] lines = expanded.split("\r?\n");
         List<String> tokens = new ArrayList<>(lines.length);
 
         for (String rawLine : lines) {
@@ -34,6 +35,7 @@ public final class HjsonConverter {
 
             if (line.endsWith(",")) {
                 line = line.substring(0, line.length() - 1).trim();
+                if (line.isEmpty()) continue;
             }
 
             int colonIdx = findUnquotedColon(line);
@@ -45,7 +47,6 @@ public final class HjsonConverter {
                     keyPart = "\"" + keyPart.replace("\"", "\\\"") + "\"";
                 }
                 if (valPart.isEmpty()) {
-                    // Opening '{' or '[' is on the next line
                     tokens.add(keyPart + ":");
                 } else {
                     tokens.add(keyPart + ": " + normalizeValuePart(valPart));
@@ -88,6 +89,39 @@ public final class HjsonConverter {
             out.append("\n");
         }
         return out.toString();
+    }
+
+    /**
+     * Splits unquoted '{', '}', '[', ']', and ',' onto clean newline boundaries so inline
+     * HJSON objects like {@code { sound: tank.idle, volume: 1.0 }} parse identically to multi-line HJSON.
+     */
+    private static String expandInlineDelimiters(String src) {
+        StringBuilder sb = new StringBuilder(src.length() + 128);
+        boolean inQuotes = false;
+        for (int i = 0; i < src.length(); i++) {
+            char c = src.charAt(i);
+            if (c == '"' && (i == 0 || src.charAt(i - 1) != '\\')) {
+                inQuotes = !inQuotes;
+                sb.append(c);
+                continue;
+            }
+            if (!inQuotes) {
+                if (c == '{' || c == '[') {
+                    sb.append('\n').append(c).append('\n');
+                    continue;
+                }
+                if (c == '}' || c == ']') {
+                    sb.append('\n').append(c).append('\n');
+                    continue;
+                }
+                if (c == ',') {
+                    sb.append(",\n");
+                    continue;
+                }
+            }
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
     private static String stripComments(String src) {
@@ -141,7 +175,7 @@ public final class HjsonConverter {
 
     private static String normalizeValuePart(String val) {
         if (val.isEmpty()) return "null";
-        if (val.equals("{") || val.equals("[") || val.equals("{}") || val.equals("[]") || val.equals("{ }") || val.equals("[ ]")) {
+        if (val.equals("{") || val.equals("[") || val.equals("{}") || val.equals("[]")) {
             return val;
         }
         if (val.startsWith("\"") && val.endsWith("\"")) {
@@ -151,9 +185,6 @@ public final class HjsonConverter {
             return val.toLowerCase();
         }
         if (isNumeric(val)) {
-            return val;
-        }
-        if (val.startsWith("[") && val.endsWith("]")) {
             return val;
         }
         return "\"" + val.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";

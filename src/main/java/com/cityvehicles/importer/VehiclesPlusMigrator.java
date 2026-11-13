@@ -1,27 +1,30 @@
 package com.cityvehicles.importer;
 
+import com.cityvehicles.model.BoneRole;
+import com.cityvehicles.model.Garage;
+import com.cityvehicles.model.GaragePermission;
+import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.RimDesign;
+import com.cityvehicles.model.SeatSpec;
+import com.cityvehicles.model.SurfaceType;
+import com.cityvehicles.model.VehicleCategory;
+import com.cityvehicles.model.VehicleSoundSpec;
+import com.cityvehicles.model.VehicleStatSpec;
+import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VisualSpec;
+import com.cityvehicles.storage.DatabaseManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.cityvehicles.model.BoneNode;
-import com.cityvehicles.model.BoneRole;
-import com.cityvehicles.model.DisplayCubeSpec;
-import com.cityvehicles.model.Garage;
-import com.cityvehicles.model.GaragePermission;
-import com.cityvehicles.model.OwnedVehicle;
-import com.cityvehicles.model.SeatSpec;
-import com.cityvehicles.model.SurfaceType;
-import com.cityvehicles.model.VehicleCategory;
-import com.cityvehicles.model.VehicleStatSpec;
-import com.cityvehicles.model.VehicleTemplate;
-import com.cityvehicles.model.VisualSpec;
-import com.cityvehicles.render.MinecraftJsonModelCompiler;
-import com.cityvehicles.render.ProceduralModelGenerator;
-import com.cityvehicles.storage.DatabaseManager;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.util.io.BukkitObjectInputStream;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -33,36 +36,32 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
- * Full migrator and bundled loader for VehiclesPlus v3.2.1-26.3+:
- * <ul>
- *   <li>Parses both v2/v3 {@code .hjson} formats (including {@code id}/{@code name}, {@code typeId}/{@code type},
- *       {@code parts} arrays with {@code skin}/{@code bikeskin}/{@code seat}/{@code bikeseat}/{@code wheel}/{@code rotor}/{@code turret},
- *       {@code availableColors}, {@code stepCost}, and {@code hitbox}).</li>
- *   <li>Binds each {@code custommodeldata} skin/rotor/turret part to its pre-compiled 1:1 3D cube rig
- *       from {@link MinecraftJsonModelCompiler} so all 103 VehiclesPlus models render resource-pack-free.</li>
- *   <li>Loads all 106 bundled {@code vehiclesplus/} configs directly from inside the plugin JAR.</li>
- *   <li>Migrates all 1,580 owned vehicles and 14,861 garages from {@code VehiclesPlus/data.db}.</li>
- * </ul>
+ * Full loader and migrator for VehiclesPlus {@code v3.2.1-26.3+} configs ({@code .hjson}),
+ * swappable wheel rims ({@code rims/*.hjson}), ModelEngine ({@code MEG}) blocks, and {@code VehiclesPlus/data.db}.
  */
 public final class VehiclesPlusMigrator {
+
+    private static final int DEFAULT_LEATHER_RGB = 0xA06540;
 
     public record MigrationReport(
             int templatesImported,
             int vehiclesMigrated,
             int garagesMigrated,
+            int emptyGaragesSkipped,
             long durationMs
     ) {}
-
-    private record ModelPartRef(int cmd, String boneName, BoneRole role, float ox, float oy, float oz) {}
 
     public VehicleTemplate parseHjsonTemplate(Path hjsonFile) throws IOException {
         String content = Files.readString(hjsonFile, StandardCharsets.UTF_8);
@@ -74,53 +73,110 @@ public final class VehiclesPlusMigrator {
         JsonObject root = HjsonConverter.parseHjson(hjsonContent).getAsJsonObject();
 
         String id = getStr(root, "id", getStr(root, "name", fallbackId));
-        String displayName = getStr(root, "displayName", id);
+        String rawDisplayName = getStr(root, "displayName", id);
+        String displayName = VehicleTemplate.cleanDisplayName(rawDisplayName, id);
         String typeStr = getStr(root, "typeId", getStr(root, "type", "cars"));
         VehicleCategory category = VehicleCategory.fromTypeString(typeStr);
 
-        List<SeatSpec> seats = new ArrayList<>();
-        List<float[]> wheelOffsets = new ArrayList<>();
-        List<Integer> showroomColors = new ArrayList<>();
-        List<ModelPartRef> modelPartRefs = new ArrayList<>();
-        List<VisualSpec.ItemPart> itemParts = new ArrayList<>();
-        Material legacyMat = Material.LEATHER_BOOTS;
-        Integer legacyCmd = null;
-
-        // 1. Parse availableColors (VehiclesPlus 3.2.1-26.3 format)
-        if (root.has("availableColors") && root.get("availableColors").isJsonArray()) {
-            for (JsonElement cEl : root.getAsJsonArray("availableColors")) {
-                if (!cEl.isJsonObject()) continue;
-                JsonObject cObj = cEl.getAsJsonObject();
-                int r = (int) getDouble(cObj, "red", 200);
-                int g = (int) getDouble(cObj, "green", 40);
-                int b = (int) getDouble(cObj, "blue", 40);
-                int rgb = ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
-                if (rgb != 0) {
-                    showroomColors.add(rgb);
+        // Parse typeStrategies (e.g. liftoffSpeed for planes/helicopters)
+        double liftoffSpeed = category == VehicleCategory.PLANE ? 50.0 : 35.0;
+        if (root.has("typeStrategies") && root.get("typeStrategies").isJsonArray()) {
+            for (JsonElement stEl : root.getAsJsonArray("typeStrategies")) {
+                if (stEl.isJsonObject()) {
+                    JsonObject stObj = stEl.getAsJsonObject();
+                    if (stObj.has("liftoffSpeed")) {
+                        liftoffSpeed = getDouble(stObj, "liftoffSpeed", liftoffSpeed);
+                    }
                 }
             }
         }
 
-        // 2. Parse parts array (VehiclesPlus 3.2.1-26.3 format: skin, bikeskin, seat, bikeseat, turretseat, wheel, rotor, turret)
+        List<SeatSpec> seats = new ArrayList<>();
+        List<Integer> showroomColors = new ArrayList<>();
+        List<VisualSpec.ItemPart> itemParts = new ArrayList<>();
+        Material iconMat = Material.LEATHER_BOOTS;
+        Integer iconCmd = null;
+        boolean hasDriverSeatAlready = false;
+
+        // 1. Parse availableColors
+        if (root.has("availableColors") && root.get("availableColors").isJsonArray()) {
+            for (JsonElement cEl : root.getAsJsonArray("availableColors")) {
+                if (!cEl.isJsonObject()) continue;
+                JsonObject cObj = cEl.getAsJsonObject();
+                int r = clampByte((int) getDouble(cObj, "red", 200));
+                int g = clampByte((int) getDouble(cObj, "green", 40));
+                int b = clampByte((int) getDouble(cObj, "blue", 40));
+                int rgb = (r << 16) | (g << 8) | b;
+                // Preserve pure black (0,0,0) as near-black 0x101010 so black showroom swatches work
+                int normalized = rgb == 0 ? 0x101010 : rgb;
+                if (normalized != DEFAULT_LEATHER_RGB && !showroomColors.contains(normalized)) {
+                    showroomColors.add(normalized);
+                }
+            }
+        }
+
+        // 2. Parse parts array (skin, bikeskin, seat, bikeseat, turretseat, wheel, rotor, turret)
         if (root.has("parts") && root.get("parts").isJsonArray()) {
             for (JsonElement pEl : root.getAsJsonArray("parts")) {
                 if (!pEl.isJsonObject()) continue;
                 JsonObject pObj = pEl.getAsJsonObject();
-                String pType = getStr(pObj, "type", "").toLowerCase();
+                String pType = getStr(pObj, "type", "").toLowerCase(Locale.ROOT);
                 double ox = getDouble(pObj, "xoffset", getDouble(pObj, "xOffset", 0.0));
                 double oy = getDouble(pObj, "yoffset", getDouble(pObj, "yOffset", 0.0));
                 double oz = getDouble(pObj, "zoffset", getDouble(pObj, "zOffset", 0.0));
+                float rotOffset = (float) getDouble(pObj, "rotationOffset", 0.0);
 
                 if (pType.contains("seat")) {
                     int idx = seats.size();
-                    boolean steer = getBool(pObj, "steer", idx == 0);
-                    // Raw VehiclesPlus offsets (xoffset = forward, zoffset = sideways). The renderer adds the
-                    // VehiclesPlus seat base height so seats sit exactly where VehiclesPlus puts them.
-                    seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, oz, oy, ox,
-                            (float) getDouble(pObj, "rotationOffset", 0.0), "chassis"));
-                } else if (pType.contains("wheel")) {
+                    boolean rawSteer = getBool(pObj, "steer", idx == 0);
+                    boolean isDriver = rawSteer && !hasDriverSeatAlready && !"turretseat".equals(pType);
+                    if (isDriver) {
+                        hasDriverSeatAlready = true;
+                    }
+                    String controllingTurret = getStr(pObj, "controllingTurret", null);
+                    String megBone = getStr(pObj, "megBone", getStr(pObj, "bone", null));
+                    // Raw VehiclesPlus offsets (xoffset = forward, zoffset = sideways)
+                    seats.add(new SeatSpec(
+                            isDriver ? "p_driver" : "p_seat" + idx,
+                            idx,
+                            isDriver,
+                            oz,
+                            oy,
+                            ox,
+                            rotOffset,
+                            controllingTurret,
+                            megBone
+                    ));
+                } else if ("wheel".equals(pType)) {
                     boolean steerable = getBool(pObj, "steering", getBool(pObj, "steerable", ox > 0));
-                    wheelOffsets.add(new float[]{(float) oz, (float) Math.max(0.0, oy + 1.0), (float) ox, steerable ? 1f : 0f});
+                    Material wMat = Material.LEATHER_CHESTPLATE;
+                    Integer wCmd = 1;
+                    NamespacedKey wItemModel = null;
+                    if (pObj.has("item") && pObj.get("item").isJsonObject()) {
+                        JsonObject itemObj = pObj.getAsJsonObject("item");
+                        wMat = parseMaterialSafe(getStr(itemObj, "material", "LEATHER_CHESTPLATE"), Material.LEATHER_CHESTPLATE);
+                        int parsedCmd = (int) getDouble(itemObj, "custommodeldata", 1);
+                        wCmd = parsedCmd > 0 ? parsedCmd : null;
+                        String rawModel = getStr(itemObj, "itemModel", getStr(itemObj, "item_model", null));
+                        if (rawModel != null) {
+                            wItemModel = NamespacedKey.fromString(rawModel.toLowerCase(Locale.ROOT));
+                        }
+                    }
+                    itemParts.add(new VisualSpec.ItemPart(
+                            "wheel_" + itemParts.size(),
+                            steerable ? BoneRole.FRONT_WHEEL : BoneRole.REAR_WHEEL,
+                            wMat,
+                            wCmd,
+                            wItemModel,
+                            (float) oz,
+                            (float) oy,
+                            (float) ox,
+                            rotOffset,
+                            false,
+                            null,
+                            0f,
+                            null
+                    ));
                 } else if (pObj.has("item") && pObj.get("item").isJsonObject()) {
                     JsonObject itemObj = pObj.getAsJsonObject("item");
                     String matName = getStr(itemObj, "material", "LEATHER_BOOTS");
@@ -128,44 +184,53 @@ public final class VehiclesPlusMigrator {
                     int partCmd = itemObj.has("custommodeldata") ? (int) getDouble(itemObj, "custommodeldata", 0) : 0;
                     String itemModel = getStr(itemObj, "itemModel", getStr(itemObj, "item_model", null));
 
-                    if (pType.contains("skin") || legacyCmd == null) {
-                        legacyMat = partMat;
-                        if (partCmd > 0) legacyCmd = partCmd;
+                    if (pType.contains("skin") || iconCmd == null) {
+                        iconMat = partMat;
+                        if (partCmd > 0) iconCmd = partCmd;
                     }
                     BoneRole partRole = pType.contains("rotor") ? BoneRole.ROTOR_MAIN
                             : (pType.contains("turret") ? BoneRole.TURRET_YAW : BoneRole.CHASSIS);
+                    boolean paintable = pType.contains("skin") || pType.contains("turret");
+                    String turretId = pType.contains("turret") ? getStr(pObj, "identifier", "turret") : null;
+                    float explosionPower = pType.contains("turret") ? (float) getDouble(pObj, "explosionSize", 2.0) : 0f;
+                    Material ammoMat = null;
+                    if (pObj.has("ammo") && pObj.get("ammo").isJsonObject()) {
+                        ammoMat = parseMaterialSafe(getStr(pObj.getAsJsonObject("ammo"), "material", null), null);
+                    }
+
                     if (partCmd > 0 || itemModel != null) {
-                        String boneName = pType.contains("rotor") ? "rotor"
-                                : (pType.contains("turret") ? "turret" : "chassis");
-                        if (partCmd > 0) {
-                            modelPartRefs.add(new ModelPartRef(partCmd, boneName, partRole, (float) oz, (float) Math.max(0.0, oy), (float) ox));
-                        }
                         itemParts.add(new VisualSpec.ItemPart(
                                 pType + "_" + itemParts.size(),
                                 partRole,
                                 partMat,
                                 partCmd > 0 ? partCmd : null,
-                                itemModel != null ? NamespacedKey.fromString(itemModel.toLowerCase()) : null,
-                                (float) oz, (float) oy, (float) ox,
-                                (float) getDouble(pObj, "rotationOffset", 0.0)
+                                itemModel != null ? NamespacedKey.fromString(itemModel.toLowerCase(Locale.ROOT)) : null,
+                                (float) oz,
+                                (float) oy,
+                                (float) ox,
+                                rotOffset,
+                                paintable,
+                                turretId,
+                                explosionPower,
+                                ammoMat
                         ));
                     }
                     if (itemObj.has("color") && itemObj.get("color").isJsonObject()) {
                         JsonObject col = itemObj.getAsJsonObject("color");
-                        int r = (int) getDouble(col, "red", 200);
-                        int g = (int) getDouble(col, "green", 40);
-                        int b = (int) getDouble(col, "blue", 40);
-                        int rgb = ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
-                        // Ignore default undyed leather armor brown (0xA06540)
-                        if (rgb != 0xA06540 && rgb != 0 && !showroomColors.contains(rgb)) {
-                            showroomColors.addFirst(rgb);
+                        int r = clampByte((int) getDouble(col, "red", 200));
+                        int g = clampByte((int) getDouble(col, "green", 40));
+                        int b = clampByte((int) getDouble(col, "blue", 40));
+                        int rgb = (r << 16) | (g << 8) | b;
+                        int normalized = rgb == 0 ? 0x101010 : rgb;
+                        if (normalized != DEFAULT_LEATHER_RGB && !showroomColors.contains(normalized)) {
+                            showroomColors.addFirst(normalized);
                         }
                     }
                 }
             }
         }
 
-        // 3. Also support legacy seats / wheels / baseSkin top-level keys if present
+        // 3. Support legacy seats / baseSkin keys if present
         if (seats.isEmpty() && root.has("seats") && root.get("seats").isJsonArray()) {
             int idx = 0;
             for (JsonElement seatEl : root.getAsJsonArray("seats")) {
@@ -174,44 +239,27 @@ public final class VehiclesPlusMigrator {
                 double x = getDouble(sObj, "xOffset", 0.0);
                 double y = getDouble(sObj, "yOffset", -1.0);
                 double z = getDouble(sObj, "zOffset", 0.0);
-                boolean steer = getBool(sObj, "steer", idx == 0);
-                seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, x, y, z, 0f, "chassis"));
+                boolean steer = getBool(sObj, "steer", idx == 0) && !hasDriverSeatAlready;
+                if (steer) hasDriverSeatAlready = true;
+                seats.add(new SeatSpec(steer ? "p_driver" : "p_seat" + idx, idx, steer, x, y, z, 0f));
                 idx++;
             }
         }
         if (seats.isEmpty()) {
-            seats.add(new SeatSpec("p_driver", 0, true, 0.0, -1.0, 0.0, 0f, "chassis"));
-        }
-
-        if (wheelOffsets.isEmpty() && root.has("wheels") && root.get("wheels").isJsonArray()) {
-            for (JsonElement wEl : root.getAsJsonArray("wheels")) {
-                if (!wEl.isJsonObject()) continue;
-                JsonObject wObj = wEl.getAsJsonObject();
-                float wx = (float) getDouble(wObj, "xOffset", 0.0);
-                float wy = (float) getDouble(wObj, "yOffset", 0.0);
-                float wz = (float) getDouble(wObj, "zOffset", 0.0);
-                boolean steerable = getBool(wObj, "steerable", wz > 0);
-                wheelOffsets.add(new float[]{wx, wy, wz, steerable ? 1f : 0f});
-            }
+            seats.add(new SeatSpec("p_driver", 0, true, 0.0, -1.0, 0.0, 0f));
+        } else if (!hasDriverSeatAlready) {
+            SeatSpec first = seats.getFirst();
+            seats.set(0, new SeatSpec("p_driver", first.index(), true, first.xOffset(), first.yOffset(),
+                    first.zOffset(), first.yawOffset(), first.controllingTurretId(), first.megBoneName()));
         }
 
         if (root.has("baseSkin") && root.get("baseSkin").isJsonObject()) {
             JsonObject skin = root.getAsJsonObject("baseSkin");
-            legacyMat = parseMaterialSafe(getStr(skin, "material", "LEATHER_BOOTS"), Material.LEATHER_BOOTS);
+            iconMat = parseMaterialSafe(getStr(skin, "material", "LEATHER_BOOTS"), Material.LEATHER_BOOTS);
             if (skin.has("customModelData") && skin.get("customModelData").isJsonPrimitive()) {
-                legacyCmd = (int) getDouble(skin, "customModelData", 0);
-                if (legacyCmd > 0 && modelPartRefs.isEmpty()) {
-                    modelPartRefs.add(new ModelPartRef(legacyCmd, "chassis", BoneRole.CHASSIS, 0f, 0f, 0f));
-                }
-            }
-            if (skin.has("colors") && skin.get("colors").isJsonArray()) {
-                for (JsonElement cEl : skin.getAsJsonArray("colors")) {
-                    if (!cEl.isJsonObject()) continue;
-                    JsonObject cObj = cEl.getAsJsonObject();
-                    int r = (int) getDouble(cObj, "red", 200);
-                    int g = (int) getDouble(cObj, "green", 40);
-                    int b = (int) getDouble(cObj, "blue", 40);
-                    showroomColors.add(((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF));
+                iconCmd = (int) getDouble(skin, "customModelData", 0);
+                if (iconCmd > 0 && itemParts.isEmpty()) {
+                    itemParts.add(new VisualSpec.ItemPart("skin_0", BoneRole.CHASSIS, iconMat, iconCmd, null, 0f, 0f, 0f, 0f));
                 }
             }
         }
@@ -220,65 +268,55 @@ public final class VehiclesPlusMigrator {
             showroomColors.addAll(List.of(0xD32F2F, 0x1976D2, 0x388E3C, 0xFBC02D, 0x212121, 0xECEFF1));
         }
 
-        // 4. Build 100% resource-pack-free 3D BlockDisplay rig from precompiled Nexo 3D JSON models
-        ProceduralModelGenerator.GeneratedRig rig = buildPrecompiledOrProceduralRig(id, category, showroomColors.getFirst(), wheelOffsets, modelPartRefs);
-
         VisualSpec visual = parseModelEngineVisual(root);
         if (visual == null && !itemParts.isEmpty()) {
             visual = new VisualSpec.ItemParts(itemParts);
         }
 
-        // Extract upgradable stats (supports both stepCost and upgradeCost)
-        double[] maxSpeed = readUpgradableStat(root.get("maxSpeed"), 100.0, 40.0, 5.0, 1500.0);
-        double[] fuelTank = readUpgradableStat(root.get("fuelTank"), 60.0, 40.0, 5.0, 1000.0);
-        double[] accel = readUpgradableStat(root.get("acceleration"), 15.0, 20.0, 2.0, 1250.0);
-        double[] turning = readUpgradableStat(root.get("turningRadius"), 9.0, 6.0, 1.0, 1000.0);
+        // 4. Extract stats, gearbox, drift, exitWhileMoving, permissions, sounds, horn, and exhaust
+        double[] maxSpeed = readUpgradableStat(root.get("maxSpeed"), 100.0, 140.0, 5.0, 1500.0);
+        double[] fuelTank = readUpgradableStat(root.get("fuelTank"), 50.0, 80.0, 5.0, 1000.0);
+        double[] accel = readUpgradableStat(root.get("acceleration"), 55.0, 85.0, 5.0, 1250.0);
+        double[] turning = readUpgradableStat(root.get("turningRadius"), 9.0, 15.0, 1.0, 1000.0);
         double brakeForce = getDouble(root, "brakeForce", 14.0);
-        double maxHealth = getDouble(root, "health", 200.0);
+        double maxHealth = getDouble(root, "health", 100.0);
         double price = getDouble(root, "price", 18000.0);
-        int trunkSize = (int) getDouble(root, "trunkSize", 27);
-        int trunkRows = Math.max(1, Math.min(6, (trunkSize <= 0 ? 27 : trunkSize + 8) / 9));
+        int trunkSlots = (int) getDouble(root, "trunkSize", 27);
 
         boolean drift = getBool(root, "drift", true);
+        boolean realisticSteering = getBool(root, "realisticSteering", true);
+        boolean exitWhileMoving = getBool(root, "exitWhileMoving", true);
         boolean gearbox = true;
         if (root.has("gearbox") && root.get("gearbox").isJsonObject()) {
             gearbox = getBool(root.getAsJsonObject("gearbox"), "realistic", true);
         }
 
-        boolean hornEnabled = true;
-        String hornSound = "BLOCK_NOTE_BLOCK_BASS";
-        if (root.has("horn") && root.get("horn").isJsonObject()) {
-            JsonObject hObj = root.getAsJsonObject("horn");
-            hornEnabled = getBool(hObj, "enabled", true);
-        }
-
-        double fuelUsage = 0.45;
+        double fuelUsage = 4.0;
         String fuelType = "GASOLINE";
         if (root.has("fuel") && root.get("fuel").isJsonObject()) {
             JsonObject fObj = root.getAsJsonObject("fuel");
-            fuelUsage = getDouble(fObj, "usage", 0.45);
-            fuelType = getStr(fObj, "typeId", getStr(fObj, "type", "GASOLINE")).toUpperCase();
+            fuelUsage = getDouble(fObj, "usage", 4.0);
+            fuelType = getStr(fObj, "typeId", getStr(fObj, "type", "GASOLINE")).toUpperCase(Locale.ROOT);
         }
 
-        double hbLength = 3.6, hbWidth = 1.9, hbHeight = 1.6;
+        double hbLength = 3.4, hbWidth = 1.9, hbHeight = 1.5;
         if (root.has("hitbox") && root.get("hitbox").isJsonObject()) {
             JsonObject hb = root.getAsJsonObject("hitbox");
-            hbLength = Math.max(1.5, getDouble(hb, "length", 3.6));
-            hbWidth = Math.max(1.2, getDouble(hb, "width", 1.9));
-            hbHeight = Math.max(1.2, getDouble(hb, "height", 1.6));
+            hbLength = Math.max(1.2, getDouble(hb, "length", 3.4));
+            hbWidth = Math.max(1.0, getDouble(hb, "width", 1.9));
+            hbHeight = Math.max(1.0, getDouble(hb, "height", 1.5));
         }
+
+        boolean sitWithoutRidePerm = true;
+        if (root.has("permissions") && root.get("permissions").isJsonObject()) {
+            sitWithoutRidePerm = getBool(root.getAsJsonObject("permissions"), "sitWithoutRidePermission", true);
+        }
+
+        VehicleSoundSpec soundSpec = parseSoundAndExhaustSpec(root, hbLength);
 
         Map<SurfaceType, Double> surfaces = new EnumMap<>(SurfaceType.class);
         for (SurfaceType st : SurfaceType.values()) {
             surfaces.put(st, st.getDefaultSpeedMultiplier());
-        }
-
-        String buyPerm = "cityvehicles.buy." + id.toLowerCase();
-        String drivePerm = "cityvehicles.drive." + id.toLowerCase();
-        if (root.has("permissions") && root.get("permissions").isJsonObject()) {
-            JsonObject pObj = root.getAsJsonObject("permissions");
-            buyPerm = getStr(pObj, "buy", getStr(pObj, "buyPermission", buyPerm));
-            drivePerm = getStr(pObj, "ride", getStr(pObj, "ridePermission", drivePerm));
         }
 
         VehicleStatSpec statSpec = new VehicleStatSpec(
@@ -287,7 +325,7 @@ public final class VehiclesPlusMigrator {
                 fuelUsage, fuelType,
                 accel[0], Math.max(0.0, accel[1] - accel[0]), accel[2], accel[3],
                 turning[0], Math.max(0.0, turning[1] - turning[0]), turning[2], turning[3],
-                brakeForce, maxHealth, drift, gearbox, hornEnabled, hornSound,
+                brakeForce, maxHealth, liftoffSpeed, drift, gearbox, realisticSteering, exitWhileMoving,
                 hbLength, hbWidth, hbHeight, surfaces
         );
 
@@ -295,37 +333,77 @@ public final class VehiclesPlusMigrator {
                 id,
                 displayName,
                 category,
-                VehicleTemplate.SourceFormat.VEHICLES_PLUS_HJSON,
                 statSpec,
-                rig.bones(),
-                rig.cubes(),
                 seats,
-                Map.of(),
                 showroomColors,
                 price,
-                buyPerm,
-                drivePerm,
-                trunkRows,
-                legacyMat,
-                legacyCmd,
+                sitWithoutRidePerm,
+                trunkSlots,
+                iconMat,
+                iconCmd,
+                soundSpec,
                 visual
         );
     }
 
-    /**
-     * Reads an optional {@code modelEngine} block, letting a VehiclesPlus-format file use a ModelEngine blueprint:
-     * <pre>
-     * modelEngine: {
-     *   model: my_car
-     *   driveAnimation: drive
-     *   idleAnimation: idle
-     *   doorOpenAnimation: door_open
-     *   doorCloseAnimation: door_close
-     *   steeringBones: [ wheel_fl, wheel_fr, steering_wheel ]
-     *   driveSpeedPerKmh: 0.05
-     * }
-     * </pre>
-     */
+    private static VehicleSoundSpec parseSoundAndExhaustSpec(JsonObject root, double hbLength) {
+        VehicleSoundSpec.SoundClip start = null;
+        VehicleSoundSpec.SoundClip idle = null;
+        VehicleSoundSpec.SoundClip accel = null;
+        VehicleSoundSpec.SoundClip driving = null;
+        VehicleSoundSpec.SoundClip slowing = null;
+
+        if (root.has("sounds") && root.get("sounds").isJsonObject()) {
+            JsonObject sObj = root.getAsJsonObject("sounds");
+            start = parseSoundClip(sObj.get("start"));
+            idle = parseSoundClip(sObj.get("idle"));
+            accel = parseSoundClip(sObj.get("accelerate"));
+            driving = parseSoundClip(sObj.get("driving"));
+            slowing = parseSoundClip(sObj.get("slowingDown"));
+        }
+
+        boolean hornEnabled = false;
+        VehicleSoundSpec.SoundClip hornClip = new VehicleSoundSpec.SoundClip("minecraft:block.note_block.bass", 1.0f, 1.0f, 0.5);
+        if (root.has("horn") && root.get("horn").isJsonObject()) {
+            JsonObject hObj = root.getAsJsonObject("horn");
+            hornEnabled = getBool(hObj, "enabled", false);
+            VehicleSoundSpec.SoundClip parsedHorn = parseSoundClip(hObj.get("sound"));
+            if (parsedHorn != null) {
+                hornClip = parsedHorn;
+            }
+        }
+
+        boolean exhaustEnabled = false;
+        String exhaustParticle = "SMOKE";
+        double exX = -0.45, exY = 0.25, exZ = -hbLength * 0.48;
+        if (root.has("exhaust") && root.get("exhaust").isJsonObject()) {
+            JsonObject eObj = root.getAsJsonObject("exhaust");
+            exhaustEnabled = getBool(eObj, "enabled", false);
+            exhaustParticle = getStr(eObj, "particle", "SMOKE").toUpperCase(Locale.ROOT);
+            // VehiclesPlus exhaust: xoffset = forward/back, zoffset = sideways, yoffset = up/down
+            exZ = getDouble(eObj, "xoffset", exZ);
+            exY = getDouble(eObj, "yoffset", exY);
+            exX = getDouble(eObj, "zoffset", exX);
+        }
+
+        return new VehicleSoundSpec(
+                start, idle, accel, driving, slowing,
+                hornEnabled, hornClip,
+                exhaustEnabled, exhaustParticle, exX, exY, exZ
+        );
+    }
+
+    private static VehicleSoundSpec.SoundClip parseSoundClip(JsonElement el) {
+        if (el == null || !el.isJsonObject()) return null;
+        JsonObject obj = el.getAsJsonObject();
+        String soundName = getStr(obj, "sound", null);
+        if (soundName == null || soundName.isBlank()) return null;
+        float vol = (float) getDouble(obj, "volume", 1.0);
+        float pitch = (float) getDouble(obj, "pitch", 1.0);
+        double duration = getDouble(obj, "duration", 1.5);
+        return new VehicleSoundSpec.SoundClip(soundName, vol, pitch, duration);
+    }
+
     private static VisualSpec parseModelEngineVisual(JsonObject root) {
         JsonObject me = null;
         for (String key : List.of("modelEngine", "modelengine", "meg")) {
@@ -337,18 +415,10 @@ public final class VehiclesPlusMigrator {
         if (me == null) return null;
         String model = getStr(me, "model", null);
         if (model == null || model.isBlank()) return null;
-        List<String> steering = new ArrayList<>();
-        if (me.has("steeringBones") && me.get("steeringBones").isJsonArray()) {
-            for (JsonElement el : me.getAsJsonArray("steeringBones")) {
-                steering.add(el.getAsString());
-            }
-        }
-        List<String> paintBones = new ArrayList<>();
-        if (me.has("paintBones") && me.get("paintBones").isJsonArray()) {
-            for (JsonElement el : me.getAsJsonArray("paintBones")) {
-                paintBones.add(el.getAsString());
-            }
-        }
+
+        List<String> steering = readStringList(me, "steeringBones");
+        List<String> paintBones = readStringList(me, "paintBones");
+        List<String> headlightBones = readStringList(me, "headlightBones");
         return new VisualSpec.ModelEngine(
                 model,
                 getStr(me, "driveAnimation", null),
@@ -357,66 +427,60 @@ public final class VehiclesPlusMigrator {
                 getStr(me, "doorCloseAnimation", null),
                 steering,
                 paintBones,
+                headlightBones,
                 getDouble(me, "driveSpeedPerKmh", 0.05)
         );
     }
 
-    private ProceduralModelGenerator.GeneratedRig buildPrecompiledOrProceduralRig(
-            String id,
-            VehicleCategory category,
-            int primaryColor,
-            List<float[]> wheelOffsets,
-            List<ModelPartRef> partRefs
-    ) {
-        if (!partRefs.isEmpty()) {
-            if (partRefs.size() == 1 && "chassis".equals(partRefs.getFirst().boneName())) {
-                var single = MinecraftJsonModelCompiler.getPrecompiledRig(partRefs.getFirst().cmd());
-                if (single != null) {
-                    return single;
-                }
-            } else {
-                List<DisplayCubeSpec> combinedCubes = new ArrayList<>();
-                Map<String, List<DisplayCubeSpec>> byBone = new LinkedHashMap<>();
-                Map<String, BoneRole> roleByBone = new LinkedHashMap<>();
-                Map<String, float[]> pivotByBone = new LinkedHashMap<>();
-
-                for (ModelPartRef ref : partRefs) {
-                    List<DisplayCubeSpec> partCubes = MinecraftJsonModelCompiler.getPrecompiledCubes(
-                            ref.cmd(), ref.boneName(), ref.role(), ref.ox(), ref.oy(), ref.oz()
-                    );
-                    if (!partCubes.isEmpty()) {
-                        combinedCubes.addAll(partCubes);
-                        byBone.computeIfAbsent(ref.boneName(), k -> new ArrayList<>()).addAll(partCubes);
-                        roleByBone.put(ref.boneName(), ref.role());
-                        pivotByBone.put(ref.boneName(), new float[]{ref.ox(), ref.oy(), ref.oz()});
-                    }
-                }
-                if (!combinedCubes.isEmpty()) {
-                    Map<String, BoneNode> bones = new LinkedHashMap<>();
-                    for (var entry : byBone.entrySet()) {
-                        String bName = entry.getKey();
-                        bones.put(bName, new BoneNode(
-                                bName,
-                                "chassis".equals(bName) ? null : "chassis",
-                                roleByBone.getOrDefault(bName, BoneRole.CHASSIS),
-                                pivotByBone.getOrDefault(bName, new float[]{0f, 0f, 0f}),
-                                new float[]{0f, 0f, 0f},
-                                List.of(),
-                                entry.getValue()
-                        ));
-                    }
-                    return new ProceduralModelGenerator.GeneratedRig(bones, combinedCubes);
+    private static List<String> readStringList(JsonObject obj, String key) {
+        List<String> list = new ArrayList<>();
+        if (obj.has(key) && obj.get(key).isJsonArray()) {
+            for (JsonElement el : obj.getAsJsonArray(key)) {
+                if (el.isJsonPrimitive()) {
+                    list.add(el.getAsString());
                 }
             }
         }
-        return ProceduralModelGenerator.generateCompoundRig(id, category, primaryColor, wheelOffsets);
+        return list;
+    }
+
+    public RimDesign parseRimHjson(String hjsonContent, String fallbackId) {
+        JsonObject root = HjsonConverter.parseHjson(hjsonContent).getAsJsonObject();
+        String id = getStr(root, "id", getStr(root, "name", fallbackId));
+        String displayName = VehicleTemplate.cleanDisplayName(getStr(root, "displayName", id), id);
+        double price = getDouble(root, "price", 1000.0);
+
+        Material mat = Material.LEATHER_CHESTPLATE;
+        Integer cmd = 1;
+        NamespacedKey itemModel = null;
+        int defaultRgb = -1;
+        if (root.has("skin") && root.get("skin").isJsonObject()) {
+            JsonObject skin = root.getAsJsonObject("skin");
+            mat = parseMaterialSafe(getStr(skin, "material", "LEATHER_CHESTPLATE"), Material.LEATHER_CHESTPLATE);
+            int parsedCmd = (int) getDouble(skin, "custommodeldata", 1);
+            cmd = parsedCmd > 0 ? parsedCmd : null;
+            String rawModel = getStr(skin, "itemModel", getStr(skin, "item_model", null));
+            if (rawModel != null) {
+                itemModel = NamespacedKey.fromString(rawModel.toLowerCase(Locale.ROOT));
+            }
+            if (skin.has("color") && skin.get("color").isJsonObject()) {
+                JsonObject c = skin.getAsJsonObject("color");
+                int rgb = (clampByte((int) getDouble(c, "red", 160)) << 16)
+                        | (clampByte((int) getDouble(c, "green", 101)) << 8)
+                        | clampByte((int) getDouble(c, "blue", 64));
+                if (rgb != DEFAULT_LEATHER_RGB) {
+                    defaultRgb = rgb;
+                }
+            }
+        }
+        return new RimDesign(id, displayName, mat, cmd, itemModel, defaultRgb, price);
     }
 
     /**
      * Loads all bundled VehiclesPlus {@code .hjson} vehicle templates from {@code /vehiclesplus/manifest.json}
      * inside the plugin JAR.
      */
-    public int loadBundledTemplatesFromJar(ClassLoader classLoader, Map<String, VehicleTemplate> templateRegistry) {
+    public int loadBundledTemplatesFromJar(ClassLoader classLoader, Map<String, VehicleTemplate> templateRegistry, Logger logger) {
         int loaded = 0;
         try (InputStream manifestIn = classLoader.getResourceAsStream("vehiclesplus/manifest.json")) {
             if (manifestIn == null) return 0;
@@ -432,14 +496,52 @@ public final class VehiclesPlusMigrator {
                     String hjson = new String(fileIn.readAllBytes(), StandardCharsets.UTF_8);
                     String fileName = relPath.substring(relPath.lastIndexOf('/') + 1).replace(".hjson", "");
                     VehicleTemplate tpl = parseHjsonTemplateFromString(hjson, fileName);
-                    templateRegistry.put(tpl.id().toLowerCase(), tpl);
+                    templateRegistry.put(tpl.id().toLowerCase(Locale.ROOT), tpl);
                     loaded++;
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    if (logger != null) {
+                        logger.warning("Failed to parse bundled template " + relPath + ": " + e.getMessage());
+                    }
                 }
+            }
+        } catch (Exception e) {
+            if (logger != null) {
+                logger.warning("Could not read vehiclesplus/manifest.json: " + e.getMessage());
+            }
+        }
+        return loaded;
+    }
+
+    public int loadBundledTemplatesFromJar(ClassLoader classLoader, Map<String, VehicleTemplate> templateRegistry) {
+        return loadBundledTemplatesFromJar(classLoader, templateRegistry, null);
+    }
+
+    public void loadRims(ClassLoader classLoader, Path pluginDataDir, Path vpDir, Map<String, RimDesign> rimRegistry) {
+        try (InputStream in = classLoader.getResourceAsStream("vehiclesplus/rims/default.hjson")) {
+            if (in != null) {
+                RimDesign def = parseRimHjson(new String(in.readAllBytes(), StandardCharsets.UTF_8), "default");
+                rimRegistry.put(def.id().toLowerCase(Locale.ROOT), def);
             }
         } catch (Exception ignored) {
         }
-        return loaded;
+        for (Path dir : List.of(
+                vpDir != null ? vpDir.resolve("rims") : Path.of(""),
+                pluginDataDir != null ? pluginDataDir.resolve("rims") : Path.of("")
+        )) {
+            if (dir.toString().isEmpty() || !Files.isDirectory(dir)) continue;
+            try (Stream<Path> files = Files.walk(dir, 2)) {
+                for (Path f : files.filter(p -> p.toString().endsWith(".hjson")).toList()) {
+                    try {
+                        String raw = Files.readString(f, StandardCharsets.UTF_8);
+                        String fallback = f.getFileName().toString().replace(".hjson", "");
+                        RimDesign rim = parseRimHjson(raw, fallback);
+                        rimRegistry.put(rim.id().toLowerCase(Locale.ROOT), rim);
+                    } catch (Exception ignored) {
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
     }
 
     public MigrationReport migrateAll(
@@ -462,7 +564,7 @@ public final class VehiclesPlusMigrator {
                 for (Path file : hjsonFiles) {
                     try {
                         VehicleTemplate tpl = parseHjsonTemplate(file);
-                        templateRegistry.put(tpl.id().toLowerCase(), tpl);
+                        templateRegistry.put(tpl.id().toLowerCase(Locale.ROOT), tpl);
                         importedTemplates++;
                     } catch (Exception ignored) {
                     }
@@ -472,11 +574,12 @@ public final class VehiclesPlusMigrator {
 
         int migratedVehicles = 0;
         int migratedGarages = 0;
+        int skippedEmptyGarages = 0;
 
         if (vpSqliteDbPath != null && Files.isRegularFile(vpSqliteDbPath)) {
             String srcJdbc = "jdbc:sqlite:" + vpSqliteDbPath.toAbsolutePath();
             Map<UUID, String> vehicleToGarage = new LinkedHashMap<>();
-            List<Garage> garagesToSave = new ArrayList<>();
+            Map<String, Garage> parsedGaragesByName = new LinkedHashMap<>();
 
             try (Connection srcConn = DriverManager.getConnection(srcJdbc)) {
                 try (PreparedStatement ps = srcConn.prepareStatement("SELECT name, data FROM garages");
@@ -486,8 +589,7 @@ public final class VehiclesPlusMigrator {
                         String jsonStr = rs.getString("data");
                         Garage g = parseLegacyGarageJson(name, jsonStr, vehicleToGarage);
                         if (g != null) {
-                            garagesToSave.add(g);
-                            migratedGarages++;
+                            parsedGaragesByName.put(g.getName().toLowerCase(Locale.ROOT), g);
                         }
                     }
                 }
@@ -498,35 +600,44 @@ public final class VehiclesPlusMigrator {
                     while (rs.next()) {
                         String uuidStr = rs.getString("vehicleUUID");
                         String jsonStr = rs.getString("data");
-                        OwnedVehicle ov = parseLegacyVehicleJson(uuidStr, jsonStr, vehicleToGarage);
+                        OwnedVehicle ov = parseLegacyVehicleJson(uuidStr, jsonStr, vehicleToGarage, parsedGaragesByName);
                         if (ov != null) {
                             vehiclesToSave.add(ov);
                             migratedVehicles++;
 
-                            String tplKey = ov.getTemplateId().toLowerCase();
+                            String tplKey = ov.getTemplateId().toLowerCase(Locale.ROOT);
                             if (!templateRegistry.containsKey(tplKey)) {
                                 VehicleCategory cat = VehicleCategory.fromTypeString(ov.getTemplateId());
-                                var rig = ProceduralModelGenerator.generateCompoundRig(ov.getTemplateId(), cat, 0xD32F2F, List.of());
                                 templateRegistry.put(tplKey, new VehicleTemplate(
                                         ov.getTemplateId(),
                                         ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId(),
                                         cat,
-                                        VehicleTemplate.SourceFormat.VEHICLES_PLUS_HJSON,
                                         VehicleStatSpec.defaultForCategory(cat),
-                                        rig.bones(),
-                                        rig.cubes(),
-                                        List.of(new SeatSpec("p_driver", 0, true, 0.0, 0.35, 0.0, 0f, "chassis")),
-                                        Map.of(),
+                                        List.of(new SeatSpec("p_driver", 0, true, 0.0, -1.0, 0.0, 0f)),
                                         List.of(0xD32F2F),
                                         18000.0,
-                                        "cityvehicles.buy." + tplKey,
-                                        "cityvehicles.drive." + tplKey,
-                                        3,
+                                        true,
+                                        27,
+                                        Material.LEATHER_BOOTS,
                                         null,
+                                        VehicleSoundSpec.defaults(),
                                         null
                                 ));
                             }
                         }
+                    }
+                }
+
+                // Only persist garages that actually hold vehicles or shared members (skip empty placeholder rows)
+                List<Garage> garagesToSave = new ArrayList<>();
+                for (Garage g : parsedGaragesByName.values()) {
+                    boolean hasVehicles = !g.getVehicleUuids().isEmpty();
+                    boolean hasSharedMembers = g.getMemberRoles().size() > 1 || !g.isPersonal();
+                    if (hasVehicles || hasSharedMembers) {
+                        garagesToSave.add(g);
+                        migratedGarages++;
+                    } else {
+                        skippedEmptyGarages++;
                     }
                 }
 
@@ -538,7 +649,7 @@ public final class VehiclesPlusMigrator {
         }
 
         long elapsed = System.currentTimeMillis() - start;
-        return new MigrationReport(importedTemplates, migratedVehicles, migratedGarages, elapsed);
+        return new MigrationReport(importedTemplates, migratedVehicles, migratedGarages, skippedEmptyGarages, elapsed);
     }
 
     public static Garage parseLegacyGarageJson(String fallbackName, String jsonStr, Map<UUID, String> vehicleToGarageOut) {
@@ -546,7 +657,7 @@ public final class VehiclesPlusMigrator {
         try {
             JsonObject obj = JsonParser.parseString(jsonStr).getAsJsonObject();
             String name = getStr(obj, "name", fallbackName);
-            String displayName = getStr(obj, "displayName", name);
+            String displayName = VehicleTemplate.cleanDisplayName(getStr(obj, "displayName", name), name);
             String ownerStr = getStr(obj, "owner", null);
             UUID ownerUuid = parseUuidSafe(ownerStr);
             boolean personal = getBool(obj, "personal", true);
@@ -605,7 +716,12 @@ public final class VehiclesPlusMigrator {
         }
     }
 
-    public static OwnedVehicle parseLegacyVehicleJson(String fallbackUuid, String jsonStr, Map<UUID, String> vehicleToGarage) {
+    public static OwnedVehicle parseLegacyVehicleJson(
+            String fallbackUuid,
+            String jsonStr,
+            Map<UUID, String> vehicleToGarage,
+            Map<String, Garage> garagesByName
+    ) {
         if (jsonStr == null || jsonStr.isBlank()) return null;
         try {
             JsonObject obj = JsonParser.parseString(jsonStr).getAsJsonObject();
@@ -613,22 +729,38 @@ public final class VehiclesPlusMigrator {
             if (uuid == null) return null;
 
             String modelId = getStr(obj, "vehicleModel", "Carolla");
-            String displayName = getStr(obj, "displayName", modelId);
+            String displayName = VehicleTemplate.cleanDisplayName(getStr(obj, "displayName", modelId), modelId);
             String garageName = vehicleToGarage != null ? vehicleToGarage.getOrDefault(uuid, "server") : "server";
+
+            // Resolve true owner UUID from the owning garage (since VP names personal garages after player usernames)
             UUID ownerUuid = parseUuidSafe(garageName);
+            if (ownerUuid == null && garagesByName != null) {
+                Garage owningGarage = garagesByName.get(garageName.toLowerCase(Locale.ROOT));
+                if (owningGarage != null && owningGarage.getOwnerUuid() != null) {
+                    ownerUuid = owningGarage.getOwnerUuid();
+                }
+            }
 
             OwnedVehicle ov = new OwnedVehicle(uuid, modelId, ownerUuid);
             ov.setGarageName(garageName);
             ov.setCustomName(displayName);
             ov.setDrifted(getBool(obj, "drifted", true));
+            ov.setLocked(getBool(obj, "locked", true));
             ov.setPersistentSpawn(getBool(obj, "persistent", false));
-            // Keep paintRgb = -1 so vehicles render with their authentic multi-shade Nexo 3D texture palette by default
-            ov.setPaintRgb(-1);
+            ov.setPaintRgb(extractLegacyPaintRgb(obj));
+
+            // Migrate trunk items if present and running on a live Bukkit server
+            if (obj.has("trunkSlots") && obj.get("trunkSlots").isJsonObject()) {
+                ItemStack[] trunk = decodeLegacyTrunkSlots(obj.getAsJsonObject("trunkSlots"));
+                if (trunk != null) {
+                    ov.setTrunkContents(trunk);
+                }
+            }
 
             if (obj.has("statics") && obj.get("statics").isJsonObject()) {
                 JsonObject statics = obj.getAsJsonObject("statics");
-                ov.setCurrentFuel(getDouble(statics, "currentFuel", 65.0));
-                ov.setCurrentHealth(getDouble(statics, "currentHealth", 200.0));
+                ov.setCurrentFuel(getDouble(statics, "currentFuel", 50.0));
+                ov.setCurrentHealth(getDouble(statics, "currentHealth", 100.0));
                 ov.setBroken(getBool(statics, "broken", false));
                 ov.setSpeedBonus(getDouble(statics, "maxSpeedModifier", 0.0));
                 ov.setFuelTankBonus(getDouble(statics, "fuelTankModifier", 0.0));
@@ -642,6 +774,7 @@ public final class VehiclesPlusMigrator {
                 ov.setPersistentX(getDouble(loc, "x", 0.0));
                 ov.setPersistentY(getDouble(loc, "y", 0.0));
                 ov.setPersistentZ(getDouble(loc, "z", 0.0));
+                ov.setPersistentYaw((float) getDouble(loc, "yaw", 0.0));
             }
 
             return ov;
@@ -650,14 +783,90 @@ public final class VehiclesPlusMigrator {
         }
     }
 
+    private static int extractLegacyPaintRgb(JsonObject vehicleObj) {
+        if (!vehicleObj.has("parts") || !vehicleObj.get("parts").isJsonArray()) {
+            return -1;
+        }
+        for (JsonElement pEl : vehicleObj.getAsJsonArray("parts")) {
+            if (!pEl.isJsonObject()) continue;
+            JsonObject pObj = pEl.getAsJsonObject();
+            String type = getStr(pObj, "type", "").toLowerCase(Locale.ROOT);
+            if (!type.contains("skin")) continue;
+            if (pObj.has("item") && pObj.get("item").isJsonObject()) {
+                JsonObject itemNode = pObj.getAsJsonObject("item");
+                if (itemNode.has("color") && itemNode.get("color").isJsonObject()) {
+                    JsonObject col = itemNode.getAsJsonObject("color");
+                    int rgb = (clampByte((int) getDouble(col, "red", 160)) << 16)
+                            | (clampByte((int) getDouble(col, "green", 101)) << 8)
+                            | clampByte((int) getDouble(col, "blue", 64));
+                    if (rgb != DEFAULT_LEATHER_RGB && rgb != 0) {
+                        return rgb;
+                    }
+                }
+                if (itemNode.has("item") && Bukkit.getServer() != null) {
+                    ItemStack decoded = decodeLegacyBukkitItem(itemNode.get("item").getAsString());
+                    if (decoded != null && decoded.getItemMeta() instanceof LeatherArmorMeta leather && leather.isDyed()) {
+                        int rgb = leather.getColor().asRGB() & 0xFFFFFF;
+                        if (rgb != DEFAULT_LEATHER_RGB) {
+                            return rgb;
+                        }
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static ItemStack[] decodeLegacyTrunkSlots(JsonObject trunkSlotsObj) {
+        if (trunkSlotsObj.isEmpty() || Bukkit.getServer() == null) {
+            return null;
+        }
+        ItemStack[] items = new ItemStack[54];
+        boolean any = false;
+        for (Map.Entry<String, JsonElement> entry : trunkSlotsObj.entrySet()) {
+            try {
+                int slot = Integer.parseInt(entry.getKey());
+                if (slot < 0 || slot >= 54 || !entry.getValue().isJsonObject()) continue;
+                JsonObject wrapper = entry.getValue().getAsJsonObject();
+                if (!wrapper.has("item")) continue;
+                ItemStack decoded = decodeLegacyBukkitItem(wrapper.get("item").getAsString());
+                if (decoded != null && !decoded.getType().isAir()) {
+                    items[slot] = decoded;
+                    any = true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return any ? items : null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static ItemStack decodeLegacyBukkitItem(String base64) {
+        if (base64 == null || base64.isBlank()) return null;
+        try {
+            byte[] raw = Base64.getMimeDecoder().decode(base64);
+            try (BukkitObjectInputStream ois = new BukkitObjectInputStream(new ByteArrayInputStream(raw))) {
+                Object read = ois.readObject();
+                if (read instanceof ItemStack stack) {
+                    return stack;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private static double[] readUpgradableStat(JsonElement el, double defBase, double defMax, double defStep, double defCost) {
         if (el == null || !el.isJsonObject()) {
             return new double[]{defBase, defMax, defStep, defCost};
         }
         JsonObject obj = el.getAsJsonObject();
+        boolean upgradable = getBool(obj, "upgradable", true);
+        double base = getDouble(obj, "base", defBase);
+        double max = upgradable ? getDouble(obj, "max", defMax) : base;
         return new double[]{
-                getDouble(obj, "base", defBase),
-                getDouble(obj, "max", defMax),
+                base,
+                max,
                 getDouble(obj, "step", defStep),
                 getDouble(obj, "stepCost", getDouble(obj, "upgradeCost", defCost))
         };
@@ -666,7 +875,7 @@ public final class VehiclesPlusMigrator {
     private static Material parseMaterialSafe(String name, Material fallback) {
         if (name == null || name.isBlank()) return fallback;
         try {
-            return Material.valueOf(name.trim().toUpperCase().replace("MINECRAFT:", ""));
+            return Material.valueOf(name.trim().toUpperCase(Locale.ROOT).replace("MINECRAFT:", ""));
         } catch (IllegalArgumentException e) {
             return fallback;
         }
@@ -697,6 +906,10 @@ public final class VehiclesPlusMigrator {
         } catch (Exception e) {
             return fallback;
         }
+    }
+
+    private static int clampByte(int v) {
+        return Math.max(0, Math.min(255, v));
     }
 
     private static UUID parseUuidSafe(String raw) {

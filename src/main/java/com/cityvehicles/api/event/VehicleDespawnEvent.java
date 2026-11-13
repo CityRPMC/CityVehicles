@@ -14,6 +14,7 @@ public class VehicleDespawnEvent extends Event implements Cancellable {
 
     public enum DespawnReason {
         RETURNED_TO_GARAGE,
+        CHUNK_UNLOADED,
         IMPOUNDED,
         DESTROYED,
         PLUGIN_SHUTDOWN,

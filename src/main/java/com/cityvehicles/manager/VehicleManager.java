@@ -8,27 +8,35 @@ import com.cityvehicles.api.event.VehicleSpawnedEvent;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.RimDesign;
 import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.render.VehicleRenderer;
 import com.cityvehicles.storage.DatabaseManager;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Central manager implementing {@link VehiclesAPI} with O(1) entity lookups, garage management,
- * vehicle lifecycle, prisoner seat locking, police wheel clamps, impounding, and showroom displays.
+ * Central manager implementing {@link VehiclesAPI} with O(1) entity lookups, async SQLite persistence,
+ * shared & personal garage management, swappable wheel rims, persistent parked vehicles,
+ * prisoner seat locking, police wheel clamps, impounding, and showroom displays.
  */
 public class VehicleManager implements VehiclesAPI {
 
@@ -36,9 +44,9 @@ public class VehicleManager implements VehiclesAPI {
     private final VehicleRenderer renderer;
 
     private final Map<String, VehicleTemplate> templates = new ConcurrentHashMap<>();
+    private final Map<String, RimDesign> rimDesigns = new ConcurrentHashMap<>();
     private final Map<UUID, OwnedVehicle> ownedVehicles = new ConcurrentHashMap<>();
     private final Map<String, Garage> garages = new ConcurrentHashMap<>();
-    /** Personal garage per owner, so migrated garages named after players are found by UUID. */
     private final Map<UUID, Garage> personalGarageByOwner = new ConcurrentHashMap<>();
 
     // Active runtime vehicle caches
@@ -49,37 +57,40 @@ public class VehicleManager implements VehiclesAPI {
     public VehicleManager(DatabaseManager database, VehicleRenderer renderer) {
         this.database = database;
         this.renderer = renderer;
+        this.renderer.setRimLookup(this::getRimDesignOrNull);
     }
 
     public void loadFromDatabase() throws SQLException {
         for (Garage g : database.loadAllGarages()) {
-            garages.put(g.getName().toLowerCase(), g);
+            garages.put(g.getName().toLowerCase(Locale.ROOT), g);
             indexPersonalGarage(g);
         }
         for (OwnedVehicle v : database.loadAllVehicles()) {
             ownedVehicles.put(v.getVehicleUuid(), v);
             if (v.getGarageName() != null) {
-                Garage g = garages.get(v.getGarageName().toLowerCase());
+                Garage g = garages.get(v.getGarageName().toLowerCase(Locale.ROOT));
                 if (g != null) {
                     g.getVehicleUuids().add(v.getVehicleUuid());
-                    // VehiclesPlus garages are named after players, so migrated vehicles inherit the garage owner
                     if (v.getOwnerUuid() == null && g.getOwnerUuid() != null && g.isPersonal()) {
                         v.setOwnerUuid(g.getOwnerUuid());
                     }
+                } else if (v.getOwnerUuid() != null) {
+                    Garage personal = getOrCreatePersonalGarage(v.getOwnerUuid(), v.getGarageName());
+                    personal.getVehicleUuids().add(v.getVehicleUuid());
                 }
             }
         }
     }
 
-    public void saveAllToDatabase() {
+    /** Queues an async flush of all active vehicle trunks and dirty records. */
+    public void flushActiveStateAsync() {
         for (ActiveVehicle active : activeByVehicleUuid.values()) {
-            active.syncTrunkToOwnedVehicle();
+            if (!active.isShowroomDisplay()) {
+                active.syncTrunkToOwnedVehicle();
+                database.queueSaveVehicle(active.getOwnedVehicle());
+            }
         }
-        try (var conn = database.getConnection()) {
-            database.saveGarageBatch(conn, garages.values());
-            database.saveVehicleBatch(conn, ownedVehicles.values());
-        } catch (SQLException ignored) {
-        }
+        database.flushAsync();
     }
 
     @Override
@@ -95,6 +106,7 @@ public class VehicleManager implements VehiclesAPI {
 
     @Override
     public Optional<ActiveVehicle> getActiveVehicle(UUID vehicleUuid) {
+        if (vehicleUuid == null) return Optional.empty();
         return Optional.ofNullable(activeByVehicleUuid.get(vehicleUuid));
     }
 
@@ -106,6 +118,7 @@ public class VehicleManager implements VehiclesAPI {
 
     @Override
     public Optional<OwnedVehicle> getOwnedVehicle(UUID vehicleUuid) {
+        if (vehicleUuid == null) return Optional.empty();
         return Optional.ofNullable(ownedVehicles.get(vehicleUuid));
     }
 
@@ -113,26 +126,81 @@ public class VehicleManager implements VehiclesAPI {
         ownedVehicles.put(vehicle.getVehicleUuid(), vehicle);
         Garage g = getOrCreatePersonalGarage(vehicle.getOwnerUuid(), vehicle.getGarageName());
         if (g != null) {
+            vehicle.setGarageName(g.getName());
             g.getVehicleUuids().add(vehicle.getVehicleUuid());
+            database.queueSaveGarage(g);
         }
-        try {
-            database.saveVehicle(vehicle);
-            if (g != null) database.saveGarage(g);
-        } catch (SQLException ignored) {
-        }
+        database.queueSaveVehicle(vehicle);
     }
 
     public void saveOwnedVehicle(OwnedVehicle vehicle) {
         if (vehicle == null) return;
-        try {
-            database.saveVehicle(vehicle);
-        } catch (SQLException ignored) {
+        database.queueSaveVehicle(vehicle);
+    }
+
+    public void saveGarage(Garage garage) {
+        if (garage == null) return;
+        garages.put(garage.getName().toLowerCase(Locale.ROOT), garage);
+        indexPersonalGarage(garage);
+        database.queueSaveGarage(garage);
+    }
+
+    public boolean deleteOwnedVehicle(UUID vehicleUuid) {
+        OwnedVehicle removed = ownedVehicles.remove(vehicleUuid);
+        if (removed == null) return false;
+        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, false);
+        for (Garage g : garages.values()) {
+            if (g.getVehicleUuids().remove(vehicleUuid)) {
+                database.queueSaveGarage(g);
+            }
         }
+        database.queueDeleteVehicle(vehicleUuid);
+        return true;
+    }
+
+    public Optional<Garage> createSharedGarage(String rawName, String displayName, UUID ownerUuid) {
+        if (rawName == null || rawName.isBlank()) return Optional.empty();
+        String key = rawName.trim().toLowerCase(Locale.ROOT);
+        if (garages.containsKey(key)) return Optional.empty();
+        Garage garage = new Garage(rawName.trim(), displayName != null ? displayName : rawName.trim(), ownerUuid, false);
+        garages.put(key, garage);
+        database.queueSaveGarage(garage);
+        return Optional.of(garage);
+    }
+
+    public boolean deleteSharedGarage(String garageName) {
+        if (garageName == null) return false;
+        String key = garageName.toLowerCase(Locale.ROOT);
+        Garage g = garages.get(key);
+        if (g == null || g.isPersonal()) return false;
+
+        for (UUID vUuid : new ArrayList<>(g.getVehicleUuids())) {
+            OwnedVehicle ov = ownedVehicles.get(vUuid);
+            if (ov != null && ov.getOwnerUuid() != null) {
+                Garage personal = getOrCreatePersonalGarage(ov.getOwnerUuid(), ov.getOwnerUuid().toString());
+                ov.setGarageName(personal.getName());
+                personal.getVehicleUuids().add(vUuid);
+                database.queueSaveVehicle(ov);
+                database.queueSaveGarage(personal);
+            }
+        }
+        garages.remove(key);
+        database.queueDeleteGarage(g.getName());
+        return true;
+    }
+
+    public List<Garage> getAccessibleGarages(UUID playerUuid) {
+        List<Garage> list = new ArrayList<>();
+        for (Garage g : garages.values()) {
+            if (playerUuid.equals(g.getOwnerUuid()) || g.getMemberRoles().containsKey(playerUuid)) {
+                list.add(g);
+            }
+        }
+        return list;
     }
 
     private void indexPersonalGarage(Garage g) {
         if (!g.isPersonal() || g.getOwnerUuid() == null) return;
-        // Prefer the garage that actually holds vehicles when an owner has several personal garages
         personalGarageByOwner.merge(g.getOwnerUuid(), g,
                 (existing, candidate) -> candidate.getVehicleUuids().size() > existing.getVehicleUuids().size() ? candidate : existing);
     }
@@ -151,25 +219,58 @@ public class VehicleManager implements VehiclesAPI {
 
     private Garage getOrCreateGarageByName(UUID ownerUuid, String fallbackName) {
         String key = (fallbackName != null && !fallbackName.isBlank())
-                ? fallbackName.toLowerCase()
-                : (ownerUuid != null ? ownerUuid.toString().toLowerCase() : "server");
-        return garages.computeIfAbsent(key, k -> new Garage(
-                fallbackName != null ? fallbackName : (ownerUuid != null ? ownerUuid.toString() : "server"),
-                "Personal Garage",
-                ownerUuid,
-                true
-        ));
+                ? fallbackName.toLowerCase(Locale.ROOT)
+                : (ownerUuid != null ? ownerUuid.toString().toLowerCase(Locale.ROOT) : "server");
+        return garages.computeIfAbsent(key, k -> {
+            Garage g = new Garage(
+                    fallbackName != null ? fallbackName : (ownerUuid != null ? ownerUuid.toString() : "server"),
+                    "Personal Garage",
+                    ownerUuid,
+                    true
+            );
+            database.queueSaveGarage(g);
+            return g;
+        });
     }
+
+    // --- Rim Design Registry ---
+
+    public void registerRimDesign(RimDesign rim) {
+        if (rim != null) {
+            rimDesigns.put(rim.id().toLowerCase(Locale.ROOT), rim);
+        }
+    }
+
+    public Optional<RimDesign> getRimDesign(String id) {
+        if (id == null) return Optional.empty();
+        return Optional.ofNullable(rimDesigns.get(id.toLowerCase(Locale.ROOT)));
+    }
+
+    private RimDesign getRimDesignOrNull(String id) {
+        if (id == null) return rimDesigns.get("default");
+        RimDesign found = rimDesigns.get(id.toLowerCase(Locale.ROOT));
+        return found != null ? found : rimDesigns.get("default");
+    }
+
+    public Collection<RimDesign> getAllRimDesigns() {
+        return Collections.unmodifiableCollection(rimDesigns.values());
+    }
+
+    public Map<String, RimDesign> getRimRegistryMap() {
+        return rimDesigns;
+    }
+
+    // --- Templates ---
 
     @Override
     public Optional<VehicleTemplate> getTemplate(String templateId) {
         if (templateId == null) return Optional.empty();
-        return Optional.ofNullable(templates.get(templateId.toLowerCase()));
+        return Optional.ofNullable(templates.get(templateId.toLowerCase(Locale.ROOT)));
     }
 
     @Override
     public void registerTemplate(VehicleTemplate template) {
-        templates.put(template.id().toLowerCase(), template);
+        templates.put(template.id().toLowerCase(Locale.ROOT), template);
     }
 
     @Override
@@ -202,9 +303,8 @@ public class VehicleManager implements VehiclesAPI {
         if (ownedVehicle.isImpounded()) {
             return Optional.empty();
         }
-        // Despawn if already active
         if (activeByVehicleUuid.containsKey(ownedVehicle.getVehicleUuid())) {
-            despawnVehicle(ownedVehicle.getVehicleUuid());
+            despawnVehicleInternal(ownedVehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false);
         }
 
         VehicleTemplate template = getTemplate(ownedVehicle.getTemplateId())
@@ -219,7 +319,16 @@ public class VehicleManager implements VehiclesAPI {
             return Optional.empty();
         }
 
-        ActiveVehicle active = new ActiveVehicle(ownedVehicle, template, preEvent.getSpawnLocation());
+        Location targetLoc = preEvent.getSpawnLocation();
+        if (ownedVehicle.isPersistentSpawn() && targetLoc.getWorld() != null) {
+            ownedVehicle.setPersistentWorld(targetLoc.getWorld().getName());
+            ownedVehicle.setPersistentX(targetLoc.getX());
+            ownedVehicle.setPersistentY(targetLoc.getY());
+            ownedVehicle.setPersistentZ(targetLoc.getZ());
+            ownedVehicle.setPersistentYaw(targetLoc.getYaw());
+        }
+
+        ActiveVehicle active = new ActiveVehicle(ownedVehicle, template, targetLoc);
         renderer.spawnRenderEntities(active);
 
         activeByVehicleUuid.put(active.getVehicleUuid(), active);
@@ -231,16 +340,48 @@ public class VehicleManager implements VehiclesAPI {
         return Optional.of(active);
     }
 
+    /**
+     * Explicitly stores a vehicle back into its garage, clearing {@code persistentSpawn}.
+     */
     @Override
     public boolean despawnVehicle(UUID vehicleUuid) {
+        return despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
+    }
+
+    /**
+     * Unloads a vehicle's transient entities when its chunk unloads, preserving {@code persistentSpawn}
+     * so it respawns automatically when the chunk loads again.
+     */
+    public void unloadVehicleOnChunkUnload(UUID vehicleUuid) {
+        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED, false);
+    }
+
+    private boolean despawnVehicleInternal(UUID vehicleUuid, VehicleDespawnEvent.DespawnReason reason, boolean clearPersistentFlag) {
         ActiveVehicle active = activeByVehicleUuid.get(vehicleUuid);
         if (active == null) return false;
 
-        VehicleDespawnEvent event = new VehicleDespawnEvent(active, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE);
+        VehicleDespawnEvent event = new VehicleDespawnEvent(active, reason);
         Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) return false;
+        if (event.isCancelled() && reason != VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED) {
+            return false;
+        }
+
+        // Cleanly unhitch any towing links
+        clearTowLinks(active);
 
         active.syncTrunkToOwnedVehicle();
+        OwnedVehicle ov = active.getOwnedVehicle();
+        if (clearPersistentFlag && !active.isShowroomDisplay()) {
+            ov.setPersistentSpawn(false);
+        } else if (ov.isPersistentSpawn() && active.getLocation().getWorld() != null) {
+            Location loc = active.getLocation();
+            ov.setPersistentWorld(loc.getWorld().getName());
+            ov.setPersistentX(loc.getX());
+            ov.setPersistentY(loc.getY());
+            ov.setPersistentZ(loc.getZ());
+            ov.setPersistentYaw(loc.getYaw());
+        }
+
         for (UUID playerUuid : active.getSeatedPlayers().values()) {
             activeByPlayerUuid.remove(playerUuid);
         }
@@ -251,11 +392,68 @@ public class VehicleManager implements VehiclesAPI {
         active.removeAllEntities();
         activeByVehicleUuid.remove(vehicleUuid);
 
-        try {
-            database.saveVehicle(active.getOwnedVehicle());
-        } catch (SQLException ignored) {
+        if (!active.isShowroomDisplay()) {
+            database.queueSaveVehicle(ov);
         }
         return true;
+    }
+
+    public void clearTowLinks(ActiveVehicle vehicle) {
+        if (vehicle.getTowedVehicleUuid() != null) {
+            ActiveVehicle towed = activeByVehicleUuid.get(vehicle.getTowedVehicleUuid());
+            if (towed != null) {
+                towed.setTowingVehicleUuid(null);
+            }
+            vehicle.setTowedVehicleUuid(null);
+        }
+        if (vehicle.getTowingVehicleUuid() != null) {
+            ActiveVehicle tower = activeByVehicleUuid.get(vehicle.getTowingVehicleUuid());
+            if (tower != null) {
+                tower.setTowedVehicleUuid(null);
+            }
+            vehicle.setTowingVehicleUuid(null);
+        }
+    }
+
+    /** Respawns any persistent-parked vehicles belonging to the newly loaded chunk. */
+    public void spawnPersistentVehiclesInChunk(Chunk chunk) {
+        if (chunk == null) return;
+        String worldName = chunk.getWorld().getName();
+        int cx = chunk.getX();
+        int cz = chunk.getZ();
+
+        for (OwnedVehicle ov : ownedVehicles.values()) {
+            if (!ov.isPersistentSpawn() || ov.isImpounded() || ov.getPersistentWorld() == null) continue;
+            if (activeByVehicleUuid.containsKey(ov.getVehicleUuid())) continue;
+            if (!worldName.equals(ov.getPersistentWorld())) continue;
+
+            int vcx = Location.locToBlock(ov.getPersistentX()) >> 4;
+            int vcz = Location.locToBlock(ov.getPersistentZ()) >> 4;
+            if (vcx == cx && vcz == cz) {
+                Location loc = new Location(chunk.getWorld(), ov.getPersistentX(), ov.getPersistentY(), ov.getPersistentZ(), ov.getPersistentYaw(), 0f);
+                spawnVehicle(ov, loc, null);
+            }
+        }
+    }
+
+    /** Spawns persistent-parked vehicles situated in chunks that are already loaded on server startup. */
+    public int spawnPersistentVehiclesInLoadedChunks() {
+        int count = 0;
+        for (OwnedVehicle ov : ownedVehicles.values()) {
+            if (!ov.isPersistentSpawn() || ov.isImpounded() || ov.getPersistentWorld() == null) continue;
+            if (activeByVehicleUuid.containsKey(ov.getVehicleUuid())) continue;
+            World world = Bukkit.getWorld(ov.getPersistentWorld());
+            if (world == null) continue;
+            int cx = Location.locToBlock(ov.getPersistentX()) >> 4;
+            int cz = Location.locToBlock(ov.getPersistentZ()) >> 4;
+            if (world.isChunkLoaded(cx, cz)) {
+                Location loc = new Location(world, ov.getPersistentX(), ov.getPersistentY(), ov.getPersistentZ(), ov.getPersistentYaw(), 0f);
+                if (spawnVehicle(ov, loc, null).isPresent()) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     public void despawnAllForShutdown() {
@@ -263,19 +461,39 @@ public class VehicleManager implements VehiclesAPI {
             ActiveVehicle active = activeByVehicleUuid.remove(uuid);
             if (active != null) {
                 active.syncTrunkToOwnedVehicle();
+                OwnedVehicle ov = active.getOwnedVehicle();
+                if (ov.isPersistentSpawn() && active.getLocation().getWorld() != null) {
+                    Location loc = active.getLocation();
+                    ov.setPersistentWorld(loc.getWorld().getName());
+                    ov.setPersistentX(loc.getX());
+                    ov.setPersistentY(loc.getY());
+                    ov.setPersistentZ(loc.getZ());
+                    ov.setPersistentYaw(loc.getYaw());
+                }
                 renderer.destroy(active);
                 active.removeAllEntities();
             }
         }
         activeByEntityUuid.clear();
         activeByPlayerUuid.clear();
-        saveAllToDatabase();
+        database.shutdownAndFlush(ownedVehicles.values(), garages.values());
     }
 
     @Override
     public boolean seatPassenger(ActiveVehicle vehicle, Player passenger, int seatIndex, boolean lockSeat) {
         if (vehicle.isShowroomDisplay()) return false;
         if (vehicle.getSeatedPlayers().containsKey(seatIndex)) return false;
+
+        SeatSpec targetSeat = null;
+        for (SeatSpec s : vehicle.getTemplate().seats()) {
+            if (s.index() == seatIndex) {
+                targetSeat = s;
+                break;
+            }
+        }
+        if (!lockSeat && targetSeat != null && !CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), targetSeat.driver())) {
+            return false;
+        }
 
         VehicleEnterEvent enterEvent = new VehicleEnterEvent(vehicle, passenger, seatIndex);
         Bukkit.getPluginManager().callEvent(enterEvent);
@@ -287,9 +505,7 @@ public class VehicleManager implements VehiclesAPI {
         if (mount == null) return false;
 
         renderer.playDoorAnimation(vehicle, true);
-        if (passenger.getWorld() != null) {
-            passenger.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 1.2f);
-        }
+        passenger.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 1.2f);
 
         mount.addPassenger(passenger);
         vehicle.getSeatedPlayers().put(seatIndex, passenger.getUniqueId());
@@ -299,9 +515,9 @@ public class VehicleManager implements VehiclesAPI {
     }
 
     public boolean seatInNextAvailableSeat(ActiveVehicle vehicle, Player passenger) {
-        // Prefer driver seat (0) if empty, otherwise first open passenger seat
         for (SeatSpec seat : vehicle.getTemplate().seats()) {
-            if (!vehicle.getSeatedPlayers().containsKey(seat.index())) {
+            if (!vehicle.getSeatedPlayers().containsKey(seat.index())
+                    && CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), seat.driver())) {
                 return seatPassenger(vehicle, passenger, seat.index(), false);
             }
         }
@@ -322,21 +538,15 @@ public class VehicleManager implements VehiclesAPI {
     @Override
     public void setWheelClamped(OwnedVehicle vehicle, boolean clamped) {
         vehicle.setWheelClamped(clamped);
-        try {
-            database.saveVehicle(vehicle);
-        } catch (SQLException ignored) {
-        }
+        database.queueSaveVehicle(vehicle);
     }
 
     @Override
     public void impoundVehicle(OwnedVehicle vehicle, String reason) {
-        despawnVehicle(vehicle.getVehicleUuid());
+        despawnVehicleInternal(vehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.IMPOUNDED, true);
         vehicle.setImpounded(true);
         vehicle.setImpoundReason(reason != null ? reason : "Impounded by Police");
-        try {
-            database.saveVehicle(vehicle);
-        } catch (SQLException ignored) {
-        }
+        database.queueSaveVehicle(vehicle);
     }
 
     @Override
@@ -344,10 +554,7 @@ public class VehicleManager implements VehiclesAPI {
         vehicle.setImpounded(false);
         vehicle.setImpoundReason(null);
         vehicle.setWheelClamped(false);
-        try {
-            database.saveVehicle(vehicle);
-        } catch (SQLException ignored) {
-        }
+        database.queueSaveVehicle(vehicle);
     }
 
     @Override
@@ -379,7 +586,7 @@ public class VehicleManager implements VehiclesAPI {
     @Override
     public Optional<Garage> getGarage(String garageName) {
         if (garageName == null) return Optional.empty();
-        return Optional.ofNullable(garages.get(garageName.toLowerCase()));
+        return Optional.ofNullable(garages.get(garageName.toLowerCase(Locale.ROOT)));
     }
 
     public VehicleRenderer getRenderer() {
