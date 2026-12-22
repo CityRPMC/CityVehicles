@@ -64,6 +64,7 @@ def main() -> None:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
     import generate_custom_15_vehicles
     import generate_vip_fx
+    import import_bbmodel_vehicles
 
     # 1. Clean fleet directory so ONLY the 15 default custom vehicles remain
     FLEET_HJSON_DIR.mkdir(parents=True, exist_ok=True)
@@ -78,15 +79,20 @@ def main() -> None:
                     "supported_formats": [46, 99],
                     "min_format": [46, 0],
                     "max_format": [999, 0],
-                    "description": "CityVehicles v1.10 Production Fleet Pack (22 Smooth v2 Vehicles + 10 VIP FX Wraps)",
+                    "description": "CityVehicles v1.11 Production Fleet Pack (Blockbench Aventador SVJ & Cybertruck + 20 Smooth v2 Vehicles + 10 VIP FX Wraps)",
                 }
             },
             indent=2,
         ).encode("utf-8")
     }
 
-    # 2. Generate the 15 default custom vehicles
+    # 2. Generate the 15+ default custom vehicles
     generated_files = sorted(generate_custom_15_vehicles.append_custom_15(zip_entries, FLEET_HJSON_DIR))
+
+    # 2b. Override Blockbench MCP hero vehicles (cv_lamborghini, cv_cybertruck)
+    bb_overridden = import_bbmodel_vehicles.apply_bbmodel_overrides(zip_entries, FLEET_HJSON_DIR)
+    if bb_overridden:
+        print(f"Applied Blockbench overrides: {', '.join(bb_overridden)}")
 
     # 3. Generate the 10 GPU-animated VIP FX wraps across all 15 vehicles (150 body_fx models)
     fx_vehicles, fx_models = generate_vip_fx.append_vip_fx(zip_entries)

@@ -23,11 +23,11 @@
     scale: 2.05
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/body", tintableItemModel: "cityvehicles:cv_lamborghini/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fl", xoffset: 1.0955, yoffset: 0.4036, zoffset: 1.7169, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fr", xoffset: -1.0955, yoffset: 0.4036, zoffset: 1.7169, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rl", xoffset: 1.0955, yoffset: 0.4036, zoffset: -1.5887, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rr", xoffset: -1.0955, yoffset: 0.4036, zoffset: -1.5887, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/steering", xoffset: 0.41, yoffset: 0.9737, zoffset: 0.6919, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fl", xoffset: 1.0506, yoffset: 0.4036, zoffset: 1.6912, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fr", xoffset: -1.0506, yoffset: 0.4036, zoffset: 1.6912, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rl", xoffset: 1.0762, yoffset: 0.4164, zoffset: -1.5631, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rr", xoffset: -1.0762, yoffset: 0.4164, zoffset: -1.5631, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/steering", xoffset: 0.41, yoffset: 0.7175, zoffset: 0.7431, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
     ]
   }
 }
