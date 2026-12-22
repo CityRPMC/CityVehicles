@@ -107,13 +107,13 @@ traffic:
   # Automatically halve traffic cap and pause spawns if server MSPT exceeds this threshold
   mspt-throttle-threshold: 38.0
   pool:
-    - cv_cab
-    - cv_hybrid
-    - cv_london
-    - ar_yellow_taxi
-    - ar_retro_convertible
-    - ar_city_bus
-    - cv_minibus
+    - cv_sedan
+    - cv_hatchback
+    - cv_delivery_van
+    - cv_pickup
+    - cv_luxury_suv
+    - cv_sport_coupe
+    - cv_muscle
 
 # Optional city speed-camera zones (shows [CAMERA <limit>] alert on driver HUD when speeding)
 speed-zones: []

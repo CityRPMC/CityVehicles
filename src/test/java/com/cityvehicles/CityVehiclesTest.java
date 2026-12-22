@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(77, loaded, "Expected exactly 77 bundled fleet templates (62 archive + 15 custom)");
+        assertEquals(15, loaded, "Expected exactly 15 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -83,22 +83,15 @@ class CityVehiclesTest {
             assertNotNull(ip.parts().getFirst().tintableItemModel(), "Custom vehicle must be tintable: " + customId);
         }
 
-        // Verify diversified speeds
-        assertTrue(registry.get("cv_supercar").stats().baseMaxSpeedKmh() > registry.get("cv_interceptor").stats().baseMaxSpeedKmh());
-        assertTrue(registry.get("cv_interceptor").stats().baseMaxSpeedKmh() > registry.get("cv_patrol").stats().baseMaxSpeedKmh());
-        assertTrue(registry.get("cv_patrol").stats().baseMaxSpeedKmh() > registry.get("cv_k9").stats().baseMaxSpeedKmh());
-        assertTrue(registry.get("cv_k9").stats().baseMaxSpeedKmh() > registry.get("cv_offroad").stats().baseMaxSpeedKmh());
+        // Verify diversified speeds across the default 15 vehicles
+        assertTrue(registry.get("cv_supercar").stats().baseMaxSpeedKmh() > registry.get("cv_sport_coupe").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_sport_coupe").stats().baseMaxSpeedKmh() > registry.get("cv_muscle").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_muscle").stats().baseMaxSpeedKmh() > registry.get("cv_sedan").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_sedan").stats().baseMaxSpeedKmh() > registry.get("cv_dump_truck").stats().baseMaxSpeedKmh());
 
-        // Kart deduplication: 3 unique kept, 12 color clones absent
-        assertTrue(registry.containsKey("ar_comet_kart"));
-        assertTrue(registry.containsKey("ar_hornet_kart"));
-        assertTrue(registry.containsKey("ar_volt_kart"));
-        for (String clone : List.of(
-                "ar_arctic_kart", "ar_bubblegum_kart", "ar_carbon_kart", "ar_cobalt_kart",
-                "ar_ember_kart", "ar_emerald_kart", "ar_lagoon_kart", "ar_lilac_kart",
-                "ar_lime_kart", "ar_scarlet_kart", "ar_solar_kart", "ar_ultraviolet_kart"
-        )) {
-            assertFalse(registry.containsKey(clone), "Deduplicated kart clone must be absent: " + clone);
+        // Verify earlier-pack vehicles are absent from default fleet
+        for (String removed : List.of("cv_patrol", "cv_interceptor", "cv_cab", "ar_comet_kart", "ar_yellow_taxi")) {
+            assertFalse(registry.containsKey(removed), "Earlier-pack vehicle must be absent from default fleet: " + removed);
         }
 
         Map<String, RimDesign> rims = new LinkedHashMap<>();
@@ -135,10 +128,11 @@ class CityVehiclesTest {
         assertTrue(mcmeta.getAsJsonObject("pack").has("min_format"));
         assertTrue(mcmeta.getAsJsonObject("pack").has("max_format"));
 
-        // Verify zero legacy VehiclesPlus namespaces exist in pack
+        // Verify zero legacy or earlier-pack namespaces exist in default pack
         for (String name : packEntries.keySet()) {
             assertFalse(name.startsWith("assets/pixelmine/"), "Legacy pixelmine asset leaked: " + name);
             assertFalse(name.startsWith("assets/saturnstudio/"), "Legacy saturnstudio asset leaked: " + name);
+            assertFalse(name.startsWith("assets/arkham_rides/"), "Earlier arkham_rides asset leaked: " + name);
         }
 
         // Verify 100% of every iconItemModel, part itemModel, tintableItemModel, key model, model JSON, and PNG texture
@@ -193,7 +187,7 @@ class CityVehiclesTest {
                 }
             }
         }
-        assertTrue(verifiedItems >= 650, "Expected >= 650 verified item+key model chains across 77 vehicles, got: " + verifiedItems);
+        assertTrue(verifiedItems >= 130, "Expected >= 130 verified item+key model chains across 15 default vehicles, got: " + verifiedItems);
     }
 
     private static void verifyItemModelChain(Map<String, byte[]> pack, NamespacedKey ref, String label) {
@@ -274,17 +268,26 @@ class CityVehiclesTest {
 
     @Test
     void testRoleGatedPermissionsDoNotLeakToWildcard() {
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
-        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+        migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        VehicleTemplate comet = registry.get("ar_comet_kart");
-        VehicleTemplate patrol = registry.get("cv_patrol");
-        VehicleTemplate engine = registry.get("cv_engine");
-        VehicleTemplate ambulance = registry.get("cv_ambulance");
-        VehicleTemplate tram = registry.get("cv_tram");
+        VehicleTemplate civilianCar = registry.get("cv_sedan");
+        VehicleTemplate patrol = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_patrol\", displayName: \"Patrol\", typeId: \"car\", requiredRoleGroup: \"police\", parts: [{ type: seat, steer: true }] }",
+                "cv_patrol");
+        VehicleTemplate engine = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_engine\", displayName: \"Engine\", typeId: \"car\", requiredRoleGroup: \"fire\", parts: [{ type: seat, steer: true }] }",
+                "cv_engine");
+        VehicleTemplate ambulance = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_ambulance\", displayName: \"Ambulance\", typeId: \"car\", requiredRoleGroup: \"hospital\", parts: [{ type: seat, steer: true }] }",
+                "cv_ambulance");
+        VehicleTemplate tram = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_tram\", displayName: \"Tram\", typeId: \"car\", requiredRoleGroup: \"transit\", parts: [{ type: seat, steer: true }] }",
+                "cv_tram");
 
         Player civilian = fakePlayerWithPerms(Map.of("cityvehicles.buy.*", true));
-        assertTrue(CityPermissions.canBuyVehicle(civilian, comet));
+        assertTrue(CityPermissions.canBuyVehicle(civilian, civilianCar));
         assertFalse(CityPermissions.canBuyVehicle(civilian, patrol));
         assertFalse(CityPermissions.canBuyVehicle(civilian, engine));
         assertFalse(CityPermissions.canBuyVehicle(civilian, ambulance));
@@ -302,10 +305,16 @@ class CityVehiclesTest {
 
     @Test
     void testPhase2AnimationsPhase3CameraAndPhase4Transit(@TempDir Path tempDir) {
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
-        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+        migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        VehicleTemplate heli = registry.get("cv_helicopter");
+        VehicleTemplate heli = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_helicopter\", displayName: \"Helicopter\", typeId: \"helicopter\", parts: [{ type: seat, steer: true }] }",
+                "cv_helicopter");
+        VehicleTemplate tram = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_tram\", displayName: \"Tram\", typeId: \"car\", parts: [{ type: seat, steer: true }] }",
+                "cv_tram");
         OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), heli.id(), UUID.randomUUID());
         Location loc = new Location(null, 0, 64, 0, 0f, 0f);
         ActiveVehicle av = new ActiveVehicle(ov, heli, loc);
@@ -349,8 +358,8 @@ class CityVehiclesTest {
         assertEquals(2, r.extractStations().size());
         double[] mid = r.interpolate(0, 0.5);
         assertEquals(50.0, mid[2], 1e-4);
-        assertTrue(PhysicsEngine.isRailOrTransitVehicle(registry.get("cv_tram")));
-        assertFalse(PhysicsEngine.isRailOrTransitVehicle(registry.get("ar_comet_kart")));
+        assertTrue(PhysicsEngine.isRailOrTransitVehicle(tram));
+        assertFalse(PhysicsEngine.isRailOrTransitVehicle(registry.get("cv_sedan")));
     }
 
     @Test
@@ -372,15 +381,22 @@ class CityVehiclesTest {
         assertFalse(RoadGraph.isObstacleAhead(0, 0, 0f, 0, -6, 10.0), "Object behind at -Z must be ignored");
         assertFalse(RoadGraph.isObstacleAhead(0, 0, 0f, 6, 0, 10.0), "Object perpendicular at +X must be ignored");
 
+        VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
-        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
-        assertTrue(AmbientTrafficManager.isRideableAmbient(registry.get("cv_cab")));
-        assertTrue(AmbientTrafficManager.isRideableAmbient(registry.get("cv_coach")));
-        assertFalse(AmbientTrafficManager.isRideableAmbient(registry.get("cv_patrol")));
+        migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+        VehicleTemplate cab = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_cab\", displayName: \"Taxi\", typeId: \"car\", parts: [{ type: seat, steer: true }] }",
+                "cv_cab");
+        VehicleTemplate coach = migrator.parseHjsonTemplateFromString(
+                "{ id: \"cv_coach\", displayName: \"Coach\", typeId: \"car\", parts: [{ type: seat, steer: true }] }",
+                "cv_coach");
+        assertTrue(AmbientTrafficManager.isRideableAmbient(cab));
+        assertTrue(AmbientTrafficManager.isRideableAmbient(coach));
+        assertFalse(AmbientTrafficManager.isRideableAmbient(registry.get("cv_supercar")));
 
         // Performance micro-benchmark: 200 stationary sleep checks + 50 obstacle checks well under 5ms
         Location loc = new Location(null, 10, 64, 10, 0f, 0f);
-        VehicleTemplate car = registry.get("cv_cab");
+        VehicleTemplate car = registry.get("cv_sedan");
         List<ActiveVehicle> parked = new java.util.ArrayList<>(200);
         for (int i = 0; i < 200; i++) {
             ActiveVehicle av = new ActiveVehicle(new OwnedVehicle(UUID.randomUUID(), car.id(), UUID.randomUUID()), car, loc);
@@ -425,7 +441,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(380L, fxModelCount, "Expected 38 tintable vehicles * 10 FX wraps = 380 item models");
+        assertEquals(150L, fxModelCount, "Expected 15 default tintable vehicles * 10 FX wraps = 150 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {

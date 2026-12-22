@@ -319,7 +319,7 @@ public class AmbientTrafficManager {
 
         List<String> pool = config.getStringList("traffic.pool");
         if (pool.isEmpty()) {
-            pool = List.of("cv_cab", "cv_hybrid", "cv_london", "ar_yellow_taxi", "ar_retro_convertible", "ar_city_bus", "cv_minibus");
+            pool = List.of("cv_sedan", "cv_hatchback", "cv_delivery_van", "cv_pickup", "cv_luxury_suv");
         }
         String tplId = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
         VehicleTemplate tpl = vehicleManager.getTemplate(tplId).orElse(null);
