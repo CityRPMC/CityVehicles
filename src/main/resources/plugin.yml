@@ -9,25 +9,27 @@ softdepend:
   - PlaceholderAPI
   - ModelEngine
   - Nexo
+  - WorldGuard
+  - floodgate
 libraries:
   - org.xerial:sqlite-jdbc:3.46.0.0
 
 commands:
-  vehicles:
+  cv:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, and towing
-    aliases: [cv, v, vehicle, cityvehicles]
-    usage: /vehicles <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>
-  garage:
+    aliases: [cityvehicles]
+    usage: /cv <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>
+  cvgarage:
     description: Open personal or shared garages and manage roles and members
-    aliases: [garages, cvgarage]
-    usage: /garage [open|create|delete|share|unshare|members|rename|transfer|addcar]
-  fuel:
+    aliases: [cvg]
+    usage: /cvgarage [open|create|delete|share|unshare|members|rename|transfer|addcar]
+  cvfuel:
     description: Open the Fuel & Automotive Utility Shop or refill a Jerrycan
-    aliases: [cvfuel, gas]
-    usage: /fuel [shop|fill]
+    aliases: [cvgas]
+    usage: /cvfuel [shop|fill]
   cvadmin:
     description: CityVehicles administration, spawning, showroom placement, VehiclesPlus migration, and reload
-    aliases: [vadmin, cva, vehicleadmin]
+    aliases: [cva]
     usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>
 
 permissions:
@@ -38,25 +40,28 @@ permissions:
     description: Police enforcement permissions (wheel clamps, sirens, impounding)
     default: op
   cityvehicles.use:
-    description: Access to /vehicles and basic vehicle interactions
+    description: Access to /cv and basic vehicle interactions
     default: true
   cityvehicles.dealership:
     description: Access to browse the Vehicle Dealership GUI
     default: true
   cityvehicles.garage:
-    description: Access to /garage and personal garages
+    description: Access to /cvgarage and personal garages
     default: true
   cityvehicles.garage.share:
     description: Create shared garages and invite members
     default: true
   cityvehicles.fuel:
-    description: Access to /fuel and the Fuel & Utility Shop
+    description: Access to /cvfuel and the Fuel & Utility Shop
     default: true
   cityvehicles.paint:
     description: Repaint owned vehicles via /cv paint, Garage swatches, or Paint Spray Gun
     default: true
   cityvehicles.tow:
     description: Hitch and tow vehicles with /cv hitch
+    default: true
+  cityvehicles.active.2:
+    description: Default max active vehicles spawned at once (override via cityvehicles.active.<n>)
     default: true
   cityvehicles.buy.*:
     description: Wildcard permission to purchase vehicles (override per model via cityvehicles.buy.<id>)

@@ -43,9 +43,19 @@ public class VehicleManager implements VehiclesAPI {
     private final DatabaseManager database;
     private final VehicleRenderer renderer;
     private com.cityvehicles.render.HeadlightManager headlightManager;
+    private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
+    private int defaultActiveVehicleLimit = 2;
 
     public void setHeadlightManager(com.cityvehicles.render.HeadlightManager headlightManager) {
         this.headlightManager = headlightManager;
+    }
+
+    public void setWorldGuardBridge(com.cityvehicles.integration.WorldGuardBridge worldGuardBridge) {
+        this.worldGuardBridge = worldGuardBridge;
+    }
+
+    public void setActiveVehicleLimit(int defaultActiveVehicleLimit) {
+        this.defaultActiveVehicleLimit = Math.max(1, defaultActiveVehicleLimit);
     }
 
     private final Map<String, VehicleTemplate> templates = new ConcurrentHashMap<>();
@@ -308,6 +318,30 @@ public class VehicleManager implements VehiclesAPI {
         if (ownedVehicle.isImpounded()) {
             return Optional.empty();
         }
+        if (worldGuardBridge != null && spawner != null
+                && !CityPermissions.isAdmin(spawner)
+                && !worldGuardBridge.isSpawnAllowed(location)) {
+            spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<red>Vehicle spawning is disabled in this region."));
+            return Optional.empty();
+        }
+        if (spawner != null) {
+            int limit = CityPermissions.resolveActiveVehicleLimit(spawner, defaultActiveVehicleLimit);
+            if (limit < Integer.MAX_VALUE) {
+                UUID ownerId = spawner.getUniqueId();
+                long activeOwned = activeByVehicleUuid.values().stream()
+                        .filter(av -> !av.isShowroomDisplay() && !av.isAutonomousTransit() && !av.isAmbientTraffic())
+                        .filter(av -> !av.getVehicleUuid().equals(ownedVehicle.getVehicleUuid()))
+                        .filter(av -> ownerId.equals(av.getOwnedVehicle().getOwnerUuid()))
+                        .count();
+                if (activeOwned >= limit) {
+                    spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                            .deserialize("<red>You already have <yellow>" + activeOwned + "/" + limit
+                                    + "</yellow> active vehicles spawned. Return one to your garage first."));
+                    return Optional.empty();
+                }
+            }
+        }
         if (activeByVehicleUuid.containsKey(ownedVehicle.getVehicleUuid())) {
             despawnVehicleInternal(ownedVehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false);
         }
@@ -556,6 +590,7 @@ public class VehicleManager implements VehiclesAPI {
 
         mount.addPassenger(passenger);
         vehicle.getSeatedPlayers().put(seatIndex, passenger.getUniqueId());
+        vehicle.touchOccupied();
         vehicle.setSeatLocked(seatIndex, lockSeat);
         activeByPlayerUuid.put(passenger.getUniqueId(), vehicle);
         return true;
@@ -584,10 +619,32 @@ public class VehicleManager implements VehiclesAPI {
     public void handlePassengerDismount(ActiveVehicle vehicle, Player passenger) {
         activeByPlayerUuid.remove(passenger.getUniqueId());
         vehicle.getSeatedPlayers().entrySet().removeIf(e -> e.getValue().equals(passenger.getUniqueId()));
+        vehicle.touchOccupied();
         if (vehicle.getDriverUuid() == null) {
             vehicle.setBraking(false);
         }
         renderer.playDoorAnimation(vehicle, false);
+    }
+
+    /**
+     * Returns abandoned empty player vehicles to their garage after {@code idleTimeoutMs}.
+     * Skips showroom displays, transit/traffic vehicles, occupied cars, and vehicles loaded on a flatbed.
+     */
+    public int cleanupIdleVehicles(long idleTimeoutMs) {
+        if (idleTimeoutMs <= 0L) return 0;
+        long now = System.currentTimeMillis();
+        List<UUID> toDespawn = new ArrayList<>();
+        for (ActiveVehicle av : activeByVehicleUuid.values()) {
+            if (av.isShowroomDisplay() || av.isAutonomousTransit() || av.isAmbientTraffic()) continue;
+            if (av.getTowingVehicleUuid() != null || !av.getSeatedPlayers().isEmpty()) continue;
+            if (now - av.getLastOccupiedAtMs() >= idleTimeoutMs) {
+                toDespawn.add(av.getVehicleUuid());
+            }
+        }
+        for (UUID id : toDespawn) {
+            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
+        }
+        return toDespawn.size();
     }
 
     @Override

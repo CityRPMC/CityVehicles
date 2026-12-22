@@ -1,9 +1,11 @@
 package com.cityvehicles.render;
 
+import com.cityvehicles.integration.FloodgateBridge;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.RimDesign;
 import com.cityvehicles.model.SeatSpec;
+import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.model.VisualSpec;
@@ -19,16 +21,19 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -52,6 +57,7 @@ public class VehicleRenderer {
     private boolean sleepStationaryVehicles = true;
     private final ModelEngineBridge modelEngine;
     private volatile Function<String, RimDesign> rimLookup = id -> null;
+    private volatile Plugin plugin;
 
     // VehiclesPlus armor-stand conventions (live-calibratable via /cvadmin calibrate)
     private volatile float vpSkinHeight = 1.6875f;
@@ -70,6 +76,10 @@ public class VehicleRenderer {
     public void setPerformanceOptions(int detailViewDistanceBlocks, boolean sleepStationaryVehicles) {
         this.detailViewRange = Math.max(0.25f, Math.min(this.viewRange, detailViewDistanceBlocks / 64.0f));
         this.sleepStationaryVehicles = sleepStationaryVehicles;
+    }
+
+    public void setPlugin(Plugin plugin) {
+        this.plugin = plugin;
     }
 
     private static ModelEngineBridge createModelEngineBridge(Logger logger, int renderRadius) {
@@ -319,7 +329,65 @@ public class VehicleRenderer {
             vehicle.getCachedPartDisplays().put(part.id(), display);
             vehicle.getLastPartTransformations().put(part.id(), initial);
         }
+
+        // Single Bedrock-safe fallback ItemDisplay (hidden from Java players, shown to Floodgate/Bedrock players)
+        Material fallbackMat = vehicle.getTemplate().category() == VehicleCategory.BOAT
+                ? Material.OAK_BOAT
+                : Material.MINECART;
+        Transformation fallbackTx = new Transformation(
+                new Vector3f(0f, 0.55f, 0f),
+                new Quaternionf(),
+                new Vector3f(1.65f, 1.65f, 1.65f),
+                new Quaternionf()
+        );
+        ItemDisplay bedrockFallback = world.spawn(origin, ItemDisplay.class, disp -> {
+            disp.setPersistent(false);
+            disp.setItemStack(new ItemStack(fallbackMat));
+            disp.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            disp.setViewRange(viewRange);
+            disp.setShadowRadius(0f);
+            disp.setShadowStrength(0f);
+            disp.setTransformation(fallbackTx);
+        });
+        carrier.addPassenger(bedrockFallback);
+        vehicle.setBedrockFallbackUuid(bedrockFallback.getUniqueId());
+        vehicle.setCachedBedrockFallback(bedrockFallback);
+        syncBedrockVisibility(vehicle);
         return true;
+    }
+
+    /** Hides Bedrock fallback from Java clients and swaps multi-part displays to fallback for Floodgate clients. */
+    public void syncBedrockVisibility(ActiveVehicle vehicle) {
+        if (plugin == null || vehicle == null || Bukkit.getServer() == null) return;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            applyBedrockVisibility(online, vehicle);
+        }
+    }
+
+    public void syncBedrockVisibilityForPlayer(Player player, Collection<ActiveVehicle> activeVehicles) {
+        if (plugin == null || player == null || activeVehicles == null) return;
+        for (ActiveVehicle vehicle : activeVehicles) {
+            applyBedrockVisibility(player, vehicle);
+        }
+    }
+
+    private void applyBedrockVisibility(Player player, ActiveVehicle vehicle) {
+        Entity fallback = resolveEntity(vehicle.getBedrockFallbackUuid(), vehicle.getCachedBedrockFallback());
+        if (fallback == null) return;
+        vehicle.setCachedBedrockFallback(fallback);
+        boolean isBedrock = FloodgateBridge.isBedrockPlayer(player.getUniqueId());
+        if (isBedrock) {
+            player.showEntity(plugin, fallback);
+            for (var entry : vehicle.getPartDisplayUuids().entrySet()) {
+                Entity part = resolveEntity(entry.getValue(), vehicle.getCachedPartDisplays().get(entry.getKey()));
+                if (part != null) {
+                    vehicle.getCachedPartDisplays().put(entry.getKey(), part);
+                    player.hideEntity(plugin, part);
+                }
+            }
+        } else {
+            player.hideEntity(plugin, fallback);
+        }
     }
 
     private static boolean isDetailSubPart(BoneRole role) {

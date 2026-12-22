@@ -109,8 +109,11 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 getConfig().getInt("rendering.detail-view-distance-blocks", 48),
                 getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
         );
+        this.vehicleRenderer.setPlugin(this);
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
+        this.vehicleManager.setWorldGuardBridge(worldGuardBridge);
+        this.vehicleManager.setActiveVehicleLimit(getConfig().getInt("limits.default-active-vehicles", 2));
         apiInstance = this.vehicleManager;
         Bukkit.getServicesManager().register(VehiclesAPI.class, this.vehicleManager, this, ServicePriority.Normal);
 
@@ -187,6 +190,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
 
+        long idleMinutes = getConfig().getLong("limits.idle-despawn-minutes", 30L);
+        if (idleMinutes > 0L) {
+            long idleTimeoutMs = idleMinutes * 60_000L;
+            Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.cleanupIdleVehicles(idleTimeoutMs), 1200L, 1200L);
+        }
+
         Bukkit.getScheduler().runTaskLater(this, () -> {
             economyBridge.hookVault();
             int parked = vehicleManager.spawnPersistentVehiclesInLoadedChunks();
@@ -195,14 +204,14 @@ public class CityVehiclesPlugin extends JavaPlugin {
             }
         }, 20L);
 
-        // 8. Register Commands (/vehicles, /garage, /fuel, /cvadmin)
+        // 8. Register Commands (/cv, /cvgarage, /cvfuel, /cvadmin — zero conflict with VehiclesPlus)
         CityCommands commands = new CityCommands(
                 this, vehicleManager, databaseManager, itemManager, guiManager,
                 physicsEngine, economyBridge, dataDir
         );
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         commands.setExtras(garageBayManager, fuelPumpManager);
-        for (String cmdName : List.of("vehicles", "garage", "fuel", "cvadmin")) {
+        for (String cmdName : List.of("cv", "cvgarage", "cvfuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
                 cmd.setExecutor(commands);

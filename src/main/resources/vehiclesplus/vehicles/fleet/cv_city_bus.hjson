@@ -1,0 +1,40 @@
+{
+  id: "cv_city_bus"
+  displayName: "City Transit Bus"
+  typeId: "car"
+  requiredRoleGroup: "transit"
+  iconItemModel: "cityvehicles:cv_city_bus/body"
+  price: 115000.0
+  trunkSize: 36
+  maxSpeed: { base: 92.0, max: 115.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 46.0, max: 71.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 150.0, max: 210.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 4.2, typeId: "DIESEL" }
+  sounds: { start: { sound: "minecraft:block.piston.contract", volume: 0.65, pitch: 0.55, duration: 0.8 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.4, pitch: 0.5, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.7, pitch: 0.6, duration: 0.65 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.6, pitch: 0.55, duration: 0.8 }, slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.45, pitch: 0.5, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.3", volume: 0.9, pitch: 0.72, duration: 1.25 } }
+  hitbox: { length: 8.55, width: 3.84, height: 4.35 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 2.581, yoffset: 1.738, zoffset: 0.627 }
+    { type: seat, steer: false, xoffset: 2.581, yoffset: 1.738, zoffset: -0.627 }
+    { type: seat, steer: false, xoffset: 0.922, yoffset: 1.738, zoffset: 0.627 }
+    { type: seat, steer: false, xoffset: 0.922, yoffset: 1.738, zoffset: -0.627 }
+    { type: seat, steer: false, xoffset: -0.738, yoffset: 1.738, zoffset: 0.627 }
+    { type: seat, steer: false, xoffset: -0.738, yoffset: 1.738, zoffset: -0.627 }
+    { type: seat, steer: false, xoffset: -2.397, yoffset: 1.738, zoffset: 0.627 }
+    { type: seat, steer: false, xoffset: -2.397, yoffset: 1.738, zoffset: -0.627 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.95
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/body", tintableItemModel: "cityvehicles:cv_city_bus/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/wheel_fl", xoffset: 1.4934, yoffset: 0.6822, zoffset: 2.7288, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/wheel_fr", xoffset: -1.4934, yoffset: 0.6822, zoffset: 2.7288, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/wheel_rl", xoffset: 1.4934, yoffset: 0.6822, zoffset: -2.5444, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/wheel_rr", xoffset: -1.4934, yoffset: 0.6822, zoffset: -2.5444, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_city_bus/steering", xoffset: 0.6269, yoffset: 1.9913, zoffset: 3.4663, rotationOffset: 0.0, scale: 2.95, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,13 +1,18 @@
-# CityVehicles (v1.06)
+# CityVehicles (v1.10)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+**.
 
-## Default Fleet (17 Sculpted Vehicles)
+## Production Fleet (22 Smooth v2 Vehicles)
 
-All 17 default vehicles ship with custom `128×128` pixel-art atlases, open 3D wheel-well cavities, spinning/steerable solid octagonal wheels, rotating steering wheels, elevated F1 windshield sightlines, dual 16×16 GUI / 32×32 world smart key fobs, RGB body tinting, zero coplanar Z-fighting, and **10 GPU-animated VIP FX wraps** (`170` wrap models total).
+All 22 default vehicles ship with **`256×256` seamless borderless pixel-art atlases**, flush 5-segment curved wheel arches, solid octagonal alloy rims, sculpted realistic interiors, elevated F1 windshield sightlines, dual 16×16 GUI / 32×32 world smart key fobs, RGB body tinting, zero coplanar Z-fighting (`ZFIGHT=0 OOB=0 BAD_ANGLE=0`), and **10 GPU-animated VIP FX wraps** (`220` wrap models total).
 
 | ID | Display Name | Inspiration | Category |
 | :--- | :--- | :--- | :--- |
+| `cv_police` | Police Interceptor Cruiser | Patrol Cruiser (role: `police`, red/blue lightbar) | Car |
+| `cv_ambulance` | City EMS Ambulance | EMS Rescue Box (role: `hospital`, red/blue lightbar) | Car |
+| `cv_fire_truck` | City Fire Engine | Fire Pumper (role: `fire`, red/blue lightbar, ladder) | Car |
+| `cv_taxi` | Yellow City Taxi | Classic Checker Cab (illuminated roof sign) | Car |
+| `cv_city_bus` | City Transit Bus | Low-Floor Transit Bus (role: `transit`, 8 seats) | Car |
 | `cv_lamborghini` | Lamborghini Aventador SVJ | Lamborghini Aventador SVJ | Car |
 | `cv_cybertruck` | Tesla Cybertruck | Tesla Cybertruck Cyberbeast | Car |
 | `cv_supercar` | Apex GT Supercar | Lamborghini Huracán / Ferrari 488 GTB | Car |
@@ -40,11 +45,18 @@ All 17 default vehicles ship with custom `128×128` pixel-art atlases, open 3D w
 - Opt-in turn-assist camera (`/cv camera`), guided rail/tram routes (`/cvadmin route`), 10Hz MSPT-throttled ambient NPC traffic (`/cvadmin road`)
 - Optional Vault, PlaceholderAPI, ModelEngine, Nexo, and WorldGuard soft-hooks
 
-## Commands
-- `/vehicles` (`/cv`, `/v`) — `<guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>`
-- `/garage` — `[open|create|delete|share|unshare|members|rename|transfer|addcar]`
-- `/fuel` — `[shop|fill]`
-- `/cvadmin` — `<spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>`
+## Commands (Soft-Launch Isolated)
+- `/cv` (`/cityvehicles`) — `<guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>`
+- `/cvgarage` (`/cvg`) — `[open|create|delete|share|unshare|members|rename|transfer|addcar]`
+- `/cvfuel` (`/cvgas`) — `[shop|fill]`
+- `/cvadmin` (`/cva`) — `<spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>`
+
+## Production Guardrails (v1.10)
+- **Soft-launch safe:** Runs cleanly alongside VehiclesPlus with zero command collisions (`/cv`, `/cvgarage`, `/cvfuel`, `/cvadmin`) and `auto-migrate-vehiclesplus: false`.
+- **Bedrock (Geyser/Floodgate) fallback:** Automatically swaps multi-part Java `ItemDisplay` rigs to a single clean fallback visual for Floodgate players.
+- **Active limits & auto-return:** Default `2` active vehicles per player (override via `cityvehicles.active.<n>`) and `30`-minute idle auto-return to garage.
+- **WorldGuard flags:** `cv-allow-vehicles`, `cityvehicles-spawn`, and `cityvehicles-drive`.
+- **High-speed crash damage (anti-VDM):** Vehicle durability damage activates on impacts `> 45 km/h`; pedestrian trample damage and destructive engine fires stay off.
 
 ## Resource Pack Installation (`CityVehicles-Pack-1.04.zip`)
 - **Nexo**: place `nexo/CityVehicles-Pack.zip` in `plugins/Nexo/pack/external_packs/` (or merge into `plugins/Nexo/pack/`) and run `/nexo reload pack`.

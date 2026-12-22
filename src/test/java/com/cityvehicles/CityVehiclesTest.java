@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(17, loaded, "Expected exactly 17 bundled default fleet templates");
+        assertEquals(22, loaded, "Expected exactly 22 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -71,12 +71,13 @@ class CityVehiclesTest {
                     "Driver F1 eye line too low on " + tpl.id() + ": eyeY=" + eyeY + " height=" + tpl.stats().hitboxHeight());
         }
 
-        // Verify all 17 brand-new custom vehicles are present & RGB-tintable
+        // Verify all 22 custom vehicles are present & RGB-tintable
         for (String customId : List.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
                 "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
-                "cv_lamborghini", "cv_cybertruck"
+                "cv_lamborghini", "cv_cybertruck",
+                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -141,7 +142,8 @@ class CityVehiclesTest {
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
                 "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
-                "cv_lamborghini", "cv_cybertruck"
+                "cv_lamborghini", "cv_cybertruck",
+                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -443,7 +445,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(170L, fxModelCount, "Expected 17 default tintable vehicles * 10 FX wraps = 170 item models");
+        assertEquals(220L, fxModelCount, "Expected 22 default tintable vehicles * 10 FX wraps = 220 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
@@ -792,6 +794,39 @@ class CityVehiclesTest {
     }
 
     @Test
+    void testV110ProductionGuardrailsAndServiceFleet() {
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+
+        // 1. Role-gated CityRP service vehicles must NOT leak to cityvehicles.buy.*
+        Player civilian = fakePlayerWithPerms(Map.of("cityvehicles.buy.*", true));
+        assertFalse(CityPermissions.canBuyVehicle(civilian, registry.get("cv_police")));
+        assertFalse(CityPermissions.canBuyVehicle(civilian, registry.get("cv_ambulance")));
+        assertFalse(CityPermissions.canBuyVehicle(civilian, registry.get("cv_fire_truck")));
+        assertFalse(CityPermissions.canBuyVehicle(civilian, registry.get("cv_city_bus")));
+        assertTrue(CityPermissions.canBuyVehicle(civilian, registry.get("cv_taxi")));
+
+        Player cop = fakePlayerWithPerms(Map.of("cityvehicles.buy.*", true, "cityvehicles.buy.police", true));
+        assertTrue(CityPermissions.canBuyVehicle(cop, registry.get("cv_police")));
+
+        // 2. Per-player active vehicle limits (default 2, LuckPerms override, admin unlimited)
+        assertEquals(2, CityPermissions.resolveActiveVehicleLimit(civilian, 2));
+        Player vip = fakePlayerWithPerms(Map.of("cityvehicles.active.4", true));
+        assertEquals(4, CityPermissions.resolveActiveVehicleLimit(vip, 2));
+        Player admin = fakePlayerWithPerms(Map.of("cityvehicles.admin", true));
+        assertEquals(Integer.MAX_VALUE, CityPermissions.resolveActiveVehicleLimit(admin, 2));
+
+        // 3. High-speed crash damage threshold (>45 km/h only, 0 when disabled)
+        assertEquals(0.0, PhysicsEngine.computeCrashDamage(30.0, true, 45.0), 1e-6);
+        assertEquals(0.0, PhysicsEngine.computeCrashDamage(45.0, true, 45.0), 1e-6);
+        assertTrue(PhysicsEngine.computeCrashDamage(75.0, true, 45.0) > 10.0);
+        assertEquals(0.0, PhysicsEngine.computeCrashDamage(120.0, false, 45.0), 1e-6);
+
+        // 4. Floodgate bridge fails safely when Floodgate is absent
+        assertFalse(com.cityvehicles.integration.FloodgateBridge.isBedrockPlayer(UUID.randomUUID()));
+    }
+
+    @Test
     void testPermissionsAndColorPaletteHelpers() {
         assertEquals("cityvehicles.buy.cv_patrol", CityPermissions.nodeFor("buy", "CV_Patrol"));
         assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));
@@ -811,6 +846,14 @@ class CityVehiclesTest {
                     }
                     if ("hasPermission".equals(name) && args != null && args.length == 1) {
                         return Boolean.TRUE.equals(copy.get(String.valueOf(args[0])));
+                    }
+                    if ("getEffectivePermissions".equals(name)) {
+                        Set<org.bukkit.permissions.PermissionAttachmentInfo> infos = new java.util.HashSet<>();
+                        org.bukkit.permissions.Permissible self = (org.bukkit.permissions.Permissible) proxy;
+                        for (var e : copy.entrySet()) {
+                            infos.add(new org.bukkit.permissions.PermissionAttachmentInfo(self, e.getKey(), null, Boolean.TRUE.equals(e.getValue())));
+                        }
+                        return infos;
                     }
                     if ("getUniqueId".equals(name)) {
                         return UUID.nameUUIDFromBytes("test-player".getBytes(StandardCharsets.UTF_8));

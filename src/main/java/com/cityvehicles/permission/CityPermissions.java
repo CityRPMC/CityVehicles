@@ -44,6 +44,37 @@ public final class CityPermissions {
         return sender != null && (sender.hasPermission(POLICE) || sender.hasPermission(ADMIN));
     }
 
+    /**
+     * Resolves the maximum number of active non-showroom vehicles a player may have spawned at once.
+     * Admins are unlimited ({@link Integer#MAX_VALUE}); otherwise scans {@code cityvehicles.active.<n>}
+     * effective permissions for the highest positive integer {@code n}, falling back to {@code defaultLimit}.
+     */
+    public static int resolveActiveVehicleLimit(Player player, int defaultLimit) {
+        int fallback = Math.max(1, defaultLimit);
+        if (player == null) return fallback;
+        if (isAdmin(player)) return Integer.MAX_VALUE;
+        int best = -1;
+        String prefix = "cityvehicles.active.";
+        var perms = player.getEffectivePermissions();
+        if (perms != null) {
+            for (var info : perms) {
+                if (info == null || !info.getValue()) continue;
+                String perm = info.getPermission();
+                if (perm == null) continue;
+                String lower = perm.toLowerCase(Locale.ROOT);
+                if (!lower.startsWith(prefix)) continue;
+                try {
+                    int n = Integer.parseInt(lower.substring(prefix.length()).trim());
+                    if (n > best) {
+                        best = n;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return best > 0 ? best : fallback;
+    }
+
     public static boolean canBuyVehicle(Player player, VehicleTemplate template) {
         return checkVehicleNode(player, "buy", template);
     }

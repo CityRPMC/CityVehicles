@@ -11,7 +11,8 @@ import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
- * Optional reflection-safe WorldGuard bridge ({@code cv-allow-vehicles} flag) plus configurable
+ * Optional reflection-safe WorldGuard bridge registering {@code cv-allow-vehicles},
+ * {@code cityvehicles-spawn}, and {@code cityvehicles-drive} flags plus configurable
  * city {@code speed-zones} for live speed-camera alerts — zero hard dependency on WorldGuard.
  */
 public class WorldGuardBridge {
@@ -23,6 +24,8 @@ public class WorldGuardBridge {
     }
 
     private Object allowVehiclesFlag;
+    private Object spawnFlag;
+    private Object driveFlag;
     private boolean wgHooked;
     private final List<SpeedZone> speedZones = new ArrayList<>();
 
@@ -31,16 +34,35 @@ public class WorldGuardBridge {
         try {
             Class<?> wgClass = Class.forName("com.sk89q.worldguard.WorldGuard");
             Class<?> stateFlagClass = Class.forName("com.sk89q.worldguard.protection.flags.StateFlag");
+            Class<?> flagClass = Class.forName("com.sk89q.worldguard.protection.flags.Flag");
             Object wg = wgClass.getMethod("getInstance").invoke(null);
             Object registry = wg.getClass().getMethod("getFlagRegistry").invoke(wg);
-            Object flag = stateFlagClass.getConstructor(String.class, boolean.class).newInstance("cv-allow-vehicles", true);
-            Method register = registry.getClass().getMethod("register", Class.forName("com.sk89q.worldguard.protection.flags.Flag"));
-            register.invoke(registry, flag);
-            this.allowVehiclesFlag = flag;
+            Method register = registry.getClass().getMethod("register", flagClass);
+            Method get = registry.getClass().getMethod("get", String.class);
+
+            this.allowVehiclesFlag = registerOrGet(registry, register, get, stateFlagClass, "cv-allow-vehicles", true);
+            this.spawnFlag = registerOrGet(registry, register, get, stateFlagClass, "cityvehicles-spawn", true);
+            this.driveFlag = registerOrGet(registry, register, get, stateFlagClass, "cityvehicles-drive", true);
             this.wgHooked = true;
-            if (logger != null) logger.info("Hooked WorldGuard flag: cv-allow-vehicles");
+            if (logger != null) {
+                logger.info("Hooked WorldGuard flags: cv-allow-vehicles, cityvehicles-spawn, cityvehicles-drive");
+            }
         } catch (Throwable ignored) {
             this.wgHooked = false;
+        }
+    }
+
+    private static Object registerOrGet(Object registry, Method register, Method get, Class<?> stateFlagClass, String name, boolean def) throws Exception {
+        Object existing = get.invoke(registry, name);
+        if (existing != null) {
+            return existing;
+        }
+        Object flag = stateFlagClass.getConstructor(String.class, boolean.class).newInstance(name, def);
+        try {
+            register.invoke(registry, flag);
+            return flag;
+        } catch (Throwable conflict) {
+            return get.invoke(registry, name);
         }
     }
 
@@ -77,8 +99,20 @@ public class WorldGuardBridge {
         return Optional.empty();
     }
 
+    public boolean isSpawnAllowed(Location loc) {
+        return testStateFlag(loc, allowVehiclesFlag) && testStateFlag(loc, spawnFlag);
+    }
+
+    public boolean isDriveAllowed(Location loc) {
+        return testStateFlag(loc, allowVehiclesFlag) && testStateFlag(loc, driveFlag);
+    }
+
     public boolean isVehicleAllowed(Location loc) {
-        if (!wgHooked || allowVehiclesFlag == null || loc == null || loc.getWorld() == null) {
+        return isDriveAllowed(loc);
+    }
+
+    private boolean testStateFlag(Location loc, Object flag) {
+        if (!wgHooked || flag == null || loc == null || loc.getWorld() == null) {
             return true;
         }
         try {
@@ -96,7 +130,7 @@ public class WorldGuardBridge {
                     Class.forName("[Lcom.sk89q.worldguard.protection.flags.StateFlag;")
             );
             Object arr = java.lang.reflect.Array.newInstance(Class.forName("com.sk89q.worldguard.protection.flags.StateFlag"), 1);
-            java.lang.reflect.Array.set(arr, 0, allowVehiclesFlag);
+            java.lang.reflect.Array.set(arr, 0, flag);
             Object res = testState.invoke(query, weLoc, null, arr);
             return !(res instanceof Boolean b) || b;
         } catch (Throwable t) {

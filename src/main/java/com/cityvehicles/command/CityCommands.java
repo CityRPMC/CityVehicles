@@ -108,9 +108,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
         return switch (cmd) {
-            case "garage" -> handleGarage(sender, args);
-            case "fuel" -> handleFuel(sender, args);
-            case "cvadmin" -> handleAdmin(sender, args);
+            case "garage", "cvgarage", "cvg" -> handleGarage(sender, args);
+            case "fuel", "cvfuel", "cvgas" -> handleFuel(sender, args);
+            case "cvadmin", "cva" -> handleAdmin(sender, args);
             default -> handleVehicle(sender, args);
         };
     }
@@ -1400,9 +1400,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             List<String> base = switch (cmd) {
-                case "garage" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
-                case "fuel" -> List.of("shop", "fill");
-                case "cvadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
+                case "garage", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
+                case "fuel", "cvfuel", "cvgas" -> List.of("shop", "fill");
+                case "cvadmin", "cva" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
                     List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "sell", "accept"));
                     if (CityPermissions.isPolice(sender)) {

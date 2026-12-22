@@ -75,6 +75,7 @@ public class ActiveVehicle {
     private UUID rootInteractionUuid;
     private final List<UUID> bodyHitboxUuids = new CopyOnWriteArrayList<>();
     private UUID modelCarrierUuid;
+    private UUID bedrockFallbackUuid;
     private Object externalModelHandle;
     private final Map<String, UUID> partDisplayUuids = new ConcurrentHashMap<>();
     private final Map<String, Transformation> lastPartTransformations = new ConcurrentHashMap<>();
@@ -86,6 +87,7 @@ public class ActiveVehicle {
     // Hot-path cached Entity references (eliminates per-tick Bukkit.getEntity(UUID) global lookups)
     private Entity cachedRootInteraction;
     private Entity cachedModelCarrier;
+    private Entity cachedBedrockFallback;
     private final Map<String, Entity> cachedPartDisplays = new ConcurrentHashMap<>();
     private final Map<Integer, Entity> cachedSeatMounts = new ConcurrentHashMap<>();
     private final Map<UUID, Entity> cachedBodyHitboxes = new ConcurrentHashMap<>();
@@ -114,6 +116,7 @@ public class ActiveVehicle {
     private boolean testDrive;
     private UUID testDriveOwnerUuid;
     private long testDriveExpiresAtMs;
+    private long lastOccupiedAtMs = System.currentTimeMillis();
     private boolean showroomDisplay;
     private double showroomPrice;
     private Inventory trunkInventory;
@@ -805,6 +808,30 @@ public class ActiveVehicle {
         return testDrive && nowMs >= testDriveExpiresAtMs;
     }
 
+    public void touchOccupied() {
+        this.lastOccupiedAtMs = System.currentTimeMillis();
+    }
+
+    public long getLastOccupiedAtMs() {
+        return lastOccupiedAtMs;
+    }
+
+    public UUID getBedrockFallbackUuid() {
+        return bedrockFallbackUuid;
+    }
+
+    public void setBedrockFallbackUuid(UUID bedrockFallbackUuid) {
+        this.bedrockFallbackUuid = bedrockFallbackUuid;
+    }
+
+    public Entity getCachedBedrockFallback() {
+        return cachedBedrockFallback;
+    }
+
+    public void setCachedBedrockFallback(Entity cachedBedrockFallback) {
+        this.cachedBedrockFallback = cachedBedrockFallback;
+    }
+
     public boolean isShowroomDisplay() {
         return showroomDisplay;
     }
@@ -836,6 +863,7 @@ public class ActiveVehicle {
         if (rootInteractionUuid != null) all.add(rootInteractionUuid);
         all.addAll(bodyHitboxUuids);
         if (modelCarrierUuid != null) all.add(modelCarrierUuid);
+        if (bedrockFallbackUuid != null) all.add(bedrockFallbackUuid);
         all.addAll(partDisplayUuids.values());
         all.addAll(seatMountUuids.values());
         all.addAll(zoneHitboxUuids.values());
@@ -856,6 +884,8 @@ public class ActiveVehicle {
         lastPartTransformations.clear();
         modelCarrierUuid = null;
         cachedModelCarrier = null;
+        bedrockFallbackUuid = null;
+        cachedBedrockFallback = null;
         rootInteractionUuid = null;
         cachedRootInteraction = null;
         externalModelHandle = null;

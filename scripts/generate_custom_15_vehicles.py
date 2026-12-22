@@ -658,8 +658,11 @@ def make_256_smooth_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
     _rect(buf, s, 192, 64, 224, 96, (28, 30, 36, 255))
     _rect(buf, s, 194, 68, 222, 92, (236, 240, 246, 255))
     _rect(buf, s, 194, 68, 222, 72, (38, 82, 162, 255))
-    # headlight/taillight fallbacks (0..128, 64..96)
-    _rect(buf, s, 0, 64, 64, 96, (242, 248, 255, 255))
+    # headlight/taillight fallbacks (0..128, 64..96) + vibrant siren blue lens (32..64, 64..96)
+    _rect(buf, s, 0, 64, 32, 96, (242, 248, 255, 255))
+    _rect(buf, s, 32, 64, 64, 96, (24, 108, 255, 255))
+    _rect(buf, s, 36, 68, 60, 92, (82, 178, 255, 255))
+    _rect(buf, s, 40, 72, 56, 84, (205, 240, 255, 255))
     _rect(buf, s, 64, 64, 128, 96, (232, 34, 34, 255))
 
     # ---- Row 3 (y=96..128): Bespoke Interior, Dash, Steer, Exhaust ----
@@ -837,7 +840,7 @@ def make_256_smooth_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
             ix0, ix1 = (side_x + 12, side_x + 44) if mirror else (side_x + 84, side_x + 116)
             _rect(buf, s, ix0, 198, ix1, 216, (16, 18, 22, 255))
             _line(buf, s, ix0 + 4, 214, ix1 - 4, 200, (56, 62, 72, 255), 2)
-    else:
+    elif vid == "cv_cybertruck":
         # cv_cybertruck — cold-rolled brushed stainless micro-grain + razor-thin glowing LED bars!
         def brushed_panel(px0: int, py0: int, w: int, h: int, f_base: float = 1.0) -> None:
             for y in range(h):
@@ -849,11 +852,9 @@ def make_256_smooth_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
 
         # FRONT FASCIA (0..128, 128..160)
         brushed_panel(0, 128, 128, 20, 1.04)
-        # Razor-thin continuous bright white LED light bar edge-to-edge!
         _rect(buf, s, 0, 132, 128, 134, (192, 222, 255, 255))
         _rect(buf, s, 0, 134, 128, 138, (255, 255, 255, 255))
         _rect(buf, s, 0, 138, 128, 140, (168, 200, 232, 255))
-        # Matte-black lower armored bumper + recessed fog pods + skid plate
         _rect(buf, s, 0, 148, 128, 160, (22, 24, 28, 255))
         _rect(buf, s, 8, 150, 22, 154, (238, 246, 255, 255))
         _rect(buf, s, 106, 150, 120, 154, (238, 246, 255, 255))
@@ -871,13 +872,131 @@ def make_256_smooth_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
         # HOOD GRAPHIC (128..256, 160..192)
         brushed_panel(128, 160, 128, 32, 1.06)
 
-        # DOOR SIDE L/R (0..128 & 128..256, 192..224): handle-less flat brushed stainless + razor seam
+        # DOOR SIDE L/R (0..128 & 128..256, 192..224)
         for side_x, mirror in ((0, False), (128, True)):
             brushed_panel(side_x, 192, 128, 24, 1.04)
             for sx in (34, 72, 102):
                 dx = (127 - sx) if mirror else sx
                 _rect(buf, s, side_x + dx, 192, side_x + dx + 1, 216, _shade(p_base, 0.62))
             _rect(buf, s, side_x, 216, side_x + 128, 224, (22, 24, 28, 255))
+    elif vid in ("cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus"):
+        # Native crisp 256x256 CityRP service vehicle liveries, fascias & markings!
+        bed_rgb = spec.get("bed", (76, 82, 92))
+        smooth_grad(0, 128, 128, 160, p_base, 1.06, 0.88)
+        smooth_grad(128, 128, 256, 160, p_base, 1.05, 0.86)
+        smooth_grad(128, 160, 256, 192, p_base, 1.08, 0.94)
+        # Shared crisp material tiles on Row 3 for beds/teak/hazard/gold
+        smooth_grad(64, 96, 96, 128, bed_rgb, 1.08, 0.82)
+        for x in range(64, 96, 6):
+            _rect(buf, s, x, 96, x + 2, 128, _shade(bed_rgb, 0.78))
+        for y in range(96, 128):
+            for x in range(128, 160):
+                stripe = ((abs(x - 144) + (y - 96)) // 6) & 1
+                _px(buf, s, x, y, (244, 188, 26, 255) if stripe == 0 else (202, 38, 28, 255))
+        smooth_grad(192, 96, 224, 128, (238, 192, 46), 1.15, 0.78)
+        # Front fascia common LED headlights & bumper
+        _rect(buf, s, 32, 132, 96, 148, (18, 20, 24, 255))
+        for by in range(134, 148, 4):
+            _rect(buf, s, 34, by, 94, by + 2, (198, 206, 218, 255))
+        for lx, rx in ((4, 28), (100, 124)):
+            _rect(buf, s, lx, 134, rx, 146, (20, 24, 30, 255))
+            _rect(buf, s, lx + 2, 136, rx - 2, 142, hi)
+            _rect(buf, s, lx + 2, 142, rx - 2, 145, (250, 174, 24, 255))
+        _rect(buf, s, 0, 150, 128, 160, (24, 26, 30, 255))
+        # Rear fascia common taillights & plate
+        for lx, rx in ((132, 158), (226, 252)):
+            _rect(buf, s, lx, 132, rx, 146, (30, 12, 14, 255))
+            _rect(buf, s, lx + 2, 134, rx - 2, 142, red_hi)
+            _rect(buf, s, lx + 2, 142, rx - 2, 145, (242, 246, 252, 255))
+        _rect(buf, s, 180, 140, 204, 148, plate_bg)
+        _rect(buf, s, 128, 150, 256, 160, (24, 26, 30, 255))
+        if vid == "cv_police":
+            # Gold shield crest + red/blue wig-wag grille strobes
+            _rect(buf, s, 40, 134, 48, 140, (255, 42, 42, 255))
+            _rect(buf, s, 80, 134, 88, 140, (38, 124, 255, 255))
+            # White patrol door panels with subtle gold badge & lower black rocker
+            for side_x in (0, 128):
+                smooth_grad(side_x, 192, side_x + 128, 224, (242, 245, 248), 1.04, 0.92)
+                _rect(buf, s, side_x, 218, side_x + 128, 224, (20, 22, 26, 255))
+                _rect(buf, s, side_x + 56, 200, side_x + 70, 212, (232, 186, 40, 255))
+                _rect(buf, s, side_x + 59, 203, side_x + 67, 209, (22, 48, 108, 255))
+        elif vid == "cv_ambulance":
+            # Crisp crimson rescue stripe + bold white/red medical cross on box sides & rear chevron
+            smooth_grad(0, 160, 128, 192, (244, 246, 248), 1.04, 0.92)
+            _rect(buf, s, 0, 174, 128, 182, (214, 34, 34, 255))
+            _rect(buf, s, 56, 162, 72, 188, (214, 34, 34, 255))
+            _rect(buf, s, 48, 169, 80, 181, (214, 34, 34, 255))
+            _rect(buf, s, 59, 165, 69, 185, (255, 255, 255, 255))
+            _rect(buf, s, 52, 172, 76, 178, (255, 255, 255, 255))
+            for y in range(128, 154):
+                for x in range(132, 252):
+                    st = ((abs(x - 192) + (y - 128)) // 8) & 1
+                    _px(buf, s, x, y, (244, 192, 28, 255) if st == 0 else (210, 34, 32, 255))
+            for side_x in (0, 128):
+                smooth_grad(side_x, 192, side_x + 128, 224, (244, 246, 248), 1.04, 0.92)
+                _rect(buf, s, side_x, 206, side_x + 128, 214, (214, 34, 34, 255))
+        elif vid == "cv_fire_truck":
+            # Crimson pumper body + brushed silver pump control panel with gauge dials + rear safety chevron
+            smooth_grad(0, 160, 128, 192, (198, 28, 28), 1.06, 0.86)
+            _rect(buf, s, 0, 174, 128, 180, (248, 206, 46, 255))
+            _rect(buf, s, 14, 162, 54, 190, (176, 184, 194, 255))
+            for gx in (22, 34, 46):
+                _circle(buf, s, gx, 170, 3.5, (24, 28, 34, 255))
+                _circle(buf, s, gx, 170, 2.0, (238, 246, 255, 255))
+            for y in range(128, 154):
+                for x in range(132, 252):
+                    st = ((abs(x - 192) + (y - 128)) // 8) & 1
+                    _px(buf, s, x, y, (244, 192, 28, 255) if st == 0 else (202, 34, 28, 255))
+            for side_x in (0, 128):
+                smooth_grad(side_x, 192, side_x + 128, 224, (198, 28, 28), 1.06, 0.88)
+                _rect(buf, s, side_x, 210, side_x + 128, 215, (248, 206, 46, 255))
+                _rect(buf, s, side_x, 218, side_x + 128, 224, (28, 30, 34, 255))
+        elif vid == "cv_taxi":
+            # Classic NYC taxi yellow with crisp black/white checker stripe on door panels!
+            for side_x in (0, 128):
+                smooth_grad(side_x, 192, side_x + 128, 224, p_base, 1.06, 0.88)
+                for x in range(0, 128, 6):
+                    _rect(buf, s, side_x + x, 204, side_x + x + 6, 208, (22, 24, 28, 255) if (x // 6) % 2 == 0 else (246, 248, 250, 255))
+                    _rect(buf, s, side_x + x, 208, side_x + x + 6, 212, (246, 248, 250, 255) if (x // 6) % 2 == 0 else (22, 24, 28, 255))
+                _rect(buf, s, side_x, 218, side_x + 128, 224, (24, 26, 30, 255))
+        elif vid == "cv_city_bus":
+            # Modern white/blue transit livery + glowing amber LED route header strip!
+            smooth_grad(0, 160, 128, 192, (242, 245, 248), 1.04, 0.90)
+            _rect(buf, s, 0, 178, 128, 188, (32, 108, 198, 255))
+            _rect(buf, s, 0, 174, 128, 178, (244, 186, 28, 255))
+            for side_x in (0, 128):
+                smooth_grad(side_x, 192, side_x + 128, 224, (242, 245, 248), 1.04, 0.90)
+                _rect(buf, s, side_x, 208, side_x + 128, 218, (32, 108, 198, 255))
+                _rect(buf, s, side_x, 218, side_x + 128, 224, (28, 30, 34, 255))
+            # Amber destination header band on roof_detail tile (0..128, 224..256)
+            _rect(buf, s, 0, 224, 128, 256, (18, 20, 24, 255))
+            for dx in range(14, 114, 8):
+                _rect(buf, s, dx, 232, dx + 5, 248, (255, 190, 36, 255))
+    else:
+        # Classic 15 vehicles: copy signature Row 4-7 fascias/liveries at 2x crisp pixel resolution
+        # AND paint matching Row 3 bed/teak/hazard/gold tiles at 32x32!
+        png128 = make_128_atlas(spec, tint_neutral=tint_neutral)
+        # Parse raw IDAT from our freshly encoded 128x128 RGBA PNG (filter byte 0 on every scanline)
+        pos = 8
+        idat = bytearray()
+        while pos < len(png128):
+            ln = struct.unpack(">I", png128[pos:pos + 4])[0]
+            ct = png128[pos + 4:pos + 8]
+            if ct == b"IDAT":
+                idat.extend(png128[pos + 8:pos + 8 + ln])
+            pos += 12 + ln
+        raw128 = zlib.decompress(bytes(idat))
+        stride128 = 1 + 128 * 4
+        # Copy Row 3 cols 2,3,4,6 (bed/teak/hazard/gold) & Row 4-7 (y=64..128) at 2x upscale
+        for y in range(48, 128):
+            src_row = y * stride128 + 1
+            x_start = 32 if y < 64 else 0
+            for x in range(x_start, 128):
+                if y < 64 and not (32 <= x < 80 or 96 <= x < 112):
+                    continue
+                si = src_row + x * 4
+                rgba = (raw128[si], raw128[si + 1], raw128[si + 2], raw128[si + 3])
+                _rect(buf, s, x * 2, y * 2, x * 2 + 2, y * 2 + 2, rgba)
 
     return _encode_png(s, s, buf)
 
@@ -1486,44 +1605,12 @@ def add_wheel_arch(
     flare_out: float = 0.85,
     flare_in: float = 0.45,
 ) -> None:
-    """True 5-piece octagonal sculpted fender flare (matches cv_interceptor exact technique!) + inner backing."""
+    """Smooth flush 5-segment curved wheel arch + 2D wheel-well liners (zero chunky box bricks!)."""
     cy = 8.0 + r
-    gap = r + 0.40  # clearance around tire
-    top_y = cy + gap
-    seg_w = gap * 1.06
-    diag_l = gap * 0.96
-    thick = 1.28
-
+    clamped_flare = min(flare_out, 0.36)
     for sgn in (-1, 1):
-        outer_x = 8.0 + sgn * (hw + flare_out)
-        inner_x = 8.0 + sgn * (hw - flare_in)
-        ax0, ax1 = min(outer_x, inner_x), max(outer_x, inner_x)
-        cx_m = (ax0 + ax1) * 0.5
-
-        # Top horizontal arch lip (solid overlap with chamfers!)
-        elems.append(box(ax0, top_y - 0.1, cz - seg_w * 0.54, ax1, top_y + thick, cz + seg_w * 0.54, tile=arch_tile, tint=tint))
-        # Front -45 deg chamfer
-        fcz = cz - gap * 0.65
-        fcy = cy + gap * 0.58
-        elems.append(box(ax0 + 0.03, fcy - 0.62, fcz - diag_l * 0.56, ax1 - 0.03, fcy + 0.62, fcz + diag_l * 0.56,
-                         tile=arch_tile, tint=tint, rot={"axis": "x", "angle": -45, "origin": [cx_m, fcy, fcz]}))
-        # Rear +45 deg chamfer
-        rcz = cz + gap * 0.65
-        rcy = cy + gap * 0.58
-        elems.append(box(ax0 + 0.03, rcy - 0.62, rcz - diag_l * 0.56, ax1 - 0.03, rcy + 0.62, rcz + diag_l * 0.56,
-                         tile=arch_tile, tint=tint, rot={"axis": "x", "angle": 45, "origin": [cx_m, rcy, rcz]}))
-        # Front vertical lip
-        elems.append(box(ax0, cy - r * 0.50, cz - gap - 0.85, ax1, cy + gap * 0.44, cz - gap + 0.30, tile=arch_tile, tint=tint))
-        # Rear vertical lip
-        elems.append(box(ax0, cy - r * 0.50, cz + gap - 0.30, ax1, cy + gap * 0.44, cz + gap + 0.85, tile=arch_tile, tint=tint))
-
-        # Deep recessed dark wheel-well backing 2D plane (only 2 faces instead of 6!)
-        well_x = 8.0 + sgn * (hw - 2.6)
-        elems.append(plane(well_x, cy - r * 0.54, cz - gap + 0.1, well_x, top_y + 0.05, cz + gap - 0.1,
-                           tile="wheel_well", faces=("east", "west")))
-        # Dark top liner ceiling 2D plane inside arch
-        elems.append(plane(well_x, top_y - 0.12, cz - gap * 0.85, 8.0 + sgn * hw, top_y - 0.12, cz + gap * 0.85,
-                           tile="wheel_well", faces=("down",)))
+        add_smooth_arch(elems, sgn, hw, cz, cy, r - 0.12, tile=arch_tile, tint=tint,
+                        width=max(1.2, flare_in + 0.85), thick=0.68, flare_out=clamped_flare)
 
 
 def add_side_body_with_arches(
@@ -1776,28 +1863,38 @@ def add_cybertruck_interior(elems: list[dict], hw: float, floor_y: float, belt_y
 
 
 def add_seats_and_dash(elems: list[dict], hw: float, dash_z: float, seat_zs: list[float], floor_y: float, belt_y: float) -> None:
-    """Detailed interior dashboard, center console, and sculpted bucket seats with headrests."""
+    """Realistic sculpted interior: dashboard, steering stalk, center console armrest, bolstered bucket seats & door armrests."""
     in_hw = max(2.2, hw - 2.65)
     # Dashboard (tucked cleanly below sloped hood/windshield!)
     elems.append(box(8 - in_hw, floor_y + 1.0, dash_z - 0.6, 8 + in_hw, belt_y - 0.55, dash_z + 1.8,
-                     tile="interior", face_tiles={"south": "dash"}))
-    # Center console tunnel
+                     tile="trim", face_tiles={"south": "dash"}))
+    # Raised driver instrument cluster hood + steering column stalk
+    if in_hw > 3.2:
+        elems.append(box(3.3, belt_y - 0.6, dash_z - 0.3, 6.4, belt_y + 0.05, dash_z + 1.65, tile="trim"))
+        elems.append(box(4.55, belt_y - 1.55, dash_z + 1.35, 5.1, belt_y - 0.9, dash_z + 2.35, tile="carbon"))
+    # Center console tunnel + padded armrest
     if len(seat_zs) > 0 and in_hw > 3.5:
-        elems.append(box(7.1, floor_y + 0.6, dash_z + 1.2, 8.9, belt_y - 2.2, max(seat_zs) + 2.5, tile="trim"))
-    # Bucket seats (2 per row)
+        elems.append(box(7.05, floor_y + 0.6, dash_z + 1.2, 8.95, belt_y - 2.2, max(seat_zs) + 2.2, tile="trim"))
+        elems.append(box(7.0, belt_y - 2.25, dash_z + 3.2, 9.0, belt_y - 1.75, min(seat_zs[0] + 2.2, max(seat_zs) + 1.8), tile="interior"))
+    # Sculpted bucket seats with side bolsters (2 per row)
     for row_z in seat_zs:
         for sgn in (-1, 1):
             sx0 = 8.0 + sgn * 1.15
             sx1 = 8.0 + sgn * min(in_hw - 0.25, 5.4)
-            # Cushion
-            elems.append(box(sx0, floor_y + 0.8, row_z - 3.6, sx1, floor_y + 2.3, row_z + 1.8, tile="interior"))
-            # Slightly reclined seatback
-            elems.append(box(sx0, floor_y + 2.1, row_z + 0.5, sx1, belt_y + 1.2, row_z + 2.2,
-                             tile="interior", rot={"axis": "x", "angle": -10, "origin": [(sx0 + sx1) * 0.5, floor_y + 2.1, row_z + 1.3]}))
-            # Headrest
-            hx0 = (sx0 + sx1) * 0.5 - 1.4
-            hx1 = (sx0 + sx1) * 0.5 + 1.4
-            elems.append(box(hx0, belt_y + 1.1, row_z + 1.1, hx1, belt_y + 2.9, row_z + 2.5, tile="interior"))
+            bx0, bx1 = min(sx0, sx1), max(sx0, sx1)
+            mid_x = (bx0 + bx1) * 0.5
+            elems.append(box(bx0 + 0.15, floor_y + 0.8, row_z - 3.4, bx1 - 0.15, floor_y + 2.15, row_z + 1.8, tile="interior"))
+            elems.append(box(bx0 - 0.05, floor_y + 0.9, row_z - 3.2, bx0 + 0.45, floor_y + 2.55, row_z + 1.5, tile="trim"))
+            elems.append(box(bx1 - 0.45, floor_y + 0.9, row_z - 3.2, bx1 + 0.05, floor_y + 2.55, row_z + 1.5, tile="trim"))
+            elems.append(box(bx0, floor_y + 2.1, row_z + 0.5, bx1, belt_y + 1.2, row_z + 2.2,
+                             tile="interior", rot={"axis": "x", "angle": -10, "origin": [mid_x, floor_y + 2.1, row_z + 1.3]}))
+            elems.append(box(mid_x - 1.3, belt_y + 1.1, row_z + 1.1, mid_x + 1.3, belt_y + 2.8, row_z + 2.4, tile="interior"))
+    # Inner door armrests
+    if len(seat_zs) > 0 and in_hw > 3.5:
+        for sgn in (-1, 1):
+            dx = 8.0 + sgn * (hw - 2.35)
+            ax0, ax1 = min(dx, dx - sgn * 0.48), max(dx, dx - sgn * 0.48)
+            elems.append(box(ax0, floor_y + 2.5, dash_z + 1.8, ax1, floor_y + 3.1, max(seat_zs) + 1.2, tile="trim"))
 
 
 def add_standard_wheel_json(tex_ref: str, radius: float, width: float) -> dict:
@@ -2953,6 +3050,192 @@ def _build_cybertruck(tint: bool) -> list[dict]:
     return e
 
 
+def _build_police(tint: bool) -> list[dict]:
+    """18. Police Interceptor Cruiser — black/white patrol sedan with pushbar, prisoner partition & roof lightbar."""
+    e: list[dict] = []
+    hw = 9.0
+    nose_z, tail_z = -12.6, 27.6
+    floor_y, belt_y, roof_y = 9.4, 16.5, 22.8
+    wz_f, wz_r = -5.2, 20.6
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.4, tint, arch_tile="paint_dark", flare_out=0.35)
+    # Sloped black patrol hood & nose fascia + heavy front pushbar
+    add_angled_panel(e, -0.8, 16.8, 15.6, nose_z + 0.2, 16.6, -0.2, thickness=1.0, tile="paint_hood", tint=tint)
+    e.append(box(-1.0, 9.8, nose_z - 0.6, 17.0, 15.6, nose_z + 1.4, tile="paint", tint=tint, face_tiles={"north": "front_fascia"}))
+    # Matte-black bullbar / pushbar
+    e.append(box(3.4, 9.4, nose_z - 1.7, 4.3, 14.8, nose_z - 0.7, tile="trim"))
+    e.append(box(11.7, 9.4, nose_z - 1.7, 12.6, 14.8, nose_z - 0.7, tile="trim"))
+    e.append(box(3.4, 13.6, nose_z - 1.65, 12.6, 14.4, nose_z - 0.85, tile="trim"))
+    e.append(box(3.4, 11.2, nose_z - 1.65, 12.6, 12.0, nose_z - 0.85, tile="trim"))
+    # Sleek greenhouse + white roof + tumblehome 2D side windows
+    add_angled_panel(e, 0.2, 15.8, 16.4, -0.4, roof_y - 0.2, 4.8, thickness=0.32, tile="glass")
+    add_pillar_strut(e, -0.6, 0.3, 16.3, -0.3, roof_y, 4.8, depth=0.85, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.7, 16.6, 16.3, -0.3, roof_y, 4.8, depth=0.85, tile="paint_pillar", tint=tint)
+    e.append(box(-0.2, roof_y - 0.4, 4.4, 16.2, roof_y + 0.5, 15.8, tile="paint_top", tint=tint))
+    add_angled_panel(e, 0.2, 15.8, roof_y - 0.2, 15.5, 16.6, 20.6, thickness=0.32, tile="glass")
+    add_pillar_strut(e, -0.6, 0.3, 16.5, 20.6, roof_y, 15.5, depth=0.85, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.7, 16.6, 16.5, 20.6, roof_y, 15.5, depth=0.85, tile="paint_pillar", tint=tint)
+    e.append(plane(-0.25, 16.4, 2.2, -0.25, 22.0, 17.8, tile="glass", faces=("west", "east")))
+    e.append(plane(16.25, 16.4, 2.2, 16.25, 22.0, 17.8, tile="glass", faces=("west", "east")))
+    # Rear deck & patrol fascia
+    e.append(box(-0.8, 15.8, 20.4, 16.8, 16.7, tail_z - 0.2, tile="paint", tint=tint))
+    e.append(box(-1.0, 10.0, tail_z - 1.2, 17.0, 16.0, tail_z + 0.3, tile="paint", tint=tint, face_tiles={"south": "rear_fascia"}))
+    # Lightbar mount base on roof (separate SIREN_RED + SIREN_BLUE animated parts sit on top!)
+    e.append(box(2.4, roof_y + 0.45, 6.8, 13.6, roof_y + 0.95, 8.8, tile="trim"))
+    # Prisoner steel cage partition between front & rear seats
+    e.append(box(0.8, floor_y + 1.2, 10.2, 15.2, roof_y - 0.8, 10.6, tile="grille"))
+    add_seats_and_dash(e, hw, 1.4, [7.2, 16.0], floor_y, belt_y)
+    add_mirror_pair(e, hw, 16.8, 1.6, tile="trim")
+    return e
+
+
+def _build_ambulance(tint: bool) -> list[dict]:
+    """19. City EMS Ambulance — cab-chassis with tall white/crimson medic box, medical crosses & emergency lightbar."""
+    e: list[dict] = []
+    hw = 9.4
+    nose_z, tail_z = -12.4, 29.0
+    floor_y, belt_y, roof_y = 9.8, 17.8, 27.6
+    wz_f, wz_r = -5.6, 21.8
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.7, tint, arch_tile="trim", flare_out=0.35)
+    # Cab hood + front fascia
+    add_angled_panel(e, -1.0, 17.0, 16.8, nose_z + 0.2, 17.8, -3.2, thickness=1.0, tile="paint_hood", tint=tint)
+    e.append(box(-1.2, 10.2, nose_z - 0.6, 17.2, 17.0, nose_z + 1.6, tile="paint", tint=tint, face_tiles={"north": "front_fascia"}))
+    # Cab windshield + roof + side glass
+    add_angled_panel(e, -0.4, 16.4, 17.6, -3.2, 23.6, 1.2, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -1.2, -0.2, 17.5, -3.0, 23.7, 1.2, depth=0.95, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 16.2, 17.2, 17.5, -3.0, 23.7, 1.2, depth=0.95, tile="paint_pillar", tint=tint)
+    e.append(box(-1.2, 23.4, 0.8, 17.2, 24.4, 5.4, tile="paint_top", tint=tint))
+    e.append(plane(-0.9, 17.6, -1.4, -0.9, 23.0, 4.8, tile="glass", faces=("west", "east")))
+    e.append(plane(16.9, 17.6, -1.4, 16.9, 23.0, 4.8, tile="glass", faces=("west", "east")))
+    # Tall rescue medic box module (Z = 5.0..29.0) with crimson stripe & cross texture
+    e.append(box(-1.8, 15.8, 5.0, 17.8, roof_y, tail_z - 0.4, tile="paint", tint=tint,
+                 face_tiles={"west": "cargo_side", "east": "cargo_side", "south": "rear_fascia"}))
+    # Lower rear skirt sealing gap between box floor and step bumper
+    e.append(box(-1.6, 11.2, tail_z - 1.6, 17.6, 16.0, tail_z - 0.3, tile="paint_dark", tint=tint))
+    # Front brow header + lightbar mounting rail
+    e.append(box(-1.6, 24.2, 4.4, 17.6, roof_y + 0.2, 5.4, tile="paint_top", tint=tint))
+    e.append(box(1.8, roof_y + 0.1, 5.6, 14.2, roof_y + 0.7, 7.6, tile="trim"))
+    # Rear stainless step bumper
+    e.append(box(-1.8, 9.8, tail_z - 0.4, 17.8, 11.4, tail_z + 1.1, tile="chrome"))
+    add_seats_and_dash(e, hw, -2.0, [2.6, 14.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 18.6, -1.6, tile="trim", w=1.6, h=2.4)
+    return e
+
+
+def _build_fire_truck(tint: bool) -> list[dict]:
+    """20. City Fire Engine — crimson cab-over pumper with chrome pump panel, roof aluminum ladder & safety chevrons."""
+    e: list[dict] = []
+    hw = 9.5
+    nose_z, tail_z = -12.6, 29.4
+    floor_y, belt_y, roof_y = 10.0, 18.2, 27.2
+    wz_f, wz_m, wz_r = -6.8, 17.4, 24.8
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_m, wz_r], 3.9, tint, arch_tile="chrome", flare_out=0.35)
+    # Upright cab-over front face + bright chrome bumper
+    e.append(box(-1.5, 10.2, nose_z - 0.6, 17.5, 19.2, nose_z + 1.8, tile="paint", tint=tint, face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.8, 9.8, nose_z - 1.5, 17.8, 11.8, nose_z + 0.6, tile="chrome"))
+    # Wide flat cab-over panoramic windshield + cab roof
+    e.append(box(-1.2, 19.0, nose_z + 0.2, 17.2, 25.4, nose_z + 0.9, tile="glass"))
+    e.append(box(-1.5, 18.8, nose_z + 0.2, -0.8, 25.8, -1.8, tile="paint_pillar", tint=tint))
+    e.append(box(16.8, 18.8, nose_z + 0.2, 17.5, 25.8, -1.8, tile="paint_pillar", tint=tint))
+    e.append(box(-1.5, 25.4, nose_z + 0.2, 17.5, 26.8, -1.8, tile="paint_top", tint=tint))
+    e.append(plane(-1.1, 19.0, nose_z + 1.4, -1.1, 24.8, -2.4, tile="glass", faces=("west", "east")))
+    e.append(plane(17.1, 19.0, nose_z + 1.4, 17.1, 24.8, -2.4, tile="glass", faces=("west", "east")))
+    # Rear equipment & pump body module (with gauge pump panel!)
+    e.append(box(-1.6, 16.0, -1.8, 17.6, 26.6, tail_z - 0.4, tile="paint", tint=tint,
+                 face_tiles={"west": "cargo_side", "east": "cargo_side", "south": "rear_fascia"}))
+    # Lower rear skirt sealing gap between equipment module and rear bumper
+    e.append(box(-1.5, 10.6, tail_z - 1.8, 17.5, 16.2, tail_z - 0.3, tile="trim"))
+    # Aluminum extension ladder mounted along roof right side
+    e.append(box(11.6, 26.6, 1.0, 12.4, 27.6, 27.2, tile="chrome"))
+    e.append(box(14.8, 26.6, 1.0, 15.6, 27.6, 27.2, tile="chrome"))
+    for rz in range(3, 27, 4):
+        e.append(box(12.3, 26.8, rz, 14.9, 27.3, rz + 0.65, tile="chrome"))
+    # Lightbar mount bar on cab roof
+    e.append(box(1.4, 26.7, -7.8, 14.6, 27.3, -5.8, tile="trim"))
+    add_seats_and_dash(e, hw, -9.8, [-6.0, -3.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.8, -10.8, tile="chrome", w=1.4, h=2.8)
+    return e
+
+
+def _build_taxi(tint: bool) -> list[dict]:
+    """21. Yellow City Taxi — classic checker-striped cab with smooth curved arches & illuminated roof sign."""
+    e: list[dict] = []
+    hw = 9.0
+    nose_z, tail_z = -12.4, 27.4
+    floor_y, belt_y, roof_y = 9.4, 16.5, 22.8
+    wz_f, wz_r = -5.2, 20.6
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.4, tint, arch_tile="paint_dark", flare_out=0.32)
+    add_angled_panel(e, -0.8, 16.8, 15.6, nose_z + 0.2, 16.6, -0.2, thickness=1.0, tile="paint_hood", tint=tint)
+    e.append(box(-1.0, 9.8, nose_z - 0.6, 17.0, 15.6, nose_z + 1.4, tile="paint", tint=tint, face_tiles={"north": "front_fascia"}))
+    # Greenhouse & roof
+    add_angled_panel(e, 0.2, 15.8, 16.4, -0.4, roof_y - 0.2, 4.8, thickness=0.32, tile="glass")
+    add_pillar_strut(e, -0.6, 0.3, 16.3, -0.3, roof_y, 4.8, depth=0.85, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.7, 16.6, 16.3, -0.3, roof_y, 4.8, depth=0.85, tile="paint_pillar", tint=tint)
+    e.append(box(-0.2, roof_y - 0.4, 4.4, 16.2, roof_y + 0.5, 15.8, tile="paint_top", tint=tint))
+    add_angled_panel(e, 0.2, 15.8, roof_y - 0.2, 15.5, 16.6, 20.6, thickness=0.32, tile="glass")
+    add_pillar_strut(e, -0.6, 0.3, 16.5, 20.6, roof_y, 15.5, depth=0.85, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.7, 16.6, 16.5, 20.6, roof_y, 15.5, depth=0.85, tile="paint_pillar", tint=tint)
+    e.append(plane(-0.25, 16.4, 2.2, -0.25, 22.0, 17.8, tile="glass", faces=("west", "east")))
+    e.append(plane(16.25, 16.4, 2.2, 16.25, 22.0, 17.8, tile="glass", faces=("west", "east")))
+    # Rear deck & fascia
+    e.append(box(-0.8, 15.8, 20.4, 16.8, 16.7, tail_z - 0.2, tile="paint", tint=tint))
+    e.append(box(-1.0, 10.0, tail_z - 1.2, 17.0, 16.0, tail_z + 0.3, tile="paint", tint=tint, face_tiles={"south": "rear_fascia"}))
+    add_seats_and_dash(e, hw, 1.4, [7.2, 16.0], floor_y, belt_y)
+    add_mirror_pair(e, hw, 16.8, 1.6, tile="trim")
+    return e
+
+
+def _build_city_bus(tint: bool) -> list[dict]:
+    """22. City Transit Bus — low-floor transit coach with panoramic glass, LED destination header & 8-seat cabin."""
+    e: list[dict] = []
+    hw = 9.4
+    nose_z, tail_z = -14.2, 30.2
+    floor_y, belt_y, roof_y = 9.6, 16.8, 28.0
+    wz_f, wz_r = -6.8, 21.8
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.7, tint, arch_tile="trim", flare_out=0.28)
+    # Front transit nose + LED route header
+    e.append(box(-1.4, 9.8, nose_z - 0.4, 17.4, 17.0, nose_z + 1.6, tile="paint", tint=tint, face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.2, 17.0, nose_z - 0.1, 17.2, 24.4, nose_z + 0.5, tile="glass_dark"))  # huge bus windshield
+    e.append(box(-1.4, 24.4, nose_z - 0.2, 17.4, 27.6, nose_z + 1.6, tile="paint_top", tint=tint,
+                 face_tiles={"north": "roof_detail"}))  # glowing amber destination sign!
+    # Rear solid wall & engine grille fascia
+    e.append(box(-1.4, 9.8, tail_z - 1.4, 17.4, roof_y, tail_z + 0.2, tile="paint", tint=tint, face_tiles={"south": "rear_fascia"}))
+    # Full-length flat roof with dual AC pods
+    e.append(box(-1.4, roof_y - 0.8, nose_z + 0.4, 17.4, roof_y, tail_z - 0.2, tile="paint_top", tint=tint))
+    e.append(box(2.2, roof_y, 2.0, 13.8, roof_y + 1.3, 14.0, tile="secondary"))
+    # Panoramic side window strips + slim dark mullions
+    e.append(plane(-1.35, 16.8, nose_z + 1.2, -1.35, 25.0, tail_z - 1.4, tile="glass_dark", faces=("west", "east")))
+    e.append(plane(17.35, 16.8, nose_z + 1.2, 17.35, 25.0, tail_z - 1.4, tile="glass_dark", faces=("west", "east")))
+    for mz in (-4.0, 5.0, 14.0, 23.0):
+        e.append(box(-1.48, 16.8, mz, -1.15, 25.4, mz + 0.8, tile="trim"))
+        e.append(box(17.15, 16.8, mz, 17.48, 25.4, mz + 0.8, tile="trim"))
+    # 4 rows of passenger seats + driver dash
+    add_seats_and_dash(e, hw, -11.4, [-6.0, 3.0, 12.0, 21.0], floor_y, belt_y)
+    add_mirror_pair(e, hw, 20.0, -12.6, tile="trim", w=1.6, h=2.8)
+    return e
+
+
+def make_siren_half_json(tex_ref: str, side: str) -> dict:
+    """Half lightbar lens (crimson red left / electric blue right) for working SIREN_RED / SIREN_BLUE animation."""
+    tile = "taillight_l" if side == "red" else "headlight_r"
+    return {
+        "textures": {"0": tex_ref, "particle": tex_ref},
+        "elements": [
+            box(4.6, 7.6, 7.1, 11.4, 8.9, 8.9, tile=tile),
+        ],
+    }
+
+
+def make_roof_sign_json(tex_ref: str) -> dict:
+    """Illuminated TAXI roof topper sign."""
+    return {
+        "textures": {"0": tex_ref, "particle": tex_ref},
+        "elements": [
+            box(5.0, 7.4, 7.2, 11.0, 8.0, 8.8, tile="trim"),
+            box(5.2, 8.0, 7.3, 10.8, 9.5, 8.7, tile="amber"),
+        ],
+    }
+
+
 CUSTOM_15 = [
     {
         "id": "cv_supercar", "name": "Apex GT Supercar", "cat": "car", "price": 185000.0,
@@ -3143,6 +3426,62 @@ CUSTOM_15 = [
         "steering_m": (4.8, 18.4, 0.2), "seats_m": [(4.8, 14.2, 3.0), (11.2, 14.2, 3.0), (4.8, 14.2, 10.5), (11.2, 14.2, 10.5)],
         "body": _build_cybertruck,
     },
+    {
+        "id": "cv_police", "name": "Police Interceptor Cruiser", "cat": "car", "price": 48000.0,
+        "role_group": "police", "scale": 2.02, "sound_profile": "exotic",
+        "speed": 158.0, "accel": 86.0, "tank": 72.0, "usage": 2.6, "trunk": 27,
+        "primary": (26, 30, 38), "secondary": (242, 245, 248), "interior": (40, 42, 48),
+        "caliper": (222, 38, 34), "rim_style": "black", "grille_style": "honeycomb",
+        "hb": (4.9, 2.15, 2.35), "wheel_r": 3.4, "wheel_w": 2.8, "siren_bar_m": (8.0, 23.8, 7.6),
+        "wheels_m": {"wheel_fl": (0.1, 11.4, -5.2), "wheel_fr": (15.9, 11.4, -5.2), "wheel_rl": (0.1, 11.4, 20.6), "wheel_rr": (15.9, 11.4, 20.6)},
+        "steering_m": (4.8, 17.0, 2.8), "seats_m": [(4.8, 12.8, 7.2), (11.2, 12.8, 7.2), (4.8, 12.8, 16.0), (11.2, 12.8, 16.0)],
+        "body": _build_police,
+    },
+    {
+        "id": "cv_ambulance", "name": "City EMS Ambulance", "cat": "car", "price": 68000.0,
+        "role_group": "hospital", "scale": 2.45, "sound_profile": "diesel",
+        "speed": 122.0, "accel": 68.0, "tank": 95.0, "usage": 3.0, "trunk": 45,
+        "primary": (242, 244, 248), "secondary": (214, 34, 34), "interior": (48, 52, 58), "bed": (180, 186, 194),
+        "caliper": (214, 34, 34), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.2, 2.8, 2.55), "wheel_r": 3.7, "wheel_w": 3.0, "siren_bar_m": (8.0, 28.1, 6.4),
+        "wheels_m": {"wheel_fl": (-0.1, 11.7, -5.6), "wheel_fr": (16.1, 11.7, -5.6), "wheel_rl": (-0.1, 11.7, 21.8), "wheel_rr": (16.1, 11.7, 21.8)},
+        "steering_m": (4.6, 18.4, -0.4), "seats_m": [(4.6, 14.4, 2.6), (11.4, 14.4, 2.6), (4.8, 14.4, 14.2), (11.2, 14.4, 14.2)],
+        "body": _build_ambulance,
+    },
+    {
+        "id": "cv_fire_truck", "name": "City Fire Engine", "cat": "car", "price": 92000.0,
+        "role_group": "fire", "scale": 2.85, "sound_profile": "diesel",
+        "speed": 108.0, "accel": 58.0, "tank": 125.0, "usage": 3.8, "trunk": 54,
+        "primary": (198, 28, 28), "secondary": (248, 206, 46), "interior": (46, 48, 52), "bed": (168, 174, 182),
+        "caliper": (248, 206, 46), "rim_style": "commercial", "grille_style": "vertical_chrome",
+        "hb": (5.5, 2.85, 2.6), "wheel_r": 3.9, "wheel_w": 3.2, "siren_bar_m": (8.0, 27.6, -6.8),
+        "wheels_m": {"wheel_fl": (-0.2, 11.9, -6.8), "wheel_fr": (16.2, 11.9, -6.8), "wheel_ml": (-0.2, 11.9, 17.4), "wheel_mr": (16.2, 11.9, 17.4), "wheel_rl": (-0.2, 11.9, 24.8), "wheel_rr": (16.2, 11.9, 24.8)},
+        "steering_m": (4.6, 19.2, -9.2), "seats_m": [(4.6, 15.0, -6.0), (11.4, 15.0, -6.0), (4.6, 15.0, -3.2), (11.4, 15.0, -3.2)],
+        "body": _build_fire_truck,
+    },
+    {
+        "id": "cv_taxi", "name": "Yellow City Taxi", "cat": "car", "price": 26000.0,
+        "scale": 2.0, "sound_profile": "street",
+        "speed": 112.0, "accel": 70.0, "tank": 65.0, "usage": 2.1, "trunk": 27,
+        "primary": (246, 198, 22), "secondary": (24, 26, 30), "interior": (52, 48, 46),
+        "caliper": (140, 146, 154), "rim_style": "5spoke", "grille_style": "slat",
+        "hb": (4.9, 2.15, 2.35), "wheel_r": 3.4, "wheel_w": 2.7, "roof_sign_m": (8.0, 23.6, 8.2),
+        "wheels_m": {"wheel_fl": (0.1, 11.4, -5.2), "wheel_fr": (15.9, 11.4, -5.2), "wheel_rl": (0.1, 11.4, 20.6), "wheel_rr": (15.9, 11.4, 20.6)},
+        "steering_m": (4.8, 17.0, 2.8), "seats_m": [(4.8, 12.8, 7.2), (11.2, 12.8, 7.2), (4.8, 12.8, 16.0), (11.2, 12.8, 16.0)],
+        "body": _build_taxi,
+    },
+    {
+        "id": "cv_city_bus", "name": "City Transit Bus", "cat": "car", "price": 115000.0,
+        "role_group": "transit", "scale": 2.95, "sound_profile": "diesel",
+        "speed": 92.0, "accel": 46.0, "tank": 150.0, "usage": 4.2, "trunk": 36,
+        "primary": (240, 244, 248), "secondary": (32, 108, 198), "interior": (48, 56, 68), "bed": (92, 98, 106),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.8, 2.95, 2.6), "wheel_r": 3.7, "wheel_w": 3.1,
+        "wheels_m": {"wheel_fl": (-0.1, 11.7, -6.8), "wheel_fr": (16.1, 11.7, -6.8), "wheel_rl": (-0.1, 11.7, 21.8), "wheel_rr": (16.1, 11.7, 21.8)},
+        "steering_m": (4.6, 18.8, -10.8),
+        "seats_m": [(4.6, 14.6, -6.0), (11.4, 14.6, -6.0), (4.6, 14.6, 3.0), (11.4, 14.6, 3.0), (4.6, 14.6, 12.0), (11.4, 14.6, 12.0), (4.6, 14.6, 21.0), (11.4, 14.6, 21.0)],
+        "body": _build_city_bus,
+    },
 ]
 
 
@@ -3217,10 +3556,9 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
         tex_ref = f"{ns}:item/{mid}"
         tint_tex_ref = f"{ns}:item/{mid}_tint"
 
-        # 1. Custom Atlases (256x256 seamless borderless for v2 smooth models; 128x128 for others) + key fob icons
-        atlas_fn = make_256_smooth_atlas if mid in ("cv_lamborghini", "cv_cybertruck") else make_128_atlas
-        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = atlas_fn(spec, tint_neutral=False)
-        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = atlas_fn(spec, tint_neutral=True)
+        # 1. Unified 256x256 seamless borderless Atlases (factory + neutral tint) for ALL 22 vehicles + key fob icons
+        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = make_256_smooth_atlas(spec, tint_neutral=False)
+        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = make_256_smooth_atlas(spec, tint_neutral=True)
         key16, key32 = make_key_textures(spec["primary"])
         zip_entries[f"assets/{ns}/textures/item/pixel/{mid}_key.png"] = key16
         zip_entries[f"assets/{ns}/textures/item/{mid}_key.png"] = key32
@@ -3306,6 +3644,34 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
                 f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
             )
 
+        # Optional split red/blue police/EMS/fire emergency lightbar
+        if "siren_bar_m" in spec:
+            smx, smy, smz = spec["siren_bar_m"]
+            for side, mx_off, role in (("red", -3.4, "SIREN_RED"), ("blue", 3.4, "SIREN_BLUE")):
+                s_id = f"siren_{side}"
+                sx, sy, sz = rig_off(smx + mx_off, smy, smz, sc)
+                zip_entries[f"assets/{ns}/models/item/{mid}/{s_id}.json"] = json.dumps(make_siren_half_json(tex_ref, side), separators=(",", ":")).encode("utf-8")
+                zip_entries[f"assets/{ns}/items/{mid}/{s_id}.json"] = json.dumps(
+                    {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/{s_id}"}}, separators=(",", ":")).encode("utf-8")
+                parts_lines.append(
+                    f'      {{ id: "{s_id}", role: {role}, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/{s_id}", '
+                    f'xoffset: {sx}, yoffset: {sy}, zoffset: {sz}, '
+                    f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
+                )
+
+        # Optional illuminated taxi roof sign
+        if "roof_sign_m" in spec:
+            rmx, rmy, rmz = spec["roof_sign_m"]
+            rx, ry, rz = rig_off(rmx, rmy, rmz, sc)
+            zip_entries[f"assets/{ns}/models/item/{mid}/roof_sign.json"] = json.dumps(make_roof_sign_json(tex_ref), separators=(",", ":")).encode("utf-8")
+            zip_entries[f"assets/{ns}/items/{mid}/roof_sign.json"] = json.dumps(
+                {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/roof_sign"}}, separators=(",", ":")).encode("utf-8")
+            parts_lines.append(
+                f'      {{ id: "roof_sign", role: ROOF_SIGN, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/roof_sign", '
+                f'xoffset: {rx}, yoffset: {ry}, zoffset: {rz}, '
+                f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
+            )
+
         # Optional articulated dump bed (rear-hinged tilting bed!)
         if "dump_bed_m" in spec:
             dmx, dmy, dmz = spec["dump_bed_m"]
@@ -3345,13 +3711,15 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
                 f'rampEndZ: {fb["rampEndZ"]}, maxVehicleLength: {fb["maxVehicleLength"]} }}\n'
             )
 
+        role_line = f'  requiredRoleGroup: "{spec["role_group"]}"\n' if spec.get("role_group") else ""
         sounds_str, horn_str = VANILLA_SOUND_PROFILES[spec.get("sound_profile", "street")]
-        fuel_type = "DIESEL" if spec["id"] in ("cv_tow_truck", "cv_box_truck", "cv_garbage_truck", "cv_dump_truck", "cv_delivery_van") else "GASOLINE"
+        fuel_type = "DIESEL" if spec["id"] in ("cv_tow_truck", "cv_box_truck", "cv_garbage_truck", "cv_dump_truck", "cv_delivery_van", "cv_ambulance", "cv_fire_truck", "cv_city_bus") else "GASOLINE"
         hjson_text = (
             "{\n"
             f'  id: "{mid}"\n'
             f'  displayName: "{spec["name"]}"\n'
             f'  typeId: "{spec["cat"]}"\n'
+            + role_line +
             f'  iconItemModel: "{ns}:{mid}/body"\n'
             f'  price: {spec["price"]}\n'
             f'  trunkSize: {spec["trunk"]}\n'

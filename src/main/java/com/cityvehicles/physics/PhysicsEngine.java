@@ -984,11 +984,19 @@ public class PhysicsEngine {
         }
     }
 
+    public static double computeCrashDamage(double impactSpeedKmh, boolean damageEnabled, double minSpeedKmh) {
+        if (!damageEnabled || impactSpeedKmh < minSpeedKmh) {
+            return 0.0;
+        }
+        return Math.max(0.0, (impactSpeedKmh - minSpeedKmh) * 0.55);
+    }
+
     private void handleCollision(ActiveVehicle vehicle, double impactSpeedKmh, Location impactLoc, Entity hitEntity) {
-        boolean damageVehicle = config.getBoolean("physics.collisions.damage-vehicle-health", false);
+        boolean damageVehicle = config.getBoolean("physics.collisions.damage-vehicle-health", true);
+        double minDmgSpeed = config.getDouble("physics.collisions.damage-min-speed-kmh", 45.0);
         boolean trampleEntity = config.getBoolean("physics.collisions.pedestrian-trample-damage", false);
 
-        double calcVehicleDmg = damageVehicle ? Math.max(0.0, (impactSpeedKmh - 25.0) * 0.45) : 0.0;
+        double calcVehicleDmg = computeCrashDamage(impactSpeedKmh, damageVehicle, minDmgSpeed);
         double calcEntityDmg = (trampleEntity && hitEntity != null) ? Math.max(0.0, impactSpeedKmh * 0.18) : 0.0;
 
         VehicleCollisionEvent event = new VehicleCollisionEvent(vehicle, impactSpeedKmh, impactLoc, hitEntity, calcVehicleDmg, calcEntityDmg);
