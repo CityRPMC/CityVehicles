@@ -597,9 +597,9 @@ def format_hjson_template(
     # Convert seats: rigs.json uses 1/16 px, -Z forward, -X right (when rotated 180° around Y into CityVehicles +Z forward, +X left)
     seats_lines = []
     sx, sy, sz = rig["seat"]
-    # Seat vertical adjustment so player sits naturally in the cockpit (Entity mount eye offset)
+    # Seat vertical adjustment so player sits cleanly on the seat cushion
     seats_lines.append(
-        f'    {{ type: seat, steer: true, xoffset: {round(-sz / 16.0, 3)}, yoffset: {round(sy / 16.0 - 0.55, 3)}, zoffset: {round(-sx / 16.0, 3)} }}'
+        f'    {{ type: seat, steer: true, xoffset: {round(-sz / 16.0, 3)}, yoffset: {round(max(0.10, sy / 16.0 - 0.25), 3)}, zoffset: {round(-sx / 16.0, 3)} }}'
     )
     extra_seats = rig.get("passengers")
     if not extra_seats and rig.get("passenger"):
@@ -607,7 +607,7 @@ def format_hjson_template(
     for ps in (extra_seats or []):
         px, py, pz = ps
         seats_lines.append(
-            f'    {{ type: seat, steer: false, xoffset: {round(-pz / 16.0, 3)}, yoffset: {round(py / 16.0 - 0.55, 3)}, zoffset: {round(-px / 16.0, 3)} }}'
+            f'    {{ type: seat, steer: false, xoffset: {round(-pz / 16.0, 3)}, yoffset: {round(max(0.10, py / 16.0 - 0.25), 3)}, zoffset: {round(-px / 16.0, 3)} }}'
         )
 
     parts_lines = []
@@ -618,13 +618,13 @@ def format_hjson_template(
         item_model = f"{ns}:{model_id}/{pname}"
         paintable = "true" if (pname == "body" and tint_model_key is not None) else "false"
         tint_field = f', tintableItemModel: "{tint_model_key}"' if (pname == "body" and tint_model_key is not None) else ""
-        # CityVehicles local: +X = left, +Y = up, +Z = forward (rotationOffset 180 maps model -Z -> +Z)
+        # ItemDisplayRenderer already applies a 180-deg Y rotation to model -Z forward -> CityVehicles +Z forward
         lx = round(-px / 16.0, 4)
         ly = round(py / 16.0, 4)
         lz = round(-pz / 16.0, 4)
         parts_lines.append(
             f'      {{ id: "{pname}", role: {role}, material: LEATHER_BOOTS, itemModel: "{item_model}"{tint_field}, '
-            f'xoffset: {lx}, yoffset: {ly}, zoffset: {lz}, rotationOffset: 180.0, scale: {scale}, '
+            f'xoffset: {lx}, yoffset: {ly}, zoffset: {lz}, rotationOffset: 0.0, scale: {scale}, '
             f'nativeTransform: true, paintable: {paintable} }}'
         )
 

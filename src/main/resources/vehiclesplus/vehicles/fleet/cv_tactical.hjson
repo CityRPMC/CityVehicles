@@ -14,20 +14,20 @@
   hitbox: { length: 5.375, width: 2.375, height: 2.75 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.625, yoffset: 0.325, zoffset: 0.344 }
+    { type: seat, steer: true, xoffset: 0.625, yoffset: 0.625, zoffset: 0.344 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_fl", xoffset: 1.0625, yoffset: 0.5625, zoffset: 1.875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_fr", xoffset: -1.0625, yoffset: 0.5625, zoffset: 1.875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_rl", xoffset: 1.0625, yoffset: 0.5625, zoffset: -1.8125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_rr", xoffset: -1.0625, yoffset: 0.5625, zoffset: -1.8125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/steering", xoffset: 0.3438, yoffset: 1.3125, zoffset: 1.125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/red", xoffset: 0.4375, yoffset: 2.4375, zoffset: 0.75, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/blue", xoffset: -0.4375, yoffset: 2.4375, zoffset: 0.75, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_fl", xoffset: 1.0625, yoffset: 0.5625, zoffset: 1.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_fr", xoffset: -1.0625, yoffset: 0.5625, zoffset: 1.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_rl", xoffset: 1.0625, yoffset: 0.5625, zoffset: -1.8125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/wheel_rr", xoffset: -1.0625, yoffset: 0.5625, zoffset: -1.8125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/steering", xoffset: 0.3438, yoffset: 1.3125, zoffset: 1.125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/red", xoffset: 0.4375, yoffset: 2.4375, zoffset: 0.75, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tactical/blue", xoffset: -0.4375, yoffset: 2.4375, zoffset: 0.75, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }

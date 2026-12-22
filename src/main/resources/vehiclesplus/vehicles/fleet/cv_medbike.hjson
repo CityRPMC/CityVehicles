@@ -14,18 +14,18 @@
   hitbox: { length: 2.75, width: 1.125, height: 1.75 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.188, yoffset: 0.512, zoffset: 0.0 }
+    { type: seat, steer: true, xoffset: -0.188, yoffset: 0.812, zoffset: 0.0 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/wheel_f", xoffset: 0.0, yoffset: 0.375, zoffset: 0.9375, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/wheel_r", xoffset: 0.0, yoffset: 0.375, zoffset: -0.9375, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/steering", xoffset: 0.0, yoffset: 1.375, zoffset: 0.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/red", xoffset: 0.3125, yoffset: 1.3125, zoffset: 0.625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/blue", xoffset: -0.3125, yoffset: 1.3125, zoffset: 0.625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/wheel_f", xoffset: 0.0, yoffset: 0.375, zoffset: 0.9375, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/wheel_r", xoffset: 0.0, yoffset: 0.375, zoffset: -0.9375, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/steering", xoffset: 0.0, yoffset: 1.375, zoffset: 0.5625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/red", xoffset: 0.3125, yoffset: 1.3125, zoffset: 0.625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_medbike/blue", xoffset: -0.3125, yoffset: 1.3125, zoffset: 0.625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }

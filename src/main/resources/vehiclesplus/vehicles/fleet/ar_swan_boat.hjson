@@ -13,13 +13,13 @@
   hitbox: { length: 3.51, width: 1.944, height: 3.169 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.595, yoffset: 0.306, zoffset: -0.42 }
+    { type: seat, steer: true, xoffset: -0.595, yoffset: 0.606, zoffset: -0.42 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_swan_boat/body", tintableItemModel: "arkham_rides:ar_swan_boat/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_swan_boat/body", tintableItemModel: "arkham_rides:ar_swan_boat/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: true }
     ]
   }
 }

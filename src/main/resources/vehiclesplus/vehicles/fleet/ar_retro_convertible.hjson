@@ -13,17 +13,17 @@
   hitbox: { length: 4.608, width: 2.237, height: 2.206 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.388, yoffset: 0.406, zoffset: 0.371 }
+    { type: seat, steer: true, xoffset: -0.388, yoffset: 0.706, zoffset: 0.371 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/body", tintableItemModel: "arkham_rides:ar_retro_convertible/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_rl", xoffset: 0.929, yoffset: 0.4703, zoffset: -1.452, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_rr", xoffset: -0.929, yoffset: 0.4703, zoffset: -1.452, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_fl", xoffset: 0.929, yoffset: 0.4703, zoffset: 1.3571, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_fr", xoffset: -0.929, yoffset: 0.4703, zoffset: 1.3571, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/body", tintableItemModel: "arkham_rides:ar_retro_convertible/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_rl", xoffset: 0.929, yoffset: 0.4703, zoffset: -1.452, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_rr", xoffset: -0.929, yoffset: 0.4703, zoffset: -1.452, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_fl", xoffset: 0.929, yoffset: 0.4703, zoffset: 1.3571, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_retro_convertible/wheel_fr", xoffset: -0.929, yoffset: 0.4703, zoffset: 1.3571, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
     ]
   }
 }

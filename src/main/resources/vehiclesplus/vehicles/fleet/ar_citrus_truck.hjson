@@ -13,17 +13,17 @@
   hitbox: { length: 4.345, width: 2.204, height: 2.877 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 1.073, yoffset: 0.431, zoffset: -0.0 }
+    { type: seat, steer: true, xoffset: 1.073, yoffset: 0.731, zoffset: -0.0 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/body", tintableItemModel: "arkham_rides:ar_citrus_truck/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_rl", xoffset: 0.8645, yoffset: 0.4871, zoffset: -1.2668, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_rr", xoffset: -0.8645, yoffset: 0.4871, zoffset: -1.2668, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_fl", xoffset: 0.8645, yoffset: 0.4871, zoffset: 1.2834, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_fr", xoffset: -0.8645, yoffset: 0.4871, zoffset: 1.2834, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/body", tintableItemModel: "arkham_rides:ar_citrus_truck/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_rl", xoffset: 0.8645, yoffset: 0.4871, zoffset: -1.2668, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_rr", xoffset: -0.8645, yoffset: 0.4871, zoffset: -1.2668, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_fl", xoffset: 0.8645, yoffset: 0.4871, zoffset: 1.2834, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_citrus_truck/wheel_fr", xoffset: -0.8645, yoffset: 0.4871, zoffset: 1.2834, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
     ]
   }
 }

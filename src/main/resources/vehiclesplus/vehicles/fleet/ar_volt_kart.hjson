@@ -13,18 +13,18 @@
   hitbox: { length: 2.448, width: 1.789, height: 1.681 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.219, yoffset: -0.119, zoffset: -0.0 }
+    { type: seat, steer: true, xoffset: -0.219, yoffset: 0.181, zoffset: -0.0 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/body", tintableItemModel: "arkham_rides:ar_volt_kart/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_fr", xoffset: -0.6786, yoffset: 0.2922, zoffset: 0.6086, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_fl", xoffset: 0.6786, yoffset: 0.2922, zoffset: 0.6086, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_rr", xoffset: -0.7054, yoffset: 0.2922, zoffset: -0.7196, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_rl", xoffset: 0.7054, yoffset: 0.2922, zoffset: -0.7196, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/steering", xoffset: -0.0, yoffset: 0.8084, zoffset: 0.215, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/body", tintableItemModel: "arkham_rides:ar_volt_kart/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_fr", xoffset: -0.6786, yoffset: 0.2922, zoffset: 0.6086, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_fl", xoffset: 0.6786, yoffset: 0.2922, zoffset: 0.6086, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_rr", xoffset: -0.7054, yoffset: 0.2922, zoffset: -0.7196, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/wheel_rl", xoffset: 0.7054, yoffset: 0.2922, zoffset: -0.7196, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_volt_kart/steering", xoffset: -0.0, yoffset: 0.8084, zoffset: 0.215, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
     ]
   }
 }

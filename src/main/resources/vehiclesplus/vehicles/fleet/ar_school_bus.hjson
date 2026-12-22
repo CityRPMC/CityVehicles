@@ -14,17 +14,17 @@
   hitbox: { length: 6.312, width: 3.125, height: 2.938 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 1.344, yoffset: 0.887, zoffset: 0.5 }
+    { type: seat, steer: true, xoffset: 1.344, yoffset: 1.188, zoffset: 0.5 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/body", tintableItemModel: "arkham_rides:ar_school_bus/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_fr", xoffset: -1.0625, yoffset: 0.5, zoffset: 2.0312, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_rr", xoffset: -1.0625, yoffset: 0.5, zoffset: -1.8438, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_fl", xoffset: 1.0625, yoffset: 0.5, zoffset: 2.0312, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_rl", xoffset: 1.0625, yoffset: 0.5, zoffset: -1.8438, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/body", tintableItemModel: "arkham_rides:ar_school_bus/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_fr", xoffset: -1.0625, yoffset: 0.5, zoffset: 2.0312, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_rr", xoffset: -1.0625, yoffset: 0.5, zoffset: -1.8438, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_fl", xoffset: 1.0625, yoffset: 0.5, zoffset: 2.0312, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_school_bus/wheel_rl", xoffset: 1.0625, yoffset: 0.5, zoffset: -1.8438, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
     ]
   }
 }

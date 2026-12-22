@@ -14,19 +14,19 @@
   hitbox: { length: 5.0, width: 2.625, height: 4.0 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 1.188, yoffset: 0.262, zoffset: 0.484 }
-    { type: seat, steer: false, xoffset: -0.062, yoffset: 0.262, zoffset: 0.484 }
-    { type: seat, steer: false, xoffset: -0.062, yoffset: 0.262, zoffset: -0.484 }
-    { type: seat, steer: false, xoffset: -1.312, yoffset: 0.262, zoffset: 0.484 }
-    { type: seat, steer: false, xoffset: -1.312, yoffset: 0.262, zoffset: -0.484 }
+    { type: seat, steer: true, xoffset: 1.188, yoffset: 0.562, zoffset: 0.484 }
+    { type: seat, steer: false, xoffset: -0.062, yoffset: 0.562, zoffset: 0.484 }
+    { type: seat, steer: false, xoffset: -0.062, yoffset: 0.562, zoffset: -0.484 }
+    { type: seat, steer: false, xoffset: -1.312, yoffset: 0.562, zoffset: 0.484 }
+    { type: seat, steer: false, xoffset: -1.312, yoffset: 0.562, zoffset: -0.484 }
   ]
   rig: {
     nativeTransform: true
     scale: 4.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "throttle", role: THROTTLE_LEVER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/throttle", xoffset: 0.2188, yoffset: 1.125, zoffset: 1.8125, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
-      { id: "door", role: FRONT_DOOR, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/door", xoffset: -1.375, yoffset: 1.1562, zoffset: 1.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "throttle", role: THROTTLE_LEVER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/throttle", xoffset: 0.2188, yoffset: 1.125, zoffset: 1.8125, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "door", role: FRONT_DOOR, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gondola/door", xoffset: -1.375, yoffset: 1.1562, zoffset: 1.0, rotationOffset: 0.0, scale: 4.0, nativeTransform: true, paintable: false }
     ]
   }
 }

@@ -14,23 +14,23 @@
   hitbox: { length: 4.594, width: 2.559, height: 2.256 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 1.172, yoffset: 0.387, zoffset: 0.507 }
-    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.387, zoffset: 0.507 }
-    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.387, zoffset: -0.507 }
-    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.387, zoffset: 0.507 }
-    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.387, zoffset: -0.507 }
+    { type: seat, steer: true, xoffset: 1.172, yoffset: 0.688, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.688, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.688, zoffset: -0.507 }
+    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.688, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.688, zoffset: -0.507 }
   ]
   rig: {
     nativeTransform: true
     scale: 3.0
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/body", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 3.0, nativeTransform: true, paintable: false }
-      { id: "door", role: FRONT_DOOR, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/door", xoffset: -1.2544, yoffset: 1.3125, zoffset: 0.9219, rotationOffset: 180.0, scale: 2.5, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/steering", xoffset: 0.5069, yoffset: 1.4375, zoffset: 1.6719, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_fl", xoffset: 1.1262, yoffset: 0.4375, zoffset: 1.2862, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_fr", xoffset: -1.1262, yoffset: 0.4375, zoffset: 1.2862, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_rl", xoffset: 1.1262, yoffset: 0.4375, zoffset: -1.1944, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_rr", xoffset: -1.1262, yoffset: 0.4375, zoffset: -1.1944, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/body", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 3.0, nativeTransform: true, paintable: false }
+      { id: "door", role: FRONT_DOOR, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/door", xoffset: -1.2544, yoffset: 1.3125, zoffset: 0.9219, rotationOffset: 0.0, scale: 2.5, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/steering", xoffset: 0.5069, yoffset: 1.4375, zoffset: 1.6719, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_fl", xoffset: 1.1262, yoffset: 0.4375, zoffset: 1.2862, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_fr", xoffset: -1.1262, yoffset: 0.4375, zoffset: 1.2862, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_rl", xoffset: 1.1262, yoffset: 0.4375, zoffset: -1.1944, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minibus/wheel_rr", xoffset: -1.1262, yoffset: 0.4375, zoffset: -1.1944, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }

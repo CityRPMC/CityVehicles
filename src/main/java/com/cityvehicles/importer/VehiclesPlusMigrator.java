@@ -265,7 +265,7 @@ public final class VehiclesPlusMigrator {
                     float px = (float) getDouble(rp, "xoffset", getDouble(rp, "xOffset", 0.0));
                     float py = (float) getDouble(rp, "yoffset", getDouble(rp, "yOffset", 0.0));
                     float pz = (float) getDouble(rp, "zoffset", getDouble(rp, "zOffset", 0.0));
-                    float pYaw = (float) getDouble(rp, "rotationOffset", getDouble(rp, "yawOffset", 180.0));
+                    float pYaw = (float) getDouble(rp, "rotationOffset", getDouble(rp, "yawOffset", 0.0));
                     boolean pPaintable = getBool(rp, "paintable", pTintModel != null);
                     float pScale = (float) getDouble(rp, "scale", defaultScale);
                     boolean pNative = getBool(rp, "nativeTransform", nativeTransform);

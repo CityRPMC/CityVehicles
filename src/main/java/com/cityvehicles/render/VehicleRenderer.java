@@ -391,7 +391,7 @@ public class VehicleRenderer {
             case FRONT_WHEEL -> {
                 if (part.nativeTransform()) {
                     rotation.rotateY((float) Math.toRadians(-vehicle.getSteeringAngleDeg() - yawOffset));
-                    rotation.rotateX((float) Math.toRadians(-vehicle.getWheelSpinAngleDeg()));
+                    rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg()));
                 } else {
                     boolean rightSide = part.offsetX() > 0f;
                     float sideFlip = rightSide ? 180f : 0f;
@@ -403,7 +403,7 @@ public class VehicleRenderer {
             case REAR_WHEEL -> {
                 if (part.nativeTransform()) {
                     rotation.rotateY((float) Math.toRadians(-yawOffset));
-                    rotation.rotateX((float) Math.toRadians(-vehicle.getWheelSpinAngleDeg()));
+                    rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg()));
                 } else {
                     boolean rightSide = part.offsetX() > 0f;
                     float sideFlip = rightSide ? 180f : 0f;
@@ -415,7 +415,8 @@ public class VehicleRenderer {
             // Role 2: Steering wheel / handlebars rotate smoothly with steering input
             case STEERING_WHEEL -> {
                 rotation.rotateY((float) Math.toRadians(-yawOffset));
-                rotation.rotateZ((float) Math.toRadians(-vehicle.getSteeringAngleDeg() * 2.2f));
+                float steerSign = part.nativeTransform() ? 1f : -1f;
+                rotation.rotateZ((float) Math.toRadians(steerSign * vehicle.getSteeringAngleDeg() * 2.2f));
             }
             // Role 3: Transit throttle lever pitches smoothly with speed ratio
             case THROTTLE_LEVER -> {
