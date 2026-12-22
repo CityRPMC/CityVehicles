@@ -115,9 +115,10 @@ public class GuiManager implements Listener {
         CityMenuHolder holder = new CityMenuHolder(
                 MenuType.GARAGE_LIST, null, garage.getName(), null, safePage, new ArrayList<>(pageVehicles), List.of()
         );
+        String cleanGarageName = VehicleTemplate.cleanDisplayName(garage.getDisplayName(), garage.getName());
         Inventory inv = Bukkit.createInventory(holder, 54, noItalic(
                 "<dark_gray>🚘 <gname> <gray>(Page " + (safePage + 1) + "/" + totalPages + ")",
-                Placeholder.unparsed("gname", garage.getDisplayName())
+                Placeholder.unparsed("gname", cleanGarageName)
         ));
 
         int slot = 0;
@@ -164,7 +165,7 @@ public class GuiManager implements Listener {
         List<Garage> accessible = vehicleManager.getAccessibleGarages(player.getUniqueId());
         if (accessible.size() > 1) {
             inv.setItem(47, makeButton(Material.ENDER_CHEST, "<aqua>🏘 Switch Garage (" + accessible.size() + ")",
-                    List.of("<gray>Current: <white>" + garage.getDisplayName(), "<yellow>Click <gray>to cycle accessible garages")));
+                    List.of("<gray>Current: <white>" + cleanGarageName, "<yellow>Click <gray>to cycle accessible garages")));
         }
         if (player.hasPermission(CityPermissions.DEALERSHIP)) {
             inv.setItem(48, makeButton(Material.EMERALD, "<green>🛒 Vehicle Dealership", List.of("<gray>Browse & purchase 3D vehicles")));

@@ -5,9 +5,9 @@
 
 storage:
   file: data.db
-  # Automatically import VehiclesPlus .hjson vehicle/rim configs and migrate VehiclesPlus/data.db
-  # on first startup (when CityVehicles/data.db is still empty)
-  auto-migrate-vehiclesplus: true
+  # Disabled by default now that the 62 Arkham/City fleet vehicles are the standard.
+  # Run /cvadmin migrate manually if you ever need to import legacy VehiclesPlus/data.db records.
+  auto-migrate-vehiclesplus: false
   vehiclesplus-directory: "../VehiclesPlus"
   vehiclesplus-db-path: "../VehiclesPlus/data.db"
   autosave-interval-seconds: 60
