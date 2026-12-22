@@ -10,20 +10,22 @@
   fuelTank: { base: 26.0, max: 36.4, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.1, typeId: "GASOLINE" }
-  hitbox: { length: 3.2, width: 1.25, height: 1.95 }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.45, pitch: 0.65, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.45, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.25, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.85, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.9, pitch: 1.35, duration: 0.55 } }
+  hitbox: { length: 2.64, width: 1.03, height: 1.61 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.325, yoffset: 0.28, zoffset: 0.0 }
-    { type: seat, steer: false, xoffset: -1.05, yoffset: 0.28, zoffset: 0.0 }
+    { type: seat, steer: true, xoffset: -0.268, yoffset: 0.28, zoffset: 0.0 }
+    { type: seat, steer: false, xoffset: -0.866, yoffset: 0.28, zoffset: 0.0 }
   ]
   rig: {
     nativeTransform: true
-    scale: 2.0
+    scale: 1.65
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/body", tintableItemModel: "cityvehicles:cv_sportbike/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_f", xoffset: 0.0, yoffset: 0.425, zoffset: 1.725, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_r", xoffset: 0.0, yoffset: 0.425, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/steering", xoffset: 0.0, yoffset: 1.45, zoffset: 1.2, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/body", tintableItemModel: "cityvehicles:cv_sportbike/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: true }
+      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_f", xoffset: 0.0, yoffset: 0.3506, zoffset: 1.4231, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: false }
+      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_r", xoffset: 0.0, yoffset: 0.3506, zoffset: -1.0519, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/steering", xoffset: 0.0, yoffset: 1.1963, zoffset: 0.99, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: false }
     ]
   }
 }

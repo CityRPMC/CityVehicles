@@ -25,8 +25,21 @@ public record VehicleTemplate(
         VehicleSoundSpec sounds,
         VisualSpec visual,
         NamespacedKey iconItemModel,
-        String requiredRoleGroup
+        String requiredRoleGroup,
+        FlatbedSpec flatbed
 ) {
+    /** Local-space flatbed deck geometry for winch-on-deck car carriers (e.g. {@code cv_tow_truck}). */
+    public record FlatbedSpec(double deckY, double deckZ, double rampEndZ, double maxVehicleLength) {
+        /** Computes interpolated local (y, z, pitchDeg) along the winch path for {@code progress} in [0, 1]. */
+        public double[] interpolateWinch(double progress) {
+            double p = Math.max(0.0, Math.min(1.0, progress));
+            double z = rampEndZ + (deckZ - rampEndZ) * p;
+            double y = deckY * Math.min(1.0, p / 0.72);
+            double pitch = (p > 0.02 && p < 0.72) ? -14.0 : 0.0;
+            return new double[]{y, z, pitch};
+        }
+    }
+
     public VehicleTemplate {
         seats = seats == null ? List.of() : List.copyOf(seats);
         showroomColors = showroomColors == null || showroomColors.isEmpty()
@@ -62,10 +75,35 @@ public record VehicleTemplate(
             Material iconMaterial,
             Integer iconCustomModelData,
             VehicleSoundSpec sounds,
+            VisualSpec visual,
+            NamespacedKey iconItemModel,
+            String requiredRoleGroup
+    ) {
+        this(id, displayName, category, stats, seats, showroomColors, buyPrice, sitWithoutRidePermission,
+                trunkSlots, iconMaterial, iconCustomModelData, sounds, visual, iconItemModel, requiredRoleGroup, null);
+    }
+
+    public VehicleTemplate(
+            String id,
+            String displayName,
+            VehicleCategory category,
+            VehicleStatSpec stats,
+            List<SeatSpec> seats,
+            List<Integer> showroomColors,
+            double buyPrice,
+            boolean sitWithoutRidePermission,
+            int trunkSlots,
+            Material iconMaterial,
+            Integer iconCustomModelData,
+            VehicleSoundSpec sounds,
             VisualSpec visual
     ) {
         this(id, displayName, category, stats, seats, showroomColors, buyPrice, sitWithoutRidePermission,
-                trunkSlots, iconMaterial, iconCustomModelData, sounds, visual, null, null);
+                trunkSlots, iconMaterial, iconCustomModelData, sounds, visual, null, null, null);
+    }
+
+    public boolean isFlatbedCarrier() {
+        return flatbed != null;
     }
 
     /** True when the template uses native ItemDisplayTransform.NONE rigs (direct meter seat offsets). */

@@ -429,7 +429,7 @@ public class VehicleManager implements VehiclesAPI {
         active.removeAllEntities();
         activeByVehicleUuid.remove(vehicleUuid);
 
-        if (!active.isShowroomDisplay()) {
+        if (!active.isShowroomDisplay() && !active.isTestDrive() && !active.isAmbientTraffic() && !active.isAutonomousTransit()) {
             database.queueSaveVehicle(ov);
         }
         return true;
@@ -440,15 +440,25 @@ public class VehicleManager implements VehiclesAPI {
             ActiveVehicle towed = activeByVehicleUuid.get(vehicle.getTowedVehicleUuid());
             if (towed != null) {
                 towed.setTowingVehicleUuid(null);
+                towed.setBodyPitchDeg(0f);
+                towed.setBodyRollDeg(0f);
+                towed.markRenderDirty();
             }
             vehicle.setTowedVehicleUuid(null);
+            vehicle.setTowLoadProgress(0f);
+            vehicle.setTowUnloading(false);
         }
         if (vehicle.getTowingVehicleUuid() != null) {
             ActiveVehicle tower = activeByVehicleUuid.get(vehicle.getTowingVehicleUuid());
             if (tower != null) {
                 tower.setTowedVehicleUuid(null);
+                tower.setTowLoadProgress(0f);
+                tower.setTowUnloading(false);
             }
             vehicle.setTowingVehicleUuid(null);
+            vehicle.setBodyPitchDeg(0f);
+            vehicle.setBodyRollDeg(0f);
+            vehicle.markRenderDirty();
         }
     }
 

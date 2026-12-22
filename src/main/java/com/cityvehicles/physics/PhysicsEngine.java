@@ -32,9 +32,11 @@ import org.bukkit.entity.SmallFireball;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -59,6 +61,7 @@ public class PhysicsEngine {
     private volatile int lastSleepingVehicles;
     private HeadlightManager headlightManager;
     private WorldGuardBridge worldGuardBridge;
+    private java.util.function.Consumer<ActiveVehicle> testDriveExpireHandler;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
@@ -68,6 +71,10 @@ public class PhysicsEngine {
     public void setHeadlightAndWorldGuard(HeadlightManager headlightManager, WorldGuardBridge worldGuardBridge) {
         this.headlightManager = headlightManager;
         this.worldGuardBridge = worldGuardBridge;
+    }
+
+    public void setTestDriveExpireHandler(java.util.function.Consumer<ActiveVehicle> handler) {
+        this.testDriveExpireHandler = handler;
     }
 
     public double getAvgTickMicros() {
@@ -101,8 +108,19 @@ public class PhysicsEngine {
         long startNs = System.nanoTime();
         int ticked = 0;
         int sleeping = 0;
+        long nowMs = System.currentTimeMillis();
+        List<ActiveVehicle> expiredTestDrives = null;
         for (ActiveVehicle vehicle : activeVehicles) {
             if (vehicle.isShowroomDisplay() || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) {
+                continue;
+            }
+            if (vehicle.isTestDriveExpired(nowMs)) {
+                if (expiredTestDrives == null) expiredTestDrives = new ArrayList<>();
+                expiredTestDrives.add(vehicle);
+                continue;
+            }
+            if (vehicle.getTowingVehicleUuid() != null) {
+                // Carried vehicle's transform is owned by its towing carrier / flatbed truck
                 continue;
             }
             Location loc = vehicle.getLocation();
@@ -136,6 +154,11 @@ public class PhysicsEngine {
         this.avgTickMicros = this.avgTickMicros == 0.0 ? elapsedUs : (this.avgTickMicros * 0.90 + elapsedUs * 0.10);
         this.lastTickedVehicles = ticked;
         this.lastSleepingVehicles = sleeping;
+        if (expiredTestDrives != null && testDriveExpireHandler != null) {
+            for (ActiveVehicle expired : expiredTestDrives) {
+                testDriveExpireHandler.accept(expired);
+            }
+        }
     }
 
     private void tickVehicle(ActiveVehicle vehicle, Map<UUID, ActiveVehicle> byUuid) {
@@ -194,6 +217,10 @@ public class PhysicsEngine {
         double speed = prevSpeed;
         vehicle.setPrevSpeedKmh(prevSpeed);
 
+        boolean brakingNow = !immobilized && driver != null && (
+                (forward && prevSpeed < -1.0)
+                        || (backward && prevSpeed > 1.0)
+        );
         // 1. Throttle, Braking & 5-Speed Gearbox
         if (!immobilized && driver != null) {
             if (forward) {
@@ -263,6 +290,7 @@ public class PhysicsEngine {
                 && stats.handbrakeDriftEnabled() && owned.isDrifted();
         boolean drifting = canDrift && jump && Math.abs(speed) > 22.0 && Math.abs(steerInput) > 0.1f;
         vehicle.setHandbrakeActive(drifting);
+        vehicle.setBraking(brakingNow || drifting || (jump && canDrift && Math.abs(prevSpeed) > 1.0));
 
         if (drifting) {
             speed *= 0.975;
@@ -272,6 +300,9 @@ public class PhysicsEngine {
             if (config.getBoolean("rendering.enable-tire-smoke", true)) {
                 Location smokeLoc = VehicleRenderer.computeWorldOffset(loc, 0, 0.15, -stats.hitboxLength() * 0.38);
                 world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, smokeLoc, 2, 0.25, 0.05, 0.25, 0.01);
+            }
+            if (tick % 8 == 0) {
+                world.playSound(loc, Sound.BLOCK_GRINDSTONE_USE, SoundCategory.MASTER, 0.32f, 1.55f);
             }
         } else {
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() * 0.78f);
@@ -473,14 +504,77 @@ public class PhysicsEngine {
             }
         }
 
-        // 8. Tow Hitch Articulation
+        // 7b. Articulated dump truck bed hydraulic tilt
+        vehicle.stepDumpBed();
+
+        // 7c. Brake lights & turn signals (zero extra entities — subtle dust pixels at rear corners)
+        if (vehicle.isBraking() && tick % 2 == 0) {
+            Particle.DustOptions red = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 32, 32), 0.7f);
+            double bw = stats.hitboxWidth() * 0.36;
+            double bz = -stats.hitboxLength() * 0.48;
+            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, bw, 0.58, bz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, red);
+            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -bw, 0.58, bz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, red);
+        }
+        int sig = vehicle.getTurnSignal();
+        if (sig != 0) {
+            boolean blinkOn = ((tick / 10L) % 2L) == 0L;
+            if (blinkOn && tick % 2 == 0) {
+                Particle.DustOptions amber = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 180, 20), 0.75f);
+                double sw = stats.hitboxWidth() * 0.42;
+                double sz = -stats.hitboxLength() * 0.48;
+                if (sig == -1 || sig == 2) {
+                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, amber);
+                }
+                if (sig == 1 || sig == 2) {
+                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, amber);
+                }
+            }
+            if (driver != null && (tick % 10L) == 0L) {
+                driver.playSound(driver.getLocation(), Sound.BLOCK_LEVER_CLICK, SoundCategory.MASTER, 0.25f, blinkOn ? 1.5f : 1.15f);
+            }
+        }
+
+        // 8. Tow Hitch & On-Deck Flatbed Winch Articulation
         if (vehicle.getTowedVehicleUuid() != null && byUuid != null) {
             ActiveVehicle towed = byUuid.get(vehicle.getTowedVehicleUuid());
             if (towed != null && towed.getLocation().getWorld() == world) {
-                Location hitchLoc = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), 0, 0, -stats.hitboxLength() * 0.95);
-                hitchLoc.setYaw(vehicle.getLocation().getYaw());
-                towed.setLocation(hitchLoc);
-                renderer.updateTransforms(towed, 0.05);
+                if (template.isFlatbedCarrier()) {
+                    boolean winching = vehicle.stepTowLoad();
+                    if (winching && tick % 6 == 0) {
+                        world.playSound(loc, vehicle.isTowUnloading() ? Sound.BLOCK_PISTON_CONTRACT : Sound.BLOCK_CHAIN_PLACE,
+                                SoundCategory.MASTER, 0.55f, vehicle.isTowUnloading() ? 0.75f : 1.1f);
+                    }
+                    double[] pose = template.flatbed().interpolateWinch(vehicle.getTowLoadProgress());
+                    Location deckLoc = VehicleRenderer.computeWorldOffset(
+                            vehicle.getLocation(), 0, pose[0], pose[1],
+                            vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg());
+                    deckLoc.setYaw(vehicle.getLocation().getYaw());
+                    towed.setBodyPitchDeg((float) (vehicle.getBodyPitchDeg() + pose[2]));
+                    towed.setBodyRollDeg(vehicle.getBodyRollDeg());
+                    towed.setLocation(deckLoc);
+                    towed.setCurrentSpeedKmh(0.0);
+                    towed.markRenderDirty();
+                    renderer.updateTransforms(towed, 0.05);
+
+                    if (vehicle.isTowUnloading() && vehicle.getTowLoadProgress() <= 0.01f) {
+                        towed.setTowingVehicleUuid(null);
+                        towed.setBodyPitchDeg(0f);
+                        towed.setBodyRollDeg(0f);
+                        towed.markRenderDirty();
+                        vehicle.setTowedVehicleUuid(null);
+                        vehicle.setTowUnloading(false);
+                        vehicle.setTowLoadProgress(0f);
+                        world.playSound(loc, Sound.BLOCK_IRON_TRAPDOOR_OPEN, SoundCategory.MASTER, 0.7f, 0.9f);
+                        if (driver != null) {
+                            driver.sendMessage(MM.deserialize("<green>✔ Vehicle unloaded off the flatbed ramp."));
+                        }
+                    }
+                } else {
+                    Location hitchLoc = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), 0, 0, -stats.hitboxLength() * 0.95);
+                    hitchLoc.setYaw(vehicle.getLocation().getYaw());
+                    towed.setLocation(hitchLoc);
+                    renderer.updateTransforms(towed, 0.05);
+                }
             }
         }
 
@@ -908,7 +1002,21 @@ public class PhysicsEngine {
         String statusBadge = owned.isWheelClamped() ? " <red>[CLAMPED]"
                 : (vehicle.isWaterStalled() ? " <red>[STALLED]"
                 : (vehicle.isHandbrakeActive() ? " <gold>[DRIFT]"
-                : (owned.isSirensEnabled() ? " <aqua>[SIREN]" : "")));
+                : (vehicle.isBraking() ? " <red>[BRAKE]"
+                : (owned.isSirensEnabled() ? " <aqua>[SIREN]" : ""))));
+        int sig = vehicle.getTurnSignal();
+        if (sig == -1) statusBadge = " <yellow>◀</yellow>" + statusBadge;
+        else if (sig == 1) statusBadge = statusBadge + " <yellow>▶</yellow>";
+        else if (sig == 2) statusBadge = " <gold>⚠</gold>" + statusBadge;
+        if (vehicle.getTowedVehicleUuid() != null) {
+            statusBadge += template.isFlatbedCarrier()
+                    ? (vehicle.getTowLoadProgress() < 0.99f ? " <gold>[WINCH]" : " <green>[LOADED]")
+                    : " <green>[TOWING]";
+        }
+        if (vehicle.isTestDrive()) {
+            long remSec = Math.max(0L, (vehicle.getTestDriveExpiresAtMs() - System.currentTimeMillis() + 999L) / 1000L);
+            statusBadge += " <light_purple>[TEST " + remSec + "s]</light_purple>";
+        }
 
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
             var zoneOpt = worldGuardBridge.findSpeedZone(

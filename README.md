@@ -1,4 +1,4 @@
-# CityVehicles (v1.01)
+# CityVehicles (v1.02)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+**.
 
@@ -25,7 +25,13 @@ All 15 default vehicles ship with custom `128×128` pixel-art atlases, open 3D w
 | `cv_speedboat` | VIP Offshore Speedboat | Riva Aquarama / Offshore | Boat |
 
 ## Key Features
-- Articulated native `ItemDisplay` rigs (no entity bloat, stationary sleep culling, 48-block sub-part detail culling, zero sub-part shadows)
+- **True-to-life proportional scaling** (`1.65` sportbike → `1.75` hatchback → `1.95–2.0` cars → `2.25–2.35` SUV/pickup/van → `2.45` limo/boat → `2.75–2.85` heavy trucks → **`3.10` flatbed tow truck**)
+- **On-deck flatbed winch loading** (`/cv load` / `/cv unload` winches cars smoothly up the ramp onto `cv_tow_truck` and locks them to the deck)
+- **Articulated tilting dump bed** (`/cv dump` raises/lowers `cv_dump_truck`'s rear-hinged bed up to 38°)
+- **Vanilla Minecraft sound profiles** (MTVehicles-style built-in startup, idle, driving, drift screech, winch chain, hydraulic piston, blinker clicks & air horns)
+- **Brake lights & turn signals** (`/cv signal <left|right|hazard|off>` + rear braking lights)
+- **Dealership 60s test drives** (Right-Click any vehicle in `/cv shop`) & **player-to-player title sales** (`/cv sell <player> <price>` / `/cv accept`)
+- Articulated native `ItemDisplay` rigs (stationary sleep culling, 48-block sub-part detail culling, zero sub-part shadows)
 - 10 animated VIP FX wraps (`magma`, `inferno`, `frost`, `gold`, `sunset`, `checkmate`, `aurora`, `sakura`, `neon`, `toxic`)
 - 3D interactive turntable Garage Bay (`/cv bay`, `/cvadmin bay`)
 - Working night headlight beams, physical fuel pumps (`/cvadmin pump`), hybrid physical vehicle keys (`/cvadmin givekey`)
@@ -33,12 +39,12 @@ All 15 default vehicles ship with custom `128×128` pixel-art atlases, open 3D w
 - Optional Vault, PlaceholderAPI, ModelEngine, Nexo, and WorldGuard soft-hooks
 
 ## Commands
-- `/vehicles` (`/cv`, `/v`) — `<guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|camera|rename|recover|hitch|unhitch>`
+- `/vehicles` (`/cv`, `/v`) — `<guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>`
 - `/garage` — `[open|create|delete|share|unshare|members|rename|transfer|addcar]`
 - `/fuel` — `[shop|fill]`
 - `/cvadmin` — `<spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>`
 
-## Resource Pack Installation (`CityVehicles-Pack-1.01.zip`)
+## Resource Pack Installation (`CityVehicles-Pack-1.02.zip`)
 - **Nexo**: place `nexo/CityVehicles-Pack.zip` in `plugins/Nexo/pack/external_packs/` (or merge into `plugins/Nexo/pack/`) and run `/nexo reload pack`.
 - **ItemsAdder**: copy `itemsadder/cityvehicles/` into `plugins/ItemsAdder/contents/` and run `/iazip`.
 - **ModelEngine** (optional): blueprints folder ready at `modelengine/blueprints/`.

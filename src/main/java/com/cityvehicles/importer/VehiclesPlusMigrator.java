@@ -384,6 +384,17 @@ public final class VehiclesPlusMigrator {
                 hbLength, hbWidth, hbHeight, surfaces
         );
 
+        VehicleTemplate.FlatbedSpec flatbed = null;
+        if (root.has("flatbed") && root.get("flatbed").isJsonObject()) {
+            JsonObject fb = root.getAsJsonObject("flatbed");
+            flatbed = new VehicleTemplate.FlatbedSpec(
+                    getDouble(fb, "deckY", 1.32),
+                    getDouble(fb, "deckZ", -1.85),
+                    getDouble(fb, "rampEndZ", -5.4),
+                    getDouble(fb, "maxVehicleLength", 5.8)
+            );
+        }
+
         return new VehicleTemplate(
                 id,
                 displayName,
@@ -399,7 +410,8 @@ public final class VehiclesPlusMigrator {
                 soundSpec,
                 visual,
                 iconItemModel,
-                requiredRoleGroup
+                requiredRoleGroup,
+                flatbed
         );
     }
 

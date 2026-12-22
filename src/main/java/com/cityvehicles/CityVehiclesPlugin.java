@@ -25,6 +25,7 @@ import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
 import com.cityvehicles.transit.TransitRouteManager;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -136,6 +137,14 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.vehicleManager.setHeadlightManager(headlightManager);
         this.worldGuardBridge.loadSpeedZones(getConfig());
         this.physicsEngine.setHeadlightAndWorldGuard(headlightManager, worldGuardBridge);
+        this.physicsEngine.setTestDriveExpireHandler(expired -> {
+            Player driver = expired.getDriver();
+            if (driver != null) {
+                driver.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                        .deserialize("<light_purple>⏱ Test drive finished! Open <yellow>/cv shop</yellow> to buy it."));
+            }
+            vehicleManager.despawnVehicle(expired.getVehicleUuid());
+        });
 
         this.transitRouteManager = new TransitRouteManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
         this.transitRouteManager.load();

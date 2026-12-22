@@ -102,9 +102,18 @@ public class ActiveVehicle {
     private float lastRenderedRotorSpinDeg = Float.NaN;
     private float lastRenderedTurretYawDeg = Float.NaN;
 
-    // Towing & Showroom state
+    // Towing, animations, signals, test drive & Showroom state
     private UUID towedVehicleUuid;
     private UUID towingVehicleUuid;
+    private float towLoadProgress;
+    private boolean towUnloading;
+    private boolean dumpBedRaised;
+    private float dumpBedProgress;
+    private boolean braking;
+    private int turnSignal; // -1 left, 0 off, +1 right, 2 hazard
+    private boolean testDrive;
+    private UUID testDriveOwnerUuid;
+    private long testDriveExpiresAtMs;
     private boolean showroomDisplay;
     private double showroomPrice;
     private Inventory trunkInventory;
@@ -422,11 +431,43 @@ public class ActiveVehicle {
         return true;
     }
 
+    /** Advances flatbed winch animation (1.5s = 30 ticks). Returns true while moving. */
+    public boolean stepTowLoad() {
+        float target = towUnloading ? 0f : 1f;
+        float diff = target - towLoadProgress;
+        if (Math.abs(diff) <= 0.01f) {
+            towLoadProgress = target;
+            return false;
+        }
+        towLoadProgress = Math.max(0f, Math.min(1f, towLoadProgress + Math.signum(diff) * (1f / 30f)));
+        renderDirty = true;
+        return true;
+    }
+
+    /** Smoothly raises/lowers articulated dump bed (0 = flat, 1 = 38 deg raised). Returns true while animating. */
+    public boolean stepDumpBed() {
+        float target = dumpBedRaised ? 1f : 0f;
+        float diff = target - dumpBedProgress;
+        if (Math.abs(diff) <= 0.01f) {
+            dumpBedProgress = target;
+            return false;
+        }
+        dumpBedProgress = Math.max(0f, Math.min(1f, dumpBedProgress + Math.signum(diff) * 0.05f));
+        renderDirty = true;
+        return true;
+    }
+
     public boolean needsAnimationTick() {
         float doorTarget = doorsOpen ? 1f : 0f;
+        float dumpTarget = dumpBedRaised ? 1f : 0f;
+        float towTarget = towUnloading ? 0f : 1f;
         return rotorRpm > 0.005f
                 || Math.abs(doorOpenProgress - doorTarget) > 0.005f
+                || Math.abs(dumpBedProgress - dumpTarget) > 0.005f
+                || (towedVehicleUuid != null && Math.abs(towLoadProgress - towTarget) > 0.005f)
                 || ownedVehicle.isSirensEnabled()
+                || turnSignal != 0
+                || testDrive
                 || autonomousTransit
                 || ambientTraffic;
     }
@@ -688,6 +729,80 @@ public class ActiveVehicle {
 
     public void setTowingVehicleUuid(UUID towingVehicleUuid) {
         this.towingVehicleUuid = towingVehicleUuid;
+    }
+
+    public float getTowLoadProgress() {
+        return towLoadProgress;
+    }
+
+    public void setTowLoadProgress(float towLoadProgress) {
+        this.towLoadProgress = Math.max(0f, Math.min(1f, towLoadProgress));
+        this.renderDirty = true;
+    }
+
+    public boolean isTowUnloading() {
+        return towUnloading;
+    }
+
+    public void setTowUnloading(boolean towUnloading) {
+        this.towUnloading = towUnloading;
+        this.renderDirty = true;
+    }
+
+    public boolean isDumpBedRaised() {
+        return dumpBedRaised;
+    }
+
+    public void setDumpBedRaised(boolean dumpBedRaised) {
+        this.dumpBedRaised = dumpBedRaised;
+        this.renderDirty = true;
+    }
+
+    public float getDumpBedProgress() {
+        return dumpBedProgress;
+    }
+
+    public void setDumpBedProgress(float dumpBedProgress) {
+        this.dumpBedProgress = Math.max(0f, Math.min(1f, dumpBedProgress));
+        this.renderDirty = true;
+    }
+
+    public boolean isBraking() {
+        return braking;
+    }
+
+    public void setBraking(boolean braking) {
+        this.braking = braking;
+    }
+
+    public int getTurnSignal() {
+        return turnSignal;
+    }
+
+    public void setTurnSignal(int turnSignal) {
+        this.turnSignal = turnSignal;
+    }
+
+    public boolean isTestDrive() {
+        return testDrive;
+    }
+
+    public void configureTestDrive(UUID ownerUuid, long durationMs) {
+        this.testDrive = true;
+        this.testDriveOwnerUuid = ownerUuid;
+        this.testDriveExpiresAtMs = System.currentTimeMillis() + Math.max(1000L, durationMs);
+    }
+
+    public UUID getTestDriveOwnerUuid() {
+        return testDriveOwnerUuid;
+    }
+
+    public long getTestDriveExpiresAtMs() {
+        return testDriveExpiresAtMs;
+    }
+
+    public boolean isTestDriveExpired(long nowMs) {
+        return testDrive && nowMs >= testDriveExpiresAtMs;
     }
 
     public boolean isShowroomDisplay() {

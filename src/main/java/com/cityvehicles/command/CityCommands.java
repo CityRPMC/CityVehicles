@@ -65,7 +65,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private final PhysicsEngine physicsEngine;
     private final EconomyBridge economy;
     private final Path dataFolder;
+    private record PendingSale(UUID sellerUuid, UUID buyerUuid, UUID vehicleUuid, double price, long expiresAtMs) {}
+
     private final Map<UUID, Long> recoverCooldowns = new ConcurrentHashMap<>();
+    private final Map<UUID, PendingSale> pendingSales = new ConcurrentHashMap<>();
     private TransitRouteManager transitRouteManager;
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
@@ -142,9 +145,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         <gray>• <yellow>/cv shop</yellow> — Browse & purchase 3D vehicles in Dealership
                         <gray>• <yellow>/cv fuel</yellow> or <yellow>/fuel</yellow> — Jerrycans, Spray Guns & Repair Kits
                         <gray>• <yellow>/cv paint <#RRGGBB|reset></yellow> — Repaint your vehicle
-                        <gray>• <yellow>/cv horn</yellow>, <yellow>/cv lock</yellow>, <yellow>/cv lights</yellow>, <yellow>/cv rename <name></yellow>
-                        <gray>• <yellow>/cv recover</yellow> — Roadside Tow recovery
-                        <gray>• <yellow>/cv hitch</yellow> / <yellow>/cv unhitch</yellow> — Tow nearby vehicles
+                        <gray>• <yellow>/cv horn</yellow>, <yellow>/cv lock</yellow>, <yellow>/cv lights</yellow>, <yellow>/cv signal <left|right|hazard|off></yellow>
+                        <gray>• <yellow>/cv dump</yellow> — Tilt articulated dump truck bed
+                        <gray>• <yellow>/cv rename <name></yellow> | <yellow>/cv recover</yellow> — Roadside Tow recovery
+                        <gray>• <yellow>/cv load</yellow> / <yellow>/cv unload</yellow> (<yellow>hitch</yellow>/<yellow>unhitch</yellow>) — Flatbed winch & towing
+                        <gray>• <yellow>/cv sell <player> <price></yellow> / <yellow>/cv accept</yellow> — Sell a vehicle title
                         <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"""));
             }
             case "shop", "buy", "dealership" -> guiManager.openDealershipShop(player);
@@ -336,7 +341,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 vehicleManager.getRenderer().updateTransforms(target, 0.05);
                 player.sendMessage(MM.deserialize("<green>🛟 Roadside Tow Service recovered your vehicle (" + economy.format(towCost) + ")!"));
             }
-            case "hitch" -> {
+            case "hitch", "load" -> {
                 if (!player.hasPermission(CityPermissions.TOW) && !CityPermissions.isAdmin(player)) {
                     player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.TOW + "<red>) to hitch vehicles."));
                     return true;
@@ -346,10 +351,21 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<red>Sit in the driver's seat of the towing vehicle first."));
                     return true;
                 }
+                if (current.getTowedVehicleUuid() != null) {
+                    player.sendMessage(MM.deserialize("<yellow>Already towing a vehicle. Run <white>/cv unload</white> first."));
+                    return true;
+                }
+                boolean isFlatbed = current.getTemplate().isFlatbedCarrier();
+                double maxDistSq = isFlatbed ? 144.0 : 64.0;
                 for (ActiveVehicle other : vehicleManager.getActiveVehicles()) {
-                    if (other.getVehicleUuid().equals(current.getVehicleUuid()) || other.isShowroomDisplay()) continue;
+                    if (other.getVehicleUuid().equals(current.getVehicleUuid()) || other.isShowroomDisplay() || other.isTestDrive()) continue;
                     if (other.getLocation().getWorld() != current.getLocation().getWorld()) continue;
-                    if (other.getLocation().distanceSquared(current.getLocation()) < 64.0) {
+                    if (other.getLocation().distanceSquared(current.getLocation()) < maxDistSq) {
+                        if (isFlatbed && other.getTemplate().stats().hitboxLength() > current.getTemplate().flatbed().maxVehicleLength()) {
+                            player.sendMessage(MM.deserialize("<red>That vehicle is too long for this flatbed deck (max <white>"
+                                    + String.format("%.1f", current.getTemplate().flatbed().maxVehicleLength()) + " blocks</white>)."));
+                            return true;
+                        }
                         OwnedVehicle otherOv = other.getOwnedVehicle();
                         Garage otherG = vehicleManager.getGarage(otherOv.getGarageName()).orElse(null);
                         if (otherOv.isLocked()
@@ -362,20 +378,173 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         vehicleManager.clearTowLinks(other);
                         current.setTowedVehicleUuid(other.getVehicleUuid());
                         other.setTowingVehicleUuid(current.getVehicleUuid());
-                        player.sendMessage(MM.deserialize("<green>🔗 Hitched <gold><name></gold> to your tow bar!",
-                                Placeholder.unparsed("name", otherOv.getCustomName() != null ? otherOv.getCustomName() : otherOv.getTemplateId())));
+                        if (isFlatbed) {
+                            current.setTowLoadProgress(0f);
+                            current.setTowUnloading(false);
+                            player.playSound(current.getLocation(), org.bukkit.Sound.BLOCK_CHAIN_PLACE, 0.8f, 1.0f);
+                            player.sendMessage(MM.deserialize("<green>🪝 Winching <gold><name></gold> up onto the flatbed deck!",
+                                    Placeholder.unparsed("name", otherOv.getCustomName() != null ? otherOv.getCustomName() : otherOv.getTemplateId())));
+                        } else {
+                            player.sendMessage(MM.deserialize("<green>🔗 Hitched <gold><name></gold> to your tow bar!",
+                                    Placeholder.unparsed("name", otherOv.getCustomName() != null ? otherOv.getCustomName() : otherOv.getTemplateId())));
+                        }
                         return true;
                     }
                 }
-                player.sendMessage(MM.deserialize("<yellow>No eligible vehicle within 8 blocks to hitch."));
+                player.sendMessage(MM.deserialize("<yellow>No eligible vehicle within " + (isFlatbed ? "12" : "8") + " blocks to load."));
             }
-            case "unhitch" -> {
+            case "unhitch", "unload" -> {
                 ActiveVehicle current = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (current != null && current.getTowedVehicleUuid() != null) {
-                    vehicleManager.clearTowLinks(current);
-                    player.sendMessage(MM.deserialize("<yellow>⛓ Unhitched towed vehicle."));
+                    if (current.getTemplate().isFlatbedCarrier()) {
+                        current.setTowUnloading(true);
+                        player.playSound(current.getLocation(), org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 0.75f, 0.8f);
+                        player.sendMessage(MM.deserialize("<yellow>🪝 Winching vehicle down the flatbed ramp..."));
+                    } else {
+                        vehicleManager.clearTowLinks(current);
+                        player.sendMessage(MM.deserialize("<yellow>⛓ Unhitched towed vehicle."));
+                    }
                 } else {
-                    player.sendMessage(MM.deserialize("<gray>No vehicle is currently hitched."));
+                    player.sendMessage(MM.deserialize("<gray>No vehicle is currently hitched or loaded."));
+                }
+            }
+            case "signal", "blinker", "blinkers" -> {
+                ActiveVehicle current = vehicleManager.getVehicleForPassenger(player).orElse(null);
+                if (current == null || !player.getUniqueId().equals(current.getDriverUuid())) {
+                    player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to use turn signals."));
+                    return true;
+                }
+                if (args.length < 2) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv signal <left|right|hazard|off>"));
+                    return true;
+                }
+                String mode = args[1].toLowerCase(Locale.ROOT);
+                int sig = switch (mode) {
+                    case "left", "l" -> -1;
+                    case "right", "r" -> 1;
+                    case "hazard", "hazards", "both" -> 2;
+                    case "off", "clear", "none" -> 0;
+                    default -> -99;
+                };
+                if (sig == -99) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv signal <left|right|hazard|off>"));
+                    return true;
+                }
+                current.setTurnSignal(sig);
+                String labelTxt = switch (sig) {
+                    case -1 -> "<yellow>◀ Left turn signal ON</yellow>";
+                    case 1 -> "<yellow>▶ Right turn signal ON</yellow>";
+                    case 2 -> "<gold>⚠ Hazard lights ON</gold>";
+                    default -> "<gray>Turn signals OFF</gray>";
+                };
+                player.sendMessage(MM.deserialize(labelTxt));
+            }
+            case "dump", "tip" -> {
+                ActiveVehicle current = findTargetVehicle(player, 6.0);
+                if (current == null) {
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand near a dump truck."));
+                    return true;
+                }
+                boolean hasDumpBed = current.getTemplate().visual() instanceof com.cityvehicles.model.VisualSpec.ItemParts ip
+                        && ip.parts().stream().anyMatch(p -> p.role() == com.cityvehicles.model.BoneRole.DUMP_BED);
+                if (!hasDumpBed) {
+                    player.sendMessage(MM.deserialize("<red>This vehicle does not have a tilting dump bed."));
+                    return true;
+                }
+                OwnedVehicle ov = current.getOwnedVehicle();
+                Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
+                if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.RIDE) && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission to operate this dump bed."));
+                    return true;
+                }
+                boolean next = !current.isDumpBedRaised();
+                current.setDumpBedRaised(next);
+                player.playSound(current.getLocation(),
+                        next ? org.bukkit.Sound.BLOCK_PISTON_EXTEND : org.bukkit.Sound.BLOCK_PISTON_CONTRACT,
+                        0.85f, 0.7f);
+                player.sendMessage(MM.deserialize(next ? "<gold>▲ Raising dump bed..." : "<gray>▼ Lowering dump bed..."));
+            }
+            case "sell" -> {
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv sell <onlinePlayer> <price>"));
+                    return true;
+                }
+                Player buyer = Bukkit.getPlayerExact(args[1]);
+                if (buyer == null || buyer.getUniqueId().equals(player.getUniqueId())) {
+                    player.sendMessage(MM.deserialize("<red>Specify another online player to sell to."));
+                    return true;
+                }
+                double price;
+                try {
+                    price = Double.parseDouble(args[2]);
+                } catch (NumberFormatException e) {
+                    player.sendMessage(MM.deserialize("<red>Invalid price."));
+                    return true;
+                }
+                if (price < 0.0 || !Double.isFinite(price)) {
+                    player.sendMessage(MM.deserialize("<red>Price must be 0 or greater."));
+                    return true;
+                }
+                ActiveVehicle target = findTargetVehicle(player, 8.0);
+                if (target == null) {
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of the vehicle you want to sell."));
+                    return true;
+                }
+                if (target.isTestDrive() || target.isShowroomDisplay() || target.isAmbientTraffic() || target.isAutonomousTransit()) {
+                    player.sendMessage(MM.deserialize("<red>Cannot sell a demo, showroom, or transit vehicle."));
+                    return true;
+                }
+                OwnedVehicle ov = target.getOwnedVehicle();
+                if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>Only the vehicle owner can sell its title."));
+                    return true;
+                }
+                pendingSales.put(buyer.getUniqueId(), new PendingSale(
+                        player.getUniqueId(), buyer.getUniqueId(), ov.getVehicleUuid(), price,
+                        System.currentTimeMillis() + 30_000L));
+                String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
+                player.sendMessage(MM.deserialize("<green>📄 Sent title offer for <gold><v></gold> to <white><b></white> for <green>" + economy.format(price) + "</green> (expires in 30s).",
+                        Placeholder.unparsed("v", vName), Placeholder.unparsed("b", buyer.getName())));
+                buyer.sendMessage(MM.deserialize("<aqua>📄 <white><s></white> offered to sell you <gold><v></gold> for <green>" + economy.format(price) + "</green>! Run <yellow>/cv accept</yellow> within 30s to buy.",
+                        Placeholder.unparsed("s", player.getName()), Placeholder.unparsed("v", vName)));
+            }
+            case "accept" -> {
+                PendingSale offer = pendingSales.remove(player.getUniqueId());
+                if (offer == null || System.currentTimeMillis() > offer.expiresAtMs()) {
+                    player.sendMessage(MM.deserialize("<gray>No active vehicle sale offer to accept."));
+                    return true;
+                }
+                OwnedVehicle ov = vehicleManager.getOwnedVehicle(offer.vehicleUuid()).orElse(null);
+                if (ov == null) {
+                    player.sendMessage(MM.deserialize("<red>That vehicle is no longer available."));
+                    return true;
+                }
+                if (offer.price() > 0.0 && !economy.withdraw(player, offer.price())) {
+                    player.sendMessage(MM.deserialize("<red>You need <gold>" + economy.format(offer.price()) + "</gold> to buy this vehicle."));
+                    return true;
+                }
+                if (offer.price() > 0.0) {
+                    economy.deposit(Bukkit.getOfflinePlayer(offer.sellerUuid()), offer.price());
+                }
+                Garage oldGarage = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
+                if (oldGarage != null) {
+                    oldGarage.getVehicleUuids().remove(ov.getVehicleUuid());
+                    databaseManager.queueSaveGarage(oldGarage);
+                }
+                Garage buyerGarage = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+                ov.setOwnerUuid(player.getUniqueId());
+                ov.setGarageName(buyerGarage.getName());
+                buyerGarage.getVehicleUuids().add(ov.getVehicleUuid());
+                databaseManager.queueSaveGarage(buyerGarage);
+                vehicleManager.saveOwnedVehicle(ov);
+                String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
+                player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+                player.sendMessage(MM.deserialize("<green>✔ Purchased title to <gold><v></gold> for <green>" + economy.format(offer.price()) + "</green>!",
+                        Placeholder.unparsed("v", vName)));
+                Player seller = Bukkit.getPlayer(offer.sellerUuid());
+                if (seller != null) {
+                    seller.sendMessage(MM.deserialize("<green>✔ Sold <gold><v></gold> to <white><b></white> for <green>" + economy.format(offer.price()) + "</green>!",
+                            Placeholder.unparsed("v", vName), Placeholder.unparsed("b", player.getName())));
                 }
             }
             case "paint", "color", "tint" -> {
@@ -1235,7 +1404,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel" -> List.of("shop", "fill");
                 case "cvadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "camera", "rename", "recover", "hitch", "unhitch"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "sell", "accept"));
                     if (CityPermissions.isPolice(sender)) {
                         vSubs.add("clamp");
                         vSubs.add("impound");
@@ -1268,7 +1437,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("pump".equals(sub)) {
                 return filterPrefix(List.of("add", "remove", "list"), prefix);
             }
-            if ("givevoucher".equals(sub) || "givekey".equals(sub) || "givefx".equals(sub) || "share".equals(sub)) {
+            if ("signal".equals(sub) || "blinker".equals(sub) || "blinkers".equals(sub)) {
+                return filterPrefix(List.of("left", "right", "hazard", "off"), prefix);
+            }
+            if ("sell".equals(sub) || "givevoucher".equals(sub) || "givekey".equals(sub) || "givefx".equals(sub) || "share".equals(sub)) {
                 return null; // Bukkit player name completion
             }
             if ("route".equals(sub)) {

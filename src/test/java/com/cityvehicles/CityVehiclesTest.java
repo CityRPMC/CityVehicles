@@ -536,6 +536,81 @@ class CityVehiclesTest {
     }
 
     @Test
+    void testV102ScalingFlatbedDumpBedSoundsSignalsAndTestDrive() {
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+
+        // 1. Real-world proportional scaling hierarchy
+        double bikeLen = registry.get("cv_sportbike").stats().hitboxLength();
+        double hatchLen = registry.get("cv_hatchback").stats().hitboxLength();
+        double sedanLen = registry.get("cv_sedan").stats().hitboxLength();
+        double pickupLen = registry.get("cv_pickup").stats().hitboxLength();
+        double dumpLen = registry.get("cv_dump_truck").stats().hitboxLength();
+        double towLen = registry.get("cv_tow_truck").stats().hitboxLength();
+        assertTrue(bikeLen < hatchLen, "bike < hatchback");
+        assertTrue(hatchLen < sedanLen, "hatchback < sedan");
+        assertTrue(sedanLen < pickupLen, "sedan < pickup");
+        assertTrue(pickupLen < dumpLen, "pickup < dump truck");
+        assertTrue(dumpLen < towLen, "dump truck < flatbed tow truck");
+
+        // 2. Flatbed tow truck spec & winch interpolation
+        VehicleTemplate tow = registry.get("cv_tow_truck");
+        assertTrue(tow.isFlatbedCarrier());
+        double[] p0 = tow.flatbed().interpolateWinch(0.0);
+        double[] pMid = tow.flatbed().interpolateWinch(0.4);
+        double[] p1 = tow.flatbed().interpolateWinch(1.0);
+        assertEquals(tow.flatbed().rampEndZ(), p0[1], 1e-4);
+        assertEquals(0.0, p0[0], 1e-4);
+        assertEquals(-14.0, pMid[2], 1e-4);
+        assertEquals(tow.flatbed().deckY(), p1[0], 1e-4);
+        assertEquals(tow.flatbed().deckZ(), p1[1], 1e-4);
+        assertEquals(0.0, p1[2], 1e-4);
+        assertTrue(tow.flatbed().maxVehicleLength() >= sedanLen, "Flatbed must accept a full-size sedan");
+
+        // 3. Dump truck has articulated DUMP_BED part & smooth tilt animation
+        VehicleTemplate dump = registry.get("cv_dump_truck");
+        VisualSpec.ItemParts dumpParts = assertInstanceOf(VisualSpec.ItemParts.class, dump.visual());
+        assertTrue(dumpParts.parts().stream().anyMatch(p -> p.role() == BoneRole.DUMP_BED));
+        Location loc = new Location(null, 0, 64, 0, 0f, 0f);
+        ActiveVehicle dumpAv = new ActiveVehicle(new OwnedVehicle(UUID.randomUUID(), dump.id(), UUID.randomUUID()), dump, loc);
+        dumpAv.setDumpBedRaised(true);
+        for (int i = 0; i < 25; i++) dumpAv.stepDumpBed();
+        assertEquals(1.0f, dumpAv.getDumpBedProgress(), 1e-4f);
+
+        // 4. Flatbed winch load/unload state machine + turn signal + braking + test-drive expiry
+        ActiveVehicle towAv = new ActiveVehicle(new OwnedVehicle(UUID.randomUUID(), tow.id(), UUID.randomUUID()), tow, loc);
+        towAv.setTowedVehicleUuid(UUID.randomUUID());
+        towAv.setTowLoadProgress(0f);
+        towAv.setTowUnloading(false);
+        for (int i = 0; i < 35; i++) towAv.stepTowLoad();
+        assertEquals(1.0f, towAv.getTowLoadProgress(), 1e-4f);
+        towAv.setTowUnloading(true);
+        for (int i = 0; i < 35; i++) towAv.stepTowLoad();
+        assertEquals(0.0f, towAv.getTowLoadProgress(), 1e-4f);
+
+        towAv.setTurnSignal(2);
+        assertTrue(towAv.needsAnimationTick());
+        towAv.setBraking(true);
+        assertTrue(towAv.isBraking());
+
+        ActiveVehicle demo = new ActiveVehicle(new OwnedVehicle(UUID.randomUUID(), "cv_supercar", UUID.randomUUID()), registry.get("cv_supercar"), loc);
+        demo.configureTestDrive(UUID.randomUUID(), 5_000L);
+        assertFalse(demo.isTestDriveExpired(demo.getTestDriveExpiresAtMs() - 100L));
+        assertTrue(demo.isTestDriveExpired(demo.getTestDriveExpiresAtMs() + 1L));
+
+        // 5. All 15 default vehicles ship with built-in vanilla minecraft: sound profiles
+        for (VehicleTemplate tpl : registry.values()) {
+            VehicleSoundSpec s = tpl.sounds();
+            assertNotNull(s.start(), "Missing start sound on " + tpl.id());
+            assertTrue(s.start().soundKey().startsWith("minecraft:"), "Non-vanilla start sound on " + tpl.id());
+            assertNotNull(s.driving(), "Missing driving sound on " + tpl.id());
+            assertTrue(s.driving().soundKey().startsWith("minecraft:"), "Non-vanilla driving sound on " + tpl.id());
+            assertTrue(s.hornEnabled() && s.horn() != null && s.horn().soundKey().startsWith("minecraft:"),
+                    "Non-vanilla horn sound on " + tpl.id());
+        }
+    }
+
+    @Test
     void testPermissionsAndColorPaletteHelpers() {
         assertEquals("cityvehicles.buy.cv_patrol", CityPermissions.nodeFor("buy", "CV_Patrol"));
         assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));

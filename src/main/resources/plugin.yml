@@ -16,7 +16,7 @@ commands:
   vehicles:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, and towing
     aliases: [cv, v, vehicle, cityvehicles]
-    usage: /vehicles <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|camera|rename|recover|hitch|unhitch>
+    usage: /vehicles <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|sell|accept>
   garage:
     description: Open personal or shared garages and manage roles and members
     aliases: [garages, cvgarage]

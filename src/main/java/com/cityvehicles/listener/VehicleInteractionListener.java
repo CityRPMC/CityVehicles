@@ -647,6 +647,10 @@ public class VehicleInteractionListener implements Listener {
         }
 
         vehicleManager.handlePassengerDismount(vehicle, player);
+        if (vehicle.isTestDrive() && player.getUniqueId().equals(vehicle.getTestDriveOwnerUuid())) {
+            player.sendMessage(MM.deserialize("<light_purple>⏱ Test drive ended."));
+            Bukkit.getScheduler().runTask(plugin, () -> vehicleManager.despawnVehicle(vehicle.getVehicleUuid()));
+        }
     }
 
     @EventHandler
@@ -675,8 +679,12 @@ public class VehicleInteractionListener implements Listener {
         if (garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
             garageBayManager.exitBay(player);
         }
-        vehicleManager.getVehicleForPassenger(player)
-                .ifPresent(v -> vehicleManager.handlePassengerDismount(v, player));
+        vehicleManager.getVehicleForPassenger(player).ifPresent(v -> {
+            vehicleManager.handlePassengerDismount(v, player);
+            if (v.isTestDrive() && player.getUniqueId().equals(v.getTestDriveOwnerUuid())) {
+                vehicleManager.despawnVehicle(v.getVehicleUuid());
+            }
+        });
     }
 
     private static String identifyZone(ActiveVehicle vehicle, UUID clickedUuid) {

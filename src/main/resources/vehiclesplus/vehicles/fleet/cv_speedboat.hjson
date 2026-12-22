@@ -10,21 +10,23 @@
   fuelTank: { base: 95.0, max: 133.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.6, typeId: "GASOLINE" }
-  hitbox: { length: 5.0, width: 2.35, height: 1.85 }
+  sounds: { start: { sound: "minecraft:entity.generic.splash", volume: 0.45, pitch: 0.9, duration: 0.6 }, idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.25, pitch: 0.7, duration: 0.7 }, accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.55, pitch: 1.2, duration: 0.5 }, driving: { sound: "minecraft:entity.player.swim", volume: 0.4, pitch: 0.95, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.9, pitch: 0.85, duration: 0.9 } }
+  hitbox: { length: 6.12, width: 2.88, height: 2.27 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.2, yoffset: 0.28, zoffset: 0.425 }
-    { type: seat, steer: false, xoffset: -0.2, yoffset: 0.28, zoffset: -0.425 }
-    { type: seat, steer: false, xoffset: -1.45, yoffset: 0.28, zoffset: 0.425 }
-    { type: seat, steer: false, xoffset: -1.45, yoffset: 0.28, zoffset: -0.425 }
+    { type: seat, steer: true, xoffset: -0.245, yoffset: 0.505, zoffset: 0.521 }
+    { type: seat, steer: false, xoffset: -0.245, yoffset: 0.505, zoffset: -0.521 }
+    { type: seat, steer: false, xoffset: -1.776, yoffset: 0.505, zoffset: 0.521 }
+    { type: seat, steer: false, xoffset: -1.776, yoffset: 0.505, zoffset: -0.521 }
   ]
   rig: {
     nativeTransform: true
-    scale: 2.0
+    scale: 2.45
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/body", tintableItemModel: "cityvehicles:cv_speedboat/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/steering", xoffset: 0.425, yoffset: 1.0, zoffset: 0.375, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/propeller", xoffset: 0.0, yoffset: -0.15, zoffset: -2.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/body", tintableItemModel: "cityvehicles:cv_speedboat/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: true }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/steering", xoffset: 0.5206, yoffset: 1.225, zoffset: 0.4594, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/propeller", xoffset: 0.0, yoffset: -0.1838, zoffset: -3.1544, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
     ]
   }
 }

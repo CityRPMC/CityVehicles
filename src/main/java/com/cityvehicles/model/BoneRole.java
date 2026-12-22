@@ -26,6 +26,7 @@ public enum BoneRole {
     ROOF_SIGN,
     DRILL_HEAD,
     FORKLIFT_MAST,
+    DUMP_BED,
     TOW_HITCH,
     EXHAUST_PORT,
     INTERIOR,
@@ -108,6 +109,9 @@ public enum BoneRole {
         }
         if (lower.contains("fork") || lower.contains("mast") || lower.contains("lift")) {
             return FORKLIFT_MAST;
+        }
+        if (lower.contains("dump_bed") || lower.contains("dumpbed") || lower.equals("tipper")) {
+            return DUMP_BED;
         }
         if (lower.contains("hitch") || lower.contains("tow") || lower.contains("coupler")) {
             return TOW_HITCH;

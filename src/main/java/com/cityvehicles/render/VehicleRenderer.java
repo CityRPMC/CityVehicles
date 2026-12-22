@@ -449,6 +449,11 @@ public class VehicleRenderer {
                 rotation.rotateY((float) Math.toRadians(-yawOffset));
                 rotation.rotateZ((float) Math.toRadians(vehicle.getRotorSpinDeg() * 1.4f));
             }
+            // Role 9: Articulated rear-hinged dump truck bed tilts up to 38 deg
+            case DUMP_BED -> {
+                rotation.rotateY((float) Math.toRadians(-yawOffset));
+                rotation.rotateX((float) Math.toRadians(vehicle.getDumpBedProgress() * 38.0f));
+            }
             case TURRET_YAW -> rotation.rotateY((float) Math.toRadians(-vehicle.getTurretYawDeg() - yawOffset));
             default -> rotation.rotateY((float) Math.toRadians(-yawOffset));
         }

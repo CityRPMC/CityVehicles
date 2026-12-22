@@ -246,7 +246,8 @@ public class GuiManager implements Listener {
                         : CityPermissions.nodeFor("buy", tpl.id());
                 lore.add(noItalic("<red>🔒 Requires permission: <gray>" + needed));
             } else {
-                lore.add(noItalic("<yellow>Click <gray>to buy into your Personal Garage!"));
+                lore.add(noItalic("<yellow>Left-Click <gray>to buy into your Personal Garage!"));
+                lore.add(noItalic("<light_purple>Right-Click <gray>for a free 60s Test Drive!"));
             }
 
             inv.setItem(slot++, itemManager.createVehicleDisplayIcon(
@@ -555,7 +556,7 @@ public class GuiManager implements Listener {
             case GARAGE_LIST -> handleGarageClick(player, holder, slot, event.isRightClick());
             case VEHICLE_DASHBOARD -> handleDashboardClick(player, holder, slot);
             case UPGRADE_TUNING -> handleUpgradeClick(player, holder, slot, event.getClick());
-            case DEALERSHIP_SHOP -> handleDealershipClick(player, holder, slot);
+            case DEALERSHIP_SHOP -> handleDealershipClick(player, holder, slot, event.isRightClick());
             case FUEL_SHOP -> handleFuelShopClick(player, slot);
             case VEHICLE_GUIDE -> handleGuideClick(player, slot);
         }
@@ -899,7 +900,7 @@ public class GuiManager implements Listener {
         openUpgradeTuningMenu(player, ov);
     }
 
-    private void handleDealershipClick(Player player, CityMenuHolder holder, int slot) {
+    private void handleDealershipClick(Player player, CityMenuHolder holder, int slot, boolean isRightClick) {
         // Filter tabs (0..6)
         String nextFilter = switch (slot) {
             case 0 -> "ALL";
@@ -941,6 +942,28 @@ public class GuiManager implements Listener {
                     + CityPermissions.nodeFor("buy", tpl.id()) + "<red>) to buy this vehicle."));
             return;
         }
+
+        if (isRightClick) {
+            // Free 60-second transient Test Drive (never persisted to DB)
+            for (ActiveVehicle existing : vehicleManager.getActiveVehicles()) {
+                if (existing.isTestDrive() && player.getUniqueId().equals(existing.getTestDriveOwnerUuid())) {
+                    vehicleManager.despawnVehicle(existing.getVehicleUuid());
+                }
+            }
+            OwnedVehicle demo = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
+            demo.setCustomName("Test Drive " + tpl.displayName());
+            demo.setCurrentFuel(tpl.stats().baseFuelTankLiters());
+            demo.setCurrentHealth(tpl.stats().maxHealth());
+            ActiveVehicle spawned = vehicleManager.spawnTransientVehicle(demo, tpl, player.getLocation());
+            spawned.configureTestDrive(player.getUniqueId(), 60_000L);
+            vehicleManager.seatPassenger(spawned, player, 0, false);
+            player.closeInventory();
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.25f);
+            player.sendMessage(MM.deserialize("<light_purple>🏁 Started a <white>60s test drive</white> of <gold><name></gold>! Exit or wait to return.",
+                    Placeholder.unparsed("name", tpl.displayName())));
+            return;
+        }
+
         if (!chargeOrWarn(player, tpl.buyPrice())) {
             return;
         }

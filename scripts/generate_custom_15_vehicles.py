@@ -1179,9 +1179,10 @@ def make_key_models(ns: str, mid: str) -> tuple[dict, dict, dict]:
     return item_json, gui_model, world_model
 
 
-def rig_off(mx: float, my: float, mz: float) -> tuple[float, float, float]:
-    """Exact model-space -> ItemDisplay rig offset conversion (matches cv_interceptor.hjson)."""
-    return (round((8.0 - mx) / 8.0, 4), round((my - 8.0) / 8.0, 4), round((8.0 - mz) / 8.0, 4))
+def rig_off(mx: float, my: float, mz: float, scale: float = 2.0) -> tuple[float, float, float]:
+    """Exact model-space -> ItemDisplay rig offset conversion scaled proportionally by part scale."""
+    k = scale / 16.0
+    return (round((8.0 - mx) * k, 4), round((my - 8.0) * k, 4), round((8.0 - mz) * k, 4))
 
 
 # ---------------------------------------------------------------------------
@@ -1635,55 +1636,55 @@ def _build_delivery_van(tint: bool) -> list[dict]:
 
 
 def _build_tow_truck(tint: bool) -> list[dict]:
-    """9. Ford F-550 Flatbed Wrecker with angled dovetail ramp, headache rack, winch & toolboxes."""
+    """9. Ford F-550 Flatbed Wrecker with lengthened car-hauler deck, angled dovetail ramp, headache rack & winch."""
     e: list[dict] = []
     hw = 9.2
-    nose_z, tail_z = -12.6, 29.8
+    nose_z, tail_z = -13.6, 31.6
     floor_y, belt_y, roof_y = 10.6, 18.4, 26.4
-    wz_f, wz_r = -5.4, 22.8
+    wz_f, wz_r = -6.8, 23.6
 
-    # Cab section with front wheel arches only
-    add_side_body_with_arches(e, hw, nose_z, 8.6, floor_y, belt_y, [wz_f], 3.8, tint,
+    # Cab section shifted slightly forward (-13.6..6.8) to maximize flatbed deck length!
+    add_side_body_with_arches(e, hw, nose_z, 6.8, floor_y, belt_y, [wz_f], 3.8, tint,
                               arch_tile="trim", flare_out=0.95)
-    # Heavy chassis frame rails extending back under flatbed
-    e.append(box(3.0, 10.4, 8.0, 5.0, 12.6, tail_z - 1.5, tile="trim"))
-    e.append(box(11.0, 10.4, 8.0, 13.0, 12.6, tail_z - 1.5, tile="trim"))
+    # Heavy chassis frame rails extending back under lengthened flatbed
+    e.append(box(3.0, 10.4, 6.2, 5.0, 12.6, tail_z - 1.5, tile="trim"))
+    e.append(box(11.0, 10.4, 6.2, 13.0, 12.6, tail_z - 1.5, tile="trim"))
     # Side toolboxes under flatbed ahead of rear axle
-    e.append(box(-1.0, 10.4, 9.6, 3.0, 13.8, 16.4, tile="chrome"))
-    e.append(box(13.0, 10.4, 9.6, 17.0, 13.8, 16.4, tile="chrome"))
+    e.append(box(-1.0, 10.4, 7.8, 3.0, 13.8, 16.0, tile="chrome"))
+    e.append(box(13.0, 10.4, 7.8, 17.0, 13.8, 16.0, tile="chrome"))
 
     # Truck cab front fascia, sloped hood, windshield
-    add_angled_panel(e, -1.0, 17.0, 17.2, nose_z + 0.3, 18.4, -1.2, thickness=1.2, tile="paint_hood", tint=tint)
+    add_angled_panel(e, -1.0, 17.0, 17.2, nose_z + 0.3, 18.4, -2.8, thickness=1.2, tile="paint_hood", tint=tint)
     e.append(box(-1.3, 11.4, nose_z - 0.6, 17.3, 17.6, nose_z + 1.1, tile="paint", tint=tint,
                  face_tiles={"north": "front_fascia"}))
     e.append(box(-1.7, 10.0, nose_z - 1.5, 17.7, 12.0, nose_z + 0.9, tile="chrome"))
-    add_angled_panel(e, 0.2, 15.8, 18.4, -1.4, 26.2, 2.2, thickness=0.35, tile="glass")
-    add_pillar_strut(e, -0.7, 0.4, 18.3, -1.2, 26.3, 2.2, depth=1.05, tile="paint_pillar", tint=tint)
-    add_pillar_strut(e, 15.6, 16.7, 18.3, -1.2, 26.3, 2.2, depth=1.05, tile="paint_pillar", tint=tint)
-    e.append(box(-0.5, 25.8, 2.0, 16.5, 26.8, 8.6, tile="paint_top", tint=tint))
-    e.append(box(-0.7, 18.4, 7.6, 16.7, 26.2, 8.6, tile="paint", tint=tint))
-    e.append(box(-0.3, 18.6, 1.8, 0.1, 25.4, 7.8, tile="glass"))
-    e.append(box(15.9, 18.6, 1.8, 16.3, 25.4, 7.8, tile="glass"))
+    add_angled_panel(e, 0.2, 15.8, 18.4, -3.0, 26.2, 0.6, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.7, 0.4, 18.3, -2.8, 26.3, 0.6, depth=1.05, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.6, 16.7, 18.3, -2.8, 26.3, 0.6, depth=1.05, tile="paint_pillar", tint=tint)
+    e.append(box(-0.5, 25.8, 0.4, 16.5, 26.8, 6.8, tile="paint_top", tint=tint))
+    e.append(box(-0.7, 18.4, 5.8, 16.7, 26.2, 6.8, tile="paint", tint=tint))
+    e.append(box(-0.3, 18.6, 0.2, 0.1, 25.4, 6.0, tile="glass"))
+    e.append(box(15.9, 18.6, 0.2, 16.3, 25.4, 6.0, tile="glass"))
 
     # Headache rack behind cab with hazard stripes & work lights!
-    e.append(box(-1.2, 13.8, 8.8, 17.2, 24.4, 9.8, tile="trim"))
-    e.append(box(-0.4, 22.8, 9.6, 16.4, 24.2, 10.1, tile="hazard"))
-    e.append(box(2.0, 24.4, 8.9, 4.0, 25.6, 9.8, tile="amber"))
-    e.append(box(12.0, 24.4, 8.9, 14.0, 25.6, 9.8, tile="amber"))
+    e.append(box(-1.2, 13.8, 6.9, 17.2, 24.4, 7.9, tile="trim"))
+    e.append(box(-0.4, 22.8, 7.7, 16.4, 24.2, 8.2, tile="hazard"))
+    e.append(box(2.0, 24.4, 7.0, 4.0, 25.6, 7.9, tile="amber"))
+    e.append(box(12.0, 24.4, 7.0, 14.0, 25.6, 7.9, tile="amber"))
 
-    # Hydraulic diamond-plate flatbed deck + side rails + winch drum + angled dovetail ramp!
-    e.append(box(-1.4, 13.6, 9.2, 17.4, 14.8, 26.6, tile="bed"))
-    e.append(box(-1.6, 14.2, 9.2, -0.7, 15.6, 26.6, tile="secondary"))
-    e.append(box(16.7, 14.2, 9.2, 17.6, 15.6, 26.6, tile="secondary"))
-    e.append(box(5.6, 14.8, 10.4, 10.4, 17.8, 13.0, tile="chrome"))  # winch drum
-    e.append(box(7.4, 14.8, 13.0, 8.6, 15.2, 24.0, tile="chrome"))  # tow cable
+    # Lengthened hydraulic diamond-plate flatbed deck (z = 7.4..29.0) + side rails + winch drum + dovetail ramp!
+    e.append(box(-1.6, 13.6, 7.4, 17.6, 14.8, 29.0, tile="bed"))
+    e.append(box(-1.9, 14.2, 7.4, -0.9, 15.6, 29.0, tile="secondary"))
+    e.append(box(16.9, 14.2, 7.4, 17.9, 15.6, 29.0, tile="secondary"))
+    e.append(box(5.6, 14.8, 8.4, 10.4, 17.8, 11.0, tile="chrome"))  # winch drum
+    e.append(box(7.4, 14.8, 11.0, 8.6, 15.2, 26.8, tile="chrome"))  # tow cable
     # Angled rear dovetail loading ramp
-    add_angled_panel(e, -1.4, 17.4, 14.2, 26.4, 11.4, tail_z + 0.8, thickness=1.0, tile="bed", up_tile="hazard")
+    add_angled_panel(e, -1.6, 17.6, 14.2, 28.8, 11.4, tail_z, thickness=1.0, tile="bed", up_tile="hazard")
     # Rear taillight bar
-    e.append(box(-1.4, 11.0, tail_z - 1.2, 17.4, 12.6, tail_z + 0.1, tile="rear_fascia"))
+    e.append(box(-1.6, 11.0, tail_z - 1.2, 17.6, 12.6, tail_z + 0.1, tile="rear_fascia"))
 
-    add_seats_and_dash(e, hw, 0.8, [5.0], floor_y, belt_y)
-    add_mirror_pair(e, hw, 19.2, 0.6, tile="chrome", h=2.2)
+    add_seats_and_dash(e, hw, -0.8, [3.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.2, -1.0, tile="chrome", h=2.2)
     return e
 
 
@@ -1941,18 +1942,7 @@ def _build_dump_truck(tint: bool) -> list[dict]:
         e.append(box(ex_x, 14.0, 3.4, ex_x + 1.1, 30.8, 4.5, tile="chrome"))
         e.append(box(ex_x, 30.4, 3.6, ex_x + 1.1, 31.4, 4.9, tile="exhaust"))
 
-    # Heavy ribbed steel dump bed + angled cab protector visor + tailgate!
-    e.append(box(-1.8, 13.6, 5.8, 17.8, 15.0, tail_z, tile="bed"))
-    e.append(box(-1.8, 15.0, 5.8, -0.3, 26.4, tail_z, tile="paint", tint=tint))
-    e.append(box(16.3, 15.0, 5.8, 17.8, 26.4, tail_z, tile="paint", tint=tint))
-    e.append(box(-1.8, 15.0, 5.8, 17.8, 26.4, 7.2, tile="paint_dark", tint=tint))
-    add_angled_panel(e, -1.8, 17.8, 26.6, 1.2, 26.2, 6.2, thickness=1.0, tile="paint_dark", tint=tint)  # cab shield!
-    e.append(box(-1.8, 15.0, tail_z - 1.4, 17.8, 26.0, tail_z + 0.2, tile="secondary",
-                 face_tiles={"south": "rear_fascia"}))
-    for rz in (10.5, 16.0, 21.5, 26.8):
-        e.append(box(-2.25, 15.0, rz, -1.72, 26.4, rz + 1.1, tile="trim"))
-        e.append(box(17.72, 15.0, rz, 18.25, 26.4, rz + 1.1, tile="trim"))
-    # Rear tandem mudguard fenders
+    # Rear tandem mudguard fenders (dump bed itself is exported as articulated dump_bed.json!)
     for sgn in (-1, 1):
         fx0 = 8.0 + sgn * 9.9
         fx1 = 8.0 + sgn * 8.2
@@ -1960,6 +1950,25 @@ def _build_dump_truck(tint: bool) -> list[dict]:
 
     add_seats_and_dash(e, hw, -2.6, [1.8], floor_y, belt_y)
     add_mirror_pair(e, hw, 20.6, -2.6, tile="chrome", w=1.4, h=3.2)
+    return e
+
+
+def _build_dump_bed(tint: bool) -> list[dict]:
+    """Articulated dump bed shifted so its rear hinge pivot (mx=8.0, my=13.8, mz=26.5) sits at model origin (8,8,8)."""
+    tail_z = 30.6
+    dy = 8.0 - 13.8
+    dz = 8.0 - 26.5
+    e: list[dict] = []
+    e.append(box(-1.8, 13.6 + dy, 5.8 + dz, 17.8, 15.0 + dy, tail_z + dz, tile="bed"))
+    e.append(box(-1.8, 15.0 + dy, 5.8 + dz, -0.3, 26.4 + dy, tail_z + dz, tile="paint", tint=tint))
+    e.append(box(16.3, 15.0 + dy, 5.8 + dz, 17.8, 26.4 + dy, tail_z + dz, tile="paint", tint=tint))
+    e.append(box(-1.8, 15.0 + dy, 5.8 + dz, 17.8, 26.4 + dy, 7.2 + dz, tile="paint_dark", tint=tint))
+    add_angled_panel(e, -1.8, 17.8, 26.6 + dy, 1.2 + dz, 26.2 + dy, 6.2 + dz, thickness=1.0, tile="paint_dark", tint=tint)
+    e.append(box(-1.8, 15.0 + dy, tail_z - 1.4 + dz, 17.8, 26.0 + dy, tail_z + 0.2 + dz, tile="secondary",
+                 face_tiles={"south": "rear_fascia"}))
+    for rz in (10.5, 16.0, 21.5, 26.8):
+        e.append(box(-2.25, 15.0 + dy, rz + dz, -1.72, 26.4 + dy, rz + 1.1 + dz, tile="trim"))
+        e.append(box(17.72, 15.0 + dy, rz + dz, 18.25, 26.4 + dy, rz + 1.1 + dz, tile="trim"))
     return e
 
 
@@ -2047,6 +2056,7 @@ def _build_speedboat(tint: bool) -> list[dict]:
 CUSTOM_15 = [
     {
         "id": "cv_supercar", "name": "Apex GT Supercar", "cat": "car", "price": 185000.0,
+        "scale": 1.95, "sound_profile": "exotic",
         "speed": 160.0, "accel": 94.0, "tank": 65.0, "usage": 3.4, "trunk": 9,
         "primary": (212, 32, 36), "secondary": (24, 26, 32), "interior": (42, 38, 40),
         "caliper": (244, 198, 28), "rim_style": "yspoke", "grille_style": "honeycomb",
@@ -2057,6 +2067,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_muscle", "name": "V8 Muscle Fastback", "cat": "car", "price": 62000.0,
+        "scale": 2.0, "sound_profile": "muscle",
         "speed": 136.0, "accel": 86.0, "tank": 72.0, "usage": 3.6, "trunk": 18,
         "primary": (224, 108, 20), "secondary": (22, 24, 28), "interior": (46, 38, 34),
         "caliper": (220, 42, 36), "rim_style": "5spoke", "grille_style": "slat",
@@ -2067,6 +2078,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_sport_coupe", "name": "Turbo Drift Coupe", "cat": "car", "price": 78000.0,
+        "scale": 1.95, "sound_profile": "exotic",
         "speed": 142.0, "accel": 88.0, "tank": 64.0, "usage": 2.9, "trunk": 18,
         "primary": (28, 118, 224), "secondary": (26, 30, 38), "interior": (38, 42, 48),
         "caliper": (236, 172, 28), "rim_style": "yspoke", "grille_style": "honeycomb",
@@ -2077,6 +2089,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_sedan", "name": "City Touring Sedan", "cat": "car", "price": 24000.0,
+        "scale": 2.0, "sound_profile": "street",
         "speed": 104.0, "accel": 68.0, "tank": 60.0, "usage": 2.0, "trunk": 27,
         "primary": (146, 162, 178), "secondary": (36, 40, 48), "interior": (118, 84, 58),
         "caliper": (214, 42, 38), "rim_style": "5spoke", "grille_style": "slat",
@@ -2087,6 +2100,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_hatchback", "name": "Compact Hatchback", "cat": "car", "price": 14000.0,
+        "scale": 1.75, "sound_profile": "street",
         "speed": 92.0, "accel": 72.0, "tank": 48.0, "usage": 1.6, "trunk": 18,
         "primary": (64, 172, 86), "secondary": (32, 36, 42), "interior": (42, 44, 48),
         "caliper": (222, 38, 34), "rim_style": "black", "grille_style": "honeycomb",
@@ -2097,6 +2111,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_luxury_suv", "name": "Executive Luxury SUV", "cat": "car", "price": 74000.0,
+        "scale": 2.25, "sound_profile": "utility",
         "speed": 114.0, "accel": 68.0, "tank": 85.0, "usage": 3.0, "trunk": 36,
         "primary": (58, 70, 88), "secondary": (166, 174, 186), "interior": (152, 102, 64),
         "caliper": (224, 42, 34), "rim_style": "black", "grille_style": "vertical_chrome",
@@ -2107,6 +2122,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_pickup", "name": "Utility Pickup Truck", "cat": "car", "price": 32000.0,
+        "scale": 2.3, "sound_profile": "utility",
         "speed": 106.0, "accel": 66.0, "tank": 82.0, "usage": 2.9, "trunk": 45,
         "primary": (182, 46, 42), "secondary": (36, 38, 44), "interior": (52, 48, 46), "bed": (62, 66, 72),
         "caliper": (236, 152, 24), "rim_style": "beadlock", "grille_style": "honeycomb",
@@ -2117,6 +2133,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_delivery_van", "name": "Cargo Delivery Van", "cat": "car", "price": 29000.0,
+        "scale": 2.35, "sound_profile": "utility",
         "speed": 96.0, "accel": 58.0, "tank": 78.0, "usage": 2.7, "trunk": 54,
         "primary": (236, 238, 242), "secondary": (46, 114, 198), "interior": (52, 56, 62), "bed": (96, 100, 108),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
@@ -2127,16 +2144,19 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_tow_truck", "name": "Flatbed Tow Truck", "cat": "car", "price": 56000.0,
+        "scale": 3.1, "sound_profile": "diesel",
+        "flatbed": {"deckY": 1.32, "deckZ": -1.85, "rampEndZ": -5.4, "maxVehicleLength": 5.8},
         "speed": 94.0, "accel": 56.0, "tank": 95.0, "usage": 3.2, "trunk": 36,
         "primary": (238, 178, 26), "secondary": (38, 42, 48), "interior": (48, 48, 52), "bed": (86, 90, 96),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
-        "hb": (5.3, 2.55, 2.55), "wheel_r": 3.8, "wheel_w": 3.2, "beacon_m": (8.0, 26.8, 5.2),
-        "wheels_m": {"wheel_fl": (-0.2, 11.8, -5.4), "wheel_fr": (16.2, 11.8, -5.4), "wheel_rl": (-0.2, 11.8, 22.8), "wheel_rr": (16.2, 11.8, 22.8)},
-        "steering_m": (4.6, 18.6, 2.2), "seats_m": [(4.6, 14.4, 5.0), (11.4, 14.4, 5.0)],
+        "hb": (5.5, 2.55, 2.55), "wheel_r": 3.8, "wheel_w": 3.2, "beacon_m": (8.0, 26.8, 3.4),
+        "wheels_m": {"wheel_fl": (-0.2, 11.8, -6.8), "wheel_fr": (16.2, 11.8, -6.8), "wheel_rl": (-0.2, 11.8, 23.6), "wheel_rr": (16.2, 11.8, 23.6)},
+        "steering_m": (4.6, 18.6, 0.4), "seats_m": [(4.6, 14.4, 3.2), (11.4, 14.4, 3.2)],
         "body": _build_tow_truck,
     },
     {
         "id": "cv_box_truck", "name": "Commercial Box Truck", "cat": "car", "price": 64000.0,
+        "scale": 2.75, "sound_profile": "diesel",
         "speed": 84.0, "accel": 48.0, "tank": 115.0, "usage": 3.6, "trunk": 54,
         "primary": (52, 108, 178), "secondary": (236, 238, 242), "interior": (52, 56, 62), "bed": (168, 174, 182),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
@@ -2147,6 +2167,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_limousine", "name": "Stretch VIP Limousine", "cat": "car", "price": 125000.0,
+        "scale": 2.45, "sound_profile": "street",
         "speed": 108.0, "accel": 60.0, "tank": 85.0, "usage": 3.3, "trunk": 27,
         "primary": (40, 44, 54), "secondary": (208, 214, 224), "interior": (164, 138, 112),
         "caliper": (200, 206, 216), "rim_style": "chrome", "grille_style": "vertical_chrome",
@@ -2158,6 +2179,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_sportbike", "name": "Apex Street Sportbike", "cat": "bike", "price": 34000.0,
+        "scale": 1.65, "sound_profile": "exotic",
         "speed": 148.0, "accel": 96.0, "tank": 26.0, "usage": 2.1, "trunk": 9,
         "primary": (224, 34, 36), "secondary": (28, 30, 36), "interior": (38, 38, 42),
         "caliper": (236, 192, 46), "rim_style": "gold", "grille_style": "honeycomb",
@@ -2168,6 +2190,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_garbage_truck", "name": "City Garbage Compactor", "cat": "car", "price": 72000.0,
+        "scale": 2.8, "sound_profile": "diesel",
         "speed": 78.0, "accel": 44.0, "tank": 125.0, "usage": 3.8, "trunk": 54,
         "primary": (46, 134, 72), "secondary": (238, 188, 28), "interior": (52, 54, 58), "bed": (64, 70, 72),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
@@ -2178,6 +2201,8 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_dump_truck", "name": "Heavy 6x6 Dump Truck", "cat": "car", "price": 78000.0,
+        "scale": 2.85, "sound_profile": "diesel",
+        "dump_bed_m": (8.0, 13.8, 26.5),
         "speed": 76.0, "accel": 42.0, "tank": 135.0, "usage": 4.0, "trunk": 54,
         "primary": (224, 148, 24), "secondary": (52, 56, 62), "interior": (56, 50, 46), "bed": (78, 82, 88),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "vertical_chrome",
@@ -2188,6 +2213,7 @@ CUSTOM_15 = [
     },
     {
         "id": "cv_speedboat", "name": "VIP Offshore Speedboat", "cat": "boat", "price": 68000.0,
+        "scale": 2.45, "sound_profile": "boat",
         "speed": 88.0, "accel": 76.0, "tank": 95.0, "usage": 2.6, "trunk": 27,
         "primary": (240, 242, 246), "secondary": (24, 88, 168), "interior": (224, 212, 192), "bed": (156, 92, 44),
         "caliper": (24, 88, 168), "rim_style": "chrome", "grille_style": "slat",
@@ -2198,9 +2224,61 @@ CUSTOM_15 = [
 ]
 
 
-def _compute_eye_safe_seat_y(raw_sy_px: float, hb_h_blocks: float) -> float:
+VANILLA_SOUND_PROFILES = {
+    "exotic": (
+        '{ start: { sound: "minecraft:entity.blaze.shoot", volume: 0.45, pitch: 0.65, duration: 0.6 }, '
+        'idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.9, duration: 0.45 }, '
+        'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.45, duration: 0.5 }, '
+        'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.25, duration: 0.65 }, '
+        'slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.85, duration: 0.55 } }',
+        '{ enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.9, pitch: 1.35, duration: 0.55 } }',
+    ),
+    "muscle": (
+        '{ start: { sound: "minecraft:entity.ender_dragon.growl", volume: 0.3, pitch: 0.8, duration: 0.8 }, '
+        'idle: { sound: "minecraft:block.note_block.bass", volume: 0.45, pitch: 0.6, duration: 0.45 }, '
+        'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.65, pitch: 0.82, duration: 0.55 }, '
+        'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 0.72, duration: 0.7 }, '
+        'slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.35, pitch: 0.7, duration: 0.5 } }',
+        '{ enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.0", volume: 0.75, pitch: 0.9, duration: 1.1 } }',
+    ),
+    "street": (
+        '{ start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, '
+        'idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, '
+        'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, '
+        'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, '
+        'slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }',
+        '{ enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.7, pitch: 1.15, duration: 0.9 } }',
+    ),
+    "utility": (
+        '{ start: { sound: "minecraft:block.piston.extend", volume: 0.55, pitch: 0.7, duration: 0.65 }, '
+        'idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.3, pitch: 0.62, duration: 0.55 }, '
+        'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 0.85, duration: 0.6 }, '
+        'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.48, pitch: 0.78, duration: 0.75 }, '
+        'slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.3, pitch: 0.65, duration: 0.55 } }',
+        '{ enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.2", volume: 0.8, pitch: 0.95, duration: 1.0 } }',
+    ),
+    "diesel": (
+        '{ start: { sound: "minecraft:block.piston.contract", volume: 0.65, pitch: 0.55, duration: 0.8 }, '
+        'idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.4, pitch: 0.5, duration: 0.55 }, '
+        'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.7, pitch: 0.6, duration: 0.65 }, '
+        'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.6, pitch: 0.55, duration: 0.8 }, '
+        'slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.45, pitch: 0.5, duration: 0.6 } }',
+        '{ enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.3", volume: 0.9, pitch: 0.72, duration: 1.25 } }',
+    ),
+    "boat": (
+        '{ start: { sound: "minecraft:entity.generic.splash", volume: 0.45, pitch: 0.9, duration: 0.6 }, '
+        'idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.25, pitch: 0.7, duration: 0.7 }, '
+        'accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.55, pitch: 1.2, duration: 0.5 }, '
+        'driving: { sound: "minecraft:entity.player.swim", volume: 0.4, pitch: 0.95, duration: 0.65 }, '
+        'slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.75, duration: 0.6 } }',
+        '{ enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.9, pitch: 0.85, duration: 0.9 } }',
+    ),
+}
+
+
+def _compute_eye_safe_seat_y(raw_sy_px: float, hb_h_blocks: float, scale: float = 2.0) -> float:
     """Places sitting eye height (seatY + 1.22) cleanly in the windshield sightline (68%-76% of roof height)."""
-    base_y = (raw_sy_px - 8.0) / 8.0 - 0.12
+    base_y = (raw_sy_px - 8.0) * scale / 16.0 - 0.12
     target_min = hb_h_blocks * 0.68 - 1.22
     target_max = hb_h_blocks * 0.76 - 1.22
     return round(max(0.28, min(max(target_min, target_max), max(base_y, target_min))), 3)
@@ -2213,6 +2291,7 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
 
     for spec in CUSTOM_15:
         mid = spec["id"]
+        sc = float(spec.get("scale", 2.0))
         tex_ref = f"{ns}:item/{mid}"
         tint_tex_ref = f"{ns}:item/{mid}_tint"
 
@@ -2241,11 +2320,11 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
         zip_entries[f"assets/{ns}/models/item/pixel/{mid}_key.json"] = json.dumps(k_gui, separators=(",", ":")).encode("utf-8")
         zip_entries[f"assets/{ns}/models/item/{mid}_key.json"] = json.dumps(k_world, separators=(",", ":")).encode("utf-8")
 
-        # 4. Parts list with exact rig_off() alignment
+        # 4. Parts list with proportional rig_off() alignment
         parts_lines = [
             f'      {{ id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/body", '
             f'tintableItemModel: "{ns}:{mid}/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, '
-            f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }}'
+            f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: true }}'
         ]
 
         # Wheels
@@ -2255,63 +2334,89 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
             zip_entries[f"assets/{ns}/items/{mid}/{wname}.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/{wname}"}}, separators=(",", ":")).encode("utf-8")
             wrole = "FRONT_WHEEL" if wname.startswith("wheel_f") else "REAR_WHEEL"
-            ox, oy, oz = rig_off(mx, my, mz)
+            ox, oy, oz = rig_off(mx, my, mz, sc)
             parts_lines.append(
                 f'      {{ id: "{wname}", role: {wrole}, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/{wname}", '
                 f'xoffset: {ox}, yoffset: {oy}, zoffset: {oz}, '
-                f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
+                f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
             )
 
         # Steering wheel
         smx, smy, smz = spec["steering_m"]
-        sox, soy, soz = rig_off(smx, smy, smz)
+        sox, soy, soz = rig_off(smx, smy, smz, sc)
         zip_entries[f"assets/{ns}/models/item/{mid}/steering.json"] = json.dumps(make_steering_json(tex_ref), separators=(",", ":")).encode("utf-8")
         zip_entries[f"assets/{ns}/items/{mid}/steering.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/steering"}}, separators=(",", ":")).encode("utf-8")
         parts_lines.append(
             f'      {{ id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/steering", '
             f'xoffset: {sox}, yoffset: {soy}, zoffset: {soz}, '
-            f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
+            f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
         )
 
         # Optional boat propeller
         if "propeller_m" in spec:
             pmx, pmy, pmz = spec["propeller_m"]
-            pox, poy, poz = rig_off(pmx, pmy, pmz)
+            pox, poy, poz = rig_off(pmx, pmy, pmz, sc)
             zip_entries[f"assets/{ns}/models/item/{mid}/propeller.json"] = json.dumps(make_propeller_json(tex_ref), separators=(",", ":")).encode("utf-8")
             zip_entries[f"assets/{ns}/items/{mid}/propeller.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/propeller"}}, separators=(",", ":")).encode("utf-8")
             parts_lines.append(
                 f'      {{ id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/propeller", '
                 f'xoffset: {pox}, yoffset: {poy}, zoffset: {poz}, '
-                f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
+                f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
             )
 
         # Optional amber warning beacon
         if "beacon_m" in spec:
             bmx, bmy, bmz = spec["beacon_m"]
-            box_x, boy, boz = rig_off(bmx, bmy, bmz)
+            box_x, boy, boz = rig_off(bmx, bmy, bmz, sc)
             zip_entries[f"assets/{ns}/models/item/{mid}/beacon.json"] = json.dumps(make_beacon_json(tex_ref), separators=(",", ":")).encode("utf-8")
             zip_entries[f"assets/{ns}/items/{mid}/beacon.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/beacon"}}, separators=(",", ":")).encode("utf-8")
             parts_lines.append(
                 f'      {{ id: "beacon", role: SIREN_LIGHT, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/beacon", '
                 f'xoffset: {box_x}, yoffset: {boy}, zoffset: {boz}, '
-                f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
+                f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
             )
 
-        # 5. Seats aligned with model-space seats_m & F1 windshield eye clearance
-        hb_l, hb_h, hb_w = spec["hb"]
+        # Optional articulated dump bed (rear-hinged tilting bed!)
+        if "dump_bed_m" in spec:
+            dmx, dmy, dmz = spec["dump_bed_m"]
+            dox, doy, doz = rig_off(dmx, dmy, dmz, sc)
+            bed_json = {"textures": {"0": tex_ref, "particle": tex_ref}, "elements": _build_dump_bed(False)}
+            zip_entries[f"assets/{ns}/models/item/{mid}/dump_bed.json"] = json.dumps(bed_json, separators=(",", ":")).encode("utf-8")
+            zip_entries[f"assets/{ns}/items/{mid}/dump_bed.json"] = json.dumps(
+                {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/dump_bed"}}, separators=(",", ":")).encode("utf-8")
+            parts_lines.append(
+                f'      {{ id: "dump_bed", role: DUMP_BED, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/dump_bed", '
+                f'xoffset: {dox}, yoffset: {doy}, zoffset: {doz}, '
+                f'rotationOffset: 0.0, scale: {sc}, nativeTransform: true, paintable: false }}'
+            )
+
+        # 5. Seats & hitboxes scaled proportionally with vehicle scale
+        s_ratio = sc / 2.0
+        hb_l = round(spec["hb"][0] * s_ratio, 2)
+        hb_h = round(spec["hb"][1] * s_ratio, 2)
+        hb_w = round(spec["hb"][2] * s_ratio, 2)
         seat_lines = []
         for idx, (mx, my, mz) in enumerate(spec["seats_m"]):
             is_driver = "true" if idx == 0 else "false"
-            seat_x = round((8.0 - mz) / 8.0, 3)
-            seat_z = round((8.0 - mx) / 8.0, 3)
-            seat_y = _compute_eye_safe_seat_y(my, hb_h)
+            seat_x = round((8.0 - mz) * sc / 16.0, 3)
+            seat_z = round((8.0 - mx) * sc / 16.0, 3)
+            seat_y = _compute_eye_safe_seat_y(my, hb_h, sc)
             seat_lines.append(
                 f'    {{ type: seat, steer: {is_driver}, xoffset: {seat_x}, yoffset: {seat_y}, zoffset: {seat_z} }}'
             )
 
+        flatbed_block = ""
+        if "flatbed" in spec:
+            fb = spec["flatbed"]
+            flatbed_block = (
+                f'  flatbed: {{ deckY: {fb["deckY"]}, deckZ: {fb["deckZ"]}, '
+                f'rampEndZ: {fb["rampEndZ"]}, maxVehicleLength: {fb["maxVehicleLength"]} }}\n'
+            )
+
+        sounds_str, horn_str = VANILLA_SOUND_PROFILES[spec.get("sound_profile", "street")]
         fuel_type = "DIESEL" if spec["id"] in ("cv_tow_truck", "cv_box_truck", "cv_garbage_truck", "cv_dump_truck", "cv_delivery_van") else "GASOLINE"
         hjson_text = (
             "{\n"
@@ -2326,14 +2431,17 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
             f'  fuelTank: {{ base: {spec["tank"]}, max: {round(spec["tank"] * 1.4, 1)}, step: 5.0, upgradeCost: 1000.0 }}\n'
             '  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }\n'
             f'  fuel: {{ usage: {spec["usage"]}, typeId: "{fuel_type}" }}\n'
+            f'  sounds: {sounds_str}\n'
+            f'  horn: {horn_str}\n'
             f'  hitbox: {{ length: {hb_l}, width: {hb_w}, height: {hb_h} }}\n'
+            + flatbed_block +
             '  permissions: { sitWithoutRidePermission: true }\n'
             '  parts: [\n'
             + "\n".join(seat_lines) + "\n"
             '  ]\n'
             '  rig: {\n'
             '    nativeTransform: true\n'
-            '    scale: 2.0\n'
+            f'    scale: {sc}\n'
             '    parts: [\n'
             + "\n".join(parts_lines) + "\n"
             '    ]\n'
