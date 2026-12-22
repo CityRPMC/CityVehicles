@@ -30,8 +30,13 @@ rendering:
   interpolation-duration-ticks: 1
   teleport-duration-ticks: 1
   view-distance-blocks: 96
+  detail-view-distance-blocks: 48
   enable-exhaust-particles: true
   enable-tire-smoke: true
+
+performance:
+  # Skip all transform updates, hitbox teleports, and packet sends for idle parked vehicles
+  sleep-stationary-vehicles: true
 
 # VehiclesPlus armor-stand layout calibration (live-tunable via /cvadmin calibrate <key> <value>)
 vehiclesplus:

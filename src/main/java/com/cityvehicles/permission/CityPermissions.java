@@ -45,15 +45,15 @@ public final class CityPermissions {
     }
 
     public static boolean canBuyVehicle(Player player, VehicleTemplate template) {
-        return checkVehicleNode(player, "buy", template.id());
+        return checkVehicleNode(player, "buy", template);
     }
 
     public static boolean canSpawnVehicle(Player player, VehicleTemplate template) {
-        return checkVehicleNode(player, "spawn", template.id());
+        return checkVehicleNode(player, "spawn", template);
     }
 
     public static boolean canDriveVehicle(Player player, VehicleTemplate template) {
-        return checkVehicleNode(player, "ride", template.id());
+        return checkVehicleNode(player, "ride", template);
     }
 
     public static boolean canEnterSeat(Player player, VehicleTemplate template, boolean isDriverSeat) {
@@ -67,7 +67,7 @@ public final class CityPermissions {
     }
 
     public static boolean canTuneModel(Player player, VehicleTemplate template) {
-        return checkVehicleNode(player, "tune", template.id());
+        return checkVehicleNode(player, "tune", template);
     }
 
     public static boolean hasVehicleAccess(Player player, OwnedVehicle vehicle, Garage garage, GaragePermission perm) {
@@ -81,12 +81,21 @@ public final class CityPermissions {
         return "cityvehicles." + action.toLowerCase(Locale.ROOT) + "." + sanitizeId(templateId);
     }
 
-    private static boolean checkVehicleNode(Player player, String action, String templateId) {
-        if (player == null) return false;
+    public static String roleNodeFor(String action, String roleGroup) {
+        return "cityvehicles." + action.toLowerCase(Locale.ROOT) + "." + sanitizeId(roleGroup);
+    }
+
+    private static boolean checkVehicleNode(Player player, String action, VehicleTemplate template) {
+        if (player == null || template == null) return false;
         if (isAdmin(player)) return true;
-        String specific = nodeFor(action, templateId);
+        String specific = nodeFor(action, template.id());
         if (player.isPermissionSet(specific)) {
             return player.hasPermission(specific);
+        }
+        String roleGroup = template.requiredRoleGroup();
+        if (roleGroup != null && !roleGroup.isBlank()) {
+            String roleNode = roleNodeFor(action, roleGroup);
+            return player.hasPermission(roleNode);
         }
         String wildcard = "cityvehicles." + action.toLowerCase(Locale.ROOT) + ".*";
         return player.hasPermission(wildcard);

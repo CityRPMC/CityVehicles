@@ -1,0 +1,33 @@
+{
+  id: "cv_k9"
+  displayName: "PD K9 SUV"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_k9/body"
+  requiredRoleGroup: "police"
+  price: 48000.0
+  trunkSize: 27
+  maxSpeed: { base: 132.0, max: 165.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 78.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 70.0, max: 98.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.8, typeId: "GASOLINE" }
+  hitbox: { length: 5.0, width: 2.25, height: 2.5 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.375, yoffset: 0.075, zoffset: 0.344 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/wheel_fl", xoffset: 1.0, yoffset: 0.5, zoffset: 1.6875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/wheel_fr", xoffset: -1.0, yoffset: 0.5, zoffset: 1.6875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/wheel_rl", xoffset: 1.0, yoffset: 0.5, zoffset: -1.6875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/wheel_rr", xoffset: -1.0, yoffset: 0.5, zoffset: -1.6875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/steering", xoffset: 0.3438, yoffset: 1.1875, zoffset: 0.875, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/red", xoffset: 0.4375, yoffset: 2.1875, zoffset: 0.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_k9/blue", xoffset: -0.4375, yoffset: 2.1875, zoffset: 0.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

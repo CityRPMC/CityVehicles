@@ -77,6 +77,9 @@ public final class VehiclesPlusMigrator {
         String displayName = VehicleTemplate.cleanDisplayName(rawDisplayName, id);
         String typeStr = getStr(root, "typeId", getStr(root, "type", "cars"));
         VehicleCategory category = VehicleCategory.fromTypeString(typeStr);
+        String requiredRoleGroup = getStr(root, "requiredRoleGroup", null);
+        String rawIconItemModel = getStr(root, "iconItemModel", null);
+        NamespacedKey iconItemModel = rawIconItemModel != null ? NamespacedKey.fromString(rawIconItemModel.toLowerCase(Locale.ROOT)) : null;
 
         // Parse typeStrategies (e.g. liftoffSpeed for planes/helicopters)
         double liftoffSpeed = category == VehicleCategory.PLANE ? 50.0 : 35.0;
@@ -230,6 +233,58 @@ public final class VehiclesPlusMigrator {
             }
         }
 
+        // 2b. Parse native multi-part `rig` block (ItemDisplayTransform.NONE with exact meter offsets)
+        if (root.has("rig") && root.get("rig").isJsonObject()) {
+            JsonObject rigObj = root.getAsJsonObject("rig");
+            float defaultScale = (float) getDouble(rigObj, "scale", 2.0);
+            boolean nativeTransform = getBool(rigObj, "nativeTransform", true);
+            if (rigObj.has("parts") && rigObj.get("parts").isJsonArray()) {
+                int partIdx = 0;
+                for (JsonElement rpEl : rigObj.getAsJsonArray("parts")) {
+                    if (!rpEl.isJsonObject()) continue;
+                    JsonObject rp = rpEl.getAsJsonObject();
+                    String partId = getStr(rp, "id", "part_" + partIdx);
+                    String roleStr = getStr(rp, "role", null);
+                    BoneRole role;
+                    if (roleStr != null && !roleStr.isBlank()) {
+                        try {
+                            role = BoneRole.valueOf(roleStr.trim().toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException ex) {
+                            role = BoneRole.inferFromBoneName(partId);
+                        }
+                    } else {
+                        role = BoneRole.inferFromBoneName(partId);
+                    }
+                    Material pMat = parseMaterialSafe(getStr(rp, "material", "LEATHER_BOOTS"), Material.LEATHER_BOOTS);
+                    int pCmdRaw = (int) getDouble(rp, "custommodeldata", 0);
+                    Integer pCmd = pCmdRaw > 0 ? pCmdRaw : null;
+                    String pModelRaw = getStr(rp, "itemModel", getStr(rp, "item_model", null));
+                    NamespacedKey pModel = pModelRaw != null ? NamespacedKey.fromString(pModelRaw.toLowerCase(Locale.ROOT)) : null;
+                    String pTintRaw = getStr(rp, "tintableItemModel", null);
+                    NamespacedKey pTintModel = pTintRaw != null ? NamespacedKey.fromString(pTintRaw.toLowerCase(Locale.ROOT)) : null;
+                    float px = (float) getDouble(rp, "xoffset", getDouble(rp, "xOffset", 0.0));
+                    float py = (float) getDouble(rp, "yoffset", getDouble(rp, "yOffset", 0.0));
+                    float pz = (float) getDouble(rp, "zoffset", getDouble(rp, "zOffset", 0.0));
+                    float pYaw = (float) getDouble(rp, "rotationOffset", getDouble(rp, "yawOffset", 180.0));
+                    boolean pPaintable = getBool(rp, "paintable", pTintModel != null);
+                    float pScale = (float) getDouble(rp, "scale", defaultScale);
+                    boolean pNative = getBool(rp, "nativeTransform", nativeTransform);
+
+                    if (pModel != null || pCmd != null) {
+                        itemParts.add(new VisualSpec.ItemPart(
+                                partId, role, pMat, pCmd, pModel,
+                                px, py, pz, pYaw, pPaintable,
+                                null, 0f, null, pScale, pNative, pTintModel
+                        ));
+                    }
+                    partIdx++;
+                }
+            }
+            if (iconItemModel == null && !itemParts.isEmpty()) {
+                iconItemModel = itemParts.getFirst().itemModel();
+            }
+        }
+
         // 3. Support legacy seats / baseSkin keys if present
         if (seats.isEmpty() && root.has("seats") && root.get("seats").isJsonArray()) {
             int idx = 0;
@@ -342,7 +397,9 @@ public final class VehiclesPlusMigrator {
                 iconMat,
                 iconCmd,
                 soundSpec,
-                visual
+                visual,
+                iconItemModel,
+                requiredRoleGroup
         );
     }
 

@@ -1,0 +1,33 @@
+{
+  id: "cv_response"
+  displayName: "EMS Rapid Response SUV"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_response/body"
+  requiredRoleGroup: "hospital"
+  price: 15000.0
+  trunkSize: 18
+  maxSpeed: { base: 65.0, max: 81.2, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 58.0, max: 83.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 50.0, max: 70.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.0, typeId: "GASOLINE" }
+  hitbox: { length: 5.125, width: 2.375, height: 2.438 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.312, yoffset: -0.05, zoffset: 0.344 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/wheel_fl", xoffset: 1.0625, yoffset: 0.5, zoffset: 1.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/wheel_fr", xoffset: -1.0625, yoffset: 0.5, zoffset: 1.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/wheel_rl", xoffset: 1.0625, yoffset: 0.5, zoffset: -1.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/wheel_rr", xoffset: -1.0625, yoffset: 0.5, zoffset: -1.5625, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/steering", xoffset: 0.3438, yoffset: 1.125, zoffset: 0.8125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/red", xoffset: 0.5, yoffset: 2.125, zoffset: 0.5, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_response/blue", xoffset: -0.5, yoffset: 2.125, zoffset: 0.5, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -240,7 +240,10 @@ public class GuiManager implements Listener {
                     tpl.stats().baseFuelTankLiters(), tpl.stats().fuelTypeId(), tpl.trunkSlots())));
             lore.add(noItalic("<gray>Price: <green>" + economy.format(tpl.buyPrice())));
             if (!canBuyPerm) {
-                lore.add(noItalic("<red>🔒 Requires permission: <gray>" + CityPermissions.nodeFor("buy", tpl.id())));
+                String needed = tpl.requiredRoleGroup() != null
+                        ? CityPermissions.roleNodeFor("buy", tpl.requiredRoleGroup())
+                        : CityPermissions.nodeFor("buy", tpl.id());
+                lore.add(noItalic("<red>🔒 Requires permission: <gray>" + needed));
             } else {
                 lore.add(noItalic("<yellow>Click <gray>to buy into your Personal Garage!"));
             }

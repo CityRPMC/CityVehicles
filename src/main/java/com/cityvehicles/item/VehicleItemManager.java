@@ -97,7 +97,20 @@ public class VehicleItemManager {
         NamespacedKey itemModel = null;
 
         if (tpl != null) {
-            if (tpl.visual() instanceof VisualSpec.ItemParts parts && !parts.parts().isEmpty()) {
+            if (tpl.iconItemModel() != null) {
+                mat = tpl.iconMaterial();
+                itemModel = tpl.iconItemModel();
+                cmd = tpl.iconCustomModelData();
+                if (paintRgb >= 0 && tpl.visual() instanceof VisualSpec.ItemParts parts) {
+                    for (VisualSpec.ItemPart p : parts.parts()) {
+                        if (p.paintable() && p.tintableItemModel() != null) {
+                            itemModel = p.tintableItemModel();
+                            mat = p.material();
+                            break;
+                        }
+                    }
+                }
+            } else if (tpl.visual() instanceof VisualSpec.ItemParts parts && !parts.parts().isEmpty()) {
                 VisualSpec.ItemPart primary = parts.parts().getFirst();
                 for (VisualSpec.ItemPart p : parts.parts()) {
                     if (p.paintable()) {
@@ -107,7 +120,9 @@ public class VehicleItemManager {
                 }
                 mat = primary.material();
                 cmd = primary.customModelData();
-                itemModel = primary.itemModel();
+                itemModel = paintRgb >= 0 && primary.tintableItemModel() != null
+                        ? primary.tintableItemModel()
+                        : primary.itemModel();
             } else if (tpl.iconCustomModelData() != null) {
                 mat = tpl.iconMaterial();
                 cmd = tpl.iconCustomModelData();

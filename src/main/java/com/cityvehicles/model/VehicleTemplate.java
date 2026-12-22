@@ -1,8 +1,10 @@
 package com.cityvehicles.model;
 
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Immutable vehicle blueprint loaded from a VehiclesPlus {@code .hjson} configuration
@@ -21,7 +23,9 @@ public record VehicleTemplate(
         Material iconMaterial,
         Integer iconCustomModelData,
         VehicleSoundSpec sounds,
-        VisualSpec visual
+        VisualSpec visual,
+        NamespacedKey iconItemModel,
+        String requiredRoleGroup
 ) {
     public VehicleTemplate {
         seats = seats == null ? List.of() : List.copyOf(seats);
@@ -39,6 +43,41 @@ public record VehicleTemplate(
         if (sounds == null) {
             sounds = VehicleSoundSpec.defaults();
         }
+        if (requiredRoleGroup != null) {
+            String trimmed = requiredRoleGroup.trim().toLowerCase(Locale.ROOT);
+            requiredRoleGroup = trimmed.isEmpty() ? null : trimmed;
+        }
+    }
+
+    public VehicleTemplate(
+            String id,
+            String displayName,
+            VehicleCategory category,
+            VehicleStatSpec stats,
+            List<SeatSpec> seats,
+            List<Integer> showroomColors,
+            double buyPrice,
+            boolean sitWithoutRidePermission,
+            int trunkSlots,
+            Material iconMaterial,
+            Integer iconCustomModelData,
+            VehicleSoundSpec sounds,
+            VisualSpec visual
+    ) {
+        this(id, displayName, category, stats, seats, showroomColors, buyPrice, sitWithoutRidePermission,
+                trunkSlots, iconMaterial, iconCustomModelData, sounds, visual, null, null);
+    }
+
+    /** True when the template uses native ItemDisplayTransform.NONE rigs (direct meter seat offsets). */
+    public boolean isNativeRig() {
+        if (visual instanceof VisualSpec.ItemParts ip) {
+            for (VisualSpec.ItemPart part : ip.parts()) {
+                if (part.nativeTransform()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public boolean hasTrunk() {

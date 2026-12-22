@@ -1,0 +1,31 @@
+{
+  id: "cv_tuk"
+  displayName: "City Tuk-Tuk Taxi"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_tuk/body"
+  price: 6500.0
+  trunkSize: 27
+  maxSpeed: { base: 52.0, max: 65.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 62.0, max: 87.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 60.0, max: 84.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.1, typeId: "GASOLINE" }
+  hitbox: { length: 3.625, width: 1.75, height: 2.688 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.438, yoffset: 0.137, zoffset: 0.0 }
+    { type: seat, steer: false, xoffset: -0.75, yoffset: 0.137, zoffset: 0.0 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/wheel_f", xoffset: 0.0, yoffset: 0.375, zoffset: 1.3125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/wheel_rl", xoffset: 0.75, yoffset: 0.375, zoffset: -1.125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/wheel_rr", xoffset: -0.75, yoffset: 0.375, zoffset: -1.125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/steering", xoffset: 0.0, yoffset: 1.125, zoffset: 1.3125, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "sign", role: ROOF_SIGN, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tuk/sign", xoffset: 0.0, yoffset: 2.25, zoffset: 0.375, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

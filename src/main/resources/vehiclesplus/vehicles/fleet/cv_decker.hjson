@@ -1,0 +1,36 @@
+{
+  id: "cv_decker"
+  displayName: "Double-Decker City Bus"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_decker/body"
+  requiredRoleGroup: "transit"
+  price: 95000.0
+  trunkSize: 36
+  maxSpeed: { base: 78.0, max: 97.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 40.0, max: 65.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 140.0, max: 196.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.5, typeId: "DIESEL" }
+  hitbox: { length: 6.188, width: 2.559, height: 3.709 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 1.969, yoffset: 0.45, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.45, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: 0.375, yoffset: 0.45, zoffset: -0.507 }
+    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.45, zoffset: 0.507 }
+    { type: seat, steer: false, xoffset: -0.875, yoffset: 0.45, zoffset: -0.507 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 3.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/body", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 3.0, nativeTransform: true, paintable: false }
+      { id: "door", role: FRONT_DOOR, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/door", xoffset: -1.2544, yoffset: 1.375, zoffset: 1.7188, rotationOffset: 180.0, scale: 2.5, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/steering", xoffset: 0.5069, yoffset: 1.5, zoffset: 2.4688, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/wheel_fl", xoffset: 1.1262, yoffset: 0.5, zoffset: 1.7325, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/wheel_fr", xoffset: -1.1262, yoffset: 0.5, zoffset: 1.7325, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/wheel_rl", xoffset: 1.1262, yoffset: 0.5, zoffset: -1.6087, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_decker/wheel_rr", xoffset: -1.1262, yoffset: 0.5, zoffset: -1.6087, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  id: "ar_city_express"
+  displayName: "City Express Railcar"
+  typeId: "car"
+  iconItemModel: "arkham_rides:ar_city_express/body"
+  requiredRoleGroup: "transit"
+  price: 180000.0
+  trunkSize: 0
+  maxSpeed: { base: 85.0, max: 106.2, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 42.0, max: 67.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 120.0, max: 168.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.2, typeId: "DIESEL" }
+  hitbox: { length: 5.52, width: 2.401, height: 3.788 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -1.552, yoffset: 1.002, zoffset: -0.0 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 4.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_city_express/body", tintableItemModel: "arkham_rides:ar_city_express/body_tint", xoffset: -0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: true }
+      { id: "wheel_r21", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_city_express/wheel_r21", xoffset: -0.0, yoffset: 0.5693, zoffset: -1.8113, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_r7", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_city_express/wheel_r7", xoffset: -0.0, yoffset: 0.5693, zoffset: -0.5865, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_f7", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_city_express/wheel_f7", xoffset: -0.0, yoffset: 0.5693, zoffset: 0.6382, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+      { id: "wheel_f21", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "arkham_rides:ar_city_express/wheel_f21", xoffset: -0.0, yoffset: 0.4019, zoffset: 1.7768, rotationOffset: 180.0, scale: 4.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

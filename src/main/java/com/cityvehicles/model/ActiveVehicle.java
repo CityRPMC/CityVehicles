@@ -70,6 +70,25 @@ public class ActiveVehicle {
     private final Map<String, UUID> zoneHitboxUuids = new ConcurrentHashMap<>();
     private final Set<Integer> lockedSeats = ConcurrentHashMap.newKeySet();
 
+    // Hot-path cached Entity references (eliminates per-tick Bukkit.getEntity(UUID) global lookups)
+    private Entity cachedRootInteraction;
+    private Entity cachedModelCarrier;
+    private final Map<String, Entity> cachedPartDisplays = new ConcurrentHashMap<>();
+    private final Map<Integer, Entity> cachedSeatMounts = new ConcurrentHashMap<>();
+    private final Map<UUID, Entity> cachedBodyHitboxes = new ConcurrentHashMap<>();
+    private final Map<String, Entity> cachedZoneHitboxes = new ConcurrentHashMap<>();
+
+    // Stationary sleep-culling snapshot (skips all transforms/packets when parked & idle)
+    private boolean renderDirty = true;
+    private Location lastRenderedLocation;
+    private float lastRenderedPitchDeg = Float.NaN;
+    private float lastRenderedRollDeg = Float.NaN;
+    private float lastRenderedSlipDeg = Float.NaN;
+    private float lastRenderedSteerDeg = Float.NaN;
+    private float lastRenderedWheelSpinDeg = Float.NaN;
+    private float lastRenderedRotorSpinDeg = Float.NaN;
+    private float lastRenderedTurretYawDeg = Float.NaN;
+
     // Towing & Showroom state
     private UUID towedVehicleUuid;
     private UUID towingVehicleUuid;
@@ -333,10 +352,24 @@ public class ActiveVehicle {
 
     public void setRootInteractionUuid(UUID rootInteractionUuid) {
         this.rootInteractionUuid = rootInteractionUuid;
+        this.cachedRootInteraction = null;
+        this.renderDirty = true;
+    }
+
+    public Entity getCachedRootInteraction() {
+        return cachedRootInteraction;
+    }
+
+    public void setCachedRootInteraction(Entity cachedRootInteraction) {
+        this.cachedRootInteraction = cachedRootInteraction;
     }
 
     public List<UUID> getBodyHitboxUuids() {
         return bodyHitboxUuids;
+    }
+
+    public Map<UUID, Entity> getCachedBodyHitboxes() {
+        return cachedBodyHitboxes;
     }
 
     public UUID getModelCarrierUuid() {
@@ -345,6 +378,16 @@ public class ActiveVehicle {
 
     public void setModelCarrierUuid(UUID modelCarrierUuid) {
         this.modelCarrierUuid = modelCarrierUuid;
+        this.cachedModelCarrier = null;
+        this.renderDirty = true;
+    }
+
+    public Entity getCachedModelCarrier() {
+        return cachedModelCarrier;
+    }
+
+    public void setCachedModelCarrier(Entity cachedModelCarrier) {
+        this.cachedModelCarrier = cachedModelCarrier;
     }
 
     public Object getExternalModelHandle() {
@@ -353,10 +396,15 @@ public class ActiveVehicle {
 
     public void setExternalModelHandle(Object externalModelHandle) {
         this.externalModelHandle = externalModelHandle;
+        this.renderDirty = true;
     }
 
     public Map<String, UUID> getPartDisplayUuids() {
         return partDisplayUuids;
+    }
+
+    public Map<String, Entity> getCachedPartDisplays() {
+        return cachedPartDisplays;
     }
 
     public Map<String, Transformation> getLastPartTransformations() {
@@ -367,12 +415,66 @@ public class ActiveVehicle {
         return seatMountUuids;
     }
 
+    public Map<Integer, Entity> getCachedSeatMounts() {
+        return cachedSeatMounts;
+    }
+
     public Map<Integer, UUID> getSeatedPlayers() {
         return seatedPlayers;
     }
 
     public Map<String, UUID> getZoneHitboxUuids() {
         return zoneHitboxUuids;
+    }
+
+    public Map<String, Entity> getCachedZoneHitboxes() {
+        return cachedZoneHitboxes;
+    }
+
+    public boolean isRenderDirty() {
+        return renderDirty;
+    }
+
+    public void markRenderDirty() {
+        this.renderDirty = true;
+    }
+
+    /** Returns true if position/orientation/articulation changed since last rendered frame. */
+    public boolean canSleepRender(Location currentLoc) {
+        if (renderDirty || lastRenderedLocation == null) return false;
+        if (getDriverUuid() != null || Math.abs(currentSpeedKmh) > 0.001) return false;
+        if (ownedVehicle.isSirensEnabled()) return false;
+        if (lastRenderedLocation.getWorld() != currentLoc.getWorld()) return false;
+        if (lastRenderedLocation.distanceSquared(currentLoc) > 1e-6) return false;
+        if (Math.abs(lastRenderedLocation.getYaw() - currentLoc.getYaw()) > 0.05f) return false;
+        return Float.compare(lastRenderedPitchDeg, bodyPitchDeg) == 0
+                && Float.compare(lastRenderedRollDeg, bodyRollDeg) == 0
+                && Float.compare(lastRenderedSlipDeg, slipAngleDeg) == 0
+                && Float.compare(lastRenderedSteerDeg, steeringAngleDeg) == 0
+                && Float.compare(lastRenderedWheelSpinDeg, wheelSpinAngleDeg) == 0
+                && Float.compare(lastRenderedRotorSpinDeg, rotorSpinDeg) == 0
+                && Float.compare(lastRenderedTurretYawDeg, turretYawDeg) == 0;
+    }
+
+    public void snapshotRenderedState(Location loc) {
+        if (lastRenderedLocation == null) {
+            lastRenderedLocation = loc.clone();
+        } else {
+            lastRenderedLocation.setWorld(loc.getWorld());
+            lastRenderedLocation.setX(loc.getX());
+            lastRenderedLocation.setY(loc.getY());
+            lastRenderedLocation.setZ(loc.getZ());
+            lastRenderedLocation.setYaw(loc.getYaw());
+            lastRenderedLocation.setPitch(loc.getPitch());
+        }
+        lastRenderedPitchDeg = bodyPitchDeg;
+        lastRenderedRollDeg = bodyRollDeg;
+        lastRenderedSlipDeg = slipAngleDeg;
+        lastRenderedSteerDeg = steeringAngleDeg;
+        lastRenderedWheelSpinDeg = wheelSpinAngleDeg;
+        lastRenderedRotorSpinDeg = rotorSpinDeg;
+        lastRenderedTurretYawDeg = turretYawDeg;
+        renderDirty = false;
     }
 
     public Set<Integer> getLockedSeats() {
@@ -488,12 +590,21 @@ public class ActiveVehicle {
             }
         }
         bodyHitboxUuids.clear();
+        cachedBodyHitboxes.clear();
         partDisplayUuids.clear();
+        cachedPartDisplays.clear();
         lastPartTransformations.clear();
         modelCarrierUuid = null;
+        cachedModelCarrier = null;
+        rootInteractionUuid = null;
+        cachedRootInteraction = null;
         externalModelHandle = null;
         seatMountUuids.clear();
+        cachedSeatMounts.clear();
         zoneHitboxUuids.clear();
+        cachedZoneHitboxes.clear();
         seatedPlayers.clear();
+        lastRenderedLocation = null;
+        renderDirty = true;
     }
 }

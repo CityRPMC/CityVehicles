@@ -13,12 +13,17 @@ public enum BoneRole {
     HEADLIGHT,
     BRAKELIGHT,
     SIREN_LIGHT,
+    SIREN_RED,
+    SIREN_BLUE,
     DRIVER_SEAT,
     PASSENGER_SEAT,
     TURRET_YAW,
     TURRET_PITCH,
     ROTOR_MAIN,
     ROTOR_TAIL,
+    PROPELLER,
+    THROTTLE_LEVER,
+    ROOF_SIGN,
     DRILL_HEAD,
     FORKLIFT_MAST,
     TOW_HITCH,
@@ -56,8 +61,23 @@ public enum BoneRole {
         if (lower.contains("boot") || lower.contains("trunk") || lower.contains("tailgate")) {
             return TRUNK_BOOT;
         }
+        if (lower.equals("red") || lower.contains("siren_red") || lower.contains("light_red")) {
+            return SIREN_RED;
+        }
+        if (lower.equals("blue") || lower.contains("siren_blue") || lower.contains("light_blue")) {
+            return SIREN_BLUE;
+        }
         if (lower.contains("siren") || lower.contains("lightbar") || lower.contains("beacon")) {
             return SIREN_LIGHT;
+        }
+        if (lower.contains("throttle")) {
+            return THROTTLE_LEVER;
+        }
+        if (lower.contains("propeller") || lower.equals("prop")) {
+            return PROPELLER;
+        }
+        if (lower.equals("sign") || lower.contains("roof_sign") || lower.contains("taxisign")) {
+            return ROOF_SIGN;
         }
         if (lower.contains("brake") || lower.contains("taillight")) {
             return BRAKELIGHT;
@@ -80,7 +100,7 @@ public enum BoneRole {
         if (lower.contains("tail_rotor") || lower.contains("tailrotor")) {
             return ROTOR_TAIL;
         }
-        if (lower.contains("rotor") || lower.contains("propeller") || lower.contains("blade")) {
+        if (lower.contains("rotor") || lower.contains("blade")) {
             return ROTOR_MAIN;
         }
         if (lower.contains("drill") || lower.contains("bore") || lower.contains("cutter")) {

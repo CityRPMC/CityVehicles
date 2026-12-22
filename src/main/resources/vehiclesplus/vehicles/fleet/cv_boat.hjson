@@ -1,0 +1,30 @@
+{
+  id: "cv_boat"
+  displayName: "PD Harbor Patrol Boat"
+  typeId: "boat"
+  iconItemModel: "cityvehicles:cv_boat/body"
+  requiredRoleGroup: "police"
+  price: 12000.0
+  trunkSize: 27
+  maxSpeed: { base: 72.0, max: 90.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 48.0, max: 73.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 90.0, max: 126.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.4, typeId: "GASOLINE" }
+  hitbox: { length: 5.25, width: 2.25, height: 2.562 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.2, zoffset: 0.5 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_boat/body", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_boat/steering", xoffset: 0.5, yoffset: 1.25, zoffset: 0.25, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_boat/red", xoffset: 0.4375, yoffset: 2.375, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_boat/blue", xoffset: -0.4375, yoffset: 2.375, zoffset: 0.0, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_boat/propeller", xoffset: 0.0, yoffset: 0.2188, zoffset: -2.5312, rotationOffset: 180.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

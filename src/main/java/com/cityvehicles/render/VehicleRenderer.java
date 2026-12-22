@@ -47,6 +47,8 @@ public class VehicleRenderer {
     private final int interpolationTicks;
     private final int teleportDurationTicks;
     private final float viewRange;
+    private float detailViewRange;
+    private boolean sleepStationaryVehicles = true;
     private final ModelEngineBridge modelEngine;
     private volatile Function<String, RimDesign> rimLookup = id -> null;
 
@@ -60,7 +62,13 @@ public class VehicleRenderer {
         this.interpolationTicks = Math.max(1, interpolationTicks);
         this.teleportDurationTicks = Math.max(1, teleportDurationTicks);
         this.viewRange = Math.max(0.5f, viewDistanceBlocks / 64.0f);
+        this.detailViewRange = Math.max(0.35f, Math.min(this.viewRange, viewDistanceBlocks * 0.5f / 64.0f));
         this.modelEngine = createModelEngineBridge(logger, viewDistanceBlocks);
+    }
+
+    public void setPerformanceOptions(int detailViewDistanceBlocks, boolean sleepStationaryVehicles) {
+        this.detailViewRange = Math.max(0.25f, Math.min(this.viewRange, detailViewDistanceBlocks / 64.0f));
+        this.sleepStationaryVehicles = sleepStationaryVehicles;
     }
 
     private static ModelEngineBridge createModelEngineBridge(Logger logger, int renderRadius) {
@@ -114,6 +122,7 @@ public class VehicleRenderer {
             inter.setResponsive(true);
         });
         vehicle.setRootInteractionUuid(rootInteraction.getUniqueId());
+        vehicle.setCachedRootInteraction(rootInteraction);
 
         int extraSegments = computeExtraBodyHitboxCount(hbLength, hbWidth);
         for (int i = 0; i < extraSegments; i++) {
@@ -124,6 +133,7 @@ public class VehicleRenderer {
                 inter.setResponsive(true);
             });
             vehicle.getBodyHitboxUuids().add(seg.getUniqueId());
+            vehicle.getCachedBodyHitboxes().put(seg.getUniqueId(), seg);
         }
 
         // 2. Spawn distinct front hood & rear trunk zone hitboxes outside main door area
@@ -158,9 +168,11 @@ public class VehicleRenderer {
                 disp.setSilent(true);
             });
             vehicle.getSeatMountUuids().put(seat.index(), seatMount.getUniqueId());
+            vehicle.getCachedSeatMounts().put(seat.index(), seatMount);
         }
 
         positionHitboxes(vehicle, baseLoc);
+        vehicle.snapshotRenderedState(baseLoc);
     }
 
     private static int computeExtraBodyHitboxCount(double length, double width) {
@@ -180,10 +192,13 @@ public class VehicleRenderer {
                 return boneLoc;
             }
         }
+        double seatY = vehicle.getTemplate().isNativeRig()
+                ? seat.yOffset()
+                : seat.yOffset() + vpSeatHeight;
         Location seatLoc = computeWorldOffset(
                 baseLoc,
                 seat.xOffset(),
-                seat.yOffset() + vpSeatHeight,
+                seatY,
                 seat.zOffset(),
                 vehicle.getBodyPitchDeg(),
                 vehicle.getBodyRollDeg()
@@ -197,7 +212,11 @@ public class VehicleRenderer {
         double halfLen = Math.max(0.7, template.stats().hitboxLength() * 0.5);
         double halfWid = Math.max(0.55, template.stats().hitboxWidth() * 0.5);
 
-        teleportEntityIfPresent(vehicle.getRootInteractionUuid(), loc);
+        Entity root = resolveEntity(vehicle.getRootInteractionUuid(), vehicle.getCachedRootInteraction());
+        if (root != null) {
+            vehicle.setCachedRootInteraction(root);
+            teleportIfMoved(root, loc);
+        }
 
         List<UUID> segments = vehicle.getBodyHitboxUuids();
         if (!segments.isEmpty()) {
@@ -208,19 +227,40 @@ public class VehicleRenderer {
                 double frac = (double) p / pairs;
                 double zOff = maxOffset * frac;
                 if (idx < segments.size()) {
-                    teleportEntityIfPresent(segments.get(idx++), computeWorldOffset(loc, 0, 0, zOff));
+                    UUID segId = segments.get(idx++);
+                    Entity seg = resolveEntity(segId, vehicle.getCachedBodyHitboxes().get(segId));
+                    if (seg != null) {
+                        vehicle.getCachedBodyHitboxes().put(segId, seg);
+                        teleportIfMoved(seg, computeWorldOffset(loc, 0, 0, zOff));
+                    }
                 }
                 if (idx < segments.size()) {
-                    teleportEntityIfPresent(segments.get(idx++), computeWorldOffset(loc, 0, 0, -zOff));
+                    UUID segId = segments.get(idx++);
+                    Entity seg = resolveEntity(segId, vehicle.getCachedBodyHitboxes().get(segId));
+                    if (seg != null) {
+                        vehicle.getCachedBodyHitboxes().put(segId, seg);
+                        teleportIfMoved(seg, computeWorldOffset(loc, 0, 0, -zOff));
+                    }
                 }
             }
         }
 
         double zoneZ = halfLen + 0.15;
-        teleportEntityIfPresent(vehicle.getZoneHitboxUuids().get("hood"), computeWorldOffset(loc, 0, 0.35, zoneZ));
+        UUID hoodId = vehicle.getZoneHitboxUuids().get("hood");
+        if (hoodId != null) {
+            Entity hood = resolveEntity(hoodId, vehicle.getCachedZoneHitboxes().get("hood"));
+            if (hood != null) {
+                vehicle.getCachedZoneHitboxes().put("hood", hood);
+                teleportIfMoved(hood, computeWorldOffset(loc, 0, 0.35, zoneZ));
+            }
+        }
         UUID trunkId = vehicle.getZoneHitboxUuids().get("trunk");
         if (trunkId != null) {
-            teleportEntityIfPresent(trunkId, computeWorldOffset(loc, 0, 0.35, -zoneZ));
+            Entity trunk = resolveEntity(trunkId, vehicle.getCachedZoneHitboxes().get("trunk"));
+            if (trunk != null) {
+                vehicle.getCachedZoneHitboxes().put("trunk", trunk);
+                teleportIfMoved(trunk, computeWorldOffset(loc, 0, 0.35, -zoneZ));
+            }
         }
     }
 
@@ -240,8 +280,11 @@ public class VehicleRenderer {
             disp.setPersistent(false);
             disp.setTeleportDuration(teleportDurationTicks);
             disp.setViewRange(viewRange);
+            disp.setShadowRadius(0f);
+            disp.setShadowStrength(0f);
         });
         vehicle.setModelCarrierUuid(carrier.getUniqueId());
+        vehicle.setCachedModelCarrier(carrier);
 
         Quaternionf orientation = vehicleOrientation(vehicle, baseLoc);
         RimDesign activeRim = rimLookup.apply(vehicle.getOwnedVehicle().getRimDesignId());
@@ -250,19 +293,34 @@ public class VehicleRenderer {
         for (VisualSpec.ItemPart part : spec.parts()) {
             ItemStack stack = createPartItem(part, paintRgb, activeRim);
             Transformation initial = computePartTransformation(vehicle, part, orientation);
+            ItemDisplay.ItemDisplayTransform displayTransform = part.nativeTransform()
+                    ? ItemDisplay.ItemDisplayTransform.NONE
+                    : ItemDisplay.ItemDisplayTransform.HEAD;
+            float partViewRange = isDetailSubPart(part.role()) ? detailViewRange : viewRange;
             ItemDisplay display = world.spawn(origin, ItemDisplay.class, disp -> {
                 disp.setPersistent(false);
                 disp.setItemStack(stack);
-                disp.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.HEAD);
-                disp.setViewRange(viewRange);
+                disp.setItemDisplayTransform(displayTransform);
+                disp.setViewRange(partViewRange);
+                disp.setShadowRadius(0f);
+                disp.setShadowStrength(0f);
                 disp.setInterpolationDuration(0);
                 disp.setTransformation(initial);
             });
             carrier.addPassenger(display);
             vehicle.getPartDisplayUuids().put(part.id(), display.getUniqueId());
+            vehicle.getCachedPartDisplays().put(part.id(), display);
             vehicle.getLastPartTransformations().put(part.id(), initial);
         }
         return true;
+    }
+
+    private static boolean isDetailSubPart(BoneRole role) {
+        return switch (role) {
+            case STEERING_WHEEL, FRONT_WHEEL, REAR_WHEEL, SIREN_RED, SIREN_BLUE, SIREN_LIGHT,
+                 THROTTLE_LEVER, ROOF_SIGN, HEADLIGHT, BRAKELIGHT -> true;
+            default -> false;
+        };
     }
 
     private static ItemStack createPartItem(VisualSpec.ItemPart part, int paintRgb, RimDesign activeRim) {
@@ -272,7 +330,7 @@ public class VehicleRenderer {
         NamespacedKey itemModel = part.itemModel();
         int effectiveRgb = part.paintable() ? paintRgb : -1;
 
-        if (isWheel && activeRim != null) {
+        if (isWheel && !part.nativeTransform() && activeRim != null) {
             mat = activeRim.material();
             cmd = activeRim.customModelData();
             itemModel = activeRim.itemModel();
@@ -282,7 +340,9 @@ public class VehicleRenderer {
         ItemStack stack = new ItemStack(mat);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            if (itemModel != null) {
+            if (effectiveRgb >= 0 && part.tintableItemModel() != null) {
+                meta.setItemModel(part.tintableItemModel());
+            } else if (itemModel != null) {
                 meta.setItemModel(itemModel);
             } else if (effectiveRgb >= 0 && cmd != null && !isWheel) {
                 NamespacedKey tintModel = TintablePackGenerator.getTintableItemModel(cmd);
@@ -311,41 +371,62 @@ public class VehicleRenderer {
     }
 
     private Transformation computePartTransformation(ActiveVehicle vehicle, VisualSpec.ItemPart part, Quaternionf vehicleOrientation) {
-        float yawOffset = part.yawOffsetDeg() + vpSkinYawOffset;
-        Vector3f translation = new Vector3f(part.offsetX(), part.offsetY() + vpSkinHeight, part.offsetZ()).rotate(vehicleOrientation);
+        float yawOffset = part.nativeTransform() ? part.yawOffsetDeg() : (part.yawOffsetDeg() + vpSkinYawOffset);
+        float baseY = part.nativeTransform() ? part.offsetY() : (part.offsetY() + vpSkinHeight);
+        float partScale = part.scale() > 0f ? part.scale() : vpSkinScale;
+        Vector3f translation = new Vector3f(part.offsetX(), baseY, part.offsetZ()).rotate(vehicleOrientation);
 
         Quaternionf rotation = new Quaternionf(vehicleOrientation);
         switch (part.role()) {
             case FRONT_WHEEL -> {
-                boolean rightSide = part.offsetX() > 0f;
-                float sideFlip = rightSide ? 180f : 0f;
-                rotation.rotateY((float) Math.toRadians(-vehicle.getSteeringAngleDeg() - yawOffset + sideFlip));
-                float spinSign = rightSide ? -1f : 1f;
-                rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg() * spinSign));
+                if (part.nativeTransform()) {
+                    rotation.rotateY((float) Math.toRadians(-vehicle.getSteeringAngleDeg() - yawOffset));
+                    rotation.rotateX((float) Math.toRadians(-vehicle.getWheelSpinAngleDeg()));
+                } else {
+                    boolean rightSide = part.offsetX() > 0f;
+                    float sideFlip = rightSide ? 180f : 0f;
+                    rotation.rotateY((float) Math.toRadians(-vehicle.getSteeringAngleDeg() - yawOffset + sideFlip));
+                    float spinSign = rightSide ? -1f : 1f;
+                    rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg() * spinSign));
+                }
             }
             case REAR_WHEEL -> {
-                boolean rightSide = part.offsetX() > 0f;
-                float sideFlip = rightSide ? 180f : 0f;
-                rotation.rotateY((float) Math.toRadians(-yawOffset + sideFlip));
-                float spinSign = rightSide ? -1f : 1f;
-                rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg() * spinSign));
+                if (part.nativeTransform()) {
+                    rotation.rotateY((float) Math.toRadians(-yawOffset));
+                    rotation.rotateX((float) Math.toRadians(-vehicle.getWheelSpinAngleDeg()));
+                } else {
+                    boolean rightSide = part.offsetX() > 0f;
+                    float sideFlip = rightSide ? 180f : 0f;
+                    rotation.rotateY((float) Math.toRadians(-yawOffset + sideFlip));
+                    float spinSign = rightSide ? -1f : 1f;
+                    rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg() * spinSign));
+                }
             }
             case ROTOR_MAIN -> rotation.rotateY((float) Math.toRadians(-vehicle.getRotorSpinDeg() - yawOffset));
+            case ROTOR_TAIL -> {
+                rotation.rotateY((float) Math.toRadians(-yawOffset));
+                rotation.rotateX((float) Math.toRadians(vehicle.getRotorSpinDeg() * 1.4f));
+            }
+            case PROPELLER -> {
+                rotation.rotateY((float) Math.toRadians(-yawOffset));
+                rotation.rotateZ((float) Math.toRadians(vehicle.getRotorSpinDeg()));
+            }
             case TURRET_YAW -> rotation.rotateY((float) Math.toRadians(-vehicle.getTurretYawDeg() - yawOffset));
             default -> rotation.rotateY((float) Math.toRadians(-yawOffset));
         }
 
-        return new Transformation(translation, rotation, new Vector3f(vpSkinScale), new Quaternionf());
+        return new Transformation(translation, rotation, new Vector3f(partScale), new Quaternionf());
     }
 
     private void updateItemParts(ActiveVehicle vehicle, Location loc) {
         UUID carrierId = vehicle.getModelCarrierUuid();
-        Entity carrier = carrierId != null ? Bukkit.getEntity(carrierId) : null;
+        Entity carrier = resolveEntity(carrierId, vehicle.getCachedModelCarrier());
         if (carrier == null) return;
+        vehicle.setCachedModelCarrier(carrier);
         Location origin = loc.clone();
         origin.setYaw(0f);
         origin.setPitch(0f);
-        teleportEntityIfPresent(carrierId, origin);
+        teleportIfMoved(carrier, origin);
 
         List<VisualSpec.ItemPart> parts;
         if (vehicle.getTemplate().visual() instanceof VisualSpec.ItemParts spec) {
@@ -360,7 +441,9 @@ public class VehicleRenderer {
             Transformation prev = vehicle.getLastPartTransformations().get(part.id());
             if (transformationApproximatelyEqual(prev, next)) continue;
             UUID id = vehicle.getPartDisplayUuids().get(part.id());
-            if (id != null && Bukkit.getEntity(id) instanceof Display display) {
+            Entity ent = resolveEntity(id, vehicle.getCachedPartDisplays().get(part.id()));
+            if (ent instanceof Display display) {
+                vehicle.getCachedPartDisplays().put(part.id(), ent);
                 display.setInterpolationDuration(interpolationTicks);
                 display.setInterpolationDelay(0);
                 display.setTransformation(next);
@@ -372,6 +455,7 @@ public class VehicleRenderer {
     /** Forces every pack part to be re-sent on the next tick (used after live calibration). */
     public void invalidateTransforms(ActiveVehicle vehicle) {
         vehicle.getLastPartTransformations().clear();
+        vehicle.markRenderDirty();
     }
 
     /** Plays a door open/close animation on ModelEngine vehicles that configure one. */
@@ -398,6 +482,7 @@ public class VehicleRenderer {
             inter.setResponsive(true);
         });
         vehicle.getZoneHitboxUuids().put(zoneName, hitbox.getUniqueId());
+        vehicle.getCachedZoneHitboxes().put(zoneName, hitbox);
     }
 
     /**
@@ -411,10 +496,13 @@ public class VehicleRenderer {
             for (VisualSpec.ItemPart part : spec.parts()) {
                 if (!part.paintable()) continue;
                 UUID entityId = vehicle.getPartDisplayUuids().get(part.id());
-                if (entityId != null && Bukkit.getEntity(entityId) instanceof ItemDisplay id) {
+                Entity ent = resolveEntity(entityId, vehicle.getCachedPartDisplays().get(part.id()));
+                if (ent instanceof ItemDisplay id) {
+                    vehicle.getCachedPartDisplays().put(part.id(), ent);
                     id.setItemStack(createPartItem(part, newPaintRgb, activeRim));
                 }
             }
+            vehicle.markRenderDirty();
             return;
         }
 
@@ -450,6 +538,11 @@ public class VehicleRenderer {
         World world = loc.getWorld();
         if (world == null) return;
 
+        // O(1) stationary sleep culling: zero Bukkit lookups, zero packets for parked idle vehicles
+        if (sleepStationaryVehicles && vehicle.canSleepRender(loc)) {
+            return;
+        }
+
         VehicleTemplate template = vehicle.getTemplate();
 
         // Update ModelEngine or ItemDisplay parts first so MEG bone coordinates are fresh for seats
@@ -459,17 +552,22 @@ public class VehicleRenderer {
             updateItemParts(vehicle, loc);
         }
 
-        // Teleport hitboxes
+        // Teleport hitboxes using cached entity references
         positionHitboxes(vehicle, loc);
 
-        // Update Seat Mount locations
+        // Update Seat Mount locations using cached entity references
         for (SeatSpec seat : template.seats()) {
             UUID seatEntityId = vehicle.getSeatMountUuids().get(seat.index());
             if (seatEntityId != null) {
-                Location seatWorldLoc = resolveSeatLocation(vehicle, loc, seat);
-                teleportEntityIfPresent(seatEntityId, seatWorldLoc);
+                Entity seatEnt = resolveEntity(seatEntityId, vehicle.getCachedSeatMounts().get(seat.index()));
+                if (seatEnt != null) {
+                    vehicle.getCachedSeatMounts().put(seat.index(), seatEnt);
+                    Location seatWorldLoc = resolveSeatLocation(vehicle, loc, seat);
+                    teleportIfMoved(seatEnt, seatWorldLoc);
+                }
             }
         }
+        vehicle.snapshotRenderedState(loc);
     }
 
     private static boolean transformationApproximatelyEqual(Transformation a, Transformation b) {
@@ -494,17 +592,21 @@ public class VehicleRenderer {
         return center.clone().add(v.x, v.y, v.z);
     }
 
+    private static Entity resolveEntity(UUID uuid, Entity cached) {
+        if (cached != null && cached.isValid()) {
+            return cached;
+        }
+        return uuid != null ? Bukkit.getEntity(uuid) : null;
+    }
+
     @SuppressWarnings("removal")
-    private static void teleportEntityIfPresent(UUID uuid, Location target) {
-        if (uuid == null || target == null) return;
-        Entity entity = Bukkit.getEntity(uuid);
-        if (entity != null) {
-            Location cur = entity.getLocation();
-            if (cur.getWorld() != target.getWorld()
-                    || cur.distanceSquared(target) > 1e-6
-                    || Math.abs(cur.getYaw() - target.getYaw()) > 0.05f) {
-                entity.teleport(target, TeleportFlag.EntityState.RETAIN_PASSENGERS);
-            }
+    private static void teleportIfMoved(Entity entity, Location target) {
+        if (entity == null || target == null) return;
+        Location cur = entity.getLocation();
+        if (cur.getWorld() != target.getWorld()
+                || cur.distanceSquared(target) > 1e-6
+                || Math.abs(cur.getYaw() - target.getYaw()) > 0.05f) {
+            entity.teleport(target, TeleportFlag.EntityState.RETAIN_PASSENGERS);
         }
     }
 

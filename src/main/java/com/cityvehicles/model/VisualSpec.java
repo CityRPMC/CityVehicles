@@ -18,6 +18,8 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
 
     /**
      * A single pack-rendered part. Offsets are vehicle-local blocks ({@code x} = right, {@code y} = up, {@code z} = forward).
+     * When {@code nativeTransform} is {@code true}, renders with {@code ItemDisplayTransform.NONE}, direct meter offsets
+     * (no VehiclesPlus {@code vpSkinHeight}/{@code vpSkinYawOffset}), explicit {@code scale}, and optional {@code tintableItemModel}.
      */
     record ItemPart(
             String id,
@@ -32,7 +34,10 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             boolean paintable,
             String turretId,
             float explosionPower,
-            Material ammoMaterial
+            Material ammoMaterial,
+            float scale,
+            boolean nativeTransform,
+            NamespacedKey tintableItemModel
     ) {
         public ItemPart {
             if (material == null) {
@@ -41,6 +46,28 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
             if (role == null) {
                 role = BoneRole.CHASSIS;
             }
+            if (scale < 0f) {
+                scale = 0f;
+            }
+        }
+
+        public ItemPart(
+                String id,
+                BoneRole role,
+                Material material,
+                Integer customModelData,
+                NamespacedKey itemModel,
+                float offsetX,
+                float offsetY,
+                float offsetZ,
+                float yawOffsetDeg,
+                boolean paintable,
+                String turretId,
+                float explosionPower,
+                Material ammoMaterial
+        ) {
+            this(id, role, material, customModelData, itemModel, offsetX, offsetY, offsetZ, yawOffsetDeg,
+                    paintable, turretId, explosionPower, ammoMaterial, 0f, false, null);
         }
 
         public ItemPart(
@@ -55,7 +82,7 @@ public sealed interface VisualSpec permits VisualSpec.ItemParts, VisualSpec.Mode
                 float yawOffsetDeg
         ) {
             this(id, role, material, customModelData, itemModel, offsetX, offsetY, offsetZ, yawOffsetDeg,
-                    role == BoneRole.CHASSIS, null, 0f, null);
+                    role == BoneRole.CHASSIS, null, 0f, null, 0f, false, null);
         }
     }
 

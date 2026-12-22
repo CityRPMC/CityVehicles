@@ -84,6 +84,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 getConfig().getInt("rendering.view-distance-blocks", 96),
                 getLogger()
         );
+        this.vehicleRenderer.setPerformanceOptions(
+                getConfig().getInt("rendering.detail-view-distance-blocks", 48),
+                getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
+        );
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         apiInstance = this.vehicleManager;
@@ -248,6 +252,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
     }
 
     public void applyVehiclesPlusCalibration() {
+        vehicleRenderer.setPerformanceOptions(
+                getConfig().getInt("rendering.detail-view-distance-blocks", 48),
+                getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
+        );
         vehicleRenderer.setVehiclesPlusCalibration(
                 (float) getConfig().getDouble("vehiclesplus.skin-height", 1.6875),
                 (float) getConfig().getDouble("vehiclesplus.skin-scale", 0.625),
@@ -257,9 +265,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
     }
 
     private void installBundledTintablePack() {
-        try (InputStream packIn = getResource("pack/CityVehicles-TintablePack.zip")) {
+        try (InputStream packIn = getResource("pack/CityVehicles-Pack.zip")) {
             if (packIn == null) return;
-            Path localPack = getDataFolder().toPath().resolve("pack/CityVehicles-TintablePack.zip");
+            Path localPack = getDataFolder().toPath().resolve("pack/CityVehicles-Pack.zip");
             Files.createDirectories(localPack.getParent());
             Files.copy(packIn, localPack, StandardCopyOption.REPLACE_EXISTING);
 
@@ -267,12 +275,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
             if (Files.isDirectory(nexoDir)) {
                 Path externalPacksDir = nexoDir.resolve("pack/external_packs");
                 Files.createDirectories(externalPacksDir);
-                Path target = externalPacksDir.resolve("CityVehicles-TintablePack.zip");
+                Path target = externalPacksDir.resolve("CityVehicles-Pack.zip");
                 Files.copy(localPack, target, StandardCopyOption.REPLACE_EXISTING);
-                getLogger().info("Installed CityVehicles-TintablePack.zip into plugins/Nexo/pack/external_packs/ (run '/nexo reload pack' to apply).");
+                getLogger().info("Installed unified CityVehicles-Pack.zip into plugins/Nexo/pack/external_packs/ (run '/nexo reload pack' to apply).");
             }
         } catch (Exception e) {
-            getLogger().warning("Could not install CityVehicles-TintablePack.zip: " + e.getMessage());
+            getLogger().warning("Could not install CityVehicles-Pack.zip: " + e.getMessage());
         }
     }
 
