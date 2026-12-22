@@ -21,7 +21,8 @@ public enum VipFxWrap {
     AURORA("aurora", "Aurora", true, "#22E8B5"),
     SAKURA("sakura", "Sakura", false, "#FFB2CE"),
     NEON("neon", "Neon Grid", true, "#00EEFF"),
-    TOXIC("toxic", "Toxic", true, "#8CFF2E");
+    TOXIC("toxic", "Toxic", true, "#8CFF2E"),
+    KITTY("kitty", "Hello Kitty", false, "#FF78B8");
 
     private final String id;
     private final String displayName;

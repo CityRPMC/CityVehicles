@@ -27,6 +27,7 @@ FX_IDS = (
     "sakura",
     "neon",
     "toxic",
+    "kitty",
 )
 
 FRAME_SIZE = 16
@@ -130,6 +131,25 @@ def _fx_pixel(fx: str, x: int, y: int, f: int) -> tuple[int, int, int]:
         pulse = 0.5 + 0.5 * math.sin((u + v + t) * tau)
         line = _mix((0, 238, 255), (255, 42, 208), pulse)
         return _mix((14, 16, 32), line, 0.25 + 0.75 * grid)
+
+    if fx == "kitty":
+        # Pastel bubblegum pink base with drifting pearl-white polka dots, cherry-red pixel bows & sparkles!
+        sx = (x + f) % 16
+        sy = (y + (f // 2)) % 16
+        # Soft diagonal pastel pink shimmer
+        wave = 0.5 + 0.5 * math.sin((u + v + t) * tau)
+        base = _mix((255, 120, 186), (255, 178, 218), wave)
+        # Crisp cherry-red mini-bow repeating pattern
+        bx, by = (sx % 8), (sy % 8)
+        if (by == 2 and bx in (1, 2, 4, 5)) or (by == 3 and bx in (1, 2, 3, 4, 5)) or (by == 4 and bx in (2, 4)):
+            return (255, 86, 130) if (bx == 3 and by == 3) else (232, 28, 79)
+        # Drifting pearl-white polka dots
+        if (sx in (0, 1) and sy in (6, 7)) or (sx in (8, 9) and sy in (14, 15)):
+            return (255, 248, 252)
+        # Twinkling star sparkle
+        if (x + f * 3) % 11 == 0 and (y + f * 2) % 9 == 0:
+            return (255, 252, 224)
+        return base
 
     # toxic
     b = 0.5 + 0.35 * math.sin((u * 2.0 + t) * tau) + 0.25 * math.cos((v * 3.0 - t * 2.0) * tau)

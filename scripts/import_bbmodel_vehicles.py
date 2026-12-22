@@ -72,6 +72,8 @@ TARGET_SCALES: dict[str, float] = {
     "cv_police_heli": 2.75,
     "cv_jetski": 1.65,
     "cv_yacht": 3.05,
+    # v1.18 aggressively Hello Kitty Skyline
+    "cv_kitty_coupe": 1.95,
 }
 
 # Exact vanilla sound presets
@@ -356,6 +358,21 @@ NEW_VEHICLE_SPECS: dict[str, dict[str, Any]] = {
         "horn": ("minecraft:block.note_block.bass", 0.95, 0.65),
         "key_rgb": (29, 70, 126),
     },
+    "cv_kitty_coupe": {
+        "displayName": "Hello Kitty Skyline",
+        "typeId": "car",
+        "price": 125000.0,
+        "trunkSize": 18,
+        "maxSpeed": (120.0, 210.0),
+        "accel": (85.0, 105.0),
+        "fuelTank": (60.0, 95.0),
+        "fuelUsage": 2.9,
+        "hitbox": (4.80, 2.00, 2.45),
+        "seats": [(0.42, 0.58, 0.28, True), (-0.42, 0.58, 0.28, False), (0.38, 0.58, -0.58, False), (-0.38, 0.58, -0.58, False)],
+        "sounds": CAR_SOUNDS,
+        "horn": ("minecraft:block.note_block.bell", 0.90, 1.55),
+        "key_rgb": (255, 118, 184),
+    },
 }
 
 PART_GROUPS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "rotor_main", "rotor_tail", "propeller")
@@ -612,6 +629,7 @@ VEHICLE_KEY_STYLES: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], 
     "cv_porsche":         ((218, 224, 234), (222,  46,  42), "sport"),
     "cv_supercar":        ((208,  38,  44), (242, 196,  48), "super"),
     "cv_sport_coupe":     (( 44, 108, 218), (232, 238, 246), "sport"),
+    "cv_kitty_coupe":     ((255, 118, 184), (232,  28,  79), "kitty"),
     "cv_muscle":          ((132,  56, 198), ( 36,  34,  44), "muscle"),
     # Luxury & classic
     "cv_luxury_sedan":    ((174, 182, 194), (228, 190,  86), "luxury"),
@@ -791,6 +809,18 @@ def _make_key_icon_png(
         set_px(6, 10, accent)
         set_px(3, 11, accent)
         set_px(5, 11, accent)
+    elif motif == "kitty":
+        # Cute white kitty ears + cherry-red bow on top of the pink fob!
+        set_px(2, 7, (255, 248, 252))
+        set_px(3, 8, (255, 148, 200))
+        set_px(5, 7, (255, 248, 252))
+        set_px(4, 8, (255, 148, 200))
+        set_px(4, 9, accent)
+        set_px(5, 9, acc_hi)
+        set_px(6, 9, accent)
+        set_px(3, 11, (255, 248, 252))
+        set_px(4, 11, (255, 210, 63))
+        set_px(5, 11, (255, 248, 252))
     elif motif == "bus":
         # Amber route header LED bar + glass line
         set_px(2, 9, accent)

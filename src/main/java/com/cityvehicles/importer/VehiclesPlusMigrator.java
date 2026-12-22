@@ -111,7 +111,7 @@ public final class VehiclesPlusMigrator {
         m.put("chevrolet_el_camino_1982", "cv_muscle");
         m.put("lowrider", "cv_muscle");
         // Sport coupes (GT-R / Skyline / JDM / BMW)
-        m.put("g-sun-kitty", "cv_sport_coupe");
+        m.put("g-sun-kitty", "cv_kitty_coupe");
         m.put("g-sun-skyview", "cv_sport_coupe");
         m.put("bmw_e30_1985", "cv_sport_coupe");
         m.put("gnw-e92", "cv_sport_coupe");

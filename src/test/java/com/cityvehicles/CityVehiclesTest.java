@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(38, loaded, "Expected exactly 38 bundled default fleet templates");
+        assertEquals(39, loaded, "Expected exactly 39 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -81,7 +81,7 @@ class CityVehiclesTest {
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
                 "cv_prop_plane", "cv_private_jet",
-                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht"
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -151,7 +151,7 @@ class CityVehiclesTest {
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
                 "cv_prop_plane", "cv_private_jet",
-                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht"
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -445,7 +445,7 @@ class CityVehiclesTest {
                 }
             }
         }
-        assertEquals(10, VipFxWrap.values().length);
+        assertEquals(11, VipFxWrap.values().length);
         for (VipFxWrap fx : VipFxWrap.values()) {
             assertTrue(pack.containsKey("assets/cityvehicles/textures/item/fx/" + fx.id() + ".png"), "Missing FX PNG: " + fx.id());
             assertTrue(pack.containsKey("assets/cityvehicles/textures/item/fx/" + fx.id() + ".png.mcmeta"), "Missing FX mcmeta: " + fx.id());
@@ -453,7 +453,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(380L, fxModelCount, "Expected 38 default tintable vehicles * 10 FX wraps = 380 item models");
+        assertEquals(429L, fxModelCount, "Expected 39 default tintable vehicles * 11 FX wraps = 429 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
@@ -536,7 +536,7 @@ class CityVehiclesTest {
         assertTrue(wg.findSpeedZone("world", 50, 50).isEmpty());
 
         // 7. Verify VehicleCraftingApi discovery
-        assertEquals(10, VipFxWrap.allIds().size());
+        assertEquals(11, VipFxWrap.allIds().size());
     }
 
     private static org.bukkit.World fakeWorld(String name) {
@@ -849,7 +849,7 @@ class CityVehiclesTest {
 
         // Verify user-specified IRL mappings
         assertEquals("cv_muscle", VehiclesPlusMigrator.resolveConsolidatedTemplateId("MOGG-Contester"));
-        assertEquals("cv_sport_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Kitty"));
+        assertEquals("cv_kitty_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Kitty"));
         assertEquals("cv_sport_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Skyview"));
         assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Centre"));
         assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("FunGuy-Geneva"));
