@@ -74,11 +74,19 @@ physics:
     stall-land-vehicles: true
     sink-gravity: -0.08
     roadside-tow-cost: 250.0
+    roadside-tow-delay-seconds: 10
+  weather-grip-enabled: true
+  ignition:
+    enabled: false
+    idle-fuel-per-tick: 0.00012
   collisions:
     visual-sparks-and-sound: true
     knockback-deceleration: true
     damage-vehicle-health: true
     damage-min-speed-kmh: 45.0
+    car-vs-car-enabled: true
+    occupant-damage-enabled: true
+    occupant-damage-min-speed-kmh: 55.0
     engine-fire-when-critical: false
     pedestrian-trample-damage: false
     pedestrian-knockback: false
@@ -137,6 +145,10 @@ speed-zones: []
 impound:
   # Self-service impound buyout fee inside /cv garage (0 = admin/police release only)
   release-fee: 500.0
+  # Added per full day held in impound
+  daily-storage-fee: 100.0
+  # When true and impound zones exist, players must be inside an impound zone to pay & release
+  require-lot-pickup: true
   # Payout to tow drivers who unload a vehicle inside an impound dropoff zone
   tow-dropoff-payout: 250.0
 
@@ -144,25 +156,31 @@ plates:
   # Fee for /cv plate set <NEWPLATE> (requires cityvehicles.plate.custom)
   vanity-fee: 1000.0
 
-rentals:
-  # Percentage of vehicle buy price charged per hour rented
-  hourly-rate-percent: 3.5
-  min-price: 50.0
+ownership:
+  # When true, holding a valid bound key/keyfob (matching keyGeneration) also allows driving
+  keys-grant-driving: false
 
-leases:
-  default-limit: 2
-  down-payment-percent: 20.0
-  term-count: 7
-  interval-hours: 24
+security:
+  car-alarm-enabled: true
+
+agreements:
   grace-periods: 2
-  auto-impound-on-default: false
-  repo-bounty: 500.0
+  damage-rate-per-hp: 5.0
+
+insurance:
+  policy-cost: 750.0
+  duration-days: 7
+
+registration:
+  fee: 250.0
+  duration-days: 30
 
 mechanic:
   craft-repair-kit-cost: 120.0
   craft-spray-gun-cost: 180.0
   service-cost: 150.0
   upgrade-cost-multiplier: 0.85
+  payout-ratio: 0.85
 
 integrations:
   citypolice:

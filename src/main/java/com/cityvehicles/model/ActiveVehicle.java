@@ -120,6 +120,10 @@ public class ActiveVehicle {
     private boolean testDrive;
     private UUID testDriveOwnerUuid;
     private long testDriveExpiresAtMs;
+    private Location testDriveOrigin;
+    private boolean engineOn = true;
+    private long lastAlarmMs;
+    private long lastVehicleCollisionMs;
     private long lastOccupiedAtMs = System.currentTimeMillis();
     private boolean showroomDisplay;
     private double showroomPrice;
@@ -810,6 +814,38 @@ public class ActiveVehicle {
 
     public boolean isTestDriveExpired(long nowMs) {
         return testDrive && nowMs >= testDriveExpiresAtMs;
+    }
+
+    public Location getTestDriveOrigin() {
+        return testDriveOrigin != null ? testDriveOrigin.clone() : null;
+    }
+
+    public void setTestDriveOrigin(Location testDriveOrigin) {
+        this.testDriveOrigin = testDriveOrigin != null ? testDriveOrigin.clone() : null;
+    }
+
+    public boolean isEngineOn() {
+        return engineOn;
+    }
+
+    public void setEngineOn(boolean engineOn) {
+        this.engineOn = engineOn;
+    }
+
+    public long getLastAlarmMs() {
+        return lastAlarmMs;
+    }
+
+    public void setLastAlarmMs(long lastAlarmMs) {
+        this.lastAlarmMs = lastAlarmMs;
+    }
+
+    public long getLastVehicleCollisionMs() {
+        return lastVehicleCollisionMs;
+    }
+
+    public void setLastVehicleCollisionMs(long lastVehicleCollisionMs) {
+        this.lastVehicleCollisionMs = lastVehicleCollisionMs;
     }
 
     public void touchOccupied() {

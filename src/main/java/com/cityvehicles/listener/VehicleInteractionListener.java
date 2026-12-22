@@ -147,6 +147,10 @@ public class VehicleInteractionListener implements Listener {
                 player.sendMessage(MM.deserialize("<red>You do not have permission to lock/unlock this vehicle."));
                 return;
             }
+            if (itemManager.getKeyGeneration(held) != ov.getKeyGeneration()) {
+                player.sendMessage(MM.deserialize("<red>🔒 This keyfob has been invalidated (vehicle was rekeyed or transferred)."));
+                return;
+            }
 
             ActiveVehicle active = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
             boolean nextLocked = !ov.isLocked();
@@ -177,6 +181,12 @@ public class VehicleInteractionListener implements Listener {
                 return;
             }
             VehicleTemplate tpl = tplOpt.get();
+            int garageLimit = CityPermissions.resolveGarageVehicleLimit(player, plugin.getConfig().getInt("limits.default-garage-vehicles", 10));
+            long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
+            if (ownedCount >= garageLimit) {
+                player.sendMessage(MM.deserialize("<red>Your garage is full (<yellow>" + ownedCount + "/" + garageLimit + "</yellow>)."));
+                return;
+            }
             OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
             ov.setCustomName(tpl.displayName());
             ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
@@ -222,6 +232,12 @@ public class VehicleInteractionListener implements Listener {
                         + "<red>) to spawn this vehicle."));
                 return;
             }
+            int garageLimit = CityPermissions.resolveGarageVehicleLimit(player, plugin.getConfig().getInt("limits.default-garage-vehicles", 10));
+            long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
+            if (ownedCount >= garageLimit) {
+                player.sendMessage(MM.deserialize("<red>Your garage is full (<yellow>" + ownedCount + "/" + garageLimit + "</yellow>)."));
+                return;
+            }
             OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
             ov.setCustomName(tpl.displayName());
             ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
@@ -233,10 +249,10 @@ public class VehicleInteractionListener implements Listener {
 
             if (held.getAmount() > 1) {
                 held.setAmount(held.getAmount() - 1);
-                ItemStack boundKey = itemManager.createVehicleKey(tpl, ov.getVehicleUuid(), ov.getCustomName());
+                ItemStack boundKey = itemManager.createVehicleKey(tpl, ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration());
                 player.getInventory().addItem(boundKey).values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
             } else {
-                itemManager.bindVehicleKey(held, tpl.id(), ov.getVehicleUuid(), ov.getCustomName());
+                itemManager.bindVehicleKey(held, tpl.id(), ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration());
             }
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
             player.sendMessage(MM.deserialize("<green>🔑 Claimed & spawned <gold><name></gold>! Key is now bound.",
@@ -251,8 +267,13 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
         Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
-        if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.RIDE)) {
+        if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.RIDE)
+                && !(CityPermissions.isKeysGrantDriving() && itemManager.getKeyGeneration(held) == ov.getKeyGeneration())) {
             player.sendMessage(MM.deserialize("<red>You do not have permission to use this vehicle's key."));
+            return;
+        }
+        if (itemManager.getKeyGeneration(held) != ov.getKeyGeneration()) {
+            player.sendMessage(MM.deserialize("<red>🔒 This key has been invalidated (vehicle was rekeyed or transferred)."));
             return;
         }
         ActiveVehicle active = vehicleManager.getActiveVehicle(boundUuid).orElse(null);
@@ -450,26 +471,8 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 4b. Police quick-load cuffed suspect into rear locked seat of a police vehicle
+        // 5. Default: Mount seat if unlocked, not loaded on a flatbed, and permitted (B10: auto-load moved to /cv loadprisoner)
         var pb = CityPermissions.getPoliceBridge();
-        if (pb != null && CityPermissions.isPolice(player)
-                && "police".equalsIgnoreCase(tpl.requiredRoleGroup())
-                && !player.isSneaking()) {
-            for (Player nearby : vehicle.getLocation().getWorld().getPlayers()) {
-                if (nearby.equals(player)) continue;
-                if (nearby.getLocation().distanceSquared(player.getLocation()) <= 16.0
-                        && pb.isCuffed(nearby.getUniqueId())
-                        && vehicleManager.getVehicleForPassenger(nearby).isEmpty()) {
-                    if (vehicleManager.seatPrisonerInRear(vehicle, nearby)) {
-                        player.sendMessage(MM.deserialize("<gold>🚓 Loaded handcuffed suspect <white>" + nearby.getName() + "</white> into the locked rear seat."));
-                        nearby.sendMessage(MM.deserialize("<red>🔒 You were placed in the locked back seat of a police vehicle."));
-                        return;
-                    }
-                }
-            }
-        }
-
-        // 5. Default: Mount seat if unlocked, not loaded on a flatbed, and permitted
         if (vehicle.getTowingVehicleUuid() != null) {
             player.sendMessage(MM.deserialize("<yellow>Unload this vehicle from the flatbed before getting in."));
             return;
@@ -481,6 +484,19 @@ public class VehicleInteractionListener implements Listener {
         if (!unlockedOrAuthorized) {
             player.sendMessage(MM.deserialize("<red>🔒 This vehicle is locked! Use your Keyfob or Dashboard to unlock."));
             player.playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.8f, 0.7f);
+            // Car alarm on repeated unauthorized attempts (10s cooldown)
+            long now = System.currentTimeMillis();
+            if (now - vehicle.getLastAlarmMs() >= 10_000L && plugin.getConfig().getBoolean("security.car-alarm-enabled", true)) {
+                vehicle.setLastAlarmMs(now);
+                vehicle.getLocation().getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.4f, 1.85f);
+                if (owned.getOwnerUuid() != null) {
+                    Player ownerOnline = Bukkit.getPlayer(owned.getOwnerUuid());
+                    if (ownerOnline != null && !ownerOnline.getUniqueId().equals(player.getUniqueId())) {
+                        ownerOnline.sendMessage(MM.deserialize("<red>🚨 Car alarm triggered on <gold>" + owned.getLicensePlate()
+                                + "</gold> by <white>" + player.getName() + "</white>!"));
+                    }
+                }
+            }
             return;
         }
         if (!vehicleManager.seatInNextAvailableSeat(vehicle, player)) {
@@ -688,8 +704,14 @@ public class VehicleInteractionListener implements Listener {
 
         vehicleManager.handlePassengerDismount(vehicle, player);
         if (vehicle.isTestDrive() && player.getUniqueId().equals(vehicle.getTestDriveOwnerUuid())) {
-            player.sendMessage(MM.deserialize("<light_purple>⏱ Test drive ended."));
-            Bukkit.getScheduler().runTask(plugin, () -> vehicleManager.despawnVehicle(vehicle.getVehicleUuid()));
+            player.sendMessage(MM.deserialize("<light_purple>⏱ Test drive ended — returned to dealership."));
+            Location origin = vehicle.getTestDriveOrigin();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (origin != null && player.isOnline()) {
+                    player.teleport(origin);
+                }
+                vehicleManager.despawnVehicle(vehicle.getVehicleUuid());
+            });
         }
     }
 
@@ -716,8 +738,10 @@ public class VehicleInteractionListener implements Listener {
     @EventHandler
     public void onPlayerJoin(org.bukkit.event.player.PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () ->
-                vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles()), 5L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            vehicleManager.deliverPendingItemsOnJoin(player);
+            vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
+        }, 5L);
     }
 
     @EventHandler
@@ -727,8 +751,10 @@ public class VehicleInteractionListener implements Listener {
             garageBayManager.exitBay(player);
         }
         vehicleManager.getVehicleForPassenger(player).ifPresent(v -> {
+            Location origin = v.isTestDrive() ? v.getTestDriveOrigin() : null;
             vehicleManager.handlePassengerDismount(v, player);
             if (v.isTestDrive() && player.getUniqueId().equals(v.getTestDriveOwnerUuid())) {
+                if (origin != null) player.teleport(origin);
                 vehicleManager.despawnVehicle(v.getVehicleUuid());
             }
         });

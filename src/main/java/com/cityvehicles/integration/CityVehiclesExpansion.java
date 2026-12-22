@@ -19,6 +19,13 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
 
     private final VehicleManager vehicleManager;
     private final String pluginVersion;
+    private com.cityvehicles.enforcement.TicketManager ticketManager;
+    private com.cityvehicles.agreement.AgreementManager agreementManager;
+
+    public void setManagers(com.cityvehicles.enforcement.TicketManager ticketManager, com.cityvehicles.agreement.AgreementManager agreementManager) {
+        this.ticketManager = ticketManager;
+        this.agreementManager = agreementManager;
+    }
 
     public CityVehiclesExpansion(VehicleManager vehicleManager, String pluginVersion) {
         this.vehicleManager = vehicleManager;
@@ -47,11 +54,24 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
 
     @Override
     public @Nullable String onRequest(OfflinePlayer offlinePlayer, @NotNull String params) {
+        if (offlinePlayer == null) return "";
+        String key = params.toLowerCase(Locale.ROOT);
+        if ("tickets_count".equals(key)) {
+            return ticketManager != null ? String.valueOf(ticketManager.outstandingCount(offlinePlayer.getUniqueId())) : "0";
+        }
+        if ("tickets_owed".equals(key)) {
+            return ticketManager != null ? String.format(Locale.US, "%.2f", ticketManager.outstandingTotal(offlinePlayer.getUniqueId())) : "0.00";
+        }
+        if ("agreements_count".equals(key)) {
+            return agreementManager != null ? String.valueOf(agreementManager.getAgreementsForPlayer(offlinePlayer.getUniqueId()).size()) : "0";
+        }
+        if ("owned_count".equals(key)) {
+            return String.valueOf(vehicleManager.countOwnedVehicles(offlinePlayer.getUniqueId()));
+        }
         if (!(offlinePlayer instanceof Player player) || !player.isOnline()) {
             return "";
         }
         ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElse(null);
-        String key = params.toLowerCase(Locale.ROOT);
         if ("riding".equals(key)) {
             return active != null ? "true" : "false";
         }

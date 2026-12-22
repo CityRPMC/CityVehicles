@@ -1,0 +1,148 @@
+package com.cityvehicles.economy;
+
+import com.cityvehicles.audit.AuditLog;
+import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.model.ActiveVehicle;
+import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.VehicleStatSpec;
+import com.cityvehicles.model.VehicleTemplate;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.Sound;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+/**
+ * Customer-pays invoice flow for Mechanics (fixes B8: mechanics no longer pay out of pocket for customers).
+ */
+public class MechanicInvoiceManager {
+
+    private static final MiniMessage MM = MiniMessage.miniMessage();
+    public static final long QUOTE_TTL_MS = 60_000L;
+
+    public enum ServiceType { REPAIR, SPEED, ACCELERATION, HANDLING }
+
+    public record PendingInvoice(
+            UUID mechanicUuid,
+            UUID customerUuid,
+            UUID vehicleUuid,
+            ServiceType service,
+            double price,
+            long expiresAtMs
+    ) {}
+
+    private final VehicleManager vehicleManager;
+    private final EconomyBridge economy;
+    private final CityCorpBridge corpBridge;
+    private final AuditLog auditLog;
+    private final Supplier<FileConfiguration> configSupplier;
+    private final Map<UUID, PendingInvoice> pendingByCustomer = new ConcurrentHashMap<>();
+
+    public MechanicInvoiceManager(
+            VehicleManager vehicleManager,
+            EconomyBridge economy,
+            CityCorpBridge corpBridge,
+            AuditLog auditLog,
+            Supplier<FileConfiguration> configSupplier
+    ) {
+        this.vehicleManager = vehicleManager;
+        this.economy = economy;
+        this.corpBridge = corpBridge;
+        this.auditLog = auditLog;
+        this.configSupplier = configSupplier;
+    }
+
+    public boolean sendQuote(Player mechanic, ActiveVehicle target, ServiceType service, double price) {
+        if (mechanic == null || target == null) return false;
+        OwnedVehicle ov = target.getOwnedVehicle();
+        if (ov.getOwnerUuid() == null) return false;
+        if (mechanic.getUniqueId().equals(ov.getOwnerUuid())) {
+            if (!economy.withdraw(mechanic, price)) {
+                mechanic.sendMessage(MM.deserialize("<red>Insufficient funds! Cost: <gold>" + economy.format(price) + "</gold>."));
+                return false;
+            }
+            applyService(target, service);
+            mechanic.playSound(mechanic.getLocation(), Sound.BLOCK_ANVIL_USE, 0.9f, 1.2f);
+            mechanic.sendMessage(MM.deserialize("<green>✔ Completed " + service.name() + " on <white>" + ov.getLicensePlate() + "</white>."));
+            return true;
+        }
+        Player customer = Bukkit.getPlayer(ov.getOwnerUuid());
+        if (customer == null) {
+            mechanic.sendMessage(MM.deserialize("<yellow>The vehicle's owner must be online to approve the mechanic invoice."));
+            return false;
+        }
+        pendingByCustomer.put(customer.getUniqueId(), new PendingInvoice(
+                mechanic.getUniqueId(), customer.getUniqueId(), ov.getVehicleUuid(),
+                service, price, System.currentTimeMillis() + QUOTE_TTL_MS));
+        mechanic.sendMessage(MM.deserialize("<green>🧾 Sent " + service.name() + " quote (<gold>" + economy.format(price)
+                + "</gold>) to <white>" + customer.getName() + "</white> (60s)."));
+        customer.sendMessage(MM.deserialize("<aqua>🔧 Mechanic <white>" + mechanic.getName() + "</white> quoted <gold>"
+                + economy.format(price) + "</gold> for <yellow>" + service.name() + "</yellow> on <white>"
+                + ov.getLicensePlate() + "</white>. Run <yellow>/cv accept</yellow> within 60s to pay."));
+        return true;
+    }
+
+    public boolean hasPendingInvoice(UUID customerId) {
+        PendingInvoice inv = pendingByCustomer.get(customerId);
+        return inv != null && System.currentTimeMillis() <= inv.expiresAtMs();
+    }
+
+    public boolean acceptInvoice(Player customer) {
+        PendingInvoice inv = pendingByCustomer.remove(customer.getUniqueId());
+        if (inv == null || System.currentTimeMillis() > inv.expiresAtMs()) {
+            return false;
+        }
+        ActiveVehicle target = vehicleManager.getActiveVehicle(inv.vehicleUuid()).orElse(null);
+        if (target == null) {
+            customer.sendMessage(MM.deserialize("<red>Your vehicle must be spawned to complete the mechanic service."));
+            return true;
+        }
+        if (inv.price() > 0.0 && !economy.withdraw(customer, inv.price())) {
+            customer.sendMessage(MM.deserialize("<red>Insufficient funds! Invoice total: <gold>" + economy.format(inv.price()) + "</gold>."));
+            return true;
+        }
+        applyService(target, inv.service());
+        double payoutRatio = Math.max(0.0, Math.min(1.0, configSupplier.get().getDouble("mechanic.payout-ratio", 0.85)));
+        double payout = Math.round(inv.price() * payoutRatio * 100.0) / 100.0;
+        if (payout > 0.0) {
+            economy.deposit(Bukkit.getOfflinePlayer(inv.mechanicUuid()), payout);
+        }
+        if (auditLog != null) {
+            auditLog.log(customer, "MECHANIC_" + inv.service().name(), target.getOwnedVehicle(),
+                    String.format("price=%.2f payout=%.2f", inv.price(), payout));
+        }
+        customer.playSound(customer.getLocation(), Sound.BLOCK_ANVIL_USE, 0.9f, 1.25f);
+        customer.sendMessage(MM.deserialize("<green>✔ Paid <gold>" + economy.format(inv.price()) + "</gold> — "
+                + inv.service().name() + " completed on <white>" + target.getOwnedVehicle().getLicensePlate() + "</white>!"));
+        Player mech = Bukkit.getPlayer(inv.mechanicUuid());
+        if (mech != null) {
+            mech.playSound(mech.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.2f);
+            mech.sendMessage(MM.deserialize("<green>💰 Customer paid! Earned <gold>" + economy.format(payout) + "</gold> for " + inv.service().name() + "."));
+        }
+        return true;
+    }
+
+    private void applyService(ActiveVehicle target, ServiceType service) {
+        OwnedVehicle ov = target.getOwnedVehicle();
+        VehicleTemplate tpl = target.getTemplate();
+        VehicleStatSpec s = tpl.stats();
+        switch (service) {
+            case REPAIR -> {
+                ov.setCurrentHealth(s.maxHealth());
+                ov.setBroken(false);
+                target.setWaterStalled(false);
+                target.setEngineOnFire(false);
+            }
+            case SPEED -> ov.setSpeedBonus(Math.min(s.maxSpeedUpgradeBonusKmh(), ov.getSpeedBonus() + s.maxSpeedUpgradeStepKmh()));
+            case ACCELERATION -> ov.setAccelerationBonus(Math.min(s.maxAccelerationBonus(), ov.getAccelerationBonus() + s.accelerationUpgradeStep()));
+            case HANDLING -> ov.setTurningBonus(Math.min(s.maxTurningRadiusBonus(), ov.getTurningBonus() + s.turningUpgradeStep()));
+        }
+        vehicleManager.saveOwnedVehicle(ov);
+    }
+}

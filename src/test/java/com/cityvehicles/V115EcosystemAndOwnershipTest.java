@@ -1,13 +1,9 @@
 package com.cityvehicles;
 
-import com.cityvehicles.economy.RentalLeaseManager;
 import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.integration.CityTaxesBridge;
-import com.cityvehicles.model.Garage;
-import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleCategory;
-import com.cityvehicles.model.VehicleSoundSpec;
 import com.cityvehicles.model.VehicleStatSpec;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VisualSpec;
@@ -15,6 +11,7 @@ import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.physics.PhysicsEngine;
 import com.cityvehicles.storage.DatabaseManager;
 import org.bukkit.entity.Player;
+import org.bukkit.permissions.Permissible;
 import org.bukkit.permissions.PermissionAttachmentInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,7 +20,6 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -35,24 +31,16 @@ class V115EcosystemAndOwnershipTest {
         return (Player) Proxy.newProxyInstance(
                 Player.class.getClassLoader(),
                 new Class<?>[]{Player.class},
-                (proxy, method, args) -> {
-                    return switch (method.getName()) {
-                        case "getUniqueId" -> uuid;
-                        case "hasPermission" -> {
-                            String node = (String) args[0];
-                            yield perms.getOrDefault(node, false);
-                        }
-                        case "isPermissionSet" -> {
-                            String node = (String) args[0];
-                            yield perms.containsKey(node);
-                        }
-                        case "getEffectivePermissions" -> perms.entrySet().stream()
-                                .map(e -> new PermissionAttachmentInfo((org.bukkit.permissions.Permissible) proxy, e.getKey(), null, e.getValue()))
-                                .collect(java.util.stream.Collectors.toSet());
-                        case "equals" -> args[0] == proxy;
-                        case "hashCode" -> uuid.hashCode();
-                        default -> null;
-                    };
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getUniqueId" -> uuid;
+                    case "hasPermission" -> perms.getOrDefault((String) args[0], false);
+                    case "isPermissionSet" -> perms.containsKey((String) args[0]);
+                    case "getEffectivePermissions" -> perms.entrySet().stream()
+                            .map(e -> new PermissionAttachmentInfo((Permissible) proxy, e.getKey(), null, e.getValue()))
+                            .collect(java.util.stream.Collectors.toSet());
+                    case "equals" -> args[0] == proxy;
+                    case "hashCode" -> uuid.hashCode();
+                    default -> null;
                 }
         );
     }
@@ -92,10 +80,10 @@ class V115EcosystemAndOwnershipTest {
         assertFalse(CityPermissions.canDriveOwnedVehicle(stranger, car, null));
 
         assertTrue(car.addSharedDriver(sharedId));
-        assertFalse(car.addSharedDriver(ownerId), "Owner should not be duplicated into sharedDrivers");
+        assertFalse(car.addSharedDriver(ownerId));
         assertTrue(CityPermissions.canDriveOwnedVehicle(shared, car, null));
-        assertTrue(CityPermissions.hasVehicleAccess(shared, car, null, GaragePermission.LOCK));
-        assertFalse(CityPermissions.hasVehicleAccess(shared, car, null, GaragePermission.REMOVE));
+        assertTrue(CityPermissions.hasVehicleAccess(shared, car, null, com.cityvehicles.model.GaragePermission.LOCK));
+        assertFalse(CityPermissions.hasVehicleAccess(shared, car, null, com.cityvehicles.model.GaragePermission.REMOVE));
         assertFalse(CityPermissions.canDriveOwnedVehicle(stranger, car, null));
 
         assertTrue(car.removeSharedDriver(sharedId));
@@ -129,7 +117,7 @@ class V115EcosystemAndOwnershipTest {
     }
 
     @Test
-    void testDatabaseRoundTripForSharedDriversRentalsAndLeases(@TempDir Path tmpDir) throws Exception {
+    void testDatabaseRoundTripForSharedDriversAndMetadata(@TempDir Path tmpDir) throws Exception {
         DatabaseManager db = new DatabaseManager(tmpDir.resolve("test_v115.db"), Logger.getAnonymousLogger());
         db.initializeSchema();
 
@@ -138,15 +126,13 @@ class V115EcosystemAndOwnershipTest {
         OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), "cv_porsche", owner);
         ov.setLicensePlate("CITY-15");
         ov.addSharedDriver(friend);
-        ov.setRentalExpiresAtMs(1_800_000_000_000L);
-        ov.setRentalCorpName("ApexRentals");
-        ov.setLeased(true);
-        ov.setLeaseRemainingBalance(4500.50);
-        ov.setLeaseInstallmentAmount(750.00);
-        ov.setLeaseNextDueMs(1_800_000_086_400L);
-        ov.setLeaseMissedPayments(1);
-        ov.setRepoFlagged(true);
-        ov.setLeaseCorpName("CityBank");
+        ov.setKeyGeneration(3);
+        ov.setImpoundedAtMs(1_700_000_000_000L);
+        ov.setImpoundHoldUntilMs(1_700_003_600_000L);
+        ov.setImpoundZoneId("downtown_lot");
+        ov.setRegistrationExpiresMs(1_800_000_000_000L);
+        ov.setInsuredUntilMs(1_800_000_086_400L);
+        ov.setInsuranceClaimUsed(true);
 
         db.saveVehicle(ov);
         List<OwnedVehicle> loaded = db.loadAllVehicles();
@@ -155,25 +141,20 @@ class V115EcosystemAndOwnershipTest {
         OwnedVehicle back = loaded.getFirst();
         assertEquals("CITY-15", back.getLicensePlate());
         assertTrue(back.isSharedDriver(friend));
-        assertEquals(1_800_000_000_000L, back.getRentalExpiresAtMs());
-        assertEquals("ApexRentals", back.getRentalCorpName());
-        assertTrue(back.isLeased());
-        assertEquals(4500.50, back.getLeaseRemainingBalance(), 0.01);
-        assertEquals(750.00, back.getLeaseInstallmentAmount(), 0.01);
-        assertEquals(1, back.getLeaseMissedPayments());
-        assertTrue(back.isRepoFlagged());
-        assertEquals("CityBank", back.getLeaseCorpName());
+        assertEquals(3, back.getKeyGeneration());
+        assertEquals(1_700_000_000_000L, back.getImpoundedAtMs());
+        assertEquals(1_700_003_600_000L, back.getImpoundHoldUntilMs());
+        assertEquals("downtown_lot", back.getImpoundZoneId());
+        assertEquals(1_800_000_000_000L, back.getRegistrationExpiresMs());
+        assertEquals(1_800_000_086_400L, back.getInsuredUntilMs());
+        assertTrue(back.isInsuranceClaimUsed());
     }
 
     @Test
     void testTrailerFollowYawMath() {
-        // Hitch directly north (+Z) of towed car -> yaw 0
         assertEquals(0f, PhysicsEngine.computeTrailerFollowYaw(0, 10, 0, 0, 45f), 0.1f);
-        // Hitch directly west (-X) of towed car -> yaw +90
         assertEquals(90f, PhysicsEngine.computeTrailerFollowYaw(-10, 0, 0, 0, 0f), 0.1f);
-        // Hitch directly east (+X) of towed car -> yaw -90
         assertEquals(-90f, PhysicsEngine.computeTrailerFollowYaw(10, 0, 0, 0, 0f), 0.1f);
-        // Zero delta keeps fallback yaw
         assertEquals(33f, PhysicsEngine.computeTrailerFollowYaw(5, 5, 5, 5, 33f), 0.01f);
     }
 
@@ -184,37 +165,11 @@ class V115EcosystemAndOwnershipTest {
         UUID carId = UUID.randomUUID();
         long t0 = 100_000L;
 
-        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 55, false, t0), "Below limit");
-        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 110, true, t0), "Siren exempt");
-        assertTrue(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0), "Should trigger");
-        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0 + 5_000L), "Cooldown active");
-        assertTrue(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0 + 31_000L), "Cooldown expired");
+        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 55, false, t0));
+        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 110, true, t0));
+        assertTrue(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0));
+        assertFalse(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0 + 5_000L));
+        assertTrue(em.canTriggerCamera(cam, carId, "world", 10, 64, 10, 95, false, t0 + 31_000L));
         assertEquals(50.0, CityTaxesBridge.calculateSalesTax(1000.0, 5.0), 0.001);
-    }
-
-    @Test
-    void testLeasePaymentAndDefaultRepoTransitions() {
-        OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), "cv_luxury_suv", UUID.randomUUID());
-        ov.setLeased(true);
-        ov.setLeaseRemainingBalance(2000.0);
-        ov.setLeaseInstallmentAmount(500.0);
-        long now = 1_000_000L;
-
-        assertFalse(RentalLeaseManager.applyMissedLeasePayment(ov, 2, 86_400_000L, now));
-        assertEquals(1, ov.getLeaseMissedPayments());
-        assertFalse(ov.isRepoFlagged());
-
-        assertTrue(RentalLeaseManager.applyMissedLeasePayment(ov, 2, 86_400_000L, now + 86_400_000L));
-        assertEquals(2, ov.getLeaseMissedPayments());
-        assertTrue(ov.isRepoFlagged());
-
-        RentalLeaseManager.applyLeasePaymentState(ov, 1500.0, 86_400_000L, now + 100_000_000L);
-        assertEquals(1500.0, ov.getLeaseRemainingBalance(), 0.01);
-        assertEquals(0, ov.getLeaseMissedPayments());
-        assertFalse(ov.isRepoFlagged());
-
-        RentalLeaseManager.applyLeasePaymentState(ov, 0.0, 86_400_000L, now + 200_000_000L);
-        assertFalse(ov.isLeased());
-        assertEquals(0.0, ov.getLeaseRemainingBalance(), 0.01);
     }
 }

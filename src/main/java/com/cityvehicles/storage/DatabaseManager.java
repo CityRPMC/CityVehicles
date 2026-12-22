@@ -121,15 +121,13 @@ public class DatabaseManager {
             String[] migrations = {
                     "ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);",
                     "ALTER TABLE cv_vehicles ADD COLUMN shared_drivers_json TEXT;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN rental_expires_at INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN rental_corp_name VARCHAR(64);",
-                    "ALTER TABLE cv_vehicles ADD COLUMN leased INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN lease_remaining REAL NOT NULL DEFAULT 0.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN lease_installment REAL NOT NULL DEFAULT 0.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN lease_next_due INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN lease_missed INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN repo_flagged INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN lease_corp_name VARCHAR(64);"
+                    "ALTER TABLE cv_vehicles ADD COLUMN key_generation INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN impounded_at INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN impound_hold_until INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN impound_zone_id VARCHAR(64);",
+                    "ALTER TABLE cv_vehicles ADD COLUMN registration_expires INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN insured_until INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN insurance_claim_used INTEGER NOT NULL DEFAULT 0;"
             };
             for (String ddl : migrations) {
                 try {
@@ -152,6 +150,51 @@ public class DatabaseManager {
             """);
 
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_garages_owner ON cv_garages(owner_uuid);");
+
+            // v1.16: P2P agreements, ticket ledger, audit log, pending item deliveries
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_agreements (
+                    id VARCHAR(36) PRIMARY KEY,
+                    vehicle_uuid VARCHAR(36) NOT NULL,
+                    status VARCHAR(16) NOT NULL,
+                    data_json TEXT NOT NULL
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_agreements_vehicle ON cv_agreements(vehicle_uuid);");
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_tickets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    vehicle_uuid VARCHAR(36),
+                    plate VARCHAR(16),
+                    owner_uuid VARCHAR(36),
+                    issuer VARCHAR(64),
+                    amount REAL NOT NULL,
+                    reason TEXT,
+                    issued_at INTEGER NOT NULL,
+                    paid_at INTEGER NOT NULL DEFAULT 0
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_tickets_owner ON cv_tickets(owner_uuid);");
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts INTEGER NOT NULL,
+                    actor VARCHAR(64),
+                    action VARCHAR(48) NOT NULL,
+                    vehicle_uuid VARCHAR(36),
+                    plate VARCHAR(16),
+                    details TEXT
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_audit_plate ON cv_audit(plate);");
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_pending_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner_uuid VARCHAR(36) NOT NULL,
+                    items_base64 TEXT NOT NULL,
+                    reason TEXT
+                );
+            """);
         }
     }
 
@@ -286,9 +329,9 @@ public class DatabaseManager {
                 locked, wheel_clamped, impounded, impound_reason, broken, drifted,
                 sirens_enabled, lights_enabled, active_radio_station, trunk_base64,
                 persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
-                shared_drivers_json, rental_expires_at, rental_corp_name,
-                leased, lease_remaining, lease_installment, lease_next_due, lease_missed, repo_flagged, lease_corp_name
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
+                registration_expires, insured_until, insurance_claim_used
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -327,15 +370,13 @@ public class DatabaseManager {
                 ps.setString(31, v.getVipFxId());
                 List<String> sharedList = v.getSharedDrivers().stream().map(UUID::toString).toList();
                 ps.setString(32, GSON.toJson(sharedList));
-                ps.setLong(33, v.getRentalExpiresAtMs());
-                ps.setString(34, v.getRentalCorpName());
-                ps.setInt(35, v.isLeased() ? 1 : 0);
-                ps.setDouble(36, v.getLeaseRemainingBalance());
-                ps.setDouble(37, v.getLeaseInstallmentAmount());
-                ps.setLong(38, v.getLeaseNextDueMs());
-                ps.setInt(39, v.getLeaseMissedPayments());
-                ps.setInt(40, v.isRepoFlagged() ? 1 : 0);
-                ps.setString(41, v.getLeaseCorpName());
+                ps.setInt(33, v.getKeyGeneration());
+                ps.setLong(34, v.getImpoundedAtMs());
+                ps.setLong(35, v.getImpoundHoldUntilMs());
+                ps.setString(36, v.getImpoundZoneId());
+                ps.setLong(37, v.getRegistrationExpiresMs());
+                ps.setLong(38, v.getInsuredUntilMs());
+                ps.setInt(39, v.isInsuranceClaimUsed() ? 1 : 0);
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -402,15 +443,13 @@ public class DatabaseManager {
                             }
                         }
                     }
-                    v.setRentalExpiresAtMs(rs.getLong("rental_expires_at"));
-                    v.setRentalCorpName(rs.getString("rental_corp_name"));
-                    v.setLeased(rs.getInt("leased") != 0);
-                    v.setLeaseRemainingBalance(rs.getDouble("lease_remaining"));
-                    v.setLeaseInstallmentAmount(rs.getDouble("lease_installment"));
-                    v.setLeaseNextDueMs(rs.getLong("lease_next_due"));
-                    v.setLeaseMissedPayments(rs.getInt("lease_missed"));
-                    v.setRepoFlagged(rs.getInt("repo_flagged") != 0);
-                    v.setLeaseCorpName(rs.getString("lease_corp_name"));
+                    v.setKeyGeneration(rs.getInt("key_generation"));
+                    v.setImpoundedAtMs(rs.getLong("impounded_at"));
+                    v.setImpoundHoldUntilMs(rs.getLong("impound_hold_until"));
+                    v.setImpoundZoneId(rs.getString("impound_zone_id"));
+                    v.setRegistrationExpiresMs(rs.getLong("registration_expires"));
+                    v.setInsuredUntilMs(rs.getLong("insured_until"));
+                    v.setInsuranceClaimUsed(rs.getInt("insurance_claim_used") != 0);
                 } catch (SQLException ignored) {
                 }
                 result.add(v);
@@ -521,6 +560,188 @@ public class DatabaseManager {
             }
         }
         return result;
+    }
+
+    // =========================================================================
+    // v1.16 auxiliary tables (agreements, tickets, audit, pending item returns)
+    // =========================================================================
+
+    public void runAsync(Runnable task) {
+        asyncWriter.execute(task);
+    }
+
+    public void upsertAgreementAsync(String id, UUID vehicleUuid, String status, String json) {
+        asyncWriter.execute(() -> {
+            try (Connection c = getConnection();
+                 PreparedStatement ps = c.prepareStatement("INSERT OR REPLACE INTO cv_agreements (id, vehicle_uuid, status, data_json) VALUES (?, ?, ?, ?)")) {
+                ps.setString(1, id);
+                ps.setString(2, vehicleUuid.toString());
+                ps.setString(3, status);
+                ps.setString(4, json);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to save agreement " + id + ": " + e.getMessage());
+            }
+        });
+    }
+
+    public List<String> loadAgreementJson() throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT data_json FROM cv_agreements");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) out.add(rs.getString(1));
+        }
+        return out;
+    }
+
+    public record TicketRow(long id, UUID vehicleUuid, String plate, UUID ownerUuid, String issuer,
+                            double amount, String reason, long issuedAt, long paidAt) {
+        public boolean isPaid() {
+            return paidAt > 0L;
+        }
+    }
+
+    /** Synchronously inserts a ticket and returns its generated id (cheap single-row insert). */
+    public long insertTicket(UUID vehicleUuid, String plate, UUID ownerUuid, String issuer, double amount, String reason, long issuedAt, long paidAt) {
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO cv_tickets (vehicle_uuid, plate, owner_uuid, issuer, amount, reason, issued_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                     Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, vehicleUuid != null ? vehicleUuid.toString() : null);
+            ps.setString(2, plate);
+            ps.setString(3, ownerUuid != null ? ownerUuid.toString() : null);
+            ps.setString(4, issuer);
+            ps.setDouble(5, amount);
+            ps.setString(6, reason);
+            ps.setLong(7, issuedAt);
+            ps.setLong(8, paidAt);
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                return keys.next() ? keys.getLong(1) : -1L;
+            }
+        } catch (SQLException e) {
+            logger.warning("Failed to insert ticket: " + e.getMessage());
+            return -1L;
+        }
+    }
+
+    public void markTicketPaidAsync(long id, long paidAt) {
+        asyncWriter.execute(() -> {
+            try (Connection c = getConnection();
+                 PreparedStatement ps = c.prepareStatement("UPDATE cv_tickets SET paid_at = ? WHERE id = ?")) {
+                ps.setLong(1, paidAt);
+                ps.setLong(2, id);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to update ticket " + id + ": " + e.getMessage());
+            }
+        });
+    }
+
+    public List<TicketRow> loadTickets() throws SQLException {
+        List<TicketRow> out = new ArrayList<>();
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT * FROM cv_tickets");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String v = rs.getString("vehicle_uuid");
+                String o = rs.getString("owner_uuid");
+                out.add(new TicketRow(
+                        rs.getLong("id"),
+                        v != null ? UUID.fromString(v) : null,
+                        rs.getString("plate"),
+                        o != null ? UUID.fromString(o) : null,
+                        rs.getString("issuer"),
+                        rs.getDouble("amount"),
+                        rs.getString("reason"),
+                        rs.getLong("issued_at"),
+                        rs.getLong("paid_at")
+                ));
+            }
+        }
+        return out;
+    }
+
+    public record AuditRow(long ts, String actor, String action, String vehicleUuid, String plate, String details) {}
+
+    public void insertAuditAsync(long ts, String actor, String action, UUID vehicleUuid, String plate, String details) {
+        asyncWriter.execute(() -> {
+            try (Connection c = getConnection();
+                 PreparedStatement ps = c.prepareStatement("INSERT INTO cv_audit (ts, actor, action, vehicle_uuid, plate, details) VALUES (?, ?, ?, ?, ?, ?)")) {
+                ps.setLong(1, ts);
+                ps.setString(2, actor);
+                ps.setString(3, action);
+                ps.setString(4, vehicleUuid != null ? vehicleUuid.toString() : null);
+                ps.setString(5, plate);
+                ps.setString(6, details);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to write audit log: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Queries the audit log by plate, vehicle uuid, or actor (case-insensitive). */
+    public List<AuditRow> queryAudit(String needle, int limit) throws SQLException {
+        List<AuditRow> out = new ArrayList<>();
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT * FROM cv_audit WHERE plate = ? COLLATE NOCASE OR vehicle_uuid = ? OR actor = ? COLLATE NOCASE OR details LIKE ? ORDER BY id DESC LIMIT ?")) {
+            ps.setString(1, needle);
+            ps.setString(2, needle);
+            ps.setString(3, needle);
+            ps.setString(4, "%" + needle + "%");
+            ps.setInt(5, Math.max(1, Math.min(100, limit)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new AuditRow(rs.getLong("ts"), rs.getString("actor"), rs.getString("action"),
+                            rs.getString("vehicle_uuid"), rs.getString("plate"), rs.getString("details")));
+                }
+            }
+        }
+        return out;
+    }
+
+    public void addPendingItemsAsync(UUID owner, ItemStack[] items, String reason) {
+        String b64 = serializeItemsBase64(items, logger);
+        if (owner == null || b64 == null || b64.isBlank()) return;
+        asyncWriter.execute(() -> {
+            try (Connection c = getConnection();
+                 PreparedStatement ps = c.prepareStatement("INSERT INTO cv_pending_items (owner_uuid, items_base64, reason) VALUES (?, ?, ?)")) {
+                ps.setString(1, owner.toString());
+                ps.setString(2, b64);
+                ps.setString(3, reason);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to store pending items: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Atomically loads and deletes all pending item deliveries for a player. */
+    public List<ItemStack[]> takePendingItems(UUID owner) throws SQLException {
+        List<ItemStack[]> out = new ArrayList<>();
+        try (Connection c = getConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement sel = c.prepareStatement("SELECT id, items_base64 FROM cv_pending_items WHERE owner_uuid = ?");
+                 PreparedStatement del = c.prepareStatement("DELETE FROM cv_pending_items WHERE id = ?")) {
+                sel.setString(1, owner.toString());
+                try (ResultSet rs = sel.executeQuery()) {
+                    while (rs.next()) {
+                        out.add(deserializeItemsBase64(rs.getString(2), logger));
+                        del.setLong(1, rs.getLong(1));
+                        del.addBatch();
+                    }
+                }
+                del.executeBatch();
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+        return out;
     }
 
     public static String serializeItemsBase64(ItemStack[] items, Logger logger) {

@@ -5,9 +5,12 @@ import com.cityvehicles.api.crafting.VehicleCraftingApi;
 import com.cityvehicles.api.crafting.VehicleCraftingService;
 import com.cityvehicles.api.transit.TransitRouteApi;
 import com.cityvehicles.command.CityCommands;
+import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
-import com.cityvehicles.economy.RentalLeaseManager;
+import com.cityvehicles.economy.MechanicInvoiceManager;
 import com.cityvehicles.enforcement.EnforcementManager;
+import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
@@ -66,7 +69,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private HeadlightManager headlightManager;
     private FuelPumpManager fuelPumpManager;
     private EnforcementManager enforcementManager;
-    private RentalLeaseManager rentalLeaseManager;
+    private AuditLog auditLog;
+    private TicketManager ticketManager;
+    private AgreementManager agreementManager;
+    private MechanicInvoiceManager mechanicInvoiceManager;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
     private final CityCorpBridge corpBridge = new CityCorpBridge();
@@ -125,6 +131,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.vehicleRenderer.setPlugin(this);
         this.vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));
         CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
+        CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         this.vehicleManager.setWorldGuardBridge(worldGuardBridge);
@@ -148,6 +155,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         // 6. Initialize Items, Radio, GUIs, Listeners, Transit, Ambient Traffic, and Physics Engine
         this.itemManager = new VehicleItemManager(this);
         this.itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
+        this.vehicleManager.setItemManager(this.itemManager);
         this.radioManager = new RadioManager();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
@@ -157,9 +165,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.physicsEngine.setHeadlightAndWorldGuard(headlightManager, worldGuardBridge);
         this.physicsEngine.setTestDriveExpireHandler(expired -> {
             Player driver = expired.getDriver();
+            var origin = expired.getTestDriveOrigin();
             if (driver != null) {
+                if (origin != null && driver.isOnline()) {
+                    driver.teleport(origin);
+                }
                 driver.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                        .deserialize("<light_purple>⏱ Test drive finished! Open <yellow>/cv shop</yellow> to buy it."));
+                        .deserialize("<light_purple>⏱ Test drive finished — returned to dealership! Open <yellow>/cv shop</yellow> to buy it."));
             }
             vehicleManager.despawnVehicle(expired.getVehicleUuid());
         });
@@ -177,13 +189,25 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
         this.fuelPumpManager.load();
 
+        this.auditLog = new AuditLog(databaseManager);
+        this.ticketManager = new TicketManager(databaseManager, getLogger());
+        this.ticketManager.setAuditLog(auditLog);
+        this.ticketManager.load();
+
         this.enforcementManager = new EnforcementManager(dataDir, getLogger());
+        this.enforcementManager.setTicketManager(ticketManager);
         this.enforcementManager.load();
 
-        this.rentalLeaseManager = new RentalLeaseManager(
-                vehicleManager, economyBridge, corpBridge, taxesBridge, this::getConfig);
+        this.agreementManager = new AgreementManager(
+                vehicleManager, databaseManager, economyBridge, corpBridge, auditLog, this::getConfig, getLogger());
+        this.agreementManager.load();
+        CityPermissions.setAccessPolicy(agreementManager);
 
-        this.guiManager.setIntegrations(taxesBridge, rentalLeaseManager, enforcementManager);
+        this.mechanicInvoiceManager = new MechanicInvoiceManager(
+                vehicleManager, economyBridge, corpBridge, auditLog, this::getConfig);
+
+        this.guiManager.setIntegrations(taxesBridge, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
+        this.physicsEngine.setAgreementManager(agreementManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
 
         VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
@@ -211,7 +235,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                     radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
         }
         Bukkit.getScheduler().runTaskTimer(this, () ->
-                rentalLeaseManager.tick(System.currentTimeMillis()), 40L, 20L);
+                agreementManager.tick(System.currentTimeMillis()), 40L, 20L);
 
         long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
@@ -237,7 +261,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         );
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         commands.setExtras(garageBayManager, fuelPumpManager);
-        commands.setEcosystem(enforcementManager, rentalLeaseManager, taxesBridge);
+        commands.setEcosystem(enforcementManager, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, taxesBridge);
         for (String cmdName : List.of("cv", "cvgarage", "cvfuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
@@ -339,6 +363,20 @@ public class CityVehiclesPlugin extends JavaPlugin {
         if (fuelPumpManager != null) {
             fuelPumpManager.load();
         }
+        if (enforcementManager != null) {
+            enforcementManager.load();
+        }
+        if (physicsEngine != null) {
+            physicsEngine.reloadConfig(getConfig());
+        }
+        if (vehicleRenderer != null) {
+            vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));
+        }
+        if (vehicleManager != null) {
+            vehicleManager.setActiveVehicleLimit(getConfig().getInt("limits.default-active-vehicles", 2));
+        }
+        CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
+        CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
         worldGuardBridge.loadSpeedZones(getConfig());
 
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
@@ -419,7 +457,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
             return;
         }
         try {
-            new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion()).register();
+            CityVehiclesExpansion exp = new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion());
+            exp.setManagers(ticketManager, agreementManager);
+            exp.register();
             getLogger().info("Registered PlaceholderAPI expansion (%cityvehicles_*%).");
         } catch (Throwable t) {
             getLogger().warning("PlaceholderAPI found but expansion registration failed: " + t.getMessage());

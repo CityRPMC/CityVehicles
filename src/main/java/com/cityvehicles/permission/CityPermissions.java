@@ -63,6 +63,8 @@ public final class CityPermissions {
     private static volatile CityPoliceBridge policeBridge;
     private static volatile CityCorpBridge corpBridge;
     private static volatile boolean requirePoliceOnDuty = false;
+    private static volatile VehicleAccessPolicy accessPolicy;
+    private static volatile boolean keysGrantDriving = false;
 
     private CityPermissions() {}
 
@@ -70,6 +72,32 @@ public final class CityPermissions {
         policeBridge = police;
         corpBridge = corp;
         requirePoliceOnDuty = requireOnDuty;
+    }
+
+    public static void setAccessPolicy(VehicleAccessPolicy policy) {
+        accessPolicy = policy;
+    }
+
+    public static VehicleAccessPolicy getAccessPolicy() {
+        return accessPolicy;
+    }
+
+    public static void setKeysGrantDriving(boolean enabled) {
+        keysGrantDriving = enabled;
+    }
+
+    public static boolean isKeysGrantDriving() {
+        return keysGrantDriving;
+    }
+
+    public static boolean isTitleLocked(OwnedVehicle vehicle) {
+        VehicleAccessPolicy p = accessPolicy;
+        return p != null && p.isTitleLocked(vehicle);
+    }
+
+    public static String describeTitleLock(OwnedVehicle vehicle) {
+        VehicleAccessPolicy p = accessPolicy;
+        return p != null ? p.describeLock(vehicle) : "Vehicle is locked by a contract.";
     }
 
     public static CityPoliceBridge getPoliceBridge() {
@@ -186,6 +214,11 @@ public final class CityPermissions {
     public static boolean canDriveOwnedVehicle(Player player, OwnedVehicle vehicle, Garage garage) {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;
+        VehicleAccessPolicy policy = accessPolicy;
+        if (policy != null) {
+            Boolean override = policy.overrideDrive(player, vehicle);
+            if (override != null) return override;
+        }
         if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
         if (vehicle.isSharedDriver(player.getUniqueId())) return true;
         if (garage != null && garage.hasPermission(player.getUniqueId(), GaragePermission.RIDE)) return true;
@@ -220,6 +253,11 @@ public final class CityPermissions {
     public static boolean hasVehicleAccess(Player player, OwnedVehicle vehicle, Garage garage, GaragePermission perm) {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;
+        VehicleAccessPolicy policy = accessPolicy;
+        if (policy != null) {
+            Boolean override = policy.overrideAccess(player, vehicle, perm);
+            if (override != null) return override;
+        }
         if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
         if (vehicle.isSharedDriver(player.getUniqueId()) && (perm == GaragePermission.RIDE || perm == GaragePermission.LOCK || perm == GaragePermission.SPAWN)) {
             return true;

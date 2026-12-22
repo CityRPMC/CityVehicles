@@ -49,18 +49,18 @@ public class OwnedVehicle {
     // Per-vehicle shared drivers (strict ownership model: only owner, sharedDrivers, or garage/corp members can drive)
     private final Set<UUID> sharedDrivers = ConcurrentHashMap.newKeySet();
 
-    // Rental metadata (rentalExpiresAtMs > 0 means timed rental)
-    private long rentalExpiresAtMs;
-    private String rentalCorpName;
+    // Key generation: bumped on title transfer / agreement start+end / rekey so old key items stop working
+    private int keyGeneration;
 
-    // Lease / financing metadata
-    private boolean leased;
-    private double leaseRemainingBalance;
-    private double leaseInstallmentAmount;
-    private long leaseNextDueMs;
-    private int leaseMissedPayments;
-    private boolean repoFlagged;
-    private String leaseCorpName;
+    // Impound timing (hold timers, per-day fees, and lot pickup)
+    private long impoundedAtMs;
+    private long impoundHoldUntilMs;
+    private String impoundZoneId;
+
+    // Registration & insurance (0 = never)
+    private long registrationExpiresMs;
+    private long insuredUntilMs;
+    private boolean insuranceClaimUsed;
 
     public OwnedVehicle(UUID vehicleUuid, String templateId, UUID ownerUuid) {
         this.vehicleUuid = vehicleUuid;
@@ -357,88 +357,80 @@ public class OwnedVehicle {
         }
     }
 
-    public long getRentalExpiresAtMs() {
-        return rentalExpiresAtMs;
+    public int getKeyGeneration() {
+        return keyGeneration;
     }
 
-    public void setRentalExpiresAtMs(long rentalExpiresAtMs) {
-        this.rentalExpiresAtMs = Math.max(0L, rentalExpiresAtMs);
+    public void setKeyGeneration(int keyGeneration) {
+        this.keyGeneration = Math.max(0, keyGeneration);
     }
 
-    public boolean isRental() {
-        return rentalExpiresAtMs > 0L;
+    /** Invalidates every previously issued key/keyfob for this vehicle. */
+    public int rekey() {
+        return ++keyGeneration;
     }
 
-    public boolean isRentalExpired(long nowMs) {
-        return rentalExpiresAtMs > 0L && nowMs >= rentalExpiresAtMs;
+    public long getImpoundedAtMs() {
+        return impoundedAtMs;
     }
 
-    public String getRentalCorpName() {
-        return rentalCorpName;
+    public void setImpoundedAtMs(long impoundedAtMs) {
+        this.impoundedAtMs = Math.max(0L, impoundedAtMs);
     }
 
-    public void setRentalCorpName(String rentalCorpName) {
-        this.rentalCorpName = (rentalCorpName == null || rentalCorpName.isBlank()) ? null : rentalCorpName.trim();
+    public long getImpoundHoldUntilMs() {
+        return impoundHoldUntilMs;
     }
 
-    public boolean isLeased() {
-        return leased;
+    public void setImpoundHoldUntilMs(long impoundHoldUntilMs) {
+        this.impoundHoldUntilMs = Math.max(0L, impoundHoldUntilMs);
     }
 
-    public void setLeased(boolean leased) {
-        this.leased = leased;
+    public String getImpoundZoneId() {
+        return impoundZoneId;
     }
 
-    public double getLeaseRemainingBalance() {
-        return leaseRemainingBalance;
+    public void setImpoundZoneId(String impoundZoneId) {
+        this.impoundZoneId = (impoundZoneId == null || impoundZoneId.isBlank()) ? null : impoundZoneId;
     }
 
-    public void setLeaseRemainingBalance(double leaseRemainingBalance) {
-        this.leaseRemainingBalance = Math.max(0.0, leaseRemainingBalance);
+    public long getRegistrationExpiresMs() {
+        return registrationExpiresMs;
     }
 
-    public double getLeaseInstallmentAmount() {
-        return leaseInstallmentAmount;
+    public void setRegistrationExpiresMs(long registrationExpiresMs) {
+        this.registrationExpiresMs = Math.max(0L, registrationExpiresMs);
     }
 
-    public void setLeaseInstallmentAmount(double leaseInstallmentAmount) {
-        this.leaseInstallmentAmount = Math.max(0.0, leaseInstallmentAmount);
+    public boolean isRegistrationValid(long nowMs) {
+        return registrationExpiresMs > nowMs;
     }
 
-    public long getLeaseNextDueMs() {
-        return leaseNextDueMs;
+    public long getInsuredUntilMs() {
+        return insuredUntilMs;
     }
 
-    public void setLeaseNextDueMs(long leaseNextDueMs) {
-        this.leaseNextDueMs = Math.max(0L, leaseNextDueMs);
+    public void setInsuredUntilMs(long insuredUntilMs) {
+        this.insuredUntilMs = Math.max(0L, insuredUntilMs);
     }
 
-    public int getLeaseMissedPayments() {
-        return leaseMissedPayments;
+    public boolean isInsured(long nowMs) {
+        return insuredUntilMs > nowMs;
     }
 
-    public void setLeaseMissedPayments(int leaseMissedPayments) {
-        this.leaseMissedPayments = Math.max(0, leaseMissedPayments);
+    public boolean isInsuranceClaimUsed() {
+        return insuranceClaimUsed;
     }
 
-    public boolean isRepoFlagged() {
-        return repoFlagged;
+    public void setInsuranceClaimUsed(boolean insuranceClaimUsed) {
+        this.insuranceClaimUsed = insuranceClaimUsed;
     }
 
-    public void setRepoFlagged(boolean repoFlagged) {
-        this.repoFlagged = repoFlagged;
-    }
-
-    public String getLeaseCorpName() {
-        return leaseCorpName;
-    }
-
-    public void setLeaseCorpName(String leaseCorpName) {
-        this.leaseCorpName = (leaseCorpName == null || leaseCorpName.isBlank()) ? null : leaseCorpName.trim();
-    }
-
-    public boolean isRestrictedModification() {
-        return isRental() || isLeased();
+    /** Clears per-owner state on a title transfer (shared drivers + all old keys). */
+    public void resetForNewOwner(UUID newOwner) {
+        this.ownerUuid = newOwner;
+        this.sharedDrivers.clear();
+        rekey();
     }
 
     public double getEffectiveMaxSpeedKmh(VehicleTemplate template) {

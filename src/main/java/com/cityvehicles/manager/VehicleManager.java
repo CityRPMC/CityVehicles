@@ -44,7 +44,12 @@ public class VehicleManager implements VehiclesAPI {
     private final VehicleRenderer renderer;
     private com.cityvehicles.render.HeadlightManager headlightManager;
     private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
+    private com.cityvehicles.item.VehicleItemManager itemManager;
     private int defaultActiveVehicleLimit = 2;
+
+    public void setItemManager(com.cityvehicles.item.VehicleItemManager itemManager) {
+        this.itemManager = itemManager;
+    }
 
     public void setHeadlightManager(com.cityvehicles.render.HeadlightManager headlightManager) {
         this.headlightManager = headlightManager;
@@ -163,6 +168,14 @@ public class VehicleManager implements VehiclesAPI {
     public boolean deleteOwnedVehicle(UUID vehicleUuid) {
         OwnedVehicle removed = ownedVehicles.remove(vehicleUuid);
         if (removed == null) return false;
+        ActiveVehicle active = activeByVehicleUuid.get(vehicleUuid);
+        if (active != null) {
+            active.syncTrunkToOwnedVehicle();
+        }
+        // Fix B4: return trunk items safely instead of deleting them!
+        if (removed.getOwnerUuid() != null && removed.getTrunkContents() != null) {
+            deliverItemsOrQueue(removed.getOwnerUuid(), removed.getTrunkContents(), "Trunk returned from deleted vehicle " + removed.getLicensePlate());
+        }
         despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, false);
         for (Garage g : garages.values()) {
             if (g.getVehicleUuids().remove(vehicleUuid)) {
@@ -171,6 +184,58 @@ public class VehicleManager implements VehiclesAPI {
         }
         database.queueDeleteVehicle(vehicleUuid);
         return true;
+    }
+
+    public long countOwnedVehicles(UUID ownerUuid) {
+        if (ownerUuid == null) return 0L;
+        return ownedVehicles.values().stream()
+                .filter(v -> ownerUuid.equals(v.getOwnerUuid()))
+                .count();
+    }
+
+    /** Adds items directly to an online player's inventory (dropping overflow), or persists them for offline delivery. */
+    public void deliverItemsOrQueue(UUID ownerUuid, org.bukkit.inventory.ItemStack[] rawItems, String reason) {
+        if (ownerUuid == null || rawItems == null) return;
+        java.util.List<org.bukkit.inventory.ItemStack> nonEmpty = new ArrayList<>();
+        for (org.bukkit.inventory.ItemStack it : rawItems) {
+            if (it != null && !it.getType().isAir()) {
+                nonEmpty.add(it.clone());
+            }
+        }
+        if (nonEmpty.isEmpty()) return;
+        Player online = Bukkit.getPlayer(ownerUuid);
+        if (online != null && online.isOnline()) {
+            for (org.bukkit.inventory.ItemStack it : nonEmpty) {
+                online.getInventory().addItem(it).values().forEach(left ->
+                        online.getWorld().dropItemNaturally(online.getLocation(), left));
+            }
+            online.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<green>📦 Returned <gold>" + nonEmpty.size() + "</gold> item stack(s): <gray>" + reason));
+        } else {
+            database.addPendingItemsAsync(ownerUuid, nonEmpty.toArray(new org.bukkit.inventory.ItemStack[0]), reason);
+        }
+    }
+
+    public void deliverPendingItemsOnJoin(Player player) {
+        if (player == null) return;
+        try {
+            List<org.bukkit.inventory.ItemStack[]> batches = database.takePendingItems(player.getUniqueId());
+            int stacks = 0;
+            for (org.bukkit.inventory.ItemStack[] batch : batches) {
+                if (batch == null) continue;
+                for (org.bukkit.inventory.ItemStack it : batch) {
+                    if (it == null || it.getType().isAir()) continue;
+                    stacks++;
+                    player.getInventory().addItem(it).values().forEach(left ->
+                            player.getWorld().dropItemNaturally(player.getLocation(), left));
+                }
+            }
+            if (stacks > 0) {
+                player.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                        .deserialize("<green>📦 Delivered <gold>" + stacks + "</gold> returned trunk item stack(s) from your vehicles."));
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public Optional<Garage> createSharedGarage(String rawName, String displayName, UUID ownerUuid) {
@@ -602,7 +667,14 @@ public class VehicleManager implements VehiclesAPI {
         }
         if (!lockSeat && targetSeat != null && targetSeat.driver() && !vehicle.isTestDrive()) {
             Garage garage = getGarage(vehicle.getOwnedVehicle().getGarageName()).orElse(null);
-            if (!CityPermissions.canDriveOwnedVehicle(passenger, vehicle.getOwnedVehicle(), garage)) {
+            boolean allowed = CityPermissions.canDriveOwnedVehicle(passenger, vehicle.getOwnedVehicle(), garage);
+            if (!allowed && CityPermissions.isKeysGrantDriving() && itemManager != null
+                    && itemManager.playerHoldsValidKey(passenger, vehicle.getOwnedVehicle())) {
+                var policy = CityPermissions.getAccessPolicy();
+                Boolean override = policy != null ? policy.overrideDrive(passenger, vehicle.getOwnedVehicle()) : null;
+                allowed = override == null || override;
+            }
+            if (!allowed) {
                 return false;
             }
         }
@@ -634,6 +706,12 @@ public class VehicleManager implements VehiclesAPI {
         }
         Garage garage = getGarage(vehicle.getOwnedVehicle().getGarageName()).orElse(null);
         boolean canOwnDrive = vehicle.isTestDrive() || CityPermissions.canDriveOwnedVehicle(passenger, vehicle.getOwnedVehicle(), garage);
+        if (!canOwnDrive && CityPermissions.isKeysGrantDriving() && itemManager != null
+                && itemManager.playerHoldsValidKey(passenger, vehicle.getOwnedVehicle())) {
+            var policy = CityPermissions.getAccessPolicy();
+            Boolean override = policy != null ? policy.overrideDrive(passenger, vehicle.getOwnedVehicle()) : null;
+            canOwnDrive = override == null || override;
+        }
         for (SeatSpec seat : vehicle.getTemplate().seats()) {
             if (vehicle.getSeatedPlayers().containsKey(seat.index())) continue;
             if (seat.driver() && !canOwnDrive) continue;
@@ -709,9 +787,16 @@ public class VehicleManager implements VehiclesAPI {
 
     @Override
     public void impoundVehicle(OwnedVehicle vehicle, String reason) {
+        impoundVehicle(vehicle, reason, 0L, null);
+    }
+
+    public void impoundVehicle(OwnedVehicle vehicle, String reason, long holdUntilMs, String zoneId) {
         despawnVehicleInternal(vehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.IMPOUNDED, true);
         vehicle.setImpounded(true);
         vehicle.setImpoundReason(reason != null ? reason : "Impounded by Police");
+        vehicle.setImpoundedAtMs(System.currentTimeMillis());
+        vehicle.setImpoundHoldUntilMs(holdUntilMs);
+        vehicle.setImpoundZoneId(zoneId);
         database.queueSaveVehicle(vehicle);
     }
 
@@ -719,8 +804,22 @@ public class VehicleManager implements VehiclesAPI {
     public void releaseFromImpound(OwnedVehicle vehicle) {
         vehicle.setImpounded(false);
         vehicle.setImpoundReason(null);
+        vehicle.setImpoundedAtMs(0L);
+        vehicle.setImpoundHoldUntilMs(0L);
+        vehicle.setImpoundZoneId(null);
         vehicle.setWheelClamped(false);
         database.queueSaveVehicle(vehicle);
+    }
+
+    /** Computes impound release fee: baseFee + floor(daysHeld) * dailyFee. */
+    public static double computeImpoundReleaseFee(OwnedVehicle ov, double baseFee, double dailyFee, long nowMs) {
+        double base = Math.max(0.0, baseFee);
+        if (ov == null || ov.getImpoundedAtMs() <= 0L || dailyFee <= 0.0) {
+            return base;
+        }
+        long elapsedMs = Math.max(0L, nowMs - ov.getImpoundedAtMs());
+        long days = elapsedMs / 86_400_000L;
+        return Math.round((base + days * dailyFee) * 100.0) / 100.0;
     }
 
     @Override

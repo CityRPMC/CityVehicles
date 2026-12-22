@@ -66,6 +66,7 @@ public class VehicleItemManager {
     private final NamespacedKey fuelMaxKey;
     private final NamespacedKey fuelTypeKey;
     private final NamespacedKey paintRgbKey;
+    private final NamespacedKey keyGenKey;
     private volatile boolean useKeyIcons;
 
     public VehicleItemManager(Plugin plugin) {
@@ -76,6 +77,7 @@ public class VehicleItemManager {
         this.fuelMaxKey = new NamespacedKey(plugin, "fuel_max");
         this.fuelTypeKey = new NamespacedKey(plugin, "fuel_type");
         this.paintRgbKey = new NamespacedKey(plugin, "paint_rgb");
+        this.keyGenKey = new NamespacedKey(plugin, "key_gen");
     }
 
     public void setUseKeyIcons(boolean useKeyIcons) {
@@ -174,6 +176,10 @@ public class VehicleItemManager {
     }
 
     public ItemStack createKeyfob(UUID vehicleUuid, String vehicleName) {
+        return createKeyfob(vehicleUuid, vehicleName, 0);
+    }
+
+    public ItemStack createKeyfob(UUID vehicleUuid, String vehicleName, int keyGeneration) {
         ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
         ItemMeta meta = item.getItemMeta();
         String safeName = vehicleName != null ? vehicleName : "Vehicle";
@@ -184,8 +190,29 @@ public class VehicleItemManager {
         ));
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.KEYFOB.name());
         meta.getPersistentDataContainer().set(vehicleUuidKey, PersistentDataType.STRING, vehicleUuid.toString());
+        meta.getPersistentDataContainer().set(keyGenKey, PersistentDataType.INTEGER, keyGeneration);
         item.setItemMeta(meta);
         return item;
+    }
+
+    public int getKeyGeneration(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) return 0;
+        Integer gen = stack.getItemMeta().getPersistentDataContainer().get(keyGenKey, PersistentDataType.INTEGER);
+        return gen != null ? gen : 0;
+    }
+
+    public boolean playerHoldsValidKey(org.bukkit.entity.Player player, com.cityvehicles.model.OwnedVehicle ov) {
+        if (player == null || ov == null) return false;
+        String target = ov.getVehicleUuid().toString();
+        for (ItemStack item : player.getInventory().getContents()) {
+            ItemKind k = getItemKind(item);
+            if (k != ItemKind.VEHICLE_KEY && k != ItemKind.KEYFOB) continue;
+            UUID vid = getKeyfobVehicleUuid(item);
+            if (vid != null && target.equals(vid.toString()) && getKeyGeneration(item) == ov.getKeyGeneration()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public UUID getKeyfobVehicleUuid(ItemStack stack) {
@@ -213,18 +240,26 @@ public class VehicleItemManager {
 
     /** Creates an unredeemed (craftable/claimable) or bound physical vehicle key textured with the vehicle's custom key model. */
     public ItemStack createVehicleKey(VehicleTemplate template, UUID boundVehicleUuid, String customName) {
+        return createVehicleKey(template, boundVehicleUuid, customName, 0);
+    }
+
+    public ItemStack createVehicleKey(VehicleTemplate template, UUID boundVehicleUuid, String customName, int keyGeneration) {
         ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
-        updateVehicleKeyMeta(item, template.id(), customName != null ? customName : template.displayName(), boundVehicleUuid);
+        updateVehicleKeyMeta(item, template.id(), customName != null ? customName : template.displayName(), boundVehicleUuid, keyGeneration);
         return item;
     }
 
     /** Converts an unredeemed physical vehicle key into a bound key in-place after claiming into /garage. */
     public void bindVehicleKey(ItemStack stack, String templateId, UUID vehicleUuid, String customName) {
-        if (stack == null || vehicleUuid == null) return;
-        updateVehicleKeyMeta(stack, templateId, customName, vehicleUuid);
+        bindVehicleKey(stack, templateId, vehicleUuid, customName, 0);
     }
 
-    private void updateVehicleKeyMeta(ItemStack item, String templateId, String displayName, UUID boundVehicleUuid) {
+    public void bindVehicleKey(ItemStack stack, String templateId, UUID vehicleUuid, String customName, int keyGeneration) {
+        if (stack == null || vehicleUuid == null) return;
+        updateVehicleKeyMeta(stack, templateId, customName, vehicleUuid, keyGeneration);
+    }
+
+    private void updateVehicleKeyMeta(ItemStack item, String templateId, String displayName, UUID boundVehicleUuid, int keyGeneration) {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
         NamespacedKey keyModel = resolveKeyItemModel(templateId);
@@ -251,6 +286,7 @@ public class VehicleItemManager {
                     noItalic("<aqua>Shift+Right-Click vehicle <gray>to Recall into Garage")
             ));
             pdc.set(vehicleUuidKey, PersistentDataType.STRING, boundVehicleUuid.toString());
+            pdc.set(keyGenKey, PersistentDataType.INTEGER, keyGeneration);
         }
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         item.setItemMeta(meta);

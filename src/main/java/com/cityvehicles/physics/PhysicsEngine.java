@@ -1,8 +1,8 @@
 package com.cityvehicles.physics;
 
+import com.cityvehicles.agreement.AgreementManager;
 import com.cityvehicles.api.event.VehicleCollisionEvent;
 import com.cityvehicles.economy.EconomyBridge;
-import com.cityvehicles.economy.RentalLeaseManager;
 import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.integration.CityHealthBridge;
 import com.cityvehicles.integration.CityPoliceBridge;
@@ -58,7 +58,7 @@ public class PhysicsEngine {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final double KMH_TO_BLOCKS_PER_TICK = 1.0 / 72.0; // 1 block/sec = 3.6 km/h -> 20 ticks/sec = 72
 
-    private final FileConfiguration config;
+    private FileConfiguration config;
     private final VehicleRenderer renderer;
     private final Set<UUID> turnAssistPlayers = new HashSet<>();
     private final Map<UUID, Float> lastDriverLookYaw = new HashMap<>();
@@ -68,15 +68,85 @@ public class PhysicsEngine {
     private HeadlightManager headlightManager;
     private WorldGuardBridge worldGuardBridge;
     private EnforcementManager enforcementManager;
+    private AgreementManager agreementManager;
     private EconomyBridge economyBridge;
     private CityTaxesBridge taxesBridge;
     private CityPoliceBridge policeBridge;
     private CityHealthBridge healthBridge;
     private java.util.function.Consumer<ActiveVehicle> testDriveExpireHandler;
 
+    // Cached config values (fixes B3 reload bug & eliminates repeated YAML lookups in 20Hz loop)
+    private boolean cfgStallInWater;
+    private double cfgAccelMult;
+    private double cfgBrakeMult;
+    private boolean cfgFuelEnabled;
+    private double cfgFuelMult;
+    private boolean cfgTireSmoke;
+    private double cfgSteerMult;
+    private double cfgDriftYawBoost;
+    private double cfgStepHeight;
+    private double cfgGravity;
+    private boolean cfgBlockBreakDrills;
+    private boolean cfgDamageVehicleHealth;
+    private double cfgDamageMinSpeed;
+    private boolean cfgOccupantDamage;
+    private double cfgOccupantDamageMinSpeed;
+    private boolean cfgTrampleDamage;
+    private boolean cfgPedestrianKnockback;
+    private boolean cfgCarVsCarEnabled;
+    private boolean cfgWeatherGripEnabled;
+    private boolean cfgIgnitionEnabled;
+    private double cfgIdleFuelRate;
+    private boolean cfgTraumaEnabled;
+    private double cfgTraumaThreshold;
+    private double cfgTraumaChance;
+    private boolean cfgAmbStabilize;
+    private boolean cfgExhaustParticles;
+    private boolean cfgKnockbackDecel;
+    private boolean cfgVisualSparks;
+    private boolean cfgEngineFireOnCritical;
+
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
         this.renderer = renderer;
+        reloadConfig(config);
+    }
+
+    public void reloadConfig(FileConfiguration newConfig) {
+        if (newConfig != null) this.config = newConfig;
+        this.cfgStallInWater = config.getBoolean("physics.water.stall-land-vehicles", true);
+        this.cfgAccelMult = config.getDouble("physics.acceleration-multiplier", 1.0);
+        this.cfgBrakeMult = config.getDouble("physics.brake-multiplier", 1.0);
+        this.cfgFuelEnabled = config.getBoolean("fuel.enabled", true);
+        this.cfgFuelMult = config.getDouble("fuel.consumption-multiplier", 1.0);
+        this.cfgTireSmoke = config.getBoolean("rendering.enable-tire-smoke", true);
+        this.cfgSteerMult = config.getDouble("physics.steering-multiplier", 1.0);
+        this.cfgDriftYawBoost = config.getDouble("physics.handbrake.drift-yaw-boost", 1.65);
+        this.cfgStepHeight = config.getDouble("physics.step-height", 0.6);
+        this.cfgGravity = config.getDouble("physics.gravity", 0.08);
+        this.cfgBlockBreakDrills = config.getBoolean("physics.collisions.block-break-for-drills", true);
+        this.cfgDamageVehicleHealth = config.getBoolean("physics.collisions.damage-vehicle-health", true);
+        this.cfgDamageMinSpeed = config.getDouble("physics.collisions.damage-min-speed-kmh", 45.0);
+        this.cfgOccupantDamage = config.getBoolean("physics.collisions.occupant-damage-enabled", true);
+        this.cfgOccupantDamageMinSpeed = config.getDouble("physics.collisions.occupant-damage-min-speed-kmh", 55.0);
+        this.cfgTrampleDamage = config.getBoolean("physics.collisions.pedestrian-trample-damage", false);
+        this.cfgPedestrianKnockback = config.getBoolean("physics.collisions.pedestrian-knockback", false);
+        this.cfgCarVsCarEnabled = config.getBoolean("physics.collisions.car-vs-car-enabled", true);
+        this.cfgWeatherGripEnabled = config.getBoolean("physics.weather-grip-enabled", true);
+        this.cfgIgnitionEnabled = config.getBoolean("physics.ignition.enabled", false);
+        this.cfgIdleFuelRate = config.getDouble("physics.ignition.idle-fuel-per-tick", 0.00012);
+        this.cfgTraumaEnabled = config.getBoolean("integrations.cityhealth.crash-injuries-enabled", false);
+        this.cfgTraumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 75.0);
+        this.cfgTraumaChance = config.getDouble("integrations.cityhealth.crash-injury-chance", 0.45);
+        this.cfgAmbStabilize = config.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", true);
+        this.cfgExhaustParticles = config.getBoolean("rendering.enable-exhaust-particles", true);
+        this.cfgKnockbackDecel = config.getBoolean("physics.collisions.knockback-deceleration", true);
+        this.cfgVisualSparks = config.getBoolean("physics.collisions.visual-sparks-and-sound", true);
+        this.cfgEngineFireOnCritical = config.getBoolean("physics.collisions.engine-fire-when-critical", false);
+    }
+
+    public void setAgreementManager(AgreementManager agreementManager) {
+        this.agreementManager = agreementManager;
     }
 
     public void setHeadlightAndWorldGuard(HeadlightManager headlightManager, WorldGuardBridge worldGuardBridge) {
@@ -223,8 +293,7 @@ public class PhysicsEngine {
                 : SurfaceType.fromBlockMaterial(belowBlock.getType());
 
         // Water stalling check for non-amphibious land vehicles
-        if (surface == SurfaceType.WATER && !category.isWaterCapable()
-                && config.getBoolean("physics.water.stall-land-vehicles", true)) {
+        if (surface == SurfaceType.WATER && !category.isWaterCapable() && cfgStallInWater) {
             if (!vehicle.isWaterStalled()) {
                 vehicle.setWaterStalled(true);
                 vehicle.setCurrentSpeedKmh(0);
@@ -237,13 +306,16 @@ public class PhysicsEngine {
             vehicle.setWaterStalled(false);
         }
 
+        boolean engineOff = cfgIgnitionEnabled && !vehicle.isEngineOn();
         boolean immobilized = owned.isWheelClamped() || owned.isImpounded() || owned.isBroken()
-                || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001;
+                || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001 || engineOff;
 
+        boolean wetRoad = cfgWeatherGripEnabled && world.hasStorm()
+                && !category.isWaterCapable() && category != VehicleCategory.PLANE && category != VehicleCategory.HELICOPTER;
         double maxSpeedKmh = owned.getEffectiveMaxSpeedKmh(template);
-        double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * config.getDouble("physics.acceleration-multiplier", 1.0);
-        double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * config.getDouble("physics.brake-multiplier", 1.0);
-        double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface);
+        double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * cfgAccelMult;
+        double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * cfgBrakeMult * (wetRoad ? 0.85 : 1.0);
+        double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface) * (wetRoad ? 0.90 : 1.0);
         maxSpeedKmh *= surfaceMult;
 
         double prevSpeed = vehicle.getCurrentSpeedKmh();
@@ -275,12 +347,15 @@ public class PhysicsEngine {
                 speed = applyRollingResistance(speed);
             }
 
-            // Calibrated fuel consumption
-            if (config.getBoolean("fuel.enabled", true) && Math.abs(speed) > 0.5) {
-                double mult = config.getDouble("fuel.consumption-multiplier", 1.0);
-                double consumed = (stats.fuelConsumptionRate() * 0.00035 * mult)
-                        * (0.35 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
-                owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
+            // Calibrated fuel consumption (incl. tiny idle burn when ignition is enabled)
+            if (cfgFuelEnabled) {
+                if (Math.abs(speed) > 0.5) {
+                    double consumed = (stats.fuelConsumptionRate() * 0.00035 * cfgFuelMult)
+                            * (0.35 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
+                    owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
+                } else if (cfgIgnitionEnabled && vehicle.isEngineOn()) {
+                    owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - cfgIdleFuelRate * cfgFuelMult));
+                }
             }
         } else {
             speed = applyRollingResistance(applyRollingResistance(speed));
@@ -330,7 +405,7 @@ public class PhysicsEngine {
             vehicle.setCurrentSpeedKmh(speed);
             float targetSlip = -steerInput * 22.0f;
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() + (targetSlip - vehicle.getSlipAngleDeg()) * 0.25f);
-            if (config.getBoolean("rendering.enable-tire-smoke", true)) {
+            if (cfgTireSmoke) {
                 Location smokeLoc = VehicleRenderer.computeWorldOffset(loc, 0, 0.15, -stats.hitboxLength() * 0.38);
                 world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, smokeLoc, 2, 0.25, 0.05, 0.25, 0.01);
             }
@@ -350,14 +425,14 @@ public class PhysicsEngine {
                 || category == VehicleCategory.HELICOPTER
                 || category == VehicleCategory.TANK;
         if (steerInput != 0f && (Math.abs(speed) > 0.5 || (turnsInPlace && driver != null && !immobilized))) {
-            double turnRate = owned.getEffectiveTurningRadius(template) * 0.5 * config.getDouble("physics.steering-multiplier", 1.0);
+            double turnRate = owned.getEffectiveTurningRadius(template) * 0.5 * cfgSteerMult;
             if (!turnsInPlace) {
                 double lowSpeedRamp = Math.min(1.0, Math.abs(speed) / 12.0);
                 double highSpeedDamping = 1.0 - 0.35 * Math.min(1.0, Math.abs(speed) / Math.max(1.0, maxSpeedKmh));
                 turnRate *= lowSpeedRamp * highSpeedDamping;
             }
             if (drifting) {
-                turnRate *= config.getDouble("physics.handbrake.drift-yaw-boost", 1.65);
+                turnRate *= cfgDriftYawBoost;
             }
             float directionSign = speed >= 0 || turnsInPlace ? 1.0f : -1.0f;
             float deltaYaw = (float) (steerInput * turnRate * directionSign);
@@ -480,7 +555,7 @@ public class PhysicsEngine {
             case DRILL -> {
                 if (!immobilized && Math.abs(speed) > 1.0) {
                     vehicle.setDrillSpinDeg(vehicle.getDrillSpinDeg() + 28f);
-                    if (config.getBoolean("physics.collisions.block-break-for-drills", true)) {
+                    if (cfgBlockBreakDrills) {
                         Location drillTip = VehicleRenderer.computeWorldOffset(loc, 0, 0.6, stats.hitboxLength() * 0.55);
                         Block frontBlock = drillTip.getBlock();
                         if (!frontBlock.getType().isAir() && frontBlock.getType().getHardness() > 0 && frontBlock.getType().getHardness() < 50) {
@@ -587,8 +662,7 @@ public class PhysicsEngine {
         }
 
         // 6. Entity collisions (zero entity-tree scans when trample/knockback are disabled; staggered every 4 ticks when enabled)
-        boolean checkEntities = config.getBoolean("physics.collisions.pedestrian-trample-damage", false)
-                || config.getBoolean("physics.collisions.pedestrian-knockback", false);
+        boolean checkEntities = cfgTrampleDamage || cfgPedestrianKnockback;
         if (checkEntities && Math.abs(speed) > 18.0 && tick % 4 == 0) {
             for (Entity nearby : world.getNearbyEntities(vehicle.getLocation(), stats.hitboxWidth() * 0.6, stats.hitboxHeight() * 0.6, stats.hitboxLength() * 0.6)) {
                 if (nearby instanceof LivingEntity living
@@ -596,6 +670,32 @@ public class PhysicsEngine {
                         && !vehicle.getAllSpawnedEntityUuids().contains(living.getUniqueId())) {
                     handleCollision(vehicle, Math.abs(speed), living.getLocation(), living);
                     break;
+                }
+            }
+        }
+
+        // 6b. Car-vs-Car bounding-circle collisions (every 2 ticks when moving > 12 km/h)
+        if (cfgCarVsCarEnabled && byUuid != null && Math.abs(speed) > 12.0 && tick % 2L == 0L) {
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - vehicle.getLastVehicleCollisionMs() >= 1000L) {
+                Location myLoc = vehicle.getLocation();
+                double myRadius = Math.max(0.9, (stats.hitboxWidth() + stats.hitboxLength()) * 0.25);
+                for (ActiveVehicle other : byUuid.values()) {
+                    if (other.getVehicleUuid().equals(vehicle.getVehicleUuid()) || other.isShowroomDisplay()) continue;
+                    if (other.getVehicleUuid().equals(vehicle.getTowedVehicleUuid()) || other.getVehicleUuid().equals(vehicle.getTowingVehicleUuid())) continue;
+                    Location oLoc = other.getLocation();
+                    if (oLoc.getWorld() != world) continue;
+                    if (Math.abs(oLoc.getY() - myLoc.getY()) > Math.max(stats.hitboxHeight(), other.getTemplate().stats().hitboxHeight())) continue;
+                    double oRadius = Math.max(0.9, (other.getTemplate().stats().hitboxWidth() + other.getTemplate().stats().hitboxLength()) * 0.25);
+                    if (checkBoundingCircleCollision(myLoc.getX(), myLoc.getZ(), myRadius, oLoc.getX(), oLoc.getZ(), oRadius)) {
+                        double relSpeed = Math.abs(speed - other.getCurrentSpeedKmh());
+                        double impact = Math.max(Math.abs(speed) * 0.65, relSpeed);
+                        vehicle.setLastVehicleCollisionMs(nowMs);
+                        other.setLastVehicleCollisionMs(nowMs);
+                        handleCollision(vehicle, impact, myLoc, null);
+                        handleCollision(other, impact * 0.75, oLoc, null);
+                        break;
+                    }
                 }
             }
         }
@@ -686,8 +786,11 @@ public class PhysicsEngine {
                     double rad = Math.toRadians(trailYaw);
                     double nextX = hitchAnchor.getX() + Math.sin(rad) * followDist;
                     double nextZ = hitchAnchor.getZ() - Math.cos(rad) * followDist;
-                    Location hitchLoc = new Location(world, nextX, vehicle.getLocation().getY(), nextZ, trailYaw, 0f);
+                    double towedY = findSupportTopY(world, nextX, nextZ, vehicle.getLocation().getY(), cfgStepHeight);
+                    if (Double.isNaN(towedY)) towedY = vehicle.getLocation().getY();
+                    Location hitchLoc = new Location(world, nextX, towedY, nextZ, trailYaw, 0f);
                     towed.setTowedYaw(trailYaw);
+                    towed.setWheelSpinAngleDeg(towed.getWheelSpinAngleDeg() + (float) (blocksPerTick * 48.0));
                     towed.setLocation(hitchLoc);
                     towed.markRenderDirty();
                     renderer.updateTransforms(towed, 0.05);
@@ -695,25 +798,24 @@ public class PhysicsEngine {
             }
         }
 
-        // 8b. Speed cameras (every 10 ticks when moving above 25 km/h)
-        if (enforcementManager != null && tick % 10L == 0L && Math.abs(speed) > 25.0) {
+        // 8b. Speed cameras (every 2 ticks so fast cars at 200+ km/h cannot skip camera zones — fixes B9)
+        if (enforcementManager != null && tick % 2L == 0L && Math.abs(speed) > 25.0) {
             enforcementManager.checkSpeedCameras(vehicle, economyBridge, taxesBridge, policeBridge);
         }
 
         // 8c. CityHealth EMS Ambulance passenger stabilization
         if (healthBridge != null && tick % 40L == 0L && !vehicle.getSeatedPlayers().isEmpty()) {
-            boolean ambEnabled = config.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", true);
             for (var entry : vehicle.getSeatedPlayers().entrySet()) {
                 Player p = Bukkit.getPlayer(entry.getValue());
                 if (p != null) {
-                    healthBridge.tickAmbulanceStabilization(vehicle, p, ambEnabled);
+                    healthBridge.tickAmbulanceStabilization(vehicle, p, cfgAmbStabilize);
                 }
             }
         }
 
         // 9. Exhaust particles & Actionbar HUD
         VehicleSoundSpec soundSpec = template.sounds();
-        if (config.getBoolean("rendering.enable-exhaust-particles", true)
+        if (cfgExhaustParticles
                 && soundSpec.exhaustEnabled()
                 && driver != null
                 && !immobilized) {
@@ -877,7 +979,7 @@ public class PhysicsEngine {
      */
     private void moveLandVehicle(ActiveVehicle vehicle, Location loc, World world, double dx, double dz,
                                  double speed, VehicleStatSpec stats) {
-        double stepHeight = config.getDouble("physics.step-height", 0.6);
+        double stepHeight = cfgStepHeight;
         double currentY = loc.getY();
         double halfLength = Math.max(0.5, stats.hitboxLength() * 0.5);
         double halfWidth = Math.max(0.3, stats.hitboxWidth() * 0.5 * 0.8);
@@ -933,8 +1035,9 @@ public class PhysicsEngine {
 
         double supportTopY = maxValid(centerSupport, maxValid(frontSupport, rearSupport));
 
-        double gravity = config.getDouble("physics.gravity", 0.08);
+        double gravity = cfgGravity;
         double vy = vehicle.getVerticalVelocity();
+        double prevVy = vy;
         double nextY;
         if (!Double.isNaN(supportTopY) && supportTopY >= currentY - 0.06) {
             nextY = supportTopY;
@@ -945,6 +1048,9 @@ public class PhysicsEngine {
             if (!Double.isNaN(supportTopY) && nextY <= supportTopY) {
                 nextY = supportTopY;
                 vy = 0.0;
+                if (prevVy <= -0.65) {
+                    handleCollision(vehicle, Math.abs(prevVy) * 72.0, nextCenter, null);
+                }
             }
         }
         vehicle.setVerticalVelocity(vy);
@@ -1111,23 +1217,19 @@ public class PhysicsEngine {
     }
 
     private void handleCollision(ActiveVehicle vehicle, double impactSpeedKmh, Location impactLoc, Entity hitEntity) {
-        boolean damageVehicle = config.getBoolean("physics.collisions.damage-vehicle-health", true);
-        double minDmgSpeed = config.getDouble("physics.collisions.damage-min-speed-kmh", 45.0);
-        boolean trampleEntity = config.getBoolean("physics.collisions.pedestrian-trample-damage", false);
-
-        double calcVehicleDmg = computeCrashDamage(impactSpeedKmh, damageVehicle, minDmgSpeed);
-        double calcEntityDmg = (trampleEntity && hitEntity != null) ? Math.max(0.0, impactSpeedKmh * 0.18) : 0.0;
+        double calcVehicleDmg = computeCrashDamage(impactSpeedKmh, cfgDamageVehicleHealth, cfgDamageMinSpeed);
+        double calcEntityDmg = (cfgTrampleDamage && hitEntity != null) ? Math.max(0.0, impactSpeedKmh * 0.18) : 0.0;
 
         VehicleCollisionEvent event = new VehicleCollisionEvent(vehicle, impactSpeedKmh, impactLoc, hitEntity, calcVehicleDmg, calcEntityDmg);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) return;
 
-        if (config.getBoolean("physics.collisions.knockback-deceleration", true)) {
+        if (cfgKnockbackDecel) {
             vehicle.setCurrentSpeedKmh(vehicle.getCurrentSpeedKmh() * -0.25);
         }
 
         World world = impactLoc.getWorld();
-        if (world != null && config.getBoolean("physics.collisions.visual-sparks-and-sound", true) && impactSpeedKmh >= 18.0) {
+        if (world != null && cfgVisualSparks && impactSpeedKmh >= 18.0) {
             world.spawnParticle(Particle.ELECTRIC_SPARK, impactLoc.clone().add(0, 0.6, 0), 18, 0.4, 0.3, 0.4, 0.15);
             world.spawnParticle(Particle.CRIT, impactLoc.clone().add(0, 0.6, 0), 12, 0.4, 0.3, 0.4, 0.1);
             world.playSound(impactLoc, Sound.BLOCK_ANVIL_LAND, 0.65f, 1.35f);
@@ -1139,23 +1241,25 @@ public class PhysicsEngine {
             owned.setCurrentHealth(nextHp);
             if (nextHp <= 0.0) {
                 owned.setBroken(true);
-                if (config.getBoolean("physics.collisions.engine-fire-when-critical", false)) {
+                if (cfgEngineFireOnCritical) {
                     vehicle.setEngineOnFire(true);
                 }
             }
         }
 
-        // Opt-in CityHealth crash trauma on hard impacts
-        if (healthBridge != null) {
-            boolean traumaEnabled = config.getBoolean("integrations.cityhealth.crash-injuries-enabled", false);
-            double traumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 75.0);
-            double traumaChance = config.getDouble("integrations.cityhealth.crash-injury-chance", 0.45);
-            if (traumaEnabled && impactSpeedKmh >= traumaThreshold) {
-                for (UUID occupantId : vehicle.getSeatedPlayers().values()) {
-                    Player occupant = Bukkit.getPlayer(occupantId);
-                    if (occupant != null) {
-                        healthBridge.triggerCrashTrauma(occupant, impactSpeedKmh, true, traumaThreshold, traumaChance);
-                    }
+        // Occupant crash damage + CityHealth registered injury trauma
+        if (impactSpeedKmh >= cfgOccupantDamageMinSpeed || (cfgTraumaEnabled && impactSpeedKmh >= cfgTraumaThreshold)) {
+            double occDmg = cfgOccupantDamage && impactSpeedKmh >= cfgOccupantDamageMinSpeed
+                    ? Math.min(8.0, (impactSpeedKmh - cfgOccupantDamageMinSpeed) * 0.08)
+                    : 0.0;
+            for (UUID occupantId : vehicle.getSeatedPlayers().values()) {
+                Player occupant = Bukkit.getPlayer(occupantId);
+                if (occupant == null) continue;
+                if (occDmg > 0.0 && occupant.getGameMode() != GameMode.CREATIVE) {
+                    occupant.damage(occDmg);
+                }
+                if (healthBridge != null && cfgTraumaEnabled && impactSpeedKmh >= cfgTraumaThreshold) {
+                    healthBridge.triggerCrashTrauma(occupant, impactSpeedKmh, true, cfgTraumaThreshold, cfgTraumaChance);
                 }
             }
         }
@@ -1164,7 +1268,7 @@ public class PhysicsEngine {
             if (event.getEntityDamage() > 0.0) {
                 living.damage(event.getEntityDamage());
             }
-            if (config.getBoolean("physics.collisions.pedestrian-knockback", false)) {
+            if (cfgPedestrianKnockback) {
                 Vector dir = living.getLocation().toVector().subtract(vehicle.getLocation().toVector()).normalize().multiply(0.6).setY(0.35);
                 living.setVelocity(dir);
             }
@@ -1200,11 +1304,11 @@ public class PhysicsEngine {
             long remSec = Math.max(0L, (vehicle.getTestDriveExpiresAtMs() - System.currentTimeMillis() + 999L) / 1000L);
             statusBadge += " <light_purple>[TEST " + remSec + "s]</light_purple>";
         }
-        if (owned.isRental()) {
-            statusBadge += " <aqua>[RENTAL " + RentalLeaseManager.formatRentalRemaining(owned, System.currentTimeMillis()) + "]</aqua>";
+        if (cfgIgnitionEnabled && !vehicle.isEngineOn()) {
+            statusBadge += " <red>[ENGINE OFF]</red>";
         }
-        if (owned.isRepoFlagged()) {
-            statusBadge += " <red>[REPO]</red>";
+        if (agreementManager != null && agreementManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
+            statusBadge += " <aqua>[CONTRACT]</aqua>";
         }
 
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
@@ -1229,6 +1333,14 @@ public class PhysicsEngine {
                 statusBadge
         );
         driver.sendActionBar(MM.deserialize(hud));
+    }
+
+    /** Pure testable bounding-circle check for car-vs-car collisions. */
+    public static boolean checkBoundingCircleCollision(double ax, double az, double ar, double bx, double bz, double br) {
+        double dx = ax - bx;
+        double dz = az - bz;
+        double sum = ar + br;
+        return (dx * dx + dz * dz) <= (sum * sum);
     }
 
     /**

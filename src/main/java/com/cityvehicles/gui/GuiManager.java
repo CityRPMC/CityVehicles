@@ -1,8 +1,11 @@
 package com.cityvehicles.gui;
 
+import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
-import com.cityvehicles.economy.RentalLeaseManager;
+import com.cityvehicles.economy.MechanicInvoiceManager;
 import com.cityvehicles.enforcement.EnforcementManager;
+import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
@@ -65,8 +68,7 @@ public class GuiManager implements Listener {
         VEHICLE_GUIDE,
         SHARED_DRIVERS,
         ADD_SHARED_DRIVER,
-        MECHANIC_WORKSHOP,
-        RENTAL_SHOP
+        MECHANIC_WORKSHOP
     }
 
     public record CityMenuHolder(
@@ -90,7 +92,10 @@ public class GuiManager implements Listener {
     private final EconomyBridge economy;
     private final Supplier<FileConfiguration> configSupplier;
     private CityTaxesBridge taxesBridge;
-    private RentalLeaseManager rentalLeaseManager;
+    private AgreementManager agreementManager;
+    private TicketManager ticketManager;
+    private MechanicInvoiceManager mechanicInvoiceManager;
+    private AuditLog auditLog;
     private EnforcementManager enforcementManager;
 
     public GuiManager(
@@ -107,9 +112,19 @@ public class GuiManager implements Listener {
         this.configSupplier = configSupplier;
     }
 
-    public void setIntegrations(CityTaxesBridge taxesBridge, RentalLeaseManager rentalLeaseManager, EnforcementManager enforcementManager) {
+    public void setIntegrations(
+            CityTaxesBridge taxesBridge,
+            AgreementManager agreementManager,
+            TicketManager ticketManager,
+            MechanicInvoiceManager mechanicInvoiceManager,
+            AuditLog auditLog,
+            EnforcementManager enforcementManager
+    ) {
         this.taxesBridge = taxesBridge;
-        this.rentalLeaseManager = rentalLeaseManager;
+        this.agreementManager = agreementManager;
+        this.ticketManager = ticketManager;
+        this.mechanicInvoiceManager = mechanicInvoiceManager;
+        this.auditLog = auditLog;
         this.enforcementManager = enforcementManager;
     }
 
@@ -158,8 +173,14 @@ public class GuiManager implements Listener {
             if (ov.isImpounded()) {
                 lore.add(noItalic("<red>⚠ IMPOUNDED: <white><reason>",
                         Placeholder.unparsed("reason", ov.getImpoundReason() != null ? ov.getImpoundReason() : "Police Impound")));
-                double fee = configSupplier.get().getDouble("impound.release-fee", 500.0);
-                if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
+                long nowMs = System.currentTimeMillis();
+                FileConfiguration cfg = configSupplier.get();
+                double baseFee = cfg.getDouble("impound.release-fee", 500.0);
+                double dailyFee = cfg.getDouble("impound.daily-storage-fee", 100.0);
+                double fee = VehicleManager.computeImpoundReleaseFee(ov, baseFee, dailyFee, nowMs);
+                if (nowMs < ov.getImpoundHoldUntilMs()) {
+                    lore.add(noItalic("<gold>⏳ Hold until: <white>" + AgreementManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + " left"));
+                } else if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
                     lore.add(noItalic("<yellow>Left-Click <gray>to pay <gold>" + economy.format(fee) + "</gold> release fee"));
                 }
             } else if (isActive) {
@@ -168,12 +189,13 @@ public class GuiManager implements Listener {
             } else {
                 lore.add(noItalic("<yellow>Left-Click <gray>to Spawn at your location"));
             }
-            if (ov.isRental()) {
-                lore.add(noItalic("<aqua>⏱ Rental: <white>" + RentalLeaseManager.formatRentalRemaining(ov, System.currentTimeMillis()) + " left"));
-            }
-            if (ov.isLeased()) {
-                lore.add(noItalic("<gold>📝 Lease Balance: <yellow>" + economy.format(ov.getLeaseRemainingBalance())
-                        + (ov.isRepoFlagged() ? " <red>[REPO]" : "")));
+            if (agreementManager != null) {
+                var agOpt = agreementManager.getActiveForVehicle(ov.getVehicleUuid());
+                if (agOpt.isPresent()) {
+                    var ag = agOpt.get();
+                    lore.add(noItalic("<aqua>📄 Contract: <white>" + ag.type.name() + " #" + ag.shortId()
+                            + (ag.endsAt > 0L ? " (" + AgreementManager.formatTimeRemaining(ag.endsAt, System.currentTimeMillis()) + ")" : "")));
+                }
             }
             if (!ov.getSharedDrivers().isEmpty()) {
                 lore.add(noItalic("<light_purple>👥 Shared Drivers: <white>" + ov.getSharedDrivers().size()));
@@ -398,7 +420,8 @@ public class GuiManager implements Listener {
         double overhaulCost = cfg.getDouble("economy.overhaul-cost", 350.0);
         double paintCost = cfg.getDouble("economy.paint-cost", 250.0);
         double sellRefundRatio = Math.max(0.0, Math.min(1.0, cfg.getDouble("economy.sell-refund-ratio", 0.60)));
-        double sellRefund = tpl.buyPrice() * sellRefundRatio;
+        double sellRefund = computeConditionSellRefund(tpl.buyPrice(), sellRefundRatio, ov.getCurrentHealth(), s.maxHealth(),
+                (ov.getSpeedBonus() + ov.getAccelerationBonus() + ov.getFuelTankBonus() + ov.getTurningBonus()) * 15.0);
 
         CityMenuHolder holder = new CityMenuHolder(
                 MenuType.UPGRADE_TUNING, ov.getVehicleUuid(), ov.getGarageName(), null, 0, List.of(), List.of()
@@ -463,9 +486,10 @@ public class GuiManager implements Listener {
         inv.setItem(30, makeButton(Material.PLAYER_HEAD, "<light_purple>👥 Shared Drivers (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
                 List.of("<gray>Manage players allowed to drive this vehicle", "<yellow>Click <gray>to open Shared Drivers menu")));
         if (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player)) {
+            boolean titleLocked = CityPermissions.isTitleLocked(ov);
             inv.setItem(35, makeButton(Material.TNT, "<red>💸 Sell Vehicle", List.of(
-                    "<gray>Sell Refund: <green>" + economy.format(sellRefund),
-                    ov.isRestrictedModification() ? "<red>Cannot sell a rented or leased vehicle" : "<red>Shift + Right-Click <gray>to permanently sell this vehicle"
+                    "<gray>Condition-Adjusted Refund: <green>" + economy.format(sellRefund),
+                    titleLocked ? "<red>" + CityPermissions.describeTitleLock(ov) : "<red>Shift + Right-Click <gray>to permanently sell this vehicle"
             )));
         }
 
@@ -606,7 +630,6 @@ public class GuiManager implements Listener {
             case SHARED_DRIVERS -> handleSharedDriversClick(player, holder, slot);
             case ADD_SHARED_DRIVER -> handleAddSharedDriverClick(player, holder, slot);
             case MECHANIC_WORKSHOP -> handleMechanicClick(player, holder, slot);
-            case RENTAL_SHOP -> handleRentalShopClick(player, holder, slot, event.getClick());
         }
     }
 
@@ -714,13 +737,36 @@ public class GuiManager implements Listener {
                 return;
             }
             if (ov.isImpounded()) {
-                double fee = configSupplier.get().getDouble("impound.release-fee", 500.0);
+                long nowMs = System.currentTimeMillis();
+                FileConfiguration cfg = configSupplier.get();
+                if (nowMs < ov.getImpoundHoldUntilMs() && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>⏳ This vehicle is on a police impound hold for <white>"
+                            + AgreementManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + "</white> more."));
+                    return;
+                }
+                if (ticketManager != null && ticketManager.outstandingCount(ov.getOwnerUuid()) > 0 && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>⚠ Pay your <yellow>" + ticketManager.outstandingCount(ov.getOwnerUuid())
+                            + "</yellow> unpaid ticket(s) (<gold>" + economy.format(ticketManager.outstandingTotal(ov.getOwnerUuid()))
+                            + "</gold>) with <white>/cv tickets</white> before releasing from impound."));
+                    return;
+                }
+                boolean requireLot = cfg.getBoolean("impound.require-lot-pickup", true);
+                if (requireLot && enforcementManager != null && !enforcementManager.getImpoundZones().isEmpty()
+                        && enforcementManager.findImpoundZone(player.getLocation()).isEmpty()
+                        && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<yellow>Visit an Impound Lot zone to pick up and pay for this vehicle."));
+                    return;
+                }
+                double fee = VehicleManager.computeImpoundReleaseFee(
+                        ov, cfg.getDouble("impound.release-fee", 500.0),
+                        cfg.getDouble("impound.daily-storage-fee", 100.0), nowMs);
                 if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
                     if (chargeOrWarn(player, fee)) {
                         if (taxesBridge != null) {
                             taxesBridge.depositToTreasury(player, fee, "Impound release: " + ov.getLicensePlate());
                         }
                         vehicleManager.releaseFromImpound(ov);
+                        if (auditLog != null) auditLog.log(player, "IMPOUND_BUYOUT", ov, String.format("fee=%.2f", fee));
                         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.25f);
                         player.sendMessage(MM.deserialize("<green>✔ Paid <gold>" + economy.format(fee)
                                 + "</gold> impound release fee for <white>" + ov.getLicensePlate() + "</white>!"));
@@ -808,7 +854,7 @@ public class GuiManager implements Listener {
                     player.sendMessage(MM.deserialize("<red>Only the vehicle owner or authorized members can claim a Keyfob."));
                     return;
                 }
-                player.getInventory().addItem(itemManager.createKeyfob(ov.getVehicleUuid(), ov.getCustomName()));
+                player.getInventory().addItem(itemManager.createKeyfob(ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration()));
                 player.sendMessage(MM.deserialize("<aqua>🔑 Added Remote Keyfob to your inventory."));
             }
             case 25 -> {
@@ -865,8 +911,8 @@ public class GuiManager implements Listener {
 
         switch (slot) {
             case 10 -> {
-                if (ov.isRental()) {
-                    player.sendMessage(MM.deserialize("<red>Rental vehicles cannot be upgraded."));
+                if (CityPermissions.isTitleLocked(ov) && !CityPermissions.hasVehicleAccess(player, ov, vehicleManager.getGarage(ov.getGarageName()).orElse(null), GaragePermission.UPGRADE)) {
+                    player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
                     return;
                 }
                 if (ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh()) return;
@@ -949,8 +995,8 @@ public class GuiManager implements Listener {
             }
             case 35 -> {
                 if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) return;
-                if (ov.isRestrictedModification()) {
-                    player.sendMessage(MM.deserialize("<red>Cannot sell a rented or leased vehicle."));
+                if (CityPermissions.isTitleLocked(ov)) {
+                    player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
                     return;
                 }
                 if (clickType != ClickType.SHIFT_RIGHT) {
@@ -958,11 +1004,13 @@ public class GuiManager implements Listener {
                     return;
                 }
                 double ratio = Math.max(0.0, Math.min(1.0, cfg.getDouble("economy.sell-refund-ratio", 0.60)));
-                double refund = tpl.buyPrice() * ratio;
+                double refund = computeConditionSellRefund(tpl.buyPrice(), ratio, ov.getCurrentHealth(), s.maxHealth(),
+                        (ov.getSpeedBonus() + ov.getAccelerationBonus() + ov.getFuelTankBonus() + ov.getTurningBonus()) * 15.0);
                 vehicleManager.deleteOwnedVehicle(ov.getVehicleUuid());
                 if (refund > 0.0) {
                     economy.deposit(player, refund);
                 }
+                if (auditLog != null) auditLog.log(player, "SELL_TO_DEALER", ov, String.format("refund=%.2f", refund));
                 player.closeInventory();
                 player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.1f);
                 player.sendMessage(MM.deserialize("<green>✔ Sold <gold><name></gold> for <green>" + economy.format(refund) + "</green>!",
@@ -1046,6 +1094,7 @@ public class GuiManager implements Listener {
             demo.setCurrentHealth(tpl.stats().maxHealth());
             ActiveVehicle spawned = vehicleManager.spawnTransientVehicle(demo, tpl, player.getLocation());
             spawned.configureTestDrive(player.getUniqueId(), 60_000L);
+            spawned.setTestDriveOrigin(player.getLocation());
             vehicleManager.seatPassenger(spawned, player, 0, false);
             player.closeInventory();
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.25f);
@@ -1055,9 +1104,7 @@ public class GuiManager implements Listener {
         }
 
         int garageLimit = CityPermissions.resolveGarageVehicleLimit(player, configSupplier.get().getInt("limits.default-garage-vehicles", 10));
-        long ownedCount = vehicleManager.getAllOwnedVehicles().stream()
-                .filter(v -> player.getUniqueId().equals(v.getOwnerUuid()) && !v.isRental())
-                .count();
+        long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
         if (ownedCount >= garageLimit) {
             player.sendMessage(MM.deserialize("<red>Garage full (<yellow>" + ownedCount + "/" + garageLimit + "</yellow>). Sell a vehicle or expand your garage limit."));
             return;
@@ -1310,90 +1357,36 @@ public class GuiManager implements Listener {
                 player.sendMessage(MM.deserialize("<green>✔ Crafted a Paint Spray Gun!"));
             }
             case 13, 14, 15, 16 -> {
-                if (holder.targetVehicleUuid() == null) return;
+                if (holder.targetVehicleUuid() == null || mechanicInvoiceManager == null) return;
                 ActiveVehicle target = vehicleManager.getActiveVehicle(holder.targetVehicleUuid()).orElse(null);
                 if (target == null) return;
-                OwnedVehicle ov = target.getOwnedVehicle();
-                VehicleTemplate tpl = target.getTemplate();
-                VehicleStatSpec s = tpl.stats();
-                if (slot == 13) {
-                    if (!chargeOrWarn(player, cfg.getDouble("mechanic.service-cost", 150.0))) return;
-                    ov.setCurrentHealth(s.maxHealth());
-                    ov.setBroken(false);
-                    target.setWaterStalled(false);
-                    target.setEngineOnFire(false);
-                    player.sendMessage(MM.deserialize("<green>✔ Serviced <gold>" + ov.getLicensePlate() + "</gold>!"));
-                } else if (slot == 14) {
-                    if (ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh()) return;
-                    if (!chargeOrWarn(player, s.maxSpeedUpgradeCost() * discount)) return;
-                    ov.setSpeedBonus(Math.min(s.maxSpeedUpgradeBonusKmh(), ov.getSpeedBonus() + s.maxSpeedUpgradeStepKmh()));
-                    player.sendMessage(MM.deserialize("<green>✔ Installed Engine Upgrade on <gold>" + ov.getLicensePlate() + "</gold>!"));
-                } else if (slot == 15) {
-                    if (ov.getAccelerationBonus() >= s.maxAccelerationBonus()) return;
-                    if (!chargeOrWarn(player, s.accelerationUpgradeCost() * discount)) return;
-                    ov.setAccelerationBonus(Math.min(s.maxAccelerationBonus(), ov.getAccelerationBonus() + s.accelerationUpgradeStep()));
-                    player.sendMessage(MM.deserialize("<green>✔ Installed Turbo Upgrade on <gold>" + ov.getLicensePlate() + "</gold>!"));
-                } else {
-                    if (ov.getTurningBonus() >= s.maxTurningRadiusBonus()) return;
-                    if (!chargeOrWarn(player, s.turningUpgradeCost() * discount)) return;
-                    ov.setTurningBonus(Math.min(s.maxTurningRadiusBonus(), ov.getTurningBonus() + s.turningUpgradeStep()));
-                    player.sendMessage(MM.deserialize("<green>✔ Installed Handling Upgrade on <gold>" + ov.getLicensePlate() + "</gold>!"));
-                }
-                vehicleManager.saveOwnedVehicle(ov);
-                player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.9f, 1.2f);
+                VehicleStatSpec s = target.getTemplate().stats();
+                MechanicInvoiceManager.ServiceType svc = switch (slot) {
+                    case 13 -> MechanicInvoiceManager.ServiceType.REPAIR;
+                    case 14 -> MechanicInvoiceManager.ServiceType.SPEED;
+                    case 15 -> MechanicInvoiceManager.ServiceType.ACCELERATION;
+                    default -> MechanicInvoiceManager.ServiceType.HANDLING;
+                };
+                double price = switch (svc) {
+                    case REPAIR -> cfg.getDouble("mechanic.service-cost", 150.0);
+                    case SPEED -> s.maxSpeedUpgradeCost() * discount;
+                    case ACCELERATION -> s.accelerationUpgradeCost() * discount;
+                    case HANDLING -> s.turningUpgradeCost() * discount;
+                };
+                mechanicInvoiceManager.sendQuote(player, target, svc, Math.round(price * 100.0) / 100.0);
             }
             default -> {
             }
         }
     }
 
-    public void openRentalShop(Player player) {
-        if (rentalLeaseManager == null) {
-            player.sendMessage(MM.deserialize("<red>Rentals are currently disabled."));
-            return;
-        }
-        List<VehicleTemplate> rentable = vehicleManager.getAllTemplates().stream()
-                .filter(t -> t.requiredRoleGroup() == null || t.requiredRoleGroup().isBlank())
-                .sorted(Comparator.comparingDouble(VehicleTemplate::buyPrice))
-                .limit(45)
-                .toList();
-        List<String> ids = rentable.stream().map(VehicleTemplate::id).toList();
-        CityMenuHolder holder = new CityMenuHolder(
-                MenuType.RENTAL_SHOP, null, null, null, 0, List.of(), ids
-        );
-        Inventory inv = Bukkit.createInventory(holder, 54, noItalic("<dark_gray>🔑 Vehicle Rental Lot"));
-        int slot = 0;
-        for (VehicleTemplate tpl : rentable) {
-            double p15 = rentalLeaseManager.calculateRentalPrice(tpl, 15);
-            double p60 = rentalLeaseManager.calculateRentalPrice(tpl, 60);
-            double pDay = rentalLeaseManager.calculateRentalPrice(tpl, 1440);
-            inv.setItem(slot++, itemManager.createVehicleDisplayIcon(
-                    tpl, -1, "<aqua>" + tpl.displayName(),
-                    Placeholder.unparsed("name", tpl.displayName()),
-                    List.of(
-                            noItalic("<gray>Left-Click: <green>15m <dark_gray>(" + economy.format(p15) + ")"),
-                            noItalic("<gray>Right-Click: <green>1h <dark_gray>(" + economy.format(p60) + ")"),
-                            noItalic("<gray>Shift-Click: <green>24h <dark_gray>(" + economy.format(pDay) + ")")
-                    )
-            ));
-        }
-        inv.setItem(49, makeButton(Material.BARRIER, "<red>Return Active Rental", List.of("<gray>Or run /cv rent return")));
-        player.openInventory(inv);
-    }
-
-    private void handleRentalShopClick(Player player, CityMenuHolder holder, int slot, ClickType click) {
-        if (rentalLeaseManager == null) return;
-        if (slot == 49) {
-            player.closeInventory();
-            player.performCommand("cv rent return");
-            return;
-        }
-        if (slot < 0 || slot >= holder.slotTemplates().size()) return;
-        VehicleTemplate tpl = vehicleManager.getTemplate(holder.slotTemplates().get(slot)).orElse(null);
-        if (tpl == null) return;
-        int minutes = click.isShiftClick() ? 1440 : (click.isRightClick() ? 60 : 15);
-        player.closeInventory();
-        rentalLeaseManager.startRental(player, tpl, minutes, null);
+    /** Pure testable condition-based sell-back refund: base*ratio*(0.4 + 0.6*hpRatio) + upgradeValue*0.4. */
+    public static double computeConditionSellRefund(double basePrice, double refundRatio, double currentHp, double maxHp, double upgradeBonusValue) {
+        double hpRatio = maxHp > 0.0 ? Math.max(0.0, Math.min(1.0, currentHp / maxHp)) : 1.0;
+        double conditionFactor = 0.4 + 0.6 * hpRatio;
+        double raw = Math.max(0.0, basePrice) * Math.max(0.0, Math.min(1.0, refundRatio)) * conditionFactor
+                + Math.max(0.0, upgradeBonusValue) * 0.4;
+        return Math.round(raw * 100.0) / 100.0;
     }
 
     private static ItemStack makePlayerHead(UUID ownerUuid, String nameMini, List<String> loreMini) {

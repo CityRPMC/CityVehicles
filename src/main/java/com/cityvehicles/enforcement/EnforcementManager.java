@@ -64,6 +64,11 @@ public class EnforcementManager {
     private final Map<String, ImpoundZone> impoundZones = new ConcurrentHashMap<>();
     private final Map<String, SpeedCamera> speedCameras = new ConcurrentHashMap<>();
     private final Map<String, Long> cameraCooldowns = new ConcurrentHashMap<>();
+    private TicketManager ticketManager;
+
+    public void setTicketManager(TicketManager ticketManager) {
+        this.ticketManager = ticketManager;
+    }
 
     public EnforcementManager(Path dataFolder, Logger logger) {
         this.impoundFile = dataFolder.resolve("impound_zones.yml");
@@ -227,6 +232,10 @@ public class EnforcementManager {
                     taxesBridge.depositToTreasury(driver, fine, "Speed camera " + cam.id());
                 }
             }
+            if (ticketManager != null && fine > 0.0) {
+                ticketManager.issue(owned, "SpeedCam:" + cam.id(), fine,
+                        String.format("Speeding %.0f/%.0f km/h", absSpeed, cam.limitKmh()), paid);
+            }
             if (driver != null) {
                 driver.playSound(driver.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 0.55f);
                 String plate = owned.getLicensePlate() != null ? owned.getLicensePlate() : "UNKNOWN";
@@ -236,7 +245,7 @@ public class EnforcementManager {
                             cam.id(), plate, absSpeed, cam.limitKmh())));
                 } else {
                     String feeText = fine > 0.0 && economy != null
-                            ? (paid ? " Fine paid: <gold>" + economy.format(fine) + "</gold>." : " Unpaid fine: <red>" + economy.format(fine) + "</red>.")
+                            ? (paid ? " Fine paid: <gold>" + economy.format(fine) + "</gold>." : " Ticket issued (unpaid): <red>" + economy.format(fine) + "</red> — pay via <yellow>/cv tickets</yellow>.")
                             : "";
                     driver.sendMessage(MM.deserialize(String.format(
                             "<red>📸 Speed Camera [%s]: <yellow>Clocked at <red>%.0f km/h</red> in a <white>%.0f km/h</white> zone!%s",

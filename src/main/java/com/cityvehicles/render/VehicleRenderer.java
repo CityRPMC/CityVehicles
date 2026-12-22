@@ -187,8 +187,11 @@ public class VehicleRenderer {
             vehicle.getCachedSeatMounts().put(seat.index(), seatMount);
         }
 
-        // 5. Optional in-world rear bumper TextDisplay license plate
-        if (enableLicensePlateDisplay && !vehicle.isShowroomDisplay() && !vehicle.isAmbientTraffic()) {
+        // 5. Optional in-world rear bumper TextDisplay license plate (road vehicles only — no floating plates on boats/aircraft)
+        VehicleCategory cat = template.category();
+        boolean roadVehicle = cat == VehicleCategory.CAR || cat == VehicleCategory.BIKE
+                || cat == VehicleCategory.TANK || cat == VehicleCategory.DRILL || cat == VehicleCategory.FORKLIFT;
+        if (enableLicensePlateDisplay && roadVehicle && !vehicle.isShowroomDisplay() && !vehicle.isAmbientTraffic()) {
             String plateText = vehicle.getOwnedVehicle().getLicensePlate();
             if (plateText != null && !plateText.isBlank()) {
                 Location plateLoc = computePlateLocation(vehicle, baseLoc);

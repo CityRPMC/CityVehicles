@@ -14,15 +14,19 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Zero-hard-dependency reflective soft-hook bridge to {@code CityHealth}.
- * Supports opt-in high-speed crash trauma injuries and EMS ambulance stabilization perks.
+ * Uses {@code DiseaseRegistry.getById(String)} to look up real registered injuries
+ * ({@code broken_leg}, {@code broken_arm}, {@code bleeding}) instead of trying to
+ * instantiate the protected {@code InjuryDisease} constructor (fixes B2).
  */
 public class CityHealthBridge {
+
+    private static final String[] CRASH_INJURY_IDS = {"bleeding", "broken_arm", "broken_leg"};
 
     private Method getInstanceMethod;
     private Method getMedicalAuthMethod;
     private Method canPracticeMethod;
-    private Method infectInjuryMethod;
-    private Object injuryDiseaseInstance;
+    private Method getByIdMethod;
+    private Method onInfectMethod;
     private boolean initialized;
 
     private boolean ensureHooked() {
@@ -44,12 +48,13 @@ public class CityHealthBridge {
                 }
             }
             try {
-                Class<?> injuryCls = Class.forName("org.theannachen.cityHealth.disease.core.InjuryDisease");
-                injuryDiseaseInstance = injuryCls.getDeclaredConstructor().newInstance();
-                infectInjuryMethod = injuryCls.getMethod("onInfect", Player.class, String.class);
+                Class<?> regCls = Class.forName("org.theannachen.cityHealth.disease.core.DiseaseRegistry");
+                getByIdMethod = regCls.getMethod("getById", String.class);
+                Class<?> diseaseCls = Class.forName("org.theannachen.cityHealth.disease.core.Disease");
+                onInfectMethod = diseaseCls.getMethod("onInfect", Player.class, String.class);
             } catch (Throwable ignored) {
-                injuryDiseaseInstance = null;
-                infectInjuryMethod = null;
+                getByIdMethod = null;
+                onInfectMethod = null;
             }
             initialized = true;
             return true;
@@ -78,29 +83,35 @@ public class CityHealthBridge {
     }
 
     /**
-     * Inflicts trauma after a high-speed impact when {@code enabled} is true and {@code impactSpeedKmh >= thresholdKmh}.
+     * Inflicts a real registered CityHealth injury after a high-speed impact when enabled.
+     * Falls back to mild vanilla Nausea/Slowness ONLY when CityHealth is not installed.
      */
     public boolean triggerCrashTrauma(Player player, double impactSpeedKmh, boolean enabled, double thresholdKmh, double chance) {
         if (!enabled || player == null || impactSpeedKmh < thresholdKmh) return false;
         if (chance < 1.0 && ThreadLocalRandom.current().nextDouble() > Math.max(0.0, chance)) {
             return false;
         }
-        if (ensureHooked() && injuryDiseaseInstance != null && infectInjuryMethod != null) {
+        if (ensureHooked() && getByIdMethod != null && onInfectMethod != null) {
             try {
-                infectInjuryMethod.invoke(injuryDiseaseInstance, player, "vehicle_crash");
-                return true;
+                // Higher speed impacts bias toward broken bones; moderate crashes toward bleeding
+                String injuryId = impactSpeedKmh >= thresholdKmh + 40.0
+                        ? CRASH_INJURY_IDS[ThreadLocalRandom.current().nextInt(CRASH_INJURY_IDS.length)]
+                        : CRASH_INJURY_IDS[ThreadLocalRandom.current().nextInt(2)];
+                Object disease = getByIdMethod.invoke(null, injuryId);
+                if (disease != null) {
+                    onInfectMethod.invoke(disease, player, null);
+                    return true;
+                }
             } catch (Throwable ignored) {
             }
+            return false;
         }
-        // Mild vanilla fallback only if CityHealth injury class wasn't loaded
+        // Fallback only when CityHealth is absent
         player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 80, 0, true, false));
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 0, true, false));
         return true;
     }
 
-    /**
-     * Stabilizes passengers riding inside an ambulance (or with an authorized CityHealth medic driver).
-     */
     public void tickAmbulanceStabilization(ActiveVehicle vehicle, Player passenger, boolean enabled) {
         if (!enabled || vehicle == null || passenger == null || !passenger.isOnline()) return;
         boolean isAmbulance = "cv_ambulance".equalsIgnoreCase(vehicle.getTemplate().id())
