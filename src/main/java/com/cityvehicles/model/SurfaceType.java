@@ -4,11 +4,11 @@ import org.bukkit.Material;
 
 public enum SurfaceType {
     SOLID(1.0, 1.0),
-    DUSTY(0.82, 0.85),
-    SNOWY(0.68, 0.72),
-    SLIPPERY(0.45, 0.35),
-    WATER(0.55, 0.60),
-    AIR(0.95, 0.75);
+    DUSTY(0.90, 0.88),
+    SNOWY(0.88, 0.78),
+    SLIPPERY(0.85, 0.45),
+    WATER(0.65, 0.60),
+    AIR(1.0, 0.85);
 
     private final double defaultSpeedMultiplier;
     private final double defaultTractionMultiplier;

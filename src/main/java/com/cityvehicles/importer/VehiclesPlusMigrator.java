@@ -269,6 +269,12 @@ public final class VehiclesPlusMigrator {
                     boolean pPaintable = getBool(rp, "paintable", pTintModel != null);
                     float pScale = (float) getDouble(rp, "scale", defaultScale);
                     boolean pNative = getBool(rp, "nativeTransform", nativeTransform);
+                    // Fix legacy oversized bus doors (e.g. cv_transit/cv_coach/cv_decker where 16.4-unit door used scale 2.5 on a 10.1-unit body)
+                    if (pNative && defaultScale >= 2.9f
+                            && (role == BoneRole.FRONT_DOOR || role == BoneRole.REAR_DOOR)
+                            && Math.abs(pScale - 2.5f) < 0.01f) {
+                        pScale = 1.5f;
+                    }
 
                     if (pModel != null || pCmd != null) {
                         itemParts.add(new VisualSpec.ItemPart(

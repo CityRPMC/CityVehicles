@@ -611,6 +611,51 @@ class CityVehiclesTest {
     }
 
     @Test
+    void testV103SpeedSmoothingSurfaceMultipliersCornerDragAndBusDoorScale() {
+        // 1. Boats run full speed on WATER and crawl on dry land
+        assertEquals(1.0, PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.BOAT, com.cityvehicles.model.SurfaceType.WATER), 1e-6);
+        assertEquals(0.28, PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.BOAT, com.cityvehicles.model.SurfaceType.SOLID), 1e-6);
+        assertEquals(1.0, PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.HOVERCRAFT, com.cityvehicles.model.SurfaceType.WATER), 1e-6);
+        // Balanced non-jarring land surface multipliers
+        assertEquals(1.0, PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.CAR, com.cityvehicles.model.SurfaceType.SOLID), 1e-6);
+        assertTrue(PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.CAR, com.cityvehicles.model.SurfaceType.SNOWY) >= 0.85);
+        assertTrue(PhysicsEngine.computeEffectiveSurfaceMultiplier(VehicleCategory.CAR, com.cityvehicles.model.SurfaceType.SLIPPERY) >= 0.80);
+
+        // 2. Smooth bleed-down instead of instant 98 -> 68 snap on slower surface
+        double next = PhysicsEngine.stepForwardSpeed(98.0, 68.0, 1.2, 2.5);
+        assertTrue(next < 98.0 && next > 90.0, "Expected smooth bleed from 98 toward 68, got: " + next);
+        assertEquals(68.0, PhysicsEngine.stepForwardSpeed(68.5, 68.0, 1.2, 2.5), 1e-6);
+
+        // 3. Cornering drag never adds speed
+        double straight = 80.0;
+        assertTrue(PhysicsEngine.applyCorneringDrag(straight, 1.0f) < straight);
+        assertTrue(PhysicsEngine.applyCorneringDrag(straight, -1.0f) < straight);
+        assertEquals(straight, PhysicsEngine.applyCorneringDrag(straight, 0.0f), 1e-6);
+
+        // 4. Legacy oversized bus door normalization (scale 2.5 on scale 3.0 native bus body -> 1.5)
+        String legacyBus = """
+                {
+                  id: "cv_transit"
+                  displayName: "Low-Floor Transit Bus"
+                  typeId: "car"
+                  parts: [ { type: seat, steer: true } ]
+                  rig: {
+                    nativeTransform: true
+                    scale: 3.0
+                    parts: [
+                      { id: "body", role: PAINTABLE_BODY, itemModel: "cityvehicles:cv_transit/body", scale: 3.0, nativeTransform: true }
+                      { id: "door", role: FRONT_DOOR, itemModel: "cityvehicles:cv_transit/door", scale: 2.5, nativeTransform: true }
+                    ]
+                  }
+                }
+                """;
+        VehicleTemplate bus = new VehiclesPlusMigrator().parseHjsonTemplateFromString(legacyBus, "cv_transit");
+        VisualSpec.ItemParts ip = assertInstanceOf(VisualSpec.ItemParts.class, bus.visual());
+        VisualSpec.ItemPart door = ip.parts().stream().filter(p -> p.id().equals("door")).findFirst().orElseThrow();
+        assertEquals(1.5f, door.scale(), 1e-4f, "Oversized legacy bus door must be normalized to 1.5");
+    }
+
+    @Test
     void testPermissionsAndColorPaletteHelpers() {
         assertEquals("cityvehicles.buy.cv_patrol", CityPermissions.nodeFor("buy", "CV_Patrol"));
         assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));

@@ -584,6 +584,9 @@ public class VehicleManager implements VehiclesAPI {
     public void handlePassengerDismount(ActiveVehicle vehicle, Player passenger) {
         activeByPlayerUuid.remove(passenger.getUniqueId());
         vehicle.getSeatedPlayers().entrySet().removeIf(e -> e.getValue().equals(passenger.getUniqueId()));
+        if (vehicle.getDriverUuid() == null) {
+            vehicle.setBraking(false);
+        }
         renderer.playDoorAnimation(vehicle, false);
     }
 

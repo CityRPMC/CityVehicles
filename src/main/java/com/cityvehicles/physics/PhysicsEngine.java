@@ -182,8 +182,16 @@ public class PhysicsEngine {
         boolean jump = input != null && input.isJump();
         boolean sprint = input != null && input.isSprint();
 
-        // Check surface underneath
+        // Check surface underneath (probe deeper through thin snow layers, carpets, slabs, or air gaps)
         Block belowBlock = loc.clone().subtract(0, 0.25, 0).getBlock();
+        if (!belowBlock.getType().isSolid()
+                || belowBlock.getType() == Material.SNOW
+                || belowBlock.getType().name().endsWith("_CARPET")) {
+            Block deeper = loc.clone().subtract(0, 0.65, 0).getBlock();
+            if (deeper.getType().isSolid()) {
+                belowBlock = deeper;
+            }
+        }
         Block currentBlock = loc.getBlock();
         SurfaceType surface = currentBlock.getType() == Material.WATER
                 ? SurfaceType.WATER
@@ -210,7 +218,7 @@ public class PhysicsEngine {
         double maxSpeedKmh = owned.getEffectiveMaxSpeedKmh(template);
         double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * config.getDouble("physics.acceleration-multiplier", 1.0);
         double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * config.getDouble("physics.brake-multiplier", 1.0);
-        double surfaceMult = stats.surfaceMultipliers().getOrDefault(surface, surface.getDefaultSpeedMultiplier());
+        double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface);
         maxSpeedKmh *= surfaceMult;
 
         double prevSpeed = vehicle.getCurrentSpeedKmh();
@@ -228,7 +236,7 @@ public class PhysicsEngine {
                     speed = Math.min(0.0, speed + brakeRate * 1.5);
                 } else {
                     if (vehicle.getCurrentGear() <= 0) vehicle.setCurrentGear(1);
-                    speed = Math.min(maxSpeedKmh, speed + accelRate);
+                    speed = stepForwardSpeed(speed, maxSpeedKmh, accelRate, brakeRate);
                 }
             } else if (backward) {
                 if (speed > 1.0) {
@@ -330,6 +338,12 @@ public class PhysicsEngine {
             float deltaYaw = (float) (steerInput * turnRate * directionSign);
             loc.setYaw(normalizeYaw(loc.getYaw() + deltaYaw));
             vehicle.setLocation(loc);
+
+            // Subtle cornering scrub so turning never adds speed
+            if (!drifting && Math.abs(speed) > 15.0) {
+                speed = applyCorneringDrag(speed, steerInput);
+                vehicle.setCurrentSpeedKmh(speed);
+            }
 
             // Opt-in Turn-Assist Driver Camera (OFF by default, auto-yields when player moves mouse)
             if (driver != null && isTurnAssistEnabled(driver.getUniqueId()) && Math.abs(speed) > 2.0) {
@@ -828,6 +842,33 @@ public class PhysicsEngine {
         vehicle.setLocation(new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch()));
     }
 
+    /** Effective surface speed multiplier (boats run at full speed on water and crawl on dry land). */
+    public static double computeEffectiveSurfaceMultiplier(VehicleCategory category, SurfaceType surface) {
+        if (category == VehicleCategory.BOAT || category == VehicleCategory.SUBMARINE) {
+            return surface == SurfaceType.WATER ? 1.0 : 0.28;
+        }
+        if (category == VehicleCategory.HOVERCRAFT && surface == SurfaceType.WATER) {
+            return 1.0;
+        }
+        return surface.getDefaultSpeedMultiplier();
+    }
+
+    /** Smoothly accelerates toward maxSpeedKmh, or gently bleeds down when transitioning onto a slower surface. */
+    public static double stepForwardSpeed(double prevSpeed, double maxSpeedKmh, double accelRate, double brakeRate) {
+        if (prevSpeed > maxSpeedKmh) {
+            return Math.max(maxSpeedKmh, prevSpeed - Math.max(0.8, brakeRate * 0.45));
+        }
+        return Math.min(maxSpeedKmh, prevSpeed + accelRate);
+    }
+
+    /** Applies light cornering drag so steering never adds speed. */
+    public static double applyCorneringDrag(double speed, float steerInput) {
+        if (Math.abs(speed) <= 15.0 || steerInput == 0f) {
+            return speed;
+        }
+        return speed * (1.0 - 0.004 * Math.min(1.0, Math.abs(steerInput)));
+    }
+
     public static boolean isRailOrTransitVehicle(VehicleTemplate template) {
         if (template == null) return false;
         String id = template.id().toLowerCase(Locale.ROOT);
@@ -959,7 +1000,7 @@ public class PhysicsEngine {
         }
 
         World world = impactLoc.getWorld();
-        if (world != null && config.getBoolean("physics.collisions.visual-sparks-and-sound", true) && impactSpeedKmh > 15.0) {
+        if (world != null && config.getBoolean("physics.collisions.visual-sparks-and-sound", true) && impactSpeedKmh >= 18.0) {
             world.spawnParticle(Particle.ELECTRIC_SPARK, impactLoc.clone().add(0, 0.6, 0), 18, 0.4, 0.3, 0.4, 0.15);
             world.spawnParticle(Particle.CRIT, impactLoc.clone().add(0, 0.6, 0), 12, 0.4, 0.3, 0.4, 0.1);
             world.playSound(impactLoc, Sound.BLOCK_ANVIL_LAND, 0.65f, 1.35f);

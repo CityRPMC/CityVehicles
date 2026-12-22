@@ -450,7 +450,11 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 5. Default: Mount seat if unlocked and permitted
+        // 5. Default: Mount seat if unlocked, not loaded on a flatbed, and permitted
+        if (vehicle.getTowingVehicleUuid() != null) {
+            player.sendMessage(MM.deserialize("<yellow>Unload this vehicle from the flatbed before getting in."));
+            return;
+        }
         if (!unlockedOrAuthorized) {
             player.sendMessage(MM.deserialize("<red>🔒 This vehicle is locked! Use your Keyfob or Dashboard to unlock."));
             player.playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.8f, 0.7f);
