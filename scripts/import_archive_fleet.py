@@ -792,6 +792,36 @@ def main() -> None:
     fx_vehicles, fx_models = generate_vip_fx.append_vip_fx(zip_entries)
     print(f"VIP FX wraps: 10 animated strips, {fx_vehicles} tintable vehicles, {fx_models} body_fx models")
 
+    # 4d. Inject auto-fitted display.gui transforms into every body*.json so 3D vehicles fit cleanly in GUI slots
+    gui_fitted = 0
+    for path in list(zip_entries.keys()):
+        if "/models/item/" not in path or not (
+            path.endswith("/body.json") or path.endswith("/body_tint.json") or "/body_fx_" in path
+        ):
+            continue
+        model_json = json.loads(zip_entries[path])
+        bb = compute_model_bbox(model_json)
+        if bb is None:
+            continue
+        xmin, xmax, ymin, ymax, zmin, zmax = bb
+        span_x = max(1.0, xmax - xmin)
+        span_y = max(1.0, ymax - ymin)
+        span_z = max(1.0, zmax - zmin)
+        max_span = max(span_x, span_y, span_z)
+        sc = round(min(0.82, 13.5 / max(16.0, max_span)), 3)
+        cy = (ymin + ymax) / 2.0
+        ty = round(max(-6.0, min(6.0, (8.0 - cy) * sc * 0.65 - 1.0)), 2)
+        model_json["display"] = {
+            "gui": {
+                "rotation": [28, 135, 0],
+                "translation": [0, ty, 0],
+                "scale": [sc, sc, sc],
+            }
+        }
+        zip_entries[path] = json.dumps(model_json, separators=(",", ":")).encode("utf-8")
+        gui_fitted += 1
+    print(f"Auto-fitted display.gui transforms on {gui_fitted} body models")
+
     # 5. Write fleet-only vehiclesplus/manifest.json (77 fleet templates + default fuel & rim)
     manifest = list(generated_files) + ["fuels/gasoline.hjson", "rims/default.hjson"]
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

@@ -36,6 +36,11 @@ rendering:
   # Set true to project virtual Material.LIGHT headlight beams during daytime too
   headlights-daytime: false
 
+gui:
+  # false = auto-fitted 3D miniature vehicle models in Dealership/Garage GUIs
+  # true  = small 16x16 pixel-art vehicle key icons in Dealership/Garage GUIs
+  use-key-icons: false
+
 performance:
   # Skip all transform updates, hitbox teleports, and packet sends for idle parked vehicles
   sleep-stationary-vehicles: true

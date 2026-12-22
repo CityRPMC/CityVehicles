@@ -391,13 +391,37 @@ class CityVehiclesTest {
         }
         assertEquals(10, VipFxWrap.values().length);
         for (VipFxWrap fx : VipFxWrap.values()) {
-            assertTrue(pack.containsKey("assets/cityvehicles/textures/fx/" + fx.id() + ".png"), "Missing FX PNG: " + fx.id());
-            assertTrue(pack.containsKey("assets/cityvehicles/textures/fx/" + fx.id() + ".png.mcmeta"), "Missing FX mcmeta: " + fx.id());
-            String mcmeta = new String(pack.get("assets/cityvehicles/textures/fx/" + fx.id() + ".png.mcmeta"), StandardCharsets.UTF_8);
+            assertTrue(pack.containsKey("assets/cityvehicles/textures/item/fx/" + fx.id() + ".png"), "Missing FX PNG: " + fx.id());
+            assertTrue(pack.containsKey("assets/cityvehicles/textures/item/fx/" + fx.id() + ".png.mcmeta"), "Missing FX mcmeta: " + fx.id());
+            String mcmeta = new String(pack.get("assets/cityvehicles/textures/item/fx/" + fx.id() + ".png.mcmeta"), StandardCharsets.UTF_8);
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
         assertEquals(380L, fxModelCount, "Expected 38 tintable vehicles * 10 FX wraps = 380 item models");
+
+        // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
+        for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
+            String path = entry.getKey();
+            if (!path.contains("/models/") || !path.endsWith(".json")) continue;
+            JsonObject mJson = JsonParser.parseString(new String(entry.getValue(), StandardCharsets.UTF_8)).getAsJsonObject();
+            if (mJson.has("elements")) {
+                for (var el : mJson.getAsJsonArray("elements")) {
+                    var eo = el.getAsJsonObject();
+                    for (String k : List.of("from", "to")) {
+                        if (!eo.has(k)) continue;
+                        for (var num : eo.getAsJsonArray(k)) {
+                            double v = num.getAsDouble();
+                            assertTrue(v >= -16.0 && v <= 32.0,
+                                    "Out-of-bounds coordinate " + v + " in " + path + " (causes missing texture!)");
+                        }
+                    }
+                }
+            }
+            if (path.endsWith("/body.json")) {
+                assertTrue(mJson.has("display") && mJson.getAsJsonObject("display").has("gui"),
+                        "Missing display.gui transform on " + path);
+            }
+        }
 
         // 2. Verify VipFxWrap permission isolation
         Player noFx = fakePlayerWithPerms(Map.of());

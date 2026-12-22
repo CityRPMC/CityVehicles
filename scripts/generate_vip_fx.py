@@ -157,8 +157,8 @@ def append_vip_fx(zip_entries: dict[str, bytes]) -> tuple[int, int]:
     """Adds 10 animated FX texture strips and emits body_fx_<fx> models for every tintable vehicle."""
     mcmeta_bytes = json.dumps({"animation": {"frametime": 2, "interpolate": True}}, separators=(",", ":")).encode("utf-8")
     for fx in FX_IDS:
-        zip_entries[f"assets/cityvehicles/textures/fx/{fx}.png"] = make_fx_strip_png(fx)
-        zip_entries[f"assets/cityvehicles/textures/fx/{fx}.png.mcmeta"] = mcmeta_bytes
+        zip_entries[f"assets/cityvehicles/textures/item/fx/{fx}.png"] = make_fx_strip_png(fx)
+        zip_entries[f"assets/cityvehicles/textures/item/fx/{fx}.png.mcmeta"] = mcmeta_bytes
 
     # Find every tintable vehicle body_tint.json across cityvehicles and arkham_rides
     tint_models = sorted(
@@ -177,7 +177,7 @@ def append_vip_fx(zip_entries: dict[str, bytes]) -> tuple[int, int]:
         for fx in FX_IDS:
             fx_model = json.loads(json.dumps(base_model))
             textures = fx_model.setdefault("textures", {})
-            textures["fx"] = f"cityvehicles:fx/{fx}"
+            textures["fx"] = f"cityvehicles:item/fx/{fx}"
             for elem in fx_model.get("elements", []):
                 for fobj in elem.get("faces", {}).values():
                     if "tintindex" in fobj:

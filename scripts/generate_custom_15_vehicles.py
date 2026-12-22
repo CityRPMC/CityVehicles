@@ -219,6 +219,10 @@ def make_key_textures(primary: tuple[int, int, int]) -> tuple[bytes, bytes]:
 # Cube / Part Builders
 # ---------------------------------------------------------------------------
 
+def _clamp_mc(v: float) -> float:
+    return round(max(-15.95, min(31.95, v)), 3)
+
+
 def box(
     x0: float, y0: float, z0: float,
     x1: float, y1: float, z1: float,
@@ -227,7 +231,7 @@ def box(
     face_tiles: dict[str, str] | None = None,
     rot: dict | None = None,
 ) -> dict:
-    """Creates a clean Minecraft model element."""
+    """Creates a clean Minecraft model element strictly clamped to [-15.95, 31.95]."""
     faces = {}
     for face in ("north", "south", "east", "west", "up", "down"):
         t = (face_tiles or {}).get(face, tile)
@@ -236,8 +240,8 @@ def box(
             fobj["tintindex"] = 0
         faces[face] = fobj
     elem: dict = {
-        "from": [round(x0, 3), round(y0, 3), round(z0, 3)],
-        "to": [round(x1, 3), round(y1, 3), round(z1, 3)],
+        "from": [_clamp_mc(x0), _clamp_mc(y0), _clamp_mc(z0)],
+        "to": [_clamp_mc(x1), _clamp_mc(y1), _clamp_mc(z1)],
         "faces": faces,
     }
     if rot:

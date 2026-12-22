@@ -66,6 +66,7 @@ public class VehicleItemManager {
     private final NamespacedKey fuelMaxKey;
     private final NamespacedKey fuelTypeKey;
     private final NamespacedKey paintRgbKey;
+    private volatile boolean useKeyIcons;
 
     public VehicleItemManager(Plugin plugin) {
         this.kindKey = new NamespacedKey(plugin, "item_kind");
@@ -75,6 +76,10 @@ public class VehicleItemManager {
         this.fuelMaxKey = new NamespacedKey(plugin, "fuel_max");
         this.fuelTypeKey = new NamespacedKey(plugin, "fuel_type");
         this.paintRgbKey = new NamespacedKey(plugin, "paint_rgb");
+    }
+
+    public void setUseKeyIcons(boolean useKeyIcons) {
+        this.useKeyIcons = useKeyIcons;
     }
 
     public ItemKind getItemKind(ItemStack stack) {
@@ -100,7 +105,14 @@ public class VehicleItemManager {
         NamespacedKey itemModel = null;
 
         if (tpl != null) {
-            if (tpl.iconItemModel() != null) {
+            if (useKeyIcons) {
+                NamespacedKey keyModel = resolveKeyItemModel(tpl.id());
+                if (keyModel != null) {
+                    mat = Material.TRIPWIRE_HOOK;
+                    itemModel = keyModel;
+                    cmd = null;
+                }
+            } else if (tpl.iconItemModel() != null) {
                 mat = tpl.iconMaterial();
                 itemModel = tpl.iconItemModel();
                 cmd = tpl.iconCustomModelData();

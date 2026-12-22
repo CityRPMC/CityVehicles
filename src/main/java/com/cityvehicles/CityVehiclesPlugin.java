@@ -128,6 +128,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         // 6. Initialize Items, Radio, GUIs, Listeners, Transit, Ambient Traffic, and Physics Engine
         this.itemManager = new VehicleItemManager(this);
+        this.itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
         this.radioManager = new RadioManager();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
@@ -276,6 +277,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
     public int reloadAllConfigurations() {
         reloadConfig();
         applyVehiclesPlusCalibration();
+        if (itemManager != null) {
+            itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
+        }
         economyBridge.hookVault();
         if (transitRouteManager != null) {
             transitRouteManager.load();
