@@ -78,7 +78,7 @@ def main() -> None:
                     "supported_formats": [46, 99],
                     "min_format": [46, 0],
                     "max_format": [999, 0],
-                    "description": "CityVehicles v1.05 Default Fleet Pack (17 Vehicles + 10 VIP FX Wraps)",
+                    "description": "CityVehicles v1.06 Default Fleet Pack (17 Vehicles + Smooth v2 Lambo & Cybertruck)",
                 }
             },
             indent=2,

@@ -502,6 +502,386 @@ def make_128_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
     return _encode_png(s, s, buf)
 
 
+def make_256_smooth_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
+    """High-res 256x256 seamless borderless atlas (32x32 tiles, 128x32 fascias) for smooth v2 vehicles."""
+    s = 256
+    buf = bytearray(s * s * 4)
+
+    primary = spec["primary"]
+    secondary = spec["secondary"]
+    interior_rgb = spec.get("interior", (42, 44, 48))
+    caliper_rgb = spec.get("caliper", (244, 196, 18))
+    vid = spec["id"]
+    p_base = (228, 228, 228) if tint_neutral else primary
+
+    def smooth_grad(x0: int, y0: int, x1: int, y1: int, rgb: tuple[int, int, int], f_top: float, f_bot: float) -> None:
+        h = max(1, y1 - y0)
+        for y in range(y0, y1):
+            t = (y - y0) / max(1, h - 1)
+            f = f_top + (f_bot - f_top) * t
+            _rect(buf, s, x0, y, x1, y + 1, _shade(rgb, f))
+
+    # ---- Row 0 (y=0..32): SEAMLESS BORDERLESS paint tiles (no dark 1px outlines!) ----
+    # paint (0,0)
+    smooth_grad(0, 0, 32, 32, p_base, 1.07, 0.90)
+    # paint_door (32,0): smooth clearcoat reflection with subtle mid-door highlight band
+    for y in range(32):
+        t = y / 31.0
+        if t < 0.30:
+            f = 1.12 - 0.12 * (t / 0.30)
+        elif t < 0.42:
+            f = 1.16 - 0.10 * ((t - 0.30) / 0.12)
+        else:
+            f = 1.02 - 0.16 * ((t - 0.42) / 0.58)
+        _rect(buf, s, 32, y, 64, y + 1, _shade(p_base, f))
+    # paint_top (64,0): glossy sunlit roof/hood clearcoat
+    smooth_grad(64, 0, 96, 32, p_base, 1.12, 1.00)
+    # paint_hood (96,0): clean continuous clearcoat sheen
+    smooth_grad(96, 0, 128, 32, p_base, 1.08, 0.96)
+    # paint_dark (128,0): shaded lower aero/recessed paint
+    smooth_grad(128, 0, 160, 32, p_base, 0.88, 0.72)
+    # paint_pillar (160,0): sleek pillar tone
+    smooth_grad(160, 0, 192, 32, p_base, 1.04, 0.88)
+    # paint_haunch (192,0): sculpted rear shoulder clearcoat
+    smooth_grad(192, 0, 224, 32, p_base, 1.14, 0.86)
+    # secondary (224,0): untinted trim accent
+    smooth_grad(224, 0, 256, 32, secondary, 1.08, 0.84)
+
+    # ---- Row 1 (y=32..64): High-res 32x32 materials, glass, tire & alloy rims ----
+    # trim (0,32): smooth matte satin-black plastic
+    smooth_grad(0, 32, 32, 64, (36, 39, 44), 1.12, 0.74)
+    # carbon (32,32): crisp fine diagonal carbon-fiber weave
+    for y in range(32, 64):
+        for x in range(32, 64):
+            pat = (x + y) % 6
+            c = 42 if pat < 2 else (56 if pat == 2 else (30 if pat == 4 else 24))
+            _px(buf, s, x, y, (c, c + 2, c + 5, 255))
+    # chrome (64,32): smooth horizon reflection
+    for y in range(32, 64):
+        t = (y - 32) / 31.0
+        if t < 0.35:
+            rgba = _mix((218, 228, 240), (252, 254, 255), t / 0.35)
+        elif t < 0.52:
+            rgba = _mix((252, 254, 255), (96, 108, 122), (t - 0.35) / 0.17)
+        else:
+            rgba = _mix((110, 120, 134), (198, 206, 218), (t - 0.52) / 0.48)
+        _rect(buf, s, 64, y, 96, y + 1, rgba)
+    # glass (96,32): sleek tinted laminated glass with smooth diagonal sky glare
+    _rect(buf, s, 96, 32, 128, 64, (34, 56, 82, 118))
+    for y in range(32, 64):
+        for x in range(96, 128):
+            d = (x - 96) + (y - 32)
+            if 18 <= d <= 23:
+                _px(buf, s, x, y, (215, 236, 254, 152))
+            elif 28 <= d <= 30:
+                _px(buf, s, x, y, (186, 218, 246, 125))
+    _rect(buf, s, 96, 32, 128, 34, (18, 22, 28, 240))
+    _rect(buf, s, 96, 62, 128, 64, (18, 22, 28, 240))
+    _rect(buf, s, 96, 32, 98, 64, (18, 22, 28, 230))
+    _rect(buf, s, 126, 32, 128, 64, (18, 22, 28, 230))
+    # glass_dark (128,32): deep privacy glass (Cybertruck armored tint)
+    _rect(buf, s, 128, 32, 160, 64, (18, 24, 34, 198))
+    for y in range(32, 64):
+        for x in range(128, 160):
+            d = (x - 128) + (y - 32)
+            if 16 <= d <= 22:
+                _px(buf, s, x, y, (148, 184, 218, 168))
+            elif 29 <= d <= 31:
+                _px(buf, s, x, y, (112, 146, 182, 130))
+    _rect(buf, s, 128, 32, 160, 34, (14, 16, 22, 245))
+    _rect(buf, s, 128, 62, 160, 64, (14, 16, 22, 245))
+    # tire (160,32): fine radial tread blocks with rain grooves
+    _rect(buf, s, 160, 32, 192, 64, (22, 23, 26, 255))
+    for y in range(32, 64, 4):
+        _rect(buf, s, 161, y, 173, y + 2, (36, 38, 42, 255))
+        _rect(buf, s, 179, (y + 2) if y + 2 < 64 else 32, 191, min(64, y + 4), (36, 38, 42, 255))
+    _rect(buf, s, 173, 32, 175, 64, (14, 15, 18, 255))
+    _rect(buf, s, 177, 32, 179, 64, (14, 15, 18, 255))
+    # rim (192,32): ultra-crisp 32x32 alloy wheel!
+    _rect(buf, s, 192, 32, 224, 64, (22, 23, 26, 255))
+    cx, cy = 208.0, 48.0
+    _circle(buf, s, cx, cy, 15.2, (30, 32, 36, 255))
+    _circle(buf, s, cx, cy, 13.6, (18, 20, 24, 255))
+    if vid == "cv_cybertruck":
+        # Crisp gunmetal angular 7-spoke Cybertruck aero cover
+        _circle(buf, s, cx, cy, 12.6, (28, 30, 34, 255))
+        _circle(buf, s, cx, cy, 11.4, (74, 80, 90, 255))
+        for deg in range(0, 360, 51):
+            rad = math.radians(deg)
+            x1 = int(round(cx + math.cos(rad) * 11.5))
+            y1 = int(round(cy + math.sin(rad) * 11.5))
+            _line(buf, s, int(cx), int(cy), x1, y1, (20, 22, 26, 255), 3)
+            x2 = int(round(cx + math.cos(rad + 0.24) * 10.6))
+            y2 = int(round(cy + math.sin(rad + 0.24) * 10.6))
+            _line(buf, s, int(cx), int(cy), x2, y2, (132, 140, 152, 255), 1)
+        _circle(buf, s, cx, cy, 4.4, (24, 26, 30, 255))
+        _circle(buf, s, cx, cy, 2.8, (104, 112, 124, 255))
+        _circle(buf, s, cx, cy, 1.3, (46, 50, 58, 255))
+    else:
+        # Forged gloss-black / machined-silver split Y-spoke + drilled rotor + bright caliper
+        _circle(buf, s, cx, cy, 12.5, (148, 156, 168, 255))
+        _circle(buf, s, cx, cy, 11.4, (32, 36, 42, 255))
+        # Perforated brake rotor + yellow Brembo caliper
+        _circle(buf, s, cx, cy, 8.2, (132, 138, 148, 255))
+        _circle(buf, s, cx, cy, 7.2, (162, 168, 178, 255))
+        _rect(buf, s, 211, 43, 216, 53, (*caliper_rgb, 255))
+        _rect(buf, s, 212, 44, 215, 52, _shade(caliper_rgb, 1.15))
+        # 5 crisp forged Y-spokes (10 split arms)
+        for deg in (0, 72, 144, 216, 288):
+            for spread in (-0.20, 0.20):
+                rad = math.radians(deg) + spread
+                _line(buf, s, int(round(cx + math.cos(math.radians(deg)) * 2.5)),
+                      int(round(cy + math.sin(math.radians(deg)) * 2.5)),
+                      int(round(cx + math.cos(rad) * 11.4)),
+                      int(round(cy + math.sin(rad) * 11.4)), (226, 232, 240, 255), 1)
+        _circle(buf, s, cx, cy, 2.8, (28, 30, 36, 255))
+        _circle(buf, s, cx, cy, 1.6, (*caliper_rgb, 255))
+    # wheel_well (224,32): deep AO inner shadow
+    smooth_grad(224, 32, 256, 64, (14, 15, 18), 0.78, 1.25)
+
+    # ---- Row 2 (y=64..96): Louver, Grille, Amber, Plate, Lights ----
+    # louver (224,64): crisp matte cooling slats
+    _rect(buf, s, 224, 64, 256, 96, (18, 20, 24, 255))
+    for y in range(66, 96, 5):
+        _rect(buf, s, 225, y, 255, y + 2, (58, 62, 70, 255))
+        _rect(buf, s, 225, y, 255, y + 1, (84, 90, 100, 255))
+    # grille (128,64): fine honeycomb
+    _rect(buf, s, 128, 64, 160, 96, (16, 18, 22, 255))
+    for y in range(66, 94, 4):
+        for x in range(130, 158, 4):
+            _px(buf, s, x, y, (68, 74, 84, 255))
+            _px(buf, s, x + 2, y + 2, (68, 74, 84, 255))
+    # amber (160,64)
+    _rect(buf, s, 160, 64, 192, 96, (238, 152, 20, 255))
+    _rect(buf, s, 164, 68, 188, 92, (255, 208, 62, 255))
+    # plate (192,64)
+    _rect(buf, s, 192, 64, 224, 96, (28, 30, 36, 255))
+    _rect(buf, s, 194, 68, 222, 92, (236, 240, 246, 255))
+    _rect(buf, s, 194, 68, 222, 72, (38, 82, 162, 255))
+    # headlight/taillight fallbacks (0..128, 64..96)
+    _rect(buf, s, 0, 64, 64, 96, (242, 248, 255, 255))
+    _rect(buf, s, 64, 64, 128, 96, (232, 34, 34, 255))
+
+    # ---- Row 3 (y=96..128): Bespoke Interior, Dash, Steer, Exhaust ----
+    if vid == "cv_lamborghini":
+        # Dark Alcantara with subtle hexagonal/diamond stitching + yellow contrast accent stripe
+        smooth_grad(0, 96, 32, 128, (30, 31, 36), 1.12, 0.85)
+        for y in range(98, 126, 6):
+            for x in range(2, 30, 6):
+                _px(buf, s, x, y, (48, 50, 58, 255))
+                _px(buf, s, x + 3, y + 3, (48, 50, 58, 255))
+                _px(buf, s, x + 1, y + 1, (22, 23, 28, 255))
+        _rect(buf, s, 14, 96, 18, 128, (238, 192, 26, 255))  # signature Giallo Orion center stripe!
+        _rect(buf, s, 13, 96, 14, 128, (18, 19, 22, 255))
+        _rect(buf, s, 18, 96, 19, 128, (18, 19, 22, 255))
+
+        # Carbon-fiber instrument binnacle, bright yellow/cyan digital TFT cluster, vents & red start-flap
+        _rect(buf, s, 32, 96, 64, 128, (22, 24, 28, 255))
+        for y in range(96, 128):
+            for x in range(32, 64):
+                if (x + y) % 4 == 0:
+                    _px(buf, s, x, y, (32, 34, 40, 255))
+        # Yellow/cyan digital TFT tachometer & gear indicator
+        _rect(buf, s, 35, 102, 49, 114, (12, 16, 22, 255))
+        _rect(buf, s, 36, 104, 47, 106, (248, 202, 32, 255))
+        _rect(buf, s, 36, 107, 43, 109, (92, 218, 255, 255))
+        _rect(buf, s, 45, 107, 48, 112, (255, 240, 120, 255))
+        # Angular cockpit air vents + red fighter-jet start-button flap accent
+        _rect(buf, s, 52, 102, 61, 106, (14, 16, 18, 255))
+        _rect(buf, s, 53, 103, 60, 105, (48, 52, 60, 255))
+        _rect(buf, s, 51, 112, 56, 118, (222, 36, 32, 255))
+        _rect(buf, s, 52, 113, 55, 117, (255, 76, 62, 255))
+        _rect(buf, s, 34, 119, 62, 122, (46, 50, 58, 255))
+
+        # Flat-bottom sport steering wheel with bright yellow 12-o'clock marker & carbon center hub
+        for y in range(96, 128):
+            for x in range(160, 192):
+                dx = (x - 175.5) / 13.0
+                dy = (y - 111.5) / 13.0
+                d = math.sqrt(dx * dx + dy * dy)
+                flat_bot = dy <= 0.72
+                rim = flat_bot and ((0.74 <= d <= 1.0) or (0.64 <= dy <= 0.72 and abs(dx) <= 0.68))
+                spoke = (abs(dy - 0.05) < 0.16 and d < 0.88) or (dy > 0.05 and dy <= 0.68 and abs(dx) < 0.18)
+                hub = d <= 0.30
+                if rim or spoke or hub:
+                    if rim and dy < -0.78 and abs(dx) < 0.18:
+                        rgba = (248, 202, 24, 255)  # yellow 12-o'clock marker!
+                    elif hub and d <= 0.12:
+                        rgba = (244, 198, 38, 255)  # gold bull crest dot
+                    elif rim:
+                        rgba = (32, 34, 38, 255)
+                    elif hub:
+                        rgba = (42, 46, 54, 255)
+                    else:
+                        rgba = (128, 134, 144, 255)
+                    _px(buf, s, x, y, rgba)
+    else:
+        # cv_cybertruck — perforated slate-charcoal vegan leather with clean horizontal seams
+        smooth_grad(0, 96, 32, 128, (42, 46, 52), 1.10, 0.86)
+        for y in range(99, 126, 6):
+            _rect(buf, s, 1, y, 31, y + 1, (26, 28, 32, 255))
+            _rect(buf, s, 1, y + 1, 31, y + 2, (58, 64, 72, 255))
+        for y in range(100, 124, 3):
+            for x in range(4, 28, 4):
+                _px(buf, s, x, y, (30, 33, 38, 255))
+
+        # Minimalist dark charcoal dash + crisp light-silver architectural shelf + glowing 18.5" UI graphic
+        _rect(buf, s, 32, 96, 64, 128, (24, 26, 30, 255))
+        _rect(buf, s, 32, 96, 64, 100, (44, 48, 54, 255))
+        _rect(buf, s, 32, 118, 64, 123, (176, 184, 194, 255))  # light-silver architectural shelf
+        _rect(buf, s, 32, 116, 64, 117, (226, 240, 255, 255))  # crisp ambient white light strip!
+        # Glowing cyan/white landscape touchscreen UI
+        _rect(buf, s, 36, 102, 60, 116, (14, 18, 26, 255))
+        _rect(buf, s, 37, 103, 59, 115, (28, 46, 68, 255))
+        _rect(buf, s, 39, 105, 46, 113, (196, 214, 232, 255))  # vehicle status card
+        _rect(buf, s, 48, 105, 57, 110, (72, 188, 248, 255))  # map panel
+        _rect(buf, s, 48, 111, 57, 113, (236, 246, 255, 255))  # media/climate bar
+
+        # Iconic rectangular/squircle Cybertruck steering yoke (flat top & bottom, twin horizontal scroll spokes)
+        for y in range(96, 128):
+            for x in range(160, 192):
+                dx = (x - 175.5) / 13.5
+                dy = (y - 111.5) / 10.5
+                in_outer = abs(dx) <= 0.94 and abs(dy) <= 0.78 and (abs(dx) + abs(dy) <= 1.54)
+                in_inner = abs(dx) <= 0.70 and abs(dy) <= 0.50 and (abs(dx) + abs(dy) <= 1.08)
+                rim = in_outer and not in_inner
+                spoke = (abs(dy - 0.04) <= 0.16 and abs(dx) <= 0.88) or (dy >= 0.04 and dy <= 0.72 and abs(dx) <= 0.22)
+                hub = abs(dx) <= 0.30 and abs(dy) <= 0.28
+                if rim or spoke or hub:
+                    if abs(dy - 0.04) <= 0.07 and 0.42 <= abs(dx) <= 0.62:
+                        rgba = (168, 176, 188, 255)  # scroll wheels
+                    elif rim:
+                        rgba = (32, 34, 38, 255)
+                    else:
+                        rgba = (52, 56, 64, 255)
+                    _px(buf, s, x, y, rgba)
+    # exhaust (224,96)
+    _rect(buf, s, 224, 96, 256, 128, (30, 32, 36, 255))
+    _circle(buf, s, 240.0, 112.0, 11.5, (216, 224, 234, 255))
+    _circle(buf, s, 240.0, 112.0, 8.8, (14, 16, 20, 255))
+    _circle(buf, s, 240.0, 114.0, 5.4, (28, 26, 28, 255))
+
+    # ---- Row 4 (y=128..160): Dedicated 128x32 Front & Rear Fascias ----
+    dark = (14, 16, 20, 255)
+    hi = (255, 255, 252, 255)
+    drl = (236, 246, 255, 255)
+    red_lo = (142, 16, 22, 255)
+    red_hi = (255, 42, 38, 255)
+    red_glow = (255, 118, 96, 255)
+    plate_bg = (236, 240, 246, 255)
+
+    if vid == "cv_lamborghini":
+        # FRONT FASCIA (0..128, 128..160)
+        smooth_grad(0, 128, 128, 160, p_base, 1.08, 0.90)
+        _rect(buf, s, 2, 142, 46, 158, dark)
+        _rect(buf, s, 82, 142, 126, 158, dark)
+        _rect(buf, s, 48, 146, 80, 158, dark)
+        # Diagonal aero vanes inside carbon intakes
+        _line(buf, s, 6, 156, 38, 144, (58, 64, 74, 255), 2)
+        _line(buf, s, 122, 156, 90, 144, (58, 64, 74, 255), 2)
+        _rect(buf, s, 0, 156, 128, 160, (24, 26, 32, 255))
+        # Razor-sharp Y-shaped LED DRL headlights with cyan halo
+        for lx, rx, inward in ((4, 38, 1), (90, 124, -1)):
+            _rect(buf, s, lx, 130, rx, 140, (16, 20, 26, 255))
+            if inward > 0:
+                _line(buf, s, lx + 4, 135, rx - 8, 135, drl, 2)
+                _line(buf, s, rx - 9, 135, rx - 2, 131, hi, 2)
+                _line(buf, s, rx - 9, 135, rx - 2, 139, hi, 2)
+                _rect(buf, s, lx + 6, 133, lx + 16, 137, (206, 232, 255, 255))
+            else:
+                _line(buf, s, lx + 8, 135, rx - 4, 135, drl, 2)
+                _line(buf, s, lx + 9, 135, lx + 2, 131, hi, 2)
+                _line(buf, s, lx + 9, 135, lx + 2, 139, hi, 2)
+                _rect(buf, s, rx - 16, 133, rx - 6, 137, (206, 232, 255, 255))
+        # Gold shield crest
+        _rect(buf, s, 60, 132, 68, 140, (20, 18, 16, 255))
+        _rect(buf, s, 62, 134, 66, 138, (246, 202, 46, 255))
+
+        # REAR FASCIA (128..256, 128..160)
+        _rect(buf, s, 128, 128, 256, 148, (16, 18, 22, 255))
+        for y in range(130, 147, 4):
+            for x in range(132, 252, 4):
+                _px(buf, s, x, y, (48, 52, 62, 255))
+                _px(buf, s, x + 2, y + 2, (48, 52, 62, 255))
+        # Twin triple-Y glowing crimson LED taillights
+        for tx_base in (134, 214):
+            for off in (0, 12, 24):
+                cx_t = tx_base + off + 5
+                _line(buf, s, cx_t - 4, 132, cx_t, 136, red_hi, 2)
+                _line(buf, s, cx_t + 4, 132, cx_t, 136, red_hi, 2)
+                _line(buf, s, cx_t, 136, cx_t, 143, red_glow, 2)
+        _rect(buf, s, 180, 140, 204, 148, plate_bg)
+        # 6-strake carbon diffuser
+        _rect(buf, s, 128, 148, 256, 160, (20, 22, 26, 255))
+        for fx in (144, 162, 180, 204, 222, 240):
+            _rect(buf, s, fx, 148, fx + 3, 160, (66, 72, 82, 255))
+
+        # HOOD GRAPHIC (128..256, 160..192): clean subtle sculpted twin V-creases (zero ugly black bricks!)
+        smooth_grad(128, 160, 256, 192, p_base, 1.09, 0.98)
+        _line(buf, s, 154, 190, 180, 162, _shade(p_base, 0.78), 2)
+        _line(buf, s, 230, 190, 204, 162, _shade(p_base, 0.78), 2)
+        _line(buf, s, 157, 190, 183, 162, _shade(p_base, 1.18), 2)
+        _line(buf, s, 227, 190, 201, 162, _shade(p_base, 1.18), 2)
+        _rect(buf, s, 188, 163, 196, 169, (22, 20, 18, 255))
+        _rect(buf, s, 190, 165, 194, 167, (246, 202, 46, 255))
+
+        # DOOR SIDE L/R (0..128 & 128..256, 192..224): smooth clearcoat + razor scissor crease + deep aero scoop
+        for side_x, mirror in ((0, False), (128, True)):
+            for y in range(32):
+                t = y / 31.0
+                f = 1.12 - 0.08 * t if t < 0.36 else (1.18 if t < 0.44 else 0.96 - 0.16 * (t - 0.44))
+                _rect(buf, s, side_x, 192 + y, side_x + 128, 193 + y, _shade(p_base, f))
+            _rect(buf, s, side_x, 218, side_x + 128, 224, (22, 24, 28, 255))
+            sx0, sx1 = (side_x + 92, side_x + 62) if mirror else (side_x + 36, side_x + 66)
+            _line(buf, s, sx0, 195, sx1, 216, _shade(p_base, 0.68), 1)
+            ix0, ix1 = (side_x + 12, side_x + 44) if mirror else (side_x + 84, side_x + 116)
+            _rect(buf, s, ix0, 198, ix1, 216, (16, 18, 22, 255))
+            _line(buf, s, ix0 + 4, 214, ix1 - 4, 200, (56, 62, 72, 255), 2)
+    else:
+        # cv_cybertruck — cold-rolled brushed stainless micro-grain + razor-thin glowing LED bars!
+        def brushed_panel(px0: int, py0: int, w: int, h: int, f_base: float = 1.0) -> None:
+            for y in range(h):
+                yt = y / max(1, h - 1)
+                sheen = f_base * (1.06 - 0.14 * yt)
+                for x in range(w):
+                    grain = sheen + 0.025 * (((x * 11 + y * 5) % 9) / 8.0 - 0.5)
+                    _px(buf, s, px0 + x, py0 + y, _shade(p_base, grain))
+
+        # FRONT FASCIA (0..128, 128..160)
+        brushed_panel(0, 128, 128, 20, 1.04)
+        # Razor-thin continuous bright white LED light bar edge-to-edge!
+        _rect(buf, s, 0, 132, 128, 134, (192, 222, 255, 255))
+        _rect(buf, s, 0, 134, 128, 138, (255, 255, 255, 255))
+        _rect(buf, s, 0, 138, 128, 140, (168, 200, 232, 255))
+        # Matte-black lower armored bumper + recessed fog pods + skid plate
+        _rect(buf, s, 0, 148, 128, 160, (22, 24, 28, 255))
+        _rect(buf, s, 8, 150, 22, 154, (238, 246, 255, 255))
+        _rect(buf, s, 106, 150, 120, 154, (238, 246, 255, 255))
+        _rect(buf, s, 36, 154, 92, 160, (44, 48, 54, 255))
+        _rect(buf, s, 40, 156, 88, 158, (72, 78, 86, 255))
+
+        # REAR FASCIA (128..256, 128..160)
+        brushed_panel(128, 128, 128, 21, 1.02)
+        _rect(buf, s, 128, 132, 256, 134, red_lo)
+        _rect(buf, s, 128, 134, 256, 138, red_hi)
+        _rect(buf, s, 128, 138, 256, 140, red_glow)
+        _rect(buf, s, 128, 149, 256, 160, (22, 24, 28, 255))
+        _rect(buf, s, 182, 152, 202, 158, plate_bg)
+
+        # HOOD GRAPHIC (128..256, 160..192)
+        brushed_panel(128, 160, 128, 32, 1.06)
+
+        # DOOR SIDE L/R (0..128 & 128..256, 192..224): handle-less flat brushed stainless + razor seam
+        for side_x, mirror in ((0, False), (128, True)):
+            brushed_panel(side_x, 192, 128, 24, 1.04)
+            for sx in (34, 72, 102):
+                dx = (127 - sx) if mirror else sx
+                _rect(buf, s, side_x + dx, 192, side_x + dx + 1, 216, _shade(p_base, 0.62))
+            _rect(buf, s, side_x, 216, side_x + 128, 224, (22, 24, 28, 255))
+
+    return _encode_png(s, s, buf)
+
+
 def _paint_front_fascia(buf, s, x0, y0, vid, p_base, sec, grille_style):
     # Base painted bumper/fascia
     _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, p_base)
@@ -1052,6 +1432,36 @@ def resolve_z_fighting(elems: list[dict], eps: float = 0.015, step: float = 0.02
     return adjustments
 
 
+def add_smooth_arch(
+    elems: list[dict],
+    sgn: int,
+    hw: float,
+    wz: float,
+    wy: float,
+    r: float,
+    tile: str = "paint",
+    tint: bool = False,
+    width: float = 1.25,
+    thick: float = 0.72,
+    flare_out: float = 0.25,
+) -> None:
+    """Thin flush 5-segment curved wheel arch + 2D wheel-well liner (zero chunky box bricks!)."""
+    ox = 8.0 + sgn * (hw + flare_out)
+    ix = 8.0 + sgn * (hw - width)
+    x0, x1 = min(ox, ix), max(ox, ix)
+    arch_r = r + 0.55
+    seg_len = arch_r * 0.44
+    for deg in (-38.0, -19.0, 0.0, 19.0, 38.0):
+        rad = math.radians(deg)
+        cy = wy + math.cos(rad) * arch_r
+        cz = wz + math.sin(rad) * arch_r
+        elems.append(_norm_x_rot_box(x0, x1, cy, cz, thick, seg_len, deg, tile, tint))
+    # 2D zero-thickness wheel-well inner shadow liner
+    lx = 8.0 + sgn * (hw - width - 0.15)
+    elems.append(plane(lx, wy - r * 0.15, wz - arch_r, lx, wy + arch_r * 0.92, wz + arch_r,
+                       tile="wheel_well", faces=("west", "east")))
+
+
 def add_mirror_pair(elems: list[dict], hw: float, y: float, z: float, tile: str = "paint_dark", tint: bool = False, w: float = 2.1, h: float = 1.25, d: float = 1.1) -> None:
     """Realistic side mirrors on thin stalks."""
     for sgn in (-1, 1):
@@ -1283,6 +1693,86 @@ def add_pillar_strut(
     cy = (y_bot + y_top) * 0.5
     cz = (z_bot + z_top) * 0.5
     elems.append(_norm_x_rot_box(x0, x1, cy, cz, length, depth, angle, tile, tint))
+
+
+def add_lamborghini_interior(elems: list[dict], hw: float, floor_y: float, belt_y: float) -> None:
+    """Bespoke Aventador SVJ cockpit: carbon dash, gauge hood, paddle shifters, waterfall console, red start flap & bucket seats."""
+    in_hw = max(2.2, hw - 2.45)
+    # Sculpted cockpit dashboard with carbon TFT dash face
+    elems.append(box(8 - in_hw, floor_y + 1.1, 0.7, 8 + in_hw, belt_y - 0.55, 3.0,
+                     tile="carbon", face_tiles={"south": "dash"}))
+    # Raised driver instrument binnacle hood (left side = driver at X~4.8)
+    elems.append(box(3.1, belt_y - 0.65, 1.0, 6.5, belt_y + 0.05, 3.1, tile="carbon"))
+    # Steering column stalk + twin metallic/carbon paddle shifters
+    elems.append(box(4.45, floor_y + 4.4, 2.35, 5.15, floor_y + 5.1, 3.55, tile="trim"))
+    elems.append(box(3.55, floor_y + 4.45, 2.95, 3.9, floor_y + 5.45, 3.15, tile="chrome"))
+    elems.append(box(5.7, floor_y + 4.45, 2.95, 6.05, floor_y + 5.45, 3.15, tile="chrome"))
+    # Angled fighter-jet carbon waterfall center console + red start-button flip cover + gear selector
+    add_angled_panel(elems, 6.95, 9.05, floor_y + 3.85, 2.8, floor_y + 1.85, 5.6, thickness=0.65, tile="carbon")
+    elems.append(box(6.95, floor_y + 0.65, 5.0, 9.05, floor_y + 2.35, 10.6, tile="carbon"))
+    elems.append(box(7.68, floor_y + 2.35, 5.5, 8.32, floor_y + 2.65, 6.15, tile="taillight_l"))  # red start flap!
+    elems.append(box(7.72, floor_y + 2.35, 6.8, 8.28, floor_y + 2.95, 7.65, tile="chrome"))        # selector toggle
+    # Sculpted racing bucket seats (cushions, side bolsters, reclined backrest, integrated headrests)
+    row_z = 6.8
+    for sgn in (-1, 1):
+        sx0 = 8.0 + sgn * 1.15
+        sx1 = 8.0 + sgn * min(in_hw - 0.3, 5.25)
+        bx0, bx1 = min(sx0, sx1), max(sx0, sx1)
+        mid_x = (bx0 + bx1) * 0.5
+        elems.append(box(bx0 + 0.2, floor_y + 0.75, row_z - 3.3, bx1 - 0.2, floor_y + 1.9, row_z + 1.5, tile="interior"))
+        elems.append(box(bx0 - 0.12, floor_y + 0.85, row_z - 3.1, bx0 + 0.45, floor_y + 2.45, row_z + 1.35, tile="carbon"))
+        elems.append(box(bx1 - 0.45, floor_y + 0.85, row_z - 3.1, bx1 + 0.12, floor_y + 2.45, row_z + 1.35, tile="carbon"))
+        elems.append(box(bx0 + 0.1, floor_y + 1.8, row_z + 0.35, bx1 - 0.1, belt_y + 1.05, row_z + 1.95,
+                         tile="interior", rot={"axis": "x", "angle": -12, "origin": [mid_x, floor_y + 1.8, row_z + 1.15]}))
+        elems.append(box(mid_x - 1.15, belt_y + 0.95, row_z + 0.95, mid_x + 1.15, belt_y + 2.35, row_z + 2.15, tile="interior"))
+    # Flush inner door trim cards with carbon armrests + rear carbon cockpit firewall
+    for sgn in (-1, 1):
+        dx = 8.0 + sgn * (hw - 2.35)
+        ax0, ax1 = min(dx, dx - sgn * 0.55), max(dx, dx - sgn * 0.55)
+        elems.append(box(ax0, floor_y + 2.4, 2.6, ax1, floor_y + 3.05, 8.6, tile="carbon"))
+    elems.append(box(8 - in_hw, floor_y + 0.75, 11.1, 8 + in_hw, belt_y + 1.6, 11.65, tile="carbon"))
+
+
+def add_cybertruck_interior(elems: list[dict], hw: float, floor_y: float, belt_y: float) -> None:
+    """Bespoke Cybertruck cockpit: architectural 2-tier dash, floating 18.5" screen, cantilevered console & 5-seat cabin."""
+    in_hw = max(2.2, hw - 2.45)
+    # Wide two-tier architectural dashboard (dark upper pad + light-silver lower trim shelf)
+    elems.append(box(8 - in_hw, floor_y + 3.1, -2.0, 8 + in_hw, belt_y - 0.75, 0.25,
+                     tile="trim", face_tiles={"south": "trim"}))
+    elems.append(box(8 - in_hw, floor_y + 2.15, -1.9, 8 + in_hw, floor_y + 3.1, 0.55,
+                     tile="chrome", face_tiles={"south": "chrome"}))
+    # Steering column stalk
+    elems.append(box(4.45, floor_y + 5.1, -0.5, 5.15, floor_y + 5.75, 0.9, tile="trim"))
+    # Floating 18.5" landscape touchscreen tilted slightly on a slim center stem
+    elems.append(box(7.65, floor_y + 2.8, 0.05, 8.35, floor_y + 3.8, 0.65, tile="trim"))
+    elems.append(box(6.05, floor_y + 3.55, 0.45, 9.95, floor_y + 5.65, 0.78,
+                     tile="trim", face_tiles={"south": "dash"},
+                     rot={"axis": "x", "angle": -8, "origin": [8.0, floor_y + 4.6, 0.62]}))
+    # Cantilevered center console with wireless phone charging tray + padded armrest
+    elems.append(box(6.75, floor_y + 0.85, 0.25, 9.25, floor_y + 2.55, 5.6, tile="trim"))
+    elems.append(box(6.95, floor_y + 2.55, 0.75, 9.05, floor_y + 2.82, 2.75, tile="carbon"))  # charging pad
+    elems.append(box(6.8, floor_y + 2.55, 2.85, 9.2, floor_y + 3.25, 5.55, tile="interior"))  # armrest
+    # Two front sculpted minimalist bucket seats (row_z = 3.0)
+    for sgn in (-1, 1):
+        sx0 = 8.0 + sgn * 1.35
+        sx1 = 8.0 + sgn * min(in_hw - 0.25, 5.45)
+        bx0, bx1 = min(sx0, sx1), max(sx0, sx1)
+        mid_x = (bx0 + bx1) * 0.5
+        elems.append(box(bx0 + 0.1, floor_y + 0.9, -0.35, bx1 - 0.1, floor_y + 2.25, 4.4, tile="interior"))
+        elems.append(box(bx0, floor_y + 2.15, 3.25, bx1, belt_y + 1.05, 4.75,
+                         tile="interior", rot={"axis": "x", "angle": -9, "origin": [mid_x, floor_y + 2.15, 4.0]}))
+        elems.append(box(mid_x - 1.15, belt_y + 0.95, 3.75, mid_x + 1.15, belt_y + 2.4, 4.95, tile="interior"))
+    # Full-width sculpted rear bench (row_z = 10.5) with angled backrest & twin headrests
+    elems.append(box(8 - in_hw + 0.35, floor_y + 0.95, 7.6, 8 + in_hw - 0.35, floor_y + 2.3, 12.1, tile="interior"))
+    elems.append(box(8 - in_hw + 0.35, floor_y + 2.15, 10.9, 8 + in_hw - 0.35, belt_y + 0.85, 12.4,
+                     tile="interior", rot={"axis": "x", "angle": -8, "origin": [8.0, floor_y + 2.15, 11.65]}))
+    for hx in (4.5, 11.5):
+        elems.append(box(hx - 1.15, belt_y + 0.75, 11.35, hx + 1.15, belt_y + 2.05, 12.5, tile="interior"))
+    # Flush inner door trim cards
+    for sgn in (-1, 1):
+        dx = 8.0 + sgn * (hw - 2.35)
+        ax0, ax1 = min(dx, dx - sgn * 0.5), max(dx, dx - sgn * 0.5)
+        elems.append(box(ax0, floor_y + 2.75, 0.2, ax1, floor_y + 3.45, 11.4, tile="trim"))
 
 
 def add_seats_and_dash(elems: list[dict], hw: float, dash_z: float, seat_zs: list[float], floor_y: float, belt_y: float) -> None:
@@ -2261,90 +2751,119 @@ def _build_speedboat(tint: bool) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _build_lamborghini(tint: bool) -> list[dict]:
-    """16. Lamborghini Aventador SVJ — ultra-low wide V12 flagship wedge with exposed louver deck & swan-neck wing."""
+    """16. Lamborghini Aventador SVJ v2 — smooth sculpted wedge, tapered nose, tumblehome cabin & flush curved arches."""
     e: list[dict] = []
     hw = 9.4  # X = [-1.4, 17.4]
     nose_z, tail_z = -13.2, 27.6
-    floor_y, belt_y, roof_y = 8.9, 14.8, 20.6
+    floor_y, belt_y, roof_y = 8.9, 14.4, 20.5
     wz_f, wz_r = -5.4, 20.4
+    wheel_r = 3.15
 
-    # Side body with wide flared open 3D wheel-well cavities
-    add_side_body_with_arches(e, hw, nose_z + 1.2, tail_z, floor_y, 14.2, [wz_f, wz_r], 3.15, tint, flare_out=0.95)
-    # Trim thin overhang corners ahead of front arch so wedge nose slopes seamlessly (no boxy bumper horns!)
-    e[:] = [el for el in e if not (el["to"][1] > 12.8 and el["from"][2] < -9.2)]
-    # Sculpted rear haunch shoulders aggressively flaring over rear wheels
-    e.append(box(-1.6, 13.8, 10.6, 1.8, 15.6, tail_z - 0.2, tile="paint_haunch", tint=tint))
-    e.append(box(14.2, 13.8, 10.6, 17.6, 15.6, tail_z - 0.2, tile="paint_haunch", tint=tint))
-    # Full-length carbon side skirts
-    e.append(box(-1.6, 8.6, 0.2, -0.4, 9.5, 14.8, tile="carbon"))
-    e.append(box(16.4, 8.6, 0.2, 17.6, 9.5, 14.8, tile="carbon"))
-
-    # Multi-layered pointed shark nose + Y-DRL front fascia + extended carbon splitter + low sleek canards
-    e.append(box(-1.2, 9.4, nose_z - 0.6, 17.2, 13.0, nose_z + 2.2, tile="paint", tint=tint,
-                 face_tiles={"north": "front_fascia"}))
-    e.append(box(-1.9, 8.65, nose_z - 1.9, 17.9, 9.45, nose_z + 1.5, tile="carbon"))  # extended splitter
-    e.append(box(-1.85, 9.4, nose_z - 1.4, -1.15, 10.55, nose_z + 0.9, tile="carbon")) # left aero canard
-    e.append(box(17.15, 9.4, nose_z - 1.4, 17.85, 10.55, nose_z + 0.9, tile="carbon")) # right aero canard
-    # Steeply sloped wedge hood + flush sloped twin carbon hood ducts (aligned to hood angle!)
-    add_angled_panel(e, -1.1, 17.1, 12.9, nose_z + 0.1, 15.1, -0.6, thickness=1.0,
-                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
-    add_angled_panel(e, 2.0, 5.6, 13.85, -9.2, 14.55, -5.6, thickness=0.22, tile="carbon")
-    add_angled_panel(e, 10.4, 14.0, 13.85, -9.2, 14.55, -5.6, thickness=0.22, tile="carbon")
-
-    # Deep angular carbon side air scoops behind scissor doors
+    # Smooth flush curved wheel arches (replaces chunky box arch bricks!) + clean door/quarter body panels
     for sgn in (-1, 1):
-        ix0 = 8.0 + sgn * (hw + 0.12)
-        ix1 = 8.0 + sgn * (hw - 1.35)
-        e.append(box(ix0, 10.2, 8.8, ix1, 14.3, 15.4, tile="carbon"))
-        e.append(box(8.0 + sgn * (hw + 0.25), 10.7, 9.6, 8.0 + sgn * (hw - 0.15), 13.7, 13.8, tile="louver"))
+        ox = 8.0 + sgn * hw
+        ix = 8.0 + sgn * (hw - 2.35)
+        sx0, sx1 = min(ox, ix), max(ox, ix)
+        # Main lower door/rocker span strictly BETWEEN arches (zero floating nose bricks!)
+        e.append(box(sx0, floor_y + 0.55, wz_f + 3.85, sx1, belt_y, wz_r - 3.85,
+                     tile="paint_door", tint=tint))
+        # Slim low rear quarter bumper behind rear arch
+        e.append(box(sx0, floor_y + 0.9, wz_r + 3.85, sx1, belt_y + 0.4, tail_z - 0.8,
+                     tile="paint_haunch", tint=tint))
+        # Smooth 5-segment flush curved arches hugging tires tightly beneath fender line
+        add_smooth_arch(e, sgn, hw, wz_f, 11.15, wheel_r - 0.18, tile="paint_haunch", tint=tint, width=1.4, thick=0.58, flare_out=0.20)
+        add_smooth_arch(e, sgn, hw, wz_r, 11.15, wheel_r - 0.12, tile="paint_haunch", tint=tint, width=1.6, thick=0.62, flare_out=0.36)
+        # Low sleek carbon side skirt flush along the rocker
+        sk0 = 8.0 + sgn * (hw + 0.16)
+        sk1 = 8.0 + sgn * (hw - 0.8)
+        e.append(box(min(sk0, sk1), 8.65, wz_f + 3.8, max(sk0, sk1), 9.45, wz_r - 3.8, tile="carbon"))
+        # Deep sculpted rear aero intake scoop tucked cleanly into rear door/haunch
+        in0 = 8.0 + sgn * (hw + 0.08)
+        in1 = 8.0 + sgn * (hw - 1.25)
+        e.append(box(min(in0, in1), 10.2, 8.8, max(in0, in1), 14.0, 15.2, tile="carbon"))
+        e.append(box(min(8.0 + sgn * (hw + 0.14), 8.0 + sgn * (hw - 0.2)), 10.7, 9.6,
+                     max(8.0 + sgn * (hw + 0.14), 8.0 + sgn * (hw - 0.2)), 13.5, 13.8, tile="louver"))
+        # Seamless sloped front fender crest rising smoothly from nose up to A-pillar base
+        add_angled_panel(e, sx0, sx1, 12.6, nose_z + 0.4, 14.8, -1.0, thickness=1.05,
+                         tile="paint_hood", tint=tint)
 
-    # Ultra-raked windshield + slim A-pillars + 2D plane side glass + sculpted double-bubble roof
-    add_angled_panel(e, 0.7, 15.3, 15.0, -1.2, roof_y - 0.2, 5.8, thickness=0.32, tile="glass")
-    add_pillar_strut(e, -0.1, 0.85, 14.9, -1.1, roof_y, 5.8, depth=0.9, tile="paint_pillar", tint=tint)
-    add_pillar_strut(e, 15.15, 16.1, 14.9, -1.1, roof_y, 5.8, depth=0.9, tile="paint_pillar", tint=tint)
-    # 2D zero-thickness side glass planes
-    e.append(plane(0.32, 14.6, 2.8, 0.32, 19.6, 12.2, tile="glass", faces=("west", "east")))
-    e.append(plane(15.68, 14.6, 2.8, 15.68, 19.6, 12.2, tile="glass", faces=("west", "east")))
-    # Double-bubble roof: twin raised ridges flanking dark center channel
-    e.append(box(0.4, roof_y - 0.5, 5.4, 15.6, roof_y + 0.2, 13.2, tile="carbon"))
-    e.append(box(0.5, roof_y + 0.1, 5.8, 6.2, roof_y + 0.65, 12.8, tile="paint_top", tint=tint))
-    e.append(box(9.8, roof_y + 0.1, 5.8, 15.5, roof_y + 0.65, 12.8, tile="paint_top", tint=tint))
+    # Solid dark underbody floorpan
+    e.append(box(-1.0, floor_y - 0.15, nose_z + 1.0, 17.0, floor_y + 0.75, tail_z - 0.8, tile="carbon"))
 
-    # Exposed V12 louvered rear engine deck + stepped matte-black louvers + flying buttresses
-    add_angled_panel(e, 1.4, 14.6, roof_y - 0.2, 13.0, 15.7, 26.2, thickness=0.6, tile="carbon", up_tile="louver")
-    for lz, ly in ((14.6, 19.6), (17.2, 18.7), (19.8, 17.8), (22.4, 16.9)):
-        e.append(box(2.8, ly - 0.2, lz, 13.2, ly + 0.25, lz + 1.15, tile="trim"))
-    # Flying buttresses framing V12 bay
-    add_angled_panel(e, -0.7, 1.5, roof_y - 0.1, 12.8, 15.4, 26.2, thickness=1.15, tile="paint_haunch", tint=tint)
-    add_angled_panel(e, 14.5, 16.7, roof_y - 0.1, 12.8, 15.4, 26.2, thickness=1.15, tile="paint_haunch", tint=tint)
-    e.append(box(-0.4, 14.8, 12.0, 1.2, 19.0, 15.8, tile="paint_haunch", tint=tint))
-    e.append(box(14.8, 14.8, 12.0, 16.4, 19.0, 15.8, tile="paint_haunch", tint=tint))
-    e.append(box(-0.4, 14.8, 15.4, 1.2, 17.6, 20.2, tile="paint_haunch", tint=tint))
-    e.append(box(14.8, 14.8, 15.4, 16.4, 17.6, 20.2, tile="paint_haunch", tint=tint))
+    # Pointed aerodynamic shark nose: center fascia + Y-axis tapered cheeks (±14 deg!)
+    e.append(box(0.6, 9.3, nose_z - 0.55, 15.4, 12.85, nose_z + 1.6, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    for sgn in (-1, 1):
+        cx = 8.0 + sgn * 7.6
+        e.append(box(cx - 1.65, 9.3, nose_z - 0.15, cx + 1.65, 12.7, nose_z + 3.2,
+                     tile="paint_dark", tint=tint,
+                     rot={"axis": "y", "angle": -sgn * 14.0, "origin": [cx, 11.0, nose_z + 0.8]}))
+    # Tucked slim carbon front splitter (zero bulky shelf!) + subtle dive planes
+    e.append(box(-0.9, 8.72, nose_z - 0.9, 16.9, 9.25, nose_z + 1.6, tile="carbon"))
+    e.append(box(-1.45, 9.25, nose_z - 0.4, -0.85, 9.95, nose_z + 1.4, tile="carbon"))
+    e.append(box(16.85, 9.25, nose_z - 0.4, 17.45, 9.95, nose_z + 1.4, tile="carbon"))
 
-    # Rear fascia + wide carbon diffuser + high-mounted compact quad exhausts in recessed surround
-    e.append(box(-1.3, 10.2, tail_z - 1.3, 17.3, 15.6, tail_z + 0.3, tile="paint", tint=tint,
+    # Steeply sloped wedge hood + ultra-slim flush carbon hood ducts
+    add_angled_panel(e, -0.75, 16.75, 12.7, nose_z + 0.25, 14.9, -0.8, thickness=0.9,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    add_angled_panel(e, 2.2, 5.4, 13.78, -9.4, 14.48, -5.8, thickness=0.14, tile="carbon")
+    add_angled_panel(e, 10.6, 13.8, 13.78, -9.4, 14.48, -5.8, thickness=0.14, tile="carbon")
+
+    # Ultra-raked windshield + slim A-pillars + Z-tilted tumblehome 2D side glass + double-bubble roof
+    add_angled_panel(e, 0.75, 15.25, 14.8, -1.2, roof_y - 0.15, 5.8, thickness=0.28, tile="glass")
+    add_pillar_strut(e, -0.05, 0.8, 14.7, -1.1, roof_y, 5.8, depth=0.78, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.2, 16.05, 14.7, -1.1, roof_y, 5.8, depth=0.78, tile="paint_pillar", tint=tint)
+    # Tumblehome inward-tilted 2D side glass planes (±14 deg around Z)
+    e.append(plane(0.55, 14.5, 2.6, 0.55, 19.6, 12.2, tile="glass", faces=("west", "east"),
+                   rot={"axis": "z", "angle": -14.0, "origin": [0.55, 14.5, 7.4]}))
+    e.append(plane(15.45, 14.5, 2.6, 15.45, 19.6, 12.2, tile="glass", faces=("west", "east"),
+                   rot={"axis": "z", "angle": 14.0, "origin": [15.45, 14.5, 7.4]}))
+    # Double-bubble sculpted roof
+    e.append(box(0.85, roof_y - 0.45, 5.4, 15.15, roof_y + 0.18, 13.2, tile="carbon"))
+    e.append(box(0.95, roof_y + 0.08, 5.8, 6.2, roof_y + 0.58, 12.8, tile="paint_top", tint=tint))
+    e.append(box(9.8, roof_y + 0.08, 5.8, 15.05, roof_y + 0.58, 12.8, tile="paint_top", tint=tint))
+
+    # Smooth exposed V12 louvered rear deck + continuous flush angled flying buttresses (ZERO stair-steps!)
+    add_angled_panel(e, 1.5, 14.5, roof_y - 0.2, 13.0, 15.2, 26.2, thickness=0.55, tile="carbon", up_tile="louver")
+    for lz, ly in ((14.8, 19.4), (17.4, 18.4), (20.0, 17.4), (22.6, 16.4)):
+        e.append(box(2.8, ly - 0.16, lz, 13.2, ly + 0.18, lz + 1.0, tile="trim"))
+    for sgn in (-1, 1):
+        bx0 = 8.0 + sgn * 8.8
+        bx1 = 8.0 + sgn * 6.7
+        add_angled_panel(e, min(bx0, bx1), max(bx0, bx1), roof_y - 0.15, 12.6, 14.9, 26.2,
+                         thickness=1.25, tile="paint_haunch", tint=tint)
+        # Flush inner sail filler closing the triangle between flying buttress and rear shoulder
+        add_angled_panel(e, min(bx0, bx1), max(bx0, bx1), 17.8, 12.2, 14.8, 22.8,
+                         thickness=2.2, tile="paint_haunch", tint=tint)
+        # Flush inner haunch cap seamlessly meeting rear shoulder
+        hx0 = 8.0 + sgn * 9.55
+        hx1 = 8.0 + sgn * 7.2
+        e.append(box(min(hx0, hx1), 13.9, 12.2, max(hx0, hx1), 15.2, tail_z - 0.4,
+                     tile="paint_haunch", tint=tint))
+
+    # Rear fascia + wide carbon diffuser + proud high-mounted central quad exhausts
+    e.append(box(-1.25, 10.1, tail_z - 1.3, 17.25, 15.2, tail_z + 0.3, tile="paint", tint=tint,
                  face_tiles={"south": "rear_fascia"}))
-    e.append(box(-1.5, 8.7, tail_z - 1.0, 17.5, 10.7, tail_z + 1.0, tile="carbon"))
-    e.append(box(5.0, 12.0, tail_z - 0.1, 11.0, 13.3, tail_z + 0.55, tile="trim"))
+    e.append(box(-1.45, 8.7, tail_z - 1.0, 17.45, 10.5, tail_z + 0.85, tile="carbon"))
+    e.append(box(5.0, 11.9, tail_z + 0.05, 11.0, 13.2, tail_z + 0.72, tile="trim"))
     for ex_x in (5.7, 7.1, 8.9, 10.3):
-        e.append(box(ex_x - 0.48, 12.22, tail_z + 0.15, ex_x + 0.48, 13.08, tail_z + 0.95, tile="exhaust"))
+        e.append(box(ex_x - 0.46, 12.12, tail_z + 0.42, ex_x + 0.46, 12.98, tail_z + 1.22, tile="exhaust"))
 
     # Twin-pylon SVJ swan-neck carbon rear wing + sleek angular endplates
-    e.append(box(4.6, 15.3, 24.4, 5.4, 19.0, 26.0, tile="carbon"))
-    e.append(box(10.6, 15.3, 24.4, 11.4, 19.0, 26.0, tile="carbon"))
-    e.append(box(-2.0, 18.7, 23.6, 18.0, 19.5, 27.9, tile="carbon",
-                 rot={"axis": "x", "angle": -10, "origin": [8.0, 19.1, 25.6]}))
-    e.append(box(-2.2, 18.1, 23.4, -1.7, 20.1, 28.0, tile="paint_dark", tint=tint))
-    e.append(box(17.7, 18.1, 23.4, 18.2, 20.1, 28.0, tile="paint_dark", tint=tint))
+    e.append(box(4.6, 15.0, 24.4, 5.35, 18.8, 25.8, tile="carbon"))
+    e.append(box(10.65, 15.0, 24.4, 11.4, 18.8, 25.8, tile="carbon"))
+    e.append(box(-1.8, 18.6, 23.8, 17.8, 19.3, 27.8, tile="carbon",
+                 rot={"axis": "x", "angle": -9, "origin": [8.0, 18.95, 25.6]}))
+    e.append(box(-2.05, 18.0, 23.6, -1.65, 19.9, 27.9, tile="paint_dark", tint=tint))
+    e.append(box(17.65, 18.0, 23.6, 18.05, 19.9, 27.9, tile="paint_dark", tint=tint))
 
-    add_seats_and_dash(e, hw, 1.4, [6.8], floor_y, belt_y)
-    add_mirror_pair(e, hw, 15.4, 1.8, tile="carbon", w=2.0, h=1.0, d=1.0)
+    add_lamborghini_interior(e, hw, floor_y, belt_y)
+    add_mirror_pair(e, hw, 15.0, 1.8, tile="carbon", w=1.8, h=0.85, d=0.9)
     return e
 
 
 def _build_cybertruck(tint: bool) -> list[dict]:
-    """17. Tesla Cybertruck Cyberbeast — brutalist single-triangle brushed stainless exoskeleton."""
+    """17. Tesla Cybertruck Cyberbeast v2 — seamless continuous brushed stainless exoskeleton, zero stair-steps."""
     e: list[dict] = []
     hw = 9.2  # X = [-1.2, 17.2]
     nose_z, tail_z = -12.6, 27.8
@@ -2352,31 +2871,29 @@ def _build_cybertruck(tint: bool) -> list[dict]:
     peak_y, peak_z = 25.2, 5.4
     wz_f, wz_r = -5.6, 19.8
 
-    # Flat slab-sided stainless body panels with wide matte-black lower rocker cladding
     for sgn in (-1, 1):
         ox = 8.0 + sgn * hw
         ix = 8.0 + sgn * (hw - 2.3)
         sx0, sx1 = min(ox, ix), max(ox, ix)
-        # Main flat side walls around trapezoidal wheel cutouts (front: -9.8..-1.4, rear: 15.6..24.0)
-        e.append(box(sx0, floor_y + 1.2, nose_z + 0.6, sx1, belt_y, wz_f - 4.3, tile="paint_door", tint=tint))
+        # Main flat slab-sided stainless walls around trapezoidal wheel cutouts
+        e.append(box(sx0, floor_y + 1.2, nose_z + 0.6, sx1, 17.1, wz_f - 4.3, tile="paint_door", tint=tint))
         e.append(box(sx0, floor_y + 1.2, wz_f + 4.3, sx1, belt_y, wz_r - 4.3, tile="paint_door", tint=tint))
         e.append(box(sx0, floor_y + 1.2, wz_r + 4.3, sx1, belt_y, tail_z - 0.4, tile="paint_door", tint=tint))
         # Upper flat beltline bar running cleanly over both wheel arches
-        e.append(box(sx0, 16.0, nose_z + 0.6, sx1, belt_y, tail_z - 0.4, tile="paint", tint=tint))
+        e.append(box(sx0, 16.0, wz_f - 4.3, sx1, belt_y, tail_z - 0.4, tile="paint", tint=tint))
+        # Flush angled upper front fender cap matching exact frunk slope (y=16.8 at nose -> y=19.4 at z=-5.0)
+        add_angled_panel(e, sx0, sx1, 16.8, nose_z, 19.4, -5.0, thickness=0.9, tile="paint", tint=tint)
         # Thick matte-black lower rocker cladding between arches
-        e.append(box(sx0 + (0.0 if sgn > 0 else -0.25), floor_y - 0.2, wz_f + 4.1,
-                     sx1 + (0.25 if sgn > 0 else 0.0), floor_y + 1.6, wz_r - 4.1, tile="trim"))
-        # Signature flat-topped TRAPEZOIDAL matte-black fender flare arches
+        e.append(box(sx0 + (0.0 if sgn > 0 else -0.22), floor_y - 0.2, wz_f + 4.1,
+                     sx1 + (0.22 if sgn > 0 else 0.0), floor_y + 1.55, wz_r - 4.1, tile="trim"))
+        # Signature flush flat-topped TRAPEZOIDAL matte-black fender flare arches
         for wz in (wz_f, wz_r):
-            fx0 = 8.0 + sgn * (hw + 0.55)
-            fx1 = 8.0 + sgn * (hw - 0.55)
+            fx0 = 8.0 + sgn * (hw + 0.42)
+            fx1 = 8.0 + sgn * (hw - 0.45)
             af0, af1 = min(fx0, fx1), max(fx0, fx1)
-            # Flat horizontal top brow
-            e.append(box(af0, 15.6, wz - 3.6, af1, 16.5, wz + 3.6, tile="trim"))
-            # Angled front & rear trapezoidal legs
-            add_pillar_strut(e, af0, af1, floor_y + 0.2, wz - 4.8, 16.2, wz - 3.4, depth=0.95, tile="trim")
-            add_pillar_strut(e, af0, af1, floor_y + 0.2, wz + 4.8, 16.2, wz + 3.4, depth=0.95, tile="trim")
-            # 2D zero-thickness wheel-well inner liner
+            e.append(box(af0, 15.6, wz - 3.6, af1, 16.45, wz + 3.6, tile="trim"))
+            add_pillar_strut(e, af0, af1, floor_y + 0.45, wz - 4.7, 16.15, wz - 3.4, depth=0.88, tile="trim")
+            add_pillar_strut(e, af0, af1, floor_y + 0.45, wz + 4.7, 16.15, wz + 3.4, depth=0.88, tile="trim")
             lx = 8.0 + sgn * (hw - 2.35)
             e.append(plane(lx, floor_y + 0.4, wz - 4.2, lx, 15.8, wz + 4.2,
                            tile="wheel_well", faces=("west", "east")))
@@ -2387,52 +2904,52 @@ def _build_cybertruck(tint: bool) -> list[dict]:
     # Front stainless nose + continuous white LED light bar + heavy matte-black bumper
     e.append(box(-1.2, 12.0, nose_z - 0.5, 17.2, 17.0, nose_z + 1.4, tile="paint", tint=tint,
                  face_tiles={"north": "front_fascia"}))
-    e.append(box(-1.45, 10.2, nose_z - 1.1, 17.45, 12.4, nose_z + 1.4, tile="trim"))
+    e.append(box(-1.42, 10.2, nose_z - 1.0, 17.42, 12.35, nose_z + 1.4, tile="trim"))
 
     # Continuous straight front triangle: frunk hood -> massive flat raked windshield to apex
     add_angled_panel(e, -1.1, 17.1, 16.8, nose_z, 19.4, -5.0, thickness=0.9,
                      tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
-    add_angled_panel(e, -0.8, 16.8, 19.4, -5.0, peak_y, peak_z, thickness=0.35, tile="glass_dark")
-    # Slim outer stainless windshield frame pillars
-    add_pillar_strut(e, -1.25, -0.35, 19.2, -5.0, peak_y + 0.1, peak_z, depth=0.95, tile="paint_pillar", tint=tint)
-    add_pillar_strut(e, 16.35, 17.25, 19.2, -5.0, peak_y + 0.1, peak_z, depth=0.95, tile="paint_pillar", tint=tint)
+    add_angled_panel(e, -0.8, 16.8, 19.4, -5.0, peak_y, peak_z, thickness=0.32, tile="glass_dark")
+    add_pillar_strut(e, -1.2, -0.35, 19.2, -5.0, peak_y + 0.1, peak_z, depth=0.9, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 16.35, 17.2, 19.2, -5.0, peak_y + 0.1, peak_z, depth=0.9, tile="paint_pillar", tint=tint)
     # Cybertruck signature giant single gigawiper on left side of windshield
-    add_angled_panel(e, 0.2, 0.85, 19.8, -4.4, 24.4, 3.8, thickness=0.25, tile="trim")
+    add_angled_panel(e, 0.2, 0.82, 19.8, -4.4, 24.4, 3.8, thickness=0.22, tile="trim")
 
-    # Continuous straight rear triangle: roof apex -> rear cabin -> armored dark-slat tonneau vault
-    add_angled_panel(e, -0.9, 16.9, peak_y, peak_z, 22.4, 12.0, thickness=0.55, tile="glass_dark")
-    add_angled_panel(e, -0.9, 16.9, 22.4, 12.0, 17.4, tail_z - 0.2, thickness=0.65, tile="trim", up_tile="louver")
+    # Continuous straight rear triangle: roof apex -> rear cabin -> armored ribbed tonneau vault
+    add_angled_panel(e, -0.9, 16.9, peak_y, peak_z, 22.4, 12.0, thickness=0.52, tile="glass_dark")
+    add_angled_panel(e, -0.9, 16.9, 22.4, 12.0, 17.4, tail_z - 0.2, thickness=0.62, tile="trim", up_tile="louver")
 
-    # Razor-sharp triangular stainless-steel sail pillars + SOLID rear quarter panels (authentic Cybertruck wedge!)
+    # Continuous razor-sharp triangular stainless-steel sail panels (ZERO stair-steps!) + subtle tumblehome glass
     for sgn in (-1, 1):
         ox = 8.0 + sgn * hw
-        ix = 8.0 + sgn * (hw - 1.25)
+        ix = 8.0 + sgn * (hw - 1.15)
         sx0, sx1 = min(ox, ix), max(ox, ix)
-        # Front fender wedge fill so sloped frunk meets flat stainless side seamlessly
-        e.append(box(sx0, 16.5, -10.8, sx1, 18.2, -5.0, tile="paint", tint=tint))
-        add_angled_panel(e, sx0, sx1, peak_y, peak_z, 17.5, tail_z - 0.2, thickness=1.1,
+        # Main crisp top sail beam from apex to tailgate
+        add_angled_panel(e, sx0, sx1, peak_y, peak_z, 17.5, tail_z - 0.2, thickness=1.05,
                          tile="paint_haunch", tint=tint)
-        # Solid stepped stainless-steel rear sail panel filling the triangle beneath the sail slope (z=11.8..27.4)
-        e.append(box(sx0, 17.6, 11.6, sx1, 22.0, 15.6, tile="paint_haunch", tint=tint))
-        e.append(box(sx0, 17.6, 15.4, sx1, 20.6, 19.8, tile="paint_haunch", tint=tint))
-        e.append(box(sx0, 17.6, 19.6, sx1, 19.2, 24.0, tile="paint_haunch", tint=tint))
-        # Flush 2D plane side windows filling the triangular greenhouse
-        gx = 8.0 + sgn * (hw - 0.22)
-        e.append(plane(gx, 17.8, -1.6, gx, 22.6, 5.4, tile="glass_dark", faces=("west", "east")))
-        e.append(plane(gx, 17.8, 5.4, gx, 21.8, 11.8, tile="glass_dark", faces=("west", "east")))
-        # Small vertical matte-black B-pillar divider
-        e.append(box(sx0, 17.7, 5.1, sx1, 24.8, 5.8, tile="trim"))
+        # Smooth continuous angled lower sail filler flush beneath the top beam (zero gaps & zero stair steps!)
+        add_angled_panel(e, sx0, sx1, 21.4, 11.4, 17.3, tail_z - 0.5, thickness=2.7,
+                         tile="paint_haunch", tint=tint)
+        e.append(box(sx0, 17.3, 11.5, sx1, 19.6, 20.8, tile="paint_haunch", tint=tint))
+        # Flush 2D plane side windows tucked cleanly behind A-pillar with inward tumblehome (±6 deg)
+        gx = 8.0 + sgn * (hw - 0.20)
+        e.append(plane(gx, 17.8, -0.2, gx, 21.8, 5.4, tile="glass_dark", faces=("west", "east"),
+                       rot={"axis": "z", "angle": sgn * 6.0, "origin": [gx, 17.8, 2.6]}))
+        e.append(plane(gx, 17.8, 5.4, gx, 21.6, 11.8, tile="glass_dark", faces=("west", "east"),
+                       rot={"axis": "z", "angle": sgn * 6.0, "origin": [gx, 17.8, 8.6]}))
+        # Slim matte-black B-pillar divider matching tumblehome tilt
+        e.append(box(sx0, 17.7, 5.15, sx1, 24.7, 5.75, tile="trim",
+                     rot={"axis": "z", "angle": sgn * 6.0, "origin": [gx, 17.7, 5.45]}))
 
     # Flat rear stainless tailgate + continuous crimson LED bar + heavy step bumper + tow hitch
     e.append(box(-1.2, 12.2, tail_z - 1.2, 17.2, 17.8, tail_z + 0.3, tile="paint", tint=tint,
                  face_tiles={"south": "rear_fascia"}))
-    e.append(box(-1.45, 10.4, tail_z - 0.9, 17.45, 12.6, tail_z + 1.0, tile="trim"))
-    e.append(box(6.6, 9.6, tail_z + 0.6, 9.4, 10.8, tail_z + 1.9, tile="carbon"))  # tow hitch receiver
+    e.append(box(-1.42, 10.4, tail_z - 0.85, 17.42, 12.6, tail_z + 1.0, tile="trim"))
+    e.append(box(6.6, 9.6, tail_z + 0.6, 9.4, 10.8, tail_z + 1.9, tile="carbon"))
 
-    # Minimalist interior: wide dash with glowing screen + 2 rows of seats + angular mirrors
-    add_seats_and_dash(e, hw, -1.2, [3.0, 10.5], floor_y, belt_y)
-    e.append(box(6.6, floor_y + 3.2, 0.25, 9.4, floor_y + 5.1, 0.65, tile="glass_dark"))  # center touchscreen
-    add_mirror_pair(e, hw, 18.0, -2.0, tile="trim", w=1.9, h=1.2, d=0.9)
+    # Bespoke minimalist interior: 2-tier architectural dash, floating 18.5" screen, cantilevered console & 5 seats
+    add_cybertruck_interior(e, hw, floor_y, belt_y)
+    add_mirror_pair(e, hw, 18.0, -2.0, tile="trim", w=1.8, h=1.1, d=0.85)
     return e
 
 
@@ -2700,9 +3217,10 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
         tex_ref = f"{ns}:item/{mid}"
         tint_tex_ref = f"{ns}:item/{mid}_tint"
 
-        # 1. Custom 128x128 Atlases (factory + neutral tint) + smart key fob icons
-        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = make_128_atlas(spec, tint_neutral=False)
-        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = make_128_atlas(spec, tint_neutral=True)
+        # 1. Custom Atlases (256x256 seamless borderless for v2 smooth models; 128x128 for others) + key fob icons
+        atlas_fn = make_256_smooth_atlas if mid in ("cv_lamborghini", "cv_cybertruck") else make_128_atlas
+        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = atlas_fn(spec, tint_neutral=False)
+        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = atlas_fn(spec, tint_neutral=True)
         key16, key32 = make_key_textures(spec["primary"])
         zip_entries[f"assets/{ns}/textures/item/pixel/{mid}_key.png"] = key16
         zip_entries[f"assets/{ns}/textures/item/{mid}_key.png"] = key32

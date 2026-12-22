@@ -1,4 +1,4 @@
-# CityVehicles (v1.05)
+# CityVehicles (v1.06)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+**.
 
