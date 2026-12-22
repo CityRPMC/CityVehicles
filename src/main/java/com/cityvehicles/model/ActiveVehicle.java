@@ -47,9 +47,22 @@ public class ActiveVehicle {
     private float turretYawDeg;
     private float turretPitchDeg;
     private float rotorSpinDeg;
+    private float rotorRpm;
+    private float doorOpenProgress;
+    private boolean lastSirenFlashPhase;
+    private boolean lastSirensLit;
+    private boolean lastRoofSignLit;
     private float drillSpinDeg;
     private float forkliftHeightOffset;
     private int sirenTickCounter;
+
+    // Transit Route & Ambient Traffic state (Phases 4 & 5)
+    private String activeRouteId;
+    private int activeRouteSegment;
+    private double routeSegmentT;
+    private long stationDwellUntilTick;
+    private boolean autonomousTransit;
+    private boolean ambientTraffic;
 
     // Audio & Weapon cooldown state (in server ticks)
     private long tickCounter;
@@ -100,7 +113,7 @@ public class ActiveVehicle {
         this.ownedVehicle = ownedVehicle;
         this.template = template;
         this.location = spawnLocation.clone();
-        if (template.hasTrunk()) {
+        if (template.hasTrunk() && Bukkit.getServer() != null) {
             int size = Math.max(9, Math.min(54, template.trunkSlots()));
             this.trunkInventory = Bukkit.createInventory(null, size,
                     Component.text("Trunk: " + (ownedVehicle.getCustomName() != null ? ownedVehicle.getCustomName() : template.displayName())));
@@ -247,6 +260,7 @@ public class ActiveVehicle {
 
     public void setDoorsOpen(boolean doorsOpen) {
         this.doorsOpen = doorsOpen;
+        this.renderDirty = true;
     }
 
     public boolean isHoodOpen() {
@@ -287,6 +301,134 @@ public class ActiveVehicle {
 
     public void setRotorSpinDeg(float rotorSpinDeg) {
         this.rotorSpinDeg = rotorSpinDeg % 360f;
+    }
+
+    public float getRotorRpm() {
+        return rotorRpm;
+    }
+
+    public void setRotorRpm(float rotorRpm) {
+        this.rotorRpm = Math.max(0f, Math.min(1f, rotorRpm));
+    }
+
+    public float getDoorOpenProgress() {
+        return doorOpenProgress;
+    }
+
+    public void setDoorOpenProgress(float doorOpenProgress) {
+        this.doorOpenProgress = Math.max(0f, Math.min(1f, doorOpenProgress));
+    }
+
+    public boolean isLastSirenFlashPhase() {
+        return lastSirenFlashPhase;
+    }
+
+    public void setLastSirenFlashPhase(boolean lastSirenFlashPhase) {
+        this.lastSirenFlashPhase = lastSirenFlashPhase;
+    }
+
+    public boolean isLastSirensLit() {
+        return lastSirensLit;
+    }
+
+    public void setLastSirensLit(boolean lastSirensLit) {
+        this.lastSirensLit = lastSirensLit;
+    }
+
+    public boolean isLastRoofSignLit() {
+        return lastRoofSignLit;
+    }
+
+    public void setLastRoofSignLit(boolean lastRoofSignLit) {
+        this.lastRoofSignLit = lastRoofSignLit;
+    }
+
+    public String getActiveRouteId() {
+        return activeRouteId;
+    }
+
+    public void setActiveRouteId(String activeRouteId) {
+        this.activeRouteId = activeRouteId;
+    }
+
+    public int getActiveRouteSegment() {
+        return activeRouteSegment;
+    }
+
+    public void setActiveRouteSegment(int activeRouteSegment) {
+        this.activeRouteSegment = activeRouteSegment;
+    }
+
+    public double getRouteSegmentT() {
+        return routeSegmentT;
+    }
+
+    public void setRouteSegmentT(double routeSegmentT) {
+        this.routeSegmentT = routeSegmentT;
+    }
+
+    public long getStationDwellUntilTick() {
+        return stationDwellUntilTick;
+    }
+
+    public void setStationDwellUntilTick(long stationDwellUntilTick) {
+        this.stationDwellUntilTick = stationDwellUntilTick;
+    }
+
+    public boolean isAutonomousTransit() {
+        return autonomousTransit;
+    }
+
+    public void setAutonomousTransit(boolean autonomousTransit) {
+        this.autonomousTransit = autonomousTransit;
+        this.renderDirty = true;
+    }
+
+    public boolean isAmbientTraffic() {
+        return ambientTraffic;
+    }
+
+    public void setAmbientTraffic(boolean ambientTraffic) {
+        this.ambientTraffic = ambientTraffic;
+        this.renderDirty = true;
+    }
+
+    /** Advances rotor RPM smoothly toward running or stopped; returns true while still spinning. */
+    public boolean stepRotorRpm(boolean engineRunning) {
+        float target = engineRunning ? 1f : 0f;
+        float rate = engineRunning ? 0.04f : 0.025f;
+        if (rotorRpm < target) {
+            rotorRpm = Math.min(target, rotorRpm + rate);
+        } else if (rotorRpm > target) {
+            rotorRpm = Math.max(target, rotorRpm - rate);
+        }
+        if (rotorRpm > 0.005f) {
+            rotorSpinDeg = (rotorSpinDeg + rotorRpm * 28f) % 360f;
+            return true;
+        }
+        rotorRpm = 0f;
+        return false;
+    }
+
+    /** Slides doors smoothly toward open/closed target; returns true while animating. */
+    public boolean stepDoorSlide() {
+        float target = doorsOpen ? 1f : 0f;
+        float diff = target - doorOpenProgress;
+        if (Math.abs(diff) <= 0.01f) {
+            doorOpenProgress = target;
+            return false;
+        }
+        doorOpenProgress = Math.max(0f, Math.min(1f, doorOpenProgress + Math.signum(diff) * 0.12f));
+        return true;
+    }
+
+    public boolean needsAnimationTick() {
+        float doorTarget = doorsOpen ? 1f : 0f;
+        return rotorRpm > 0.005f
+                || Math.abs(doorOpenProgress - doorTarget) > 0.005f
+                || ownedVehicle.isSirensEnabled()
+                || autonomousTransit
+                || ambientTraffic;
     }
 
     public float getDrillSpinDeg() {
@@ -443,9 +585,12 @@ public class ActiveVehicle {
     public boolean canSleepRender(Location currentLoc) {
         if (renderDirty || lastRenderedLocation == null) return false;
         if (getDriverUuid() != null || Math.abs(currentSpeedKmh) > 0.001) return false;
-        if (ownedVehicle.isSirensEnabled()) return false;
+        if (needsAnimationTick()) return false;
         if (lastRenderedLocation.getWorld() != currentLoc.getWorld()) return false;
-        if (lastRenderedLocation.distanceSquared(currentLoc) > 1e-6) return false;
+        double dx = lastRenderedLocation.getX() - currentLoc.getX();
+        double dy = lastRenderedLocation.getY() - currentLoc.getY();
+        double dz = lastRenderedLocation.getZ() - currentLoc.getZ();
+        if (dx * dx + dy * dy + dz * dz > 1e-6) return false;
         if (Math.abs(lastRenderedLocation.getYaw() - currentLoc.getYaw()) > 0.05f) return false;
         return Float.compare(lastRenderedPitchDeg, bodyPitchDeg) == 0
                 && Float.compare(lastRenderedRollDeg, bodyRollDeg) == 0

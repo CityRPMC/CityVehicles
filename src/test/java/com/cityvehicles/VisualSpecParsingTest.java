@@ -3,39 +3,35 @@ package com.cityvehicles;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VisualSpec;
-import com.cityvehicles.render.TintablePackGenerator;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifies that VehiclesPlus skins, ModelEngine blocks, and the Tintable Pack Generator work end-to-end
- * without mutating source resources during test runs.
+ * Verifies the 62-vehicle fleet-only native rig standard and optional ModelEngine blueprint parsing.
  */
 class VisualSpecParsingTest {
 
     @Test
-    void vehiclesPlusSkinBecomesItemPart() {
+    void fleetOnlyNativeRigsLoadCleanly() {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
-        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+        int loaded = new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        VehicleTemplate cyberDuck = registry.get("cyber-duck");
-        assertNotNull(cyberDuck);
-        VisualSpec.ItemParts parts = assertInstanceOf(VisualSpec.ItemParts.class, cyberDuck.visual());
-        assertFalse(parts.parts().isEmpty());
-        assertEquals(243, parts.parts().getFirst().customModelData());
-        assertEquals(-1.0, cyberDuck.seats().getFirst().yOffset(), 1e-9);
+        assertEquals(62, loaded, "Expected exactly 62 bundled fleet templates (no legacy VehiclesPlus templates)");
+        assertFalse(registry.containsKey("cyber-duck"), "Legacy VehiclesPlus templates must be removed");
 
-        long withVisual = registry.values().stream().filter(t -> t.visual() != null).count();
-        assertTrue(withVisual >= 100, "Expected >= 100 VehiclesPlus templates to use pack visuals, got " + withVisual);
+        long nativeCount = registry.values().stream().filter(VehicleTemplate::isNativeRig).count();
+        assertEquals(62, nativeCount, "All 62 bundled fleet templates must use native ItemDisplay rigs");
+
+        VehicleTemplate patrol = registry.get("cv_patrol");
+        assertNotNull(patrol);
+        VisualSpec.ItemParts patrolParts = assertInstanceOf(VisualSpec.ItemParts.class, patrol.visual());
+        assertTrue(patrolParts.parts().size() >= 6);
     }
 
     @Test
@@ -55,22 +51,5 @@ class VisualSpecParsingTest {
         assertEquals(5, me.paintBones().size());
         assertEquals(2, tpl.seats().size());
         assertEquals(100.0, tpl.stats().baseMaxSpeedKmh(), 1e-9);
-    }
-
-    @Test
-    void tintablePackGeneratorProcessesAll117NexoModelsIntoTempDir(@TempDir Path tempDir) throws Exception {
-        Path nexoZip = Path.of("/Users/sharansawlani/.gemini/antigravity/brain/8e34c933-b8eb-4e6f-9f50-6e93f291ebfd/scratch/nexo_pack.zip");
-        if (!Files.isRegularFile(nexoZip)) {
-            return;
-        }
-        Path outZip = tempDir.resolve("CityVehicles-TintablePack.zip");
-        Path outMap = tempDir.resolve("tintable_models.json");
-
-        var report = new TintablePackGenerator().generateFromNexoPack(nexoZip, outZip, outMap);
-        assertTrue(report.modelsProcessed() >= 115, "Expected >=115 unique vehicle models, got " + report.modelsProcessed());
-        assertTrue(report.tintableFacesMarked() > 1000, "Expected >1000 paintable body faces, got " + report.tintableFacesMarked());
-        assertTrue(report.texturesGenerated() >= 100, "Expected >=100 normalized paint textures, got " + report.texturesGenerated());
-        assertTrue(Files.exists(outZip));
-        assertTrue(Files.exists(outMap));
     }
 }

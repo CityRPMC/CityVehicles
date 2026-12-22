@@ -374,7 +374,17 @@ public class VehicleRenderer {
         float yawOffset = part.nativeTransform() ? part.yawOffsetDeg() : (part.yawOffsetDeg() + vpSkinYawOffset);
         float baseY = part.nativeTransform() ? part.offsetY() : (part.offsetY() + vpSkinHeight);
         float partScale = part.scale() > 0f ? part.scale() : vpSkinScale;
-        Vector3f translation = new Vector3f(part.offsetX(), baseY, part.offsetZ()).rotate(vehicleOrientation);
+        float localX = part.offsetX();
+        float localZ = part.offsetZ();
+
+        // Role 7: Sliding transit doors slide smoothly along local Z with a slight outward step
+        if (part.role() == BoneRole.FRONT_DOOR || part.role() == BoneRole.REAR_DOOR) {
+            float open = vehicle.getDoorOpenProgress();
+            localZ -= open * 0.72f;
+            localX += (part.offsetX() >= 0f ? 0.06f : -0.06f) * open;
+        }
+
+        Vector3f translation = new Vector3f(localX, baseY, localZ).rotate(vehicleOrientation);
 
         Quaternionf rotation = new Quaternionf(vehicleOrientation);
         switch (part.role()) {
@@ -402,14 +412,28 @@ public class VehicleRenderer {
                     rotation.rotateX((float) Math.toRadians(vehicle.getWheelSpinAngleDeg() * spinSign));
                 }
             }
+            // Role 2: Steering wheel / handlebars rotate smoothly with steering input
+            case STEERING_WHEEL -> {
+                rotation.rotateY((float) Math.toRadians(-yawOffset));
+                rotation.rotateZ((float) Math.toRadians(-vehicle.getSteeringAngleDeg() * 2.2f));
+            }
+            // Role 3: Transit throttle lever pitches smoothly with speed ratio
+            case THROTTLE_LEVER -> {
+                double maxSpd = Math.max(10.0, vehicle.getOwnedVehicle().getEffectiveMaxSpeedKmh(vehicle.getTemplate()));
+                float ratio = (float) Math.max(-1.0, Math.min(1.0, vehicle.getCurrentSpeedKmh() / maxSpd));
+                rotation.rotateY((float) Math.toRadians(-yawOffset));
+                rotation.rotateX((float) Math.toRadians(ratio * 28.0f));
+            }
+            // Role 5: Main & tail helicopter rotors
             case ROTOR_MAIN -> rotation.rotateY((float) Math.toRadians(-vehicle.getRotorSpinDeg() - yawOffset));
             case ROTOR_TAIL -> {
                 rotation.rotateY((float) Math.toRadians(-yawOffset));
-                rotation.rotateX((float) Math.toRadians(vehicle.getRotorSpinDeg() * 1.4f));
+                rotation.rotateX((float) Math.toRadians(vehicle.getRotorSpinDeg() * 1.6f));
             }
+            // Role 6: Boat & plane propellers
             case PROPELLER -> {
                 rotation.rotateY((float) Math.toRadians(-yawOffset));
-                rotation.rotateZ((float) Math.toRadians(vehicle.getRotorSpinDeg()));
+                rotation.rotateZ((float) Math.toRadians(vehicle.getRotorSpinDeg() * 1.4f));
             }
             case TURRET_YAW -> rotation.rotateY((float) Math.toRadians(-vehicle.getTurretYawDeg() - yawOffset));
             default -> rotation.rotateY((float) Math.toRadians(-yawOffset));
@@ -436,20 +460,44 @@ public class VehicleRenderer {
         }
 
         Quaternionf orientation = vehicleOrientation(vehicle, loc);
+        boolean sirensOn = vehicle.getOwnedVehicle().isSirensEnabled();
+        boolean sirenPhase = ((vehicle.getTickCounter() / 6L) % 2L) == 0L;
+        boolean sirenChanged = sirensOn != vehicle.isLastSirensLit()
+                || (sirensOn && sirenPhase != vehicle.isLastSirenFlashPhase());
+        boolean roofSignLit = vehicle.getOwnedVehicle().isLightsEnabled() || vehicle.getDriverUuid() != null;
+        boolean roofSignChanged = roofSignLit != vehicle.isLastRoofSignLit();
+
         for (VisualSpec.ItemPart part : parts) {
+            UUID id = vehicle.getPartDisplayUuids().get(part.id());
+            Entity ent = resolveEntity(id, vehicle.getCachedPartDisplays().get(part.id()));
+            if (!(ent instanceof Display display)) continue;
+            vehicle.getCachedPartDisplays().put(part.id(), ent);
+
+            // Role 4: Fullbright alternating red/blue emergency lightbars (dirty-checked!)
+            if (sirenChanged && (part.role() == BoneRole.SIREN_RED || part.role() == BoneRole.SIREN_BLUE || part.role() == BoneRole.SIREN_LIGHT)) {
+                boolean lit = sirensOn && switch (part.role()) {
+                    case SIREN_RED -> sirenPhase;
+                    case SIREN_BLUE -> !sirenPhase;
+                    default -> true;
+                };
+                display.setBrightness(lit ? new Display.Brightness(15, 15) : null);
+            }
+            // Role 8: Illuminated taxi roof sign (dirty-checked!)
+            if (roofSignChanged && part.role() == BoneRole.ROOF_SIGN) {
+                display.setBrightness(roofSignLit ? new Display.Brightness(15, 15) : null);
+            }
+
             Transformation next = computePartTransformation(vehicle, part, orientation);
             Transformation prev = vehicle.getLastPartTransformations().get(part.id());
             if (transformationApproximatelyEqual(prev, next)) continue;
-            UUID id = vehicle.getPartDisplayUuids().get(part.id());
-            Entity ent = resolveEntity(id, vehicle.getCachedPartDisplays().get(part.id()));
-            if (ent instanceof Display display) {
-                vehicle.getCachedPartDisplays().put(part.id(), ent);
-                display.setInterpolationDuration(interpolationTicks);
-                display.setInterpolationDelay(0);
-                display.setTransformation(next);
-                vehicle.getLastPartTransformations().put(part.id(), next);
-            }
+            display.setInterpolationDuration(interpolationTicks);
+            display.setInterpolationDelay(0);
+            display.setTransformation(next);
+            vehicle.getLastPartTransformations().put(part.id(), next);
         }
+        vehicle.setLastSirensLit(sirensOn);
+        vehicle.setLastSirenFlashPhase(sirenPhase);
+        vehicle.setLastRoofSignLit(roofSignLit);
     }
 
     /** Forces every pack part to be re-sent on the next tick (used after live calibration). */

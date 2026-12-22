@@ -31,8 +31,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -47,27 +50,45 @@ public class PhysicsEngine {
 
     private final FileConfiguration config;
     private final VehicleRenderer renderer;
+    private final Set<UUID> turnAssistPlayers = new HashSet<>();
+    private final Map<UUID, Float> lastDriverLookYaw = new HashMap<>();
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
         this.renderer = renderer;
     }
 
+    /** Toggles opt-in Turn-Assist Driver Camera (OFF by default). */
+    public boolean toggleTurnAssist(UUID playerUuid) {
+        if (playerUuid == null) return false;
+        if (turnAssistPlayers.remove(playerUuid)) {
+            lastDriverLookYaw.remove(playerUuid);
+            return false;
+        }
+        turnAssistPlayers.add(playerUuid);
+        return true;
+    }
+
+    public boolean isTurnAssistEnabled(UUID playerUuid) {
+        return playerUuid != null && turnAssistPlayers.contains(playerUuid);
+    }
+
     public void tickAll(Collection<ActiveVehicle> activeVehicles, Map<UUID, ActiveVehicle> byUuid) {
         for (ActiveVehicle vehicle : activeVehicles) {
+            if (vehicle.isShowroomDisplay() || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) {
+                continue;
+            }
             Location loc = vehicle.getLocation();
             World world = loc.getWorld();
             if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
-                continue;
-            }
-            if (vehicle.isShowroomDisplay()) {
                 continue;
             }
             boolean isIdleParked = vehicle.getDriverUuid() == null
                     && vehicle.getTurretGunner() == null
                     && Math.abs(vehicle.getCurrentSpeedKmh()) < 0.01
                     && Math.abs(vehicle.getVerticalVelocity()) < 0.005
-                    && !vehicle.getOwnedVehicle().isSirensEnabled()
+                    && !vehicle.needsAnimationTick()
+                    && !vehicle.isRenderDirty()
                     && vehicle.getTowingVehicleUuid() == null;
             if (isIdleParked) {
                 if (vehicle.getActiveSoundPhase() != null) {
@@ -241,6 +262,28 @@ public class PhysicsEngine {
             float deltaYaw = (float) (steerInput * turnRate * directionSign);
             loc.setYaw(normalizeYaw(loc.getYaw() + deltaYaw));
             vehicle.setLocation(loc);
+
+            // Opt-in Turn-Assist Driver Camera (OFF by default, auto-yields when player moves mouse)
+            if (driver != null && isTurnAssistEnabled(driver.getUniqueId()) && Math.abs(speed) > 2.0) {
+                float curLookYaw = driver.getLocation().getYaw();
+                Float prevLook = lastDriverLookYaw.get(driver.getUniqueId());
+                if (prevLook == null || Math.abs(normalizeYaw(curLookYaw - prevLook)) < 1.5f) {
+                    float nextLook = normalizeYaw(curLookYaw + deltaYaw);
+                    driver.setRotation(nextLook, driver.getLocation().getPitch());
+                    lastDriverLookYaw.put(driver.getUniqueId(), nextLook);
+                } else {
+                    lastDriverLookYaw.put(driver.getUniqueId(), curLookYaw);
+                }
+            }
+        } else if (driver != null && isTurnAssistEnabled(driver.getUniqueId())) {
+            lastDriverLookYaw.put(driver.getUniqueId(), driver.getLocation().getYaw());
+        }
+
+        // Smooth sliding door progress & rotor/propeller RPM ramp
+        vehicle.stepDoorSlide();
+        boolean engineActive = !immobilized && driver != null;
+        if (category == VehicleCategory.HELICOPTER || category == VehicleCategory.PLANE || category == VehicleCategory.BOAT) {
+            vehicle.stepRotorRpm(engineActive);
         }
 
         // Bike banking roll into turns
@@ -256,7 +299,6 @@ public class PhysicsEngine {
         switch (category) {
             case HELICOPTER -> {
                 if (!immobilized && driver != null) {
-                    vehicle.setRotorSpinDeg(vehicle.getRotorSpinDeg() + 34f);
                     if (jump) verticalDelta = 0.28;
                     else if (sprint) verticalDelta = -0.24;
                     else verticalDelta = 0.0;
@@ -267,7 +309,6 @@ public class PhysicsEngine {
             }
             case PLANE -> {
                 if (!immobilized && driver != null) {
-                    vehicle.setRotorSpinDeg(vehicle.getRotorSpinDeg() + (float) (15f + Math.abs(speed) * 0.6f));
                     if (Math.abs(speed) >= stats.liftoffSpeedKmh() && jump) {
                         verticalDelta = 0.32;
                         vehicle.setBodyPitchDeg(-14f);
@@ -384,10 +425,13 @@ public class PhysicsEngine {
             }
         }
 
-        // 7. Police Sirens audio/particles
-        if (owned.isSirensEnabled() && tick % 10 == 0) {
-            float sirenPitch = (vehicle.incrementAndGetSirenTick() % 2 == 0) ? 1.55f : 1.15f;
-            world.playSound(vehicle.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, SoundCategory.MASTER, 0.9f, sirenPitch);
+        // 7. Police Sirens audio & flash cadence (6-tick alternating lightbar phase)
+        if (owned.isSirensEnabled()) {
+            int st = vehicle.incrementAndGetSirenTick();
+            if (tick % 10 == 0) {
+                float sirenPitch = ((st / 10) % 2 == 0) ? 1.55f : 1.15f;
+                world.playSound(vehicle.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, SoundCategory.MASTER, 0.9f, sirenPitch);
+            }
         }
 
         // 8. Tow Hitch Articulation
@@ -576,6 +620,25 @@ public class PhysicsEngine {
         double nextX = loc.getX() + dx;
         double nextZ = loc.getZ() + dz;
 
+        // Hybrid vanilla rail / guideway snapping for trams, metros, streetcars, and monorails
+        if (isRailOrTransitVehicle(vehicle.getTemplate())) {
+            Block railBlock = findGuideRail(world, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+            if (railBlock != null) {
+                float snappedYaw = snapYawToRail(railBlock, loc.getYaw());
+                double railYawRad = Math.toRadians(-snappedYaw);
+                double railSpeed = speed * KMH_TO_BLOCKS_PER_TICK;
+                nextX = loc.getX() + Math.sin(railYawRad) * railSpeed;
+                nextZ = loc.getZ() + Math.cos(railYawRad) * railSpeed;
+                // Center gently onto rail centerline
+                if (Math.abs(Math.sin(railYawRad)) < 0.5) {
+                    nextX += (railBlock.getX() + 0.5 - nextX) * 0.25;
+                } else {
+                    nextZ += (railBlock.getZ() + 0.5 - nextZ) * 0.25;
+                }
+                loc.setYaw(snappedYaw);
+            }
+        }
+
         if (Math.abs(speed) > 0.01) {
             double bumper = speed >= 0 ? halfLength : -halfLength;
             Location probeCenter = new Location(world, nextX, currentY, nextZ, loc.getYaw(), 0f);
@@ -630,6 +693,44 @@ public class PhysicsEngine {
         vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.35f);
 
         vehicle.setLocation(new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch()));
+    }
+
+    public static boolean isRailOrTransitVehicle(VehicleTemplate template) {
+        if (template == null) return false;
+        String id = template.id().toLowerCase(Locale.ROOT);
+        return id.equals("cv_tram") || id.equals("cv_metro") || id.equals("cv_express")
+                || id.equals("cv_streetcar") || id.equals("cv_monorail") || id.equals("cv_gondola")
+                || id.equals("ar_city_express") || id.equals("ar_harbor_tram") || id.equals("ar_passenger_coach");
+    }
+
+    private Block findGuideRail(World world, int bx, int by, int bz) {
+        for (int dy = 0; dy >= -1; dy--) {
+            Block b = world.getBlockAt(bx, by + dy, bz);
+            if (isRailMaterial(b.getType())) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private boolean isRailMaterial(Material mat) {
+        if (mat == Material.RAIL || mat == Material.POWERED_RAIL
+                || mat == Material.DETECTOR_RAIL || mat == Material.ACTIVATOR_RAIL) {
+            return true;
+        }
+        String extra = config.getString("transit.monorail-guideway-block", "IRON_BLOCK");
+        return extra != null && !extra.isBlank() && mat.name().equalsIgnoreCase(extra.trim());
+    }
+
+    private static float snapYawToRail(Block railBlock, float currentYaw) {
+        if (railBlock.getBlockData() instanceof org.bukkit.block.data.Rail rail) {
+            return switch (rail.getShape()) {
+                case EAST_WEST, ASCENDING_EAST, ASCENDING_WEST -> normalizeYaw(Math.abs(normalizeYaw(currentYaw - 90f)) <= 90f ? 90f : -90f);
+                case NORTH_SOUTH, ASCENDING_NORTH, ASCENDING_SOUTH -> normalizeYaw(Math.abs(normalizeYaw(currentYaw)) <= 90f ? 0f : 180f);
+                default -> currentYaw;
+            };
+        }
+        return currentYaw;
     }
 
     private static double findSupportTopY(World world, double x, double z, double currentY, double stepHeight) {

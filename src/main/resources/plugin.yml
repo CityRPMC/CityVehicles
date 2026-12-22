@@ -16,7 +16,7 @@ commands:
   vehicles:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, and towing
     aliases: [cv, v, vehicle, cityvehicles]
-    usage: /vehicles <guide|garage|shop|fuel|paint|horn|lock|lights|rename|recover|hitch|unhitch>
+    usage: /vehicles <guide|garage|shop|fuel|paint|horn|lock|lights|siren|doors|camera|rename|recover|hitch|unhitch>
   garage:
     description: Open personal or shared garages and manage roles and members
     aliases: [garages, cvgarage]
@@ -28,7 +28,7 @@ commands:
   cvadmin:
     description: CityVehicles administration, spawning, showroom placement, VehiclesPlus migration, and reload
     aliases: [vadmin, cva, vehicleadmin]
-    usage: /cvadmin <spawn|showroom|removeshowroom|givevoucher|migrate|reload|calibrate|generatepack|impound|release|stats>
+    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givevoucher|route|road|migrate|reload|calibrate|impound|release|stats>
 
 permissions:
   cityvehicles.admin:
@@ -70,3 +70,15 @@ permissions:
   cityvehicles.tune.*:
     description: Wildcard permission to upgrade/tune vehicles (override per model via cityvehicles.tune.<id>)
     default: true
+  cityvehicles.buy.police:
+    description: Purchase police fleet vehicles (not granted by cityvehicles.buy.*)
+    default: op
+  cityvehicles.buy.fire:
+    description: Purchase fire fleet vehicles (not granted by cityvehicles.buy.*)
+    default: op
+  cityvehicles.buy.hospital:
+    description: Purchase EMS/hospital fleet vehicles (not granted by cityvehicles.buy.*)
+    default: op
+  cityvehicles.buy.transit:
+    description: Purchase bus/tram/metro/transit fleet vehicles (not granted by cityvehicles.buy.*)
+    default: op

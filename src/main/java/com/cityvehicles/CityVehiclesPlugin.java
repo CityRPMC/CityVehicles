@@ -1,6 +1,7 @@
 package com.cityvehicles;
 
 import com.cityvehicles.api.VehiclesAPI;
+import com.cityvehicles.api.transit.TransitRouteApi;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.gui.GuiManager;
@@ -15,6 +16,8 @@ import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.physics.PhysicsEngine;
 import com.cityvehicles.render.VehicleRenderer;
 import com.cityvehicles.storage.DatabaseManager;
+import com.cityvehicles.traffic.AmbientTrafficManager;
+import com.cityvehicles.transit.TransitRouteManager;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.ServicePriority;
@@ -43,6 +46,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private RadioManager radioManager;
     private VehicleItemManager itemManager;
     private GuiManager guiManager;
+    private TransitRouteManager transitRouteManager;
+    private AmbientTrafficManager trafficManager;
 
     public static VehiclesAPI getAPI() {
         return apiInstance;
@@ -106,22 +111,33 @@ public class CityVehiclesPlugin extends JavaPlugin {
             getLogger().warning("Error loading vehicles from database: " + e.getMessage());
         }
 
-        // 6. Initialize Items, Radio, GUIs, Listeners, and 20Hz Physics Engine
+        // 6. Initialize Items, Radio, GUIs, Listeners, Transit, Ambient Traffic, and Physics Engine
         this.itemManager = new VehicleItemManager(this);
         this.radioManager = new RadioManager();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
+        this.transitRouteManager = new TransitRouteManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
+        this.transitRouteManager.load();
+        Bukkit.getServicesManager().register(TransitRouteApi.class, this.transitRouteManager, this, ServicePriority.Normal);
+
+        this.trafficManager = new AmbientTrafficManager(vehicleManager, vehicleRenderer, getConfig(), dataDir, getLogger());
+        this.trafficManager.load();
+
+        VehicleInteractionListener interactionListener = new VehicleInteractionListener(
+                this, vehicleManager, itemManager, guiManager, economyBridge);
+        interactionListener.setTransitAndTraffic(transitRouteManager, trafficManager);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
-        Bukkit.getPluginManager().registerEvents(
-                new VehicleInteractionListener(this, vehicleManager, itemManager, guiManager, economyBridge),
-                this
-        );
+        Bukkit.getPluginManager().registerEvents(interactionListener, this);
 
-        // 7. Start 20Hz Physics Loop, Radio Loop, Startup Parked Spawner, & Periodic Async Autosave
+        // 7. Start 20Hz Physics Loop, 20Hz Autonomous Transit, 10Hz Ambient Traffic, Radio Loop, & Periodic Async Autosave
         int tickRate = Math.max(1, getConfig().getInt("physics.tick-rate", 1));
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 physicsEngine.tickAll(vehicleManager.getActiveVehicles(), vehicleManager.getActiveByUuidMap()), 1L, tickRate);
+        Bukkit.getScheduler().runTaskTimer(this, () -> transitRouteManager.tickAutonomousShuttles(), 2L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> trafficManager.tick10Hz(), 4L, 2L);
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                trafficManager.tickWandPreview(stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND), 10L, 10L);
         if (getConfig().getBoolean("radio.enabled", true)) {
             Bukkit.getScheduler().runTaskTimer(this, () ->
                     radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
@@ -143,6 +159,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 this, vehicleManager, databaseManager, itemManager, guiManager,
                 physicsEngine, economyBridge, dataDir
         );
+        commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         for (String cmdName : List.of("vehicles", "garage", "fuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
@@ -160,6 +177,14 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (trafficManager != null) {
+            trafficManager.despawnAll();
+            trafficManager.save();
+        }
+        if (transitRouteManager != null) {
+            transitRouteManager.despawnAll();
+            transitRouteManager.save();
+        }
         if (vehicleManager != null) {
             vehicleManager.despawnAllForShutdown();
         }
@@ -210,6 +235,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
         reloadConfig();
         applyVehiclesPlusCalibration();
         economyBridge.hookVault();
+        if (transitRouteManager != null) {
+            transitRouteManager.load();
+        }
+        if (trafficManager != null) {
+            trafficManager.load();
+            trafficManager.setEnabled(getConfig().getBoolean("traffic.enabled", true));
+        }
 
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         loadTemplatesAndRims(migrator, false);

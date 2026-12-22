@@ -26,7 +26,6 @@ from pathlib import Path
 
 ARCHIVE_PATH = Path("/Users/sharansawlani/Downloads/archive-2026-12-22T012612Z.tar.gz")
 REPO_ROOT = Path(__file__).resolve().parent.parent
-EXISTING_TINT_PACK = REPO_ROOT / "src/main/resources/pack/CityVehicles-TintablePack.zip"
 OUTPUT_UNIFIED_PACK = REPO_ROOT / "src/main/resources/pack/CityVehicles-Pack.zip"
 FLEET_HJSON_DIR = REPO_ROOT / "src/main/resources/vehiclesplus/vehicles/fleet"
 MANIFEST_PATH = REPO_ROOT / "src/main/resources/vehiclesplus/manifest.json"
@@ -664,15 +663,19 @@ def format_hjson_template(
 
 def main() -> None:
     assert ARCHIVE_PATH.is_file(), f"Missing archive: {ARCHIVE_PATH}"
-    assert EXISTING_TINT_PACK.is_file(), f"Missing base tint pack: {EXISTING_TINT_PACK}"
 
-    # 1. Start unified pack from existing CityVehicles-TintablePack.zip
-    zip_entries: dict[str, bytes] = {}
-    with zipfile.ZipFile(EXISTING_TINT_PACK, "r") as zf:
-        for name in zf.namelist():
-            if not name.endswith("/"):
-                zip_entries[name] = zf.read(name)
-    base_count = len(zip_entries)
+    # 1. Start clean fleet-only resource pack with pack.mcmeta (no legacy VehiclesPlus models)
+    zip_entries: dict[str, bytes] = {
+        "pack.mcmeta": json.dumps({
+            "pack": {
+                "pack_format": 46,
+                "supported_formats": [34, 99],
+                "min_format": 34,
+                "max_format": 99,
+                "description": "CityVehicles Fleet Pack (62 Arkham/City Models)",
+            }
+        }, indent=2).encode("utf-8")
+    }
 
     # 2. Extract rigs.json from the 6 Sift JARs + copy cityvehicles & filtered arkham_rides assets
     all_rigs: dict[str, tuple[dict, str, str]] = {}  # id -> (rig, ns, jar_name)
@@ -756,21 +759,18 @@ def main() -> None:
         out_path.write_text(hjson_text, encoding="utf-8")
         generated_files.append(f"vehicles/fleet/{mid}.hjson")
 
-    # 5. Update vehiclesplus/manifest.json cleanly (remove old vehicles/fleet/* entries, append new sorted list)
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    manifest = [entry for entry in manifest if not entry.startswith("vehicles/fleet/")]
-    manifest.extend(generated_files)
+    # 5. Write fleet-only vehiclesplus/manifest.json (62 fleet templates + default fuel & rim)
+    manifest = list(generated_files) + ["fuels/gasoline.hjson", "rims/default.hjson"]
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    # 6. Write unified CityVehicles-Pack.zip with clean deflate compression
+    # 6. Write slim fleet-only CityVehicles-Pack.zip with clean deflate compression
     OUTPUT_UNIFIED_PACK.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(OUTPUT_UNIFIED_PACK, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as out_zf:
         for path in sorted(zip_entries.keys()):
             out_zf.writestr(path, zip_entries[path])
 
     size_mb = OUTPUT_UNIFIED_PACK.stat().st_size / (1024 * 1024)
-    print(f"Base pack entries: {base_count}")
-    print(f"Unified pack entries: {len(zip_entries)} ({size_mb:.2f} MB) -> {OUTPUT_UNIFIED_PACK}")
+    print(f"Fleet pack entries: {len(zip_entries)} ({size_mb:.2f} MB) -> {OUTPUT_UNIFIED_PACK}")
     print(f"Generated fleet .hjson templates: {len(generated_files)} (tintable ar_* bodies: {tint_count})")
 
 

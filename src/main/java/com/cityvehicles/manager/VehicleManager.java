@@ -340,6 +340,35 @@ public class VehicleManager implements VehiclesAPI {
         return Optional.of(active);
     }
 
+    /** Spawns a non-persistent transient vehicle (autonomous transit shuttle or ambient NPC traffic) with zero DB writes. */
+    public ActiveVehicle spawnTransientVehicle(OwnedVehicle ownedVehicle, VehicleTemplate template, Location spawnLoc) {
+        ActiveVehicle active = new ActiveVehicle(ownedVehicle, template, spawnLoc);
+        renderer.spawnRenderEntities(active);
+        activeByVehicleUuid.put(active.getVehicleUuid(), active);
+        for (UUID entityUuid : active.getAllSpawnedEntityUuids()) {
+            activeByEntityUuid.put(entityUuid, active);
+        }
+        return active;
+    }
+
+    /** Removes a transient vehicle spawned via {@link #spawnTransientVehicle} cleanly. */
+    public void removeTransientVehicle(UUID vehicleUuid) {
+        ActiveVehicle active = activeByVehicleUuid.remove(vehicleUuid);
+        if (active == null) return;
+        for (UUID playerUuid : new ArrayList<>(active.getSeatedPlayers().values())) {
+            activeByPlayerUuid.remove(playerUuid);
+            Player p = Bukkit.getPlayer(playerUuid);
+            if (p != null) {
+                p.leaveVehicle();
+            }
+        }
+        for (UUID entityUuid : active.getAllSpawnedEntityUuids()) {
+            activeByEntityUuid.remove(entityUuid);
+        }
+        renderer.destroy(active);
+        active.removeAllEntities();
+    }
+
     /**
      * Explicitly stores a vehicle back into its garage, clearing {@code persistentSpawn}.
      */
@@ -518,6 +547,16 @@ public class VehicleManager implements VehiclesAPI {
         for (SeatSpec seat : vehicle.getTemplate().seats()) {
             if (!vehicle.getSeatedPlayers().containsKey(seat.index())
                     && CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), seat.driver())) {
+                return seatPassenger(vehicle, passenger, seat.index(), false);
+            }
+        }
+        return false;
+    }
+
+    /** Seats a player in the next open non-driver seat (used for rideable ambient taxis/buses and autonomous shuttles). */
+    public boolean seatAsPassengerOnly(ActiveVehicle vehicle, Player passenger) {
+        for (SeatSpec seat : vehicle.getTemplate().seats()) {
+            if (!seat.driver() && !vehicle.getSeatedPlayers().containsKey(seat.index())) {
                 return seatPassenger(vehicle, passenger, seat.index(), false);
             }
         }

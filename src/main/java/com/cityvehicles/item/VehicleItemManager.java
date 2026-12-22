@@ -34,13 +34,15 @@ public class VehicleItemManager {
 
     public enum ItemKind {
         KEYFOB,
+        VEHICLE_KEY,
         VOUCHER,
         JERRYCAN,
         PAINT_SPRAY_GUN,
         PAINT_BUCKET,
         REPAIR_KIT,
         FIRE_EXTINGUISHER,
-        WHEEL_CLAMP
+        WHEEL_CLAMP,
+        ROAD_WAND
     }
 
     private static final int[] SPRAY_PRESET_COLORS = {
@@ -181,6 +183,80 @@ public class VehicleItemManager {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** Resolves the custom Nexo/pack key item model for a fleet vehicle id (e.g. cv_patrol -> cityvehicles:cv_patrol_key). */
+    public static NamespacedKey resolveKeyItemModel(String templateId) {
+        if (templateId == null || templateId.isBlank()) return null;
+        String id = templateId.trim().toLowerCase(java.util.Locale.ROOT);
+        if (id.startsWith("cv_")) {
+            return NamespacedKey.fromString("cityvehicles:" + id + "_key");
+        }
+        if (id.startsWith("ar_")) {
+            return NamespacedKey.fromString("arkham_rides:" + id + "_key");
+        }
+        return null;
+    }
+
+    /** Creates an unredeemed (craftable/claimable) or bound physical vehicle key textured with the vehicle's custom key model. */
+    public ItemStack createVehicleKey(VehicleTemplate template, UUID boundVehicleUuid, String customName) {
+        ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
+        updateVehicleKeyMeta(item, template.id(), customName != null ? customName : template.displayName(), boundVehicleUuid);
+        return item;
+    }
+
+    /** Converts an unredeemed physical vehicle key into a bound key in-place after claiming into /garage. */
+    public void bindVehicleKey(ItemStack stack, String templateId, UUID vehicleUuid, String customName) {
+        if (stack == null || vehicleUuid == null) return;
+        updateVehicleKeyMeta(stack, templateId, customName, vehicleUuid);
+    }
+
+    private void updateVehicleKeyMeta(ItemStack item, String templateId, String displayName, UUID boundVehicleUuid) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return;
+        NamespacedKey keyModel = resolveKeyItemModel(templateId);
+        if (keyModel != null) {
+            meta.setItemModel(keyModel);
+        }
+        String safeName = displayName != null && !displayName.isBlank() ? displayName : templateId;
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        pdc.set(kindKey, PersistentDataType.STRING, ItemKind.VEHICLE_KEY.name());
+        pdc.set(templateIdKey, PersistentDataType.STRING, templateId);
+        if (boundVehicleUuid == null) {
+            meta.displayName(noItalic("<gold>🔑 Vehicle Key: <yellow><name>", Placeholder.unparsed("name", safeName)));
+            meta.lore(List.of(
+                    noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId)),
+                    noItalic("<yellow>Right-Click ground <gray>to claim & spawn into your Garage!"),
+                    noItalic("<dark_gray>Unredeemed · Ready for crafting & trading")
+            ));
+            pdc.remove(vehicleUuidKey);
+        } else {
+            meta.displayName(noItalic("<aqua>🔑 Key: <white><name>", Placeholder.unparsed("name", safeName)));
+            meta.lore(List.of(
+                    noItalic("<gray>Vehicle ID: <white>" + boundVehicleUuid.toString().substring(0, 8)),
+                    noItalic("<yellow>Right-Click <gray>to Spawn or Lock/Unlock (16 blocks)"),
+                    noItalic("<aqua>Shift+Right-Click vehicle <gray>to Recall into Garage")
+            ));
+            pdc.set(vehicleUuidKey, PersistentDataType.STRING, boundVehicleUuid.toString());
+        }
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        item.setItemMeta(meta);
+    }
+
+    public ItemStack createRoadWand() {
+        ItemStack item = new ItemStack(Material.BLAZE_ROD);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(noItalic("<gold>🛣 CityVehicles Road Wand"));
+            meta.lore(List.of(
+                    noItalic("<yellow>Left-Click block <gray>Add road node & auto-connect"),
+                    noItalic("<aqua>Right-Click block <gray>Select nearest existing node"),
+                    noItalic("<red>Shift+Right-Click <gray>Toggle intersection STOP node")
+            ));
+            meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.ROAD_WAND.name());
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     public ItemStack createVoucher(String templateId, String displayName) {

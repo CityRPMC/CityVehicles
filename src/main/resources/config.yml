@@ -86,3 +86,24 @@ fuel:
 radio:
   enabled: true
   hearing-radius: 28.0
+
+transit:
+  # Block material used alongside vanilla rails for elevated monorail/gondola guideway snapping
+  monorail-guideway-block: "IRON_BLOCK"
+
+traffic:
+  enabled: true
+  max-traffic: 20
+  spawn-radius-min: 36.0
+  spawn-radius-max: 88.0
+  despawn-radius: 104.0
+  # Automatically halve traffic cap and pause spawns if server MSPT exceeds this threshold
+  mspt-throttle-threshold: 38.0
+  pool:
+    - cv_cab
+    - cv_hybrid
+    - cv_london
+    - ar_yellow_taxi
+    - ar_retro_convertible
+    - ar_city_bus
+    - cv_minibus

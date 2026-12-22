@@ -2,6 +2,7 @@ package com.cityvehicles.listener;
 
 import com.cityvehicles.api.event.VehicleLeaveEvent;
 import com.cityvehicles.api.event.VehicleLockStateChangeEvent;
+import com.cityvehicles.api.transit.TransitBoardEvent;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.item.VehicleItemManager;
@@ -12,6 +13,10 @@ import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.permission.CityPermissions;
+import com.cityvehicles.traffic.AmbientTrafficManager;
+import com.cityvehicles.traffic.RoadGraph;
+import com.cityvehicles.traffic.RoadNode;
+import com.cityvehicles.transit.TransitRouteManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -55,6 +60,8 @@ public class VehicleInteractionListener implements Listener {
     private final VehicleItemManager itemManager;
     private final GuiManager guiManager;
     private final EconomyBridge economy;
+    private TransitRouteManager transitRouteManager;
+    private AmbientTrafficManager trafficManager;
 
     public VehicleInteractionListener(
             Plugin plugin,
@@ -70,6 +77,11 @@ public class VehicleInteractionListener implements Listener {
         this.economy = economy;
     }
 
+    public void setTransitAndTraffic(TransitRouteManager transitRouteManager, AmbientTrafficManager trafficManager) {
+        this.transitRouteManager = transitRouteManager;
+        this.trafficManager = trafficManager;
+    }
+
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -79,6 +91,13 @@ public class VehicleInteractionListener implements Listener {
         if (kind == null) return;
 
         Action action = event.getAction();
+
+        // 0. Admin Road Wand (Phase 5 street lane authoring)
+        if (kind == VehicleItemManager.ItemKind.ROAD_WAND && trafficManager != null && CityPermissions.isAdmin(player)) {
+            event.setCancelled(true);
+            handleRoadWandClick(player, event);
+            return;
+        }
 
         // 1. Paint Spray Gun / Bucket color cycling on Left-Click
         if ((kind == VehicleItemManager.ItemKind.PAINT_SPRAY_GUN || kind == VehicleItemManager.ItemKind.PAINT_BUCKET)
@@ -146,6 +165,136 @@ public class VehicleInteractionListener implements Listener {
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
             player.sendMessage(MM.deserialize("<green>🎟 Redeemed voucher for <gold><name></gold>! Open <yellow>/garage</yellow> to spawn it.",
                     Placeholder.unparsed("name", tpl.displayName())));
+            return;
+        }
+
+        // 4. Hybrid Physical Vehicle Key (unredeemed = claim & spawn; bound = spawn or lock/unlock)
+        if (kind == VehicleItemManager.ItemKind.VEHICLE_KEY && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
+            event.setCancelled(true);
+            handleVehicleKeyUse(player, held, event);
+        }
+    }
+
+    private void handleVehicleKeyUse(Player player, ItemStack held, PlayerInteractEvent event) {
+        UUID boundUuid = itemManager.getKeyfobVehicleUuid(held);
+        if (boundUuid == null) {
+            // Unredeemed key: require block click to claim & spawn cleanly
+            if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) {
+                player.sendMessage(MM.deserialize("<yellow>Right-Click the ground with this key to claim & spawn your vehicle!"));
+                return;
+            }
+            String tplId = itemManager.getVoucherTemplateId(held);
+            VehicleTemplate tpl = vehicleManager.getTemplate(tplId).orElse(null);
+            if (tpl == null) {
+                player.sendMessage(MM.deserialize("<red>Unknown vehicle blueprint on key: <white>" + tplId));
+                return;
+            }
+            if (!CityPermissions.canSpawnVehicle(player, tpl)) {
+                player.sendMessage(MM.deserialize("<red>🔒 You lack permission (<gray>"
+                        + (tpl.requiredRoleGroup() != null ? CityPermissions.roleNodeFor("spawn", tpl.requiredRoleGroup()) : CityPermissions.nodeFor("spawn", tpl.id()))
+                        + "<red>) to spawn this vehicle."));
+                return;
+            }
+            OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
+            ov.setCustomName(tpl.displayName());
+            ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
+            ov.setCurrentHealth(tpl.stats().maxHealth());
+            vehicleManager.registerOwnedVehicle(ov);
+
+            Location spawnLoc = event.getClickedBlock().getLocation().add(0.5, 1.0, 0.5);
+            spawnLoc.setYaw(player.getLocation().getYaw());
+            vehicleManager.spawnVehicle(ov, spawnLoc, player);
+
+            if (held.getAmount() > 1) {
+                held.setAmount(held.getAmount() - 1);
+                ItemStack boundKey = itemManager.createVehicleKey(tpl, ov.getVehicleUuid(), ov.getCustomName());
+                player.getInventory().addItem(boundKey).values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+            } else {
+                itemManager.bindVehicleKey(held, tpl.id(), ov.getVehicleUuid(), ov.getCustomName());
+            }
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
+            player.sendMessage(MM.deserialize("<green>🔑 Claimed & spawned <gold><name></gold>! Key is now bound.",
+                    Placeholder.unparsed("name", tpl.displayName())));
+            return;
+        }
+
+        // Bound key: spawn if stored, otherwise lock/unlock within 16 blocks
+        OwnedVehicle ov = vehicleManager.getOwnedVehicle(boundUuid).orElse(null);
+        if (ov == null) {
+            player.sendMessage(MM.deserialize("<red>The vehicle bound to this key no longer exists."));
+            return;
+        }
+        Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
+        if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.RIDE)) {
+            player.sendMessage(MM.deserialize("<red>You do not have permission to use this vehicle's key."));
+            return;
+        }
+        ActiveVehicle active = vehicleManager.getActiveVehicle(boundUuid).orElse(null);
+        if (active == null) {
+            Location spawnLoc = (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null)
+                    ? event.getClickedBlock().getLocation().add(0.5, 1.0, 0.5)
+                    : player.getLocation();
+            spawnLoc.setYaw(player.getLocation().getYaw());
+            if (vehicleManager.spawnVehicle(ov, spawnLoc, player).isPresent()) {
+                player.playSound(spawnLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.35f);
+                player.sendMessage(MM.deserialize("<green>🔑 Summoned <gold><name></gold>!",
+                        Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId())));
+            } else {
+                player.sendMessage(MM.deserialize("<red>Could not spawn vehicle (impounded or blocked)."));
+            }
+            return;
+        }
+        if (active.getLocation().getWorld() != player.getWorld() || active.getLocation().distanceSquared(player.getLocation()) > 16.0 * 16.0) {
+            player.sendMessage(MM.deserialize("<yellow>Move within 16 blocks of your vehicle to lock/unlock it."));
+            return;
+        }
+        boolean nextLocked = !ov.isLocked();
+        VehicleLockStateChangeEvent lockEvent = new VehicleLockStateChangeEvent(active, player, nextLocked);
+        Bukkit.getPluginManager().callEvent(lockEvent);
+        if (lockEvent.isCancelled()) return;
+        ov.setLocked(nextLocked);
+        vehicleManager.saveOwnedVehicle(ov);
+        player.getWorld().playSound(active.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, nextLocked ? 0.85f : 1.45f);
+        player.sendMessage(MM.deserialize(nextLocked ? "<red>🔒 Locked <gold><name>" : "<green>🔓 Unlocked <gold><name>",
+                Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId())));
+    }
+
+    private void handleRoadWandClick(Player player, PlayerInteractEvent event) {
+        Action action = event.getAction();
+        RoadGraph graph = trafficManager.getRoadGraph();
+        if (event.getClickedBlock() == null) return;
+        Location loc = event.getClickedBlock().getLocation().add(0.5, 1.0, 0.5);
+        String worldName = loc.getWorld().getName();
+
+        if (action == Action.LEFT_CLICK_BLOCK) {
+            String prevId = trafficManager.getSelectedNode(player.getUniqueId());
+            String newId = graph.nextAutoId();
+            RoadNode node = new RoadNode(newId, worldName, loc.getX(), loc.getY(), loc.getZ(), 38.0, false, new java.util.ArrayList<>());
+            graph.putNode(node);
+            if (prevId != null && graph.connect(prevId, newId)) {
+                player.sendMessage(MM.deserialize("<green>🛣 Added road node <yellow>" + newId + "</yellow> (connected from <aqua>" + prevId + "</aqua>)."));
+            } else {
+                player.sendMessage(MM.deserialize("<green>🛣 Added road node <yellow>" + newId + "</yellow>."));
+            }
+            trafficManager.setSelectedNode(player.getUniqueId(), newId);
+            trafficManager.save();
+            player.playSound(loc, Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.4f);
+        } else if (action == Action.RIGHT_CLICK_BLOCK) {
+            RoadNode nearest = graph.findNearestNode(worldName, loc.getX(), loc.getY(), loc.getZ(), 6.0).orElse(null);
+            if (nearest == null) {
+                player.sendMessage(MM.deserialize("<yellow>No road node within 6 blocks."));
+                return;
+            }
+            if (player.isSneaking()) {
+                boolean isStop = graph.toggleStop(nearest.id());
+                trafficManager.save();
+                player.sendMessage(MM.deserialize("<gold>🛣 Node <yellow>" + nearest.id() + "</yellow> STOP = "
+                        + (isStop ? "<red>ON" : "<green>OFF")));
+            } else {
+                trafficManager.setSelectedNode(player.getUniqueId(), nearest.id());
+                player.sendMessage(MM.deserialize("<aqua>🛣 Selected road node <yellow>" + nearest.id() + "</yellow>."));
+            }
+            player.playSound(loc, Sound.UI_BUTTON_CLICK, 0.8f, 1.2f);
         }
     }
 
@@ -193,6 +342,36 @@ public class VehicleInteractionListener implements Listener {
             player.sendMessage(MM.deserialize("<green>✔ Purchased showroom vehicle <gold><name></gold> for <green>"
                             + economy.format(price) + "</green>! Open <yellow>/garage</yellow>.",
                     Placeholder.unparsed("name", tpl.displayName())));
+            return;
+        }
+
+        // 1b. Autonomous Transit Shuttle — passenger boarding only + CityTravel TransitBoardEvent
+        if (vehicle.isAutonomousTransit()) {
+            if (vehicleManager.seatAsPassengerOnly(vehicle, player)) {
+                if (transitRouteManager != null && vehicle.getActiveRouteId() != null) {
+                    transitRouteManager.getRoute(vehicle.getActiveRouteId()).ifPresent(route ->
+                            Bukkit.getPluginManager().callEvent(new TransitBoardEvent(player, vehicle, route)));
+                }
+                player.sendMessage(MM.deserialize("<aqua>🚊 Boarded <gold><name></gold>. Press Shift to exit.",
+                        Placeholder.unparsed("name", tpl.displayName())));
+            } else {
+                player.sendMessage(MM.deserialize("<yellow>This shuttle is currently full."));
+            }
+            return;
+        }
+
+        // 1c. Ambient NPC Traffic — non-stealable; taxis & buses are rideable as passengers
+        if (vehicle.isAmbientTraffic()) {
+            if (AmbientTrafficManager.isRideableAmbient(tpl)) {
+                if (vehicleManager.seatAsPassengerOnly(vehicle, player)) {
+                    player.sendMessage(MM.deserialize("<aqua>🚕 Riding in <gold><name></gold>. Press Shift to hop out.",
+                            Placeholder.unparsed("name", tpl.displayName())));
+                } else {
+                    player.sendMessage(MM.deserialize("<yellow>No open passenger seats right now."));
+                }
+            } else {
+                player.sendMessage(MM.deserialize("<gray>City traffic vehicle — taxis and buses can be boarded."));
+            }
             return;
         }
 
@@ -272,6 +451,18 @@ public class VehicleInteractionListener implements Listener {
         VehicleTemplate tpl = vehicle.getTemplate();
 
         switch (kind) {
+            case VEHICLE_KEY -> {
+                UUID boundUuid = itemManager.getKeyfobVehicleUuid(held);
+                if (player.isSneaking() && boundUuid != null && boundUuid.equals(owned.getVehicleUuid())
+                        && CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.RIDE)) {
+                    vehicleManager.despawnVehicle(owned.getVehicleUuid());
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 0.8f);
+                    player.sendMessage(MM.deserialize("<aqua>🔑 Recalled <gold><name></gold> into your Garage.",
+                            Placeholder.unparsed("name", owned.getCustomName() != null ? owned.getCustomName() : tpl.displayName())));
+                    return true;
+                }
+                return false;
+            }
             case JERRYCAN -> {
                 if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.REPAIR)) {
                     player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first before refueling."));
