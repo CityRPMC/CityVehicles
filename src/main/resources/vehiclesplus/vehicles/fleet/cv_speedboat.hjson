@@ -1,0 +1,30 @@
+{
+  id: "cv_speedboat"
+  displayName: "VIP Offshore Speedboat"
+  typeId: "boat"
+  iconItemModel: "cityvehicles:cv_speedboat/body"
+  price: 68000.0
+  trunkSize: 27
+  maxSpeed: { base: 88.0, max: 110.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 76.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 95.0, max: 133.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.6, typeId: "GASOLINE" }
+  hitbox: { length: 5.4, width: 2.3, height: 1.9 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.562, yoffset: 0.28, zoffset: 0.344 }
+    { type: seat, steer: false, xoffset: -0.562, yoffset: 0.28, zoffset: -0.344 }
+    { type: seat, steer: false, xoffset: -1.625, yoffset: 0.28, zoffset: 0.344 }
+    { type: seat, steer: false, xoffset: -1.625, yoffset: 0.28, zoffset: -0.344 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/body", tintableItemModel: "cityvehicles:cv_speedboat/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/steering", xoffset: 0.3438, yoffset: 1.0625, zoffset: -0.125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/propeller", xoffset: -0.0, yoffset: 0.325, zoffset: -2.5625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  id: "cv_supercar"
+  displayName: "Apex GT Supercar"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_supercar/body"
+  price: 185000.0
+  trunkSize: 9
+  maxSpeed: { base: 160.0, max: 200.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 94.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 65.0, max: 91.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.4, typeId: "GASOLINE" }
+  hitbox: { length: 4.4, width: 2.25, height: 1.85 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.28, zoffset: 0.312 }
+    { type: seat, steer: false, xoffset: -0.25, yoffset: 0.28, zoffset: -0.312 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/body", tintableItemModel: "cityvehicles:cv_supercar/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fl", xoffset: 0.9375, yoffset: 0.4, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fr", xoffset: -0.9375, yoffset: 0.4, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rl", xoffset: 0.9688, yoffset: 0.4, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rr", xoffset: -0.9688, yoffset: 0.4, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/steering", xoffset: 0.3125, yoffset: 1.0938, zoffset: 0.125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

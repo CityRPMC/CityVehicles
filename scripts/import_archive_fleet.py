@@ -361,13 +361,28 @@ def infer_role_and_stats(model_id: str, jar_name: str, category: str) -> dict:
             return {"speed": 58.0, "accel": 70.0, "tank": 22.0, "fuelType": "GASOLINE", "price": 4500.0, "trunk": 9, "roleGroup": role_group, "usage": 1.4}
         return {"speed": 125.0, "accel": 85.0, "tank": 35.0, "fuelType": "GASOLINE", "price": 24000.0, "trunk": 9, "roleGroup": role_group, "usage": 2.1}
     if is_kart:
-        return {"speed": 98.0, "accel": 92.0, "tank": 30.0, "fuelType": "GASOLINE", "price": 14500.0, "trunk": 0, "roleGroup": None, "usage": 2.0}
+        kart_stats = {
+            "ar_comet_kart": (104.0, 90.0, 15500.0),
+            "ar_hornet_kart": (100.0, 92.0, 14500.0),
+            "ar_volt_kart": (98.0, 96.0, 16500.0),
+            "ar_mw_kart": (102.0, 91.0, 15000.0),
+        }
+        kspd, kacc, kprice = kart_stats.get(model_id, (98.0, 92.0, 14500.0))
+        return {"speed": kspd, "accel": kacc, "tank": 30.0, "fuelType": "GASOLINE", "price": kprice, "trunk": 0, "roleGroup": None, "usage": 2.0}
     if is_bus:
         return {"speed": 78.0, "accel": 40.0, "tank": 140.0, "fuelType": "DIESEL", "price": 95000.0, "trunk": 36, "roleGroup": role_group or "transit", "usage": 3.5}
     if is_heavy:
         return {"speed": 92.0, "accel": 50.0, "tank": 120.0, "fuelType": "DIESEL", "price": 68000.0, "trunk": 45, "roleGroup": role_group, "usage": 3.4}
     if role_group == "police":
-        return {"speed": 132.0, "accel": 78.0, "tank": 70.0, "fuelType": "GASOLINE", "price": 48000.0, "trunk": 27, "roleGroup": "police", "usage": 2.8}
+        # Distinct pursuit/utility police stats
+        police_speeds = {
+            "cv_interceptor": (142.0, 84.0, 56000.0),
+            "cv_patrol": (132.0, 78.0, 48000.0),
+            "cv_k9": (124.0, 74.0, 50000.0),
+            "cv_offroad": (120.0, 72.0, 52000.0),
+        }
+        pspd, pacc, pprice = police_speeds.get(model_id, (132.0, 78.0, 48000.0))
+        return {"speed": pspd, "accel": pacc, "tank": 70.0, "fuelType": "GASOLINE", "price": pprice, "trunk": 27, "roleGroup": "police", "usage": 2.8}
     if model_id in ("cv_cab", "cv_london", "cv_hybrid", "cv_airport", "cv_classic", "cv_tuk", "ar_yellow_taxi"):
         return {"speed": 95.0 if model_id != "cv_tuk" else 52.0, "accel": 62.0, "tank": 60.0, "fuelType": "GASOLINE", "price": 21000.0 if model_id != "cv_tuk" else 6500.0, "trunk": 27, "roleGroup": None, "usage": 2.1}
     if model_id == "ar_retro_convertible":
@@ -594,12 +609,17 @@ def format_hjson_template(
     hb_h = round(max(1.0, rig["height"] / 16.0), 3)
     hb_l = round(max(1.2, rig["length"] / 16.0), 3)
 
-    # Convert seats: rigs.json uses 1/16 px, -Z forward, -X right (when rotated 180° around Y into CityVehicles +Z forward, +X left)
+    # Convert seats with elevated first-person (F1) windshield sightlines (eyeY = seatY + 1.22 in 68%-76% roof band)
+    def eye_safe_seat_y(raw_sy_px: float) -> float:
+        base_y = raw_sy_px / 16.0 - 0.10
+        target_min = hb_h * 0.68 - 1.22
+        target_max = hb_h * 0.76 - 1.22
+        return round(max(0.28, min(max(target_min, target_max), max(base_y, target_min))), 3)
+
     seats_lines = []
     sx, sy, sz = rig["seat"]
-    # Seat vertical adjustment so player sits cleanly on the seat cushion
     seats_lines.append(
-        f'    {{ type: seat, steer: true, xoffset: {round(-sz / 16.0, 3)}, yoffset: {round(max(0.10, sy / 16.0 - 0.25), 3)}, zoffset: {round(-sx / 16.0, 3)} }}'
+        f'    {{ type: seat, steer: true, xoffset: {round(-sz / 16.0, 3)}, yoffset: {eye_safe_seat_y(sy)}, zoffset: {round(-sx / 16.0, 3)} }}'
     )
     extra_seats = rig.get("passengers")
     if not extra_seats and rig.get("passenger"):
@@ -607,7 +627,7 @@ def format_hjson_template(
     for ps in (extra_seats or []):
         px, py, pz = ps
         seats_lines.append(
-            f'    {{ type: seat, steer: false, xoffset: {round(-pz / 16.0, 3)}, yoffset: {round(max(0.10, py / 16.0 - 0.25), 3)}, zoffset: {round(-px / 16.0, 3)} }}'
+            f'    {{ type: seat, steer: false, xoffset: {round(-pz / 16.0, 3)}, yoffset: {eye_safe_seat_y(py)}, zoffset: {round(-px / 16.0, 3)} }}'
         )
 
     parts_lines = []
@@ -759,7 +779,15 @@ def main() -> None:
         out_path.write_text(hjson_text, encoding="utf-8")
         generated_files.append(f"vehicles/fleet/{mid}.hjson")
 
-    # 5. Write fleet-only vehiclesplus/manifest.json (62 fleet templates + default fuel & rim)
+    # 4b. Append the 15 brand-new custom Arkham/City-style vehicles
+    import sys
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import generate_custom_15_vehicles
+    custom_files = generate_custom_15_vehicles.append_custom_15(zip_entries, FLEET_HJSON_DIR)
+    generated_files.extend(custom_files)
+    generated_files.sort()
+
+    # 5. Write fleet-only vehiclesplus/manifest.json (77 fleet templates + default fuel & rim)
     manifest = list(generated_files) + ["fuels/gasoline.hjson", "rims/default.hjson"]
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 

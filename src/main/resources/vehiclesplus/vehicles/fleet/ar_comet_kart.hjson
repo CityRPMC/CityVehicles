@@ -3,17 +3,17 @@
   displayName: "Comet Racing Kart"
   typeId: "car"
   iconItemModel: "arkham_rides:ar_comet_kart/body"
-  price: 14500.0
+  price: 15500.0
   trunkSize: 0
-  maxSpeed: { base: 98.0, max: 122.5, step: 5.0, upgradeCost: 1500.0 }
-  acceleration: { base: 92.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  maxSpeed: { base: 104.0, max: 130.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 90.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
   fuelTank: { base: 30.0, max: 42.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.0, typeId: "GASOLINE" }
   hitbox: { length: 2.456, width: 1.771, height: 1.692 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.195, yoffset: 0.192, zoffset: -0.0 }
+    { type: seat, steer: true, xoffset: -0.195, yoffset: 0.28, zoffset: -0.0 }
   ]
   rig: {
     nativeTransform: true

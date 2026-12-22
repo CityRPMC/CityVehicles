@@ -1,0 +1,31 @@
+{
+  id: "cv_pickup"
+  displayName: "Utility Pickup Truck"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_pickup/body"
+  price: 32000.0
+  trunkSize: 45
+  maxSpeed: { base: 106.0, max: 132.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 66.0, max: 91.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 82.0, max: 114.8, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.9, typeId: "GASOLINE" }
+  hitbox: { length: 4.7, width: 2.35, height: 2.35 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.156, yoffset: 0.566, zoffset: 0.338 }
+    { type: seat, steer: false, xoffset: -0.156, yoffset: 0.566, zoffset: -0.338 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/body", tintableItemModel: "cityvehicles:cv_pickup/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fl", xoffset: 0.975, yoffset: 0.4625, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fr", xoffset: -0.975, yoffset: 0.4625, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rl", xoffset: 0.975, yoffset: 0.4625, zoffset: -1.5312, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rr", xoffset: -0.975, yoffset: 0.4625, zoffset: -1.5312, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/steering", xoffset: 0.3375, yoffset: 1.25, zoffset: 0.3125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

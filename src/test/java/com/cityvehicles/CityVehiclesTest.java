@@ -51,14 +51,36 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(62, loaded, "Expected exactly 62 bundled fleet templates");
+        assertEquals(77, loaded, "Expected exactly 77 bundled fleet templates (62 archive + 15 custom)");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
             long driverCount = tpl.seats().stream().filter(SeatSpec::driver).count();
             assertEquals(1, driverCount, "Every template must have exactly 1 driver seat: " + tpl.id());
             assertTrue(tpl.isNativeRig(), "Every fleet template must use native rig: " + tpl.id());
+            // Verify first-person eye sightline is raised cleanly into the windshield band
+            double eyeY = tpl.driverSeat().yOffset() + 1.22;
+            assertTrue(eyeY >= tpl.stats().hitboxHeight() * 0.64,
+                    "Driver F1 eye line too low on " + tpl.id() + ": eyeY=" + eyeY + " height=" + tpl.stats().hitboxHeight());
         }
+
+        // Verify all 15 brand-new custom vehicles are present & RGB-tintable
+        for (String customId : List.of(
+                "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
+                "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
+                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat"
+        )) {
+            VehicleTemplate ct = registry.get(customId);
+            assertNotNull(ct, "Missing custom vehicle: " + customId);
+            VisualSpec.ItemParts ip = assertInstanceOf(VisualSpec.ItemParts.class, ct.visual());
+            assertNotNull(ip.parts().getFirst().tintableItemModel(), "Custom vehicle must be tintable: " + customId);
+        }
+
+        // Verify diversified speeds
+        assertTrue(registry.get("cv_supercar").stats().baseMaxSpeedKmh() > registry.get("cv_interceptor").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_interceptor").stats().baseMaxSpeedKmh() > registry.get("cv_patrol").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_patrol").stats().baseMaxSpeedKmh() > registry.get("cv_k9").stats().baseMaxSpeedKmh());
+        assertTrue(registry.get("cv_k9").stats().baseMaxSpeedKmh() > registry.get("cv_offroad").stats().baseMaxSpeedKmh());
 
         // Kart deduplication: 3 unique kept, 12 color clones absent
         assertTrue(registry.containsKey("ar_comet_kart"));
@@ -137,7 +159,7 @@ class CityVehiclesTest {
                 }
             }
         }
-        assertTrue(verifiedItems >= 500, "Expected >= 500 verified item+key model chains, got: " + verifiedItems);
+        assertTrue(verifiedItems >= 650, "Expected >= 650 verified item+key model chains across 77 vehicles, got: " + verifiedItems);
     }
 
     private static void verifyItemModelChain(Map<String, byte[]> pack, NamespacedKey ref, String label) {

@@ -844,6 +844,22 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "givekey" -> handleGiveKey(sender, args);
             case "route" -> handleRouteAdmin(sender, args);
             case "road" -> handleRoadAdmin(sender, args);
+            case "perf", "profiler" -> {
+                double mspt = 0.0;
+                try {
+                    mspt = Bukkit.getAverageTickTime();
+                } catch (Throwable ignored) {
+                }
+                sender.sendMessage(MM.deserialize(String.format(
+                        "<aqua>⚡ CityVehicles Perf: <gold>%.1f µs</gold> avg physics/tick | Ticking: <green>%d</green> | Sleeping: <gray>%d</gray> | Shuttles: <aqua>%d</aqua> | Traffic: <yellow>%d</yellow> | Server MSPT: <white>%.2f ms</white>",
+                        physicsEngine.getAvgTickMicros(),
+                        physicsEngine.getLastTickedVehicles(),
+                        physicsEngine.getLastSleepingVehicles(),
+                        transitRouteManager != null ? transitRouteManager.getActiveShuttles().size() : 0,
+                        trafficManager != null ? trafficManager.getActiveCount() : 0,
+                        mspt
+                )));
+            }
             case "stats" -> sender.sendMessage(MM.deserialize(String.format(
                     "<aqua>📊 CityVehicles Status: <gold>%d</gold> Templates | <gold>%d</gold> Rims | <gold>%d</gold> Owned | <gold>%d</gold> Active | <gold>%d</gold> Shuttles | <gold>%d</gold> Traffic | <gold>%d</gold> RoadNodes | Vault: <white>%s</white>",
                     vehicleManager.getAllTemplates().size(),
@@ -1080,7 +1096,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel" -> List.of("shop", "fill");
-                case "cvadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givevoucher", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "stats");
+                case "cvadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givevoucher", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
                     List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "shop", "fuel", "paint", "horn", "lock", "lights", "siren", "doors", "camera", "rename", "recover", "hitch", "unhitch"));
                     if (CityPermissions.isPolice(sender)) {

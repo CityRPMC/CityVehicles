@@ -1,0 +1,33 @@
+{
+  id: "cv_hatchback"
+  displayName: "Compact Hatchback"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_hatchback/body"
+  price: 14000.0
+  trunkSize: 18
+  maxSpeed: { base: 92.0, max: 115.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 72.0, max: 97.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 48.0, max: 67.2, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.6, typeId: "GASOLINE" }
+  hitbox: { length: 3.9, width: 2.05, height: 2.15 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.156, yoffset: 0.414, zoffset: 0.3 }
+    { type: seat, steer: false, xoffset: -0.156, yoffset: 0.414, zoffset: -0.3 }
+    { type: seat, steer: false, xoffset: -0.781, yoffset: 0.414, zoffset: 0.3 }
+    { type: seat, steer: false, xoffset: -0.781, yoffset: 0.414, zoffset: -0.3 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/body", tintableItemModel: "cityvehicles:cv_hatchback/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/wheel_fl", xoffset: 0.85, yoffset: 0.375, zoffset: 0.7188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/wheel_fr", xoffset: -0.85, yoffset: 0.375, zoffset: 0.7188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/wheel_rl", xoffset: 0.85, yoffset: 0.375, zoffset: -1.1562, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/wheel_rr", xoffset: -0.85, yoffset: 0.375, zoffset: -1.1562, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_hatchback/steering", xoffset: 0.3, yoffset: 1.1562, zoffset: 0.2812, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

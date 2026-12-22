@@ -22,11 +22,11 @@ class VisualSpecParsingTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(62, loaded, "Expected exactly 62 bundled fleet templates (no legacy VehiclesPlus templates)");
+        assertEquals(77, loaded, "Expected exactly 77 bundled fleet templates (62 archive + 15 custom)");
         assertFalse(registry.containsKey("cyber-duck"), "Legacy VehiclesPlus templates must be removed");
 
         long nativeCount = registry.values().stream().filter(VehicleTemplate::isNativeRig).count();
-        assertEquals(62, nativeCount, "All 62 bundled fleet templates must use native ItemDisplay rigs");
+        assertEquals(77, nativeCount, "All 77 bundled fleet templates must use native ItemDisplay rigs");
 
         VehicleTemplate patrol = registry.get("cv_patrol");
         assertNotNull(patrol);

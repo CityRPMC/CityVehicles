@@ -1,0 +1,32 @@
+{
+  id: "cv_tow_truck"
+  displayName: "Flatbed Tow Truck"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_tow_truck/body"
+  price: 56000.0
+  trunkSize: 36
+  maxSpeed: { base: 94.0, max: 117.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 56.0, max: 81.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 95.0, max: 133.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.2, typeId: "DIESEL" }
+  hitbox: { length: 5.0, width: 2.45, height: 2.55 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.156, yoffset: 0.718, zoffset: 0.344 }
+    { type: seat, steer: false, xoffset: -0.156, yoffset: 0.718, zoffset: -0.344 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/body", tintableItemModel: "cityvehicles:cv_tow_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fl", xoffset: 0.9875, yoffset: 0.475, zoffset: 0.9062, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fr", xoffset: -0.9875, yoffset: 0.475, zoffset: 0.9062, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rl", xoffset: 0.9875, yoffset: 0.475, zoffset: -1.7188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rr", xoffset: -0.9875, yoffset: 0.475, zoffset: -1.7188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/steering", xoffset: 0.3438, yoffset: 1.2812, zoffset: 0.3125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "beacon", role: SIREN_LIGHT, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/beacon", xoffset: -0.0, yoffset: 1.6375, zoffset: 0.0625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

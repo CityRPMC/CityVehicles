@@ -1,0 +1,31 @@
+{
+  id: "cv_sport_coupe"
+  displayName: "Turbo Drift Coupe"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_sport_coupe/body"
+  price: 78000.0
+  trunkSize: 18
+  maxSpeed: { base: 142.0, max: 177.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 88.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 64.0, max: 89.6, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.9, typeId: "GASOLINE" }
+  hitbox: { length: 4.4, width: 2.2, height: 1.95 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.28, zoffset: 0.325 }
+    { type: seat, steer: false, xoffset: -0.25, yoffset: 0.28, zoffset: -0.325 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/body", tintableItemModel: "cityvehicles:cv_sport_coupe/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fl", xoffset: 0.925, yoffset: 0.4125, zoffset: 0.8438, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fr", xoffset: -0.925, yoffset: 0.4125, zoffset: 0.8438, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rl", xoffset: 0.925, yoffset: 0.4125, zoffset: -1.4688, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rr", xoffset: -0.925, yoffset: 0.4125, zoffset: -1.4688, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/steering", xoffset: 0.325, yoffset: 1.125, zoffset: 0.1875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

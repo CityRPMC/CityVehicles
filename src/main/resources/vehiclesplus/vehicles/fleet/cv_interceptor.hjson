@@ -4,17 +4,17 @@
   typeId: "car"
   iconItemModel: "cityvehicles:cv_interceptor/body"
   requiredRoleGroup: "police"
-  price: 48000.0
+  price: 56000.0
   trunkSize: 27
-  maxSpeed: { base: 132.0, max: 165.0, step: 5.0, upgradeCost: 1500.0 }
-  acceleration: { base: 78.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  maxSpeed: { base: 142.0, max: 177.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 84.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
   fuelTank: { base: 70.0, max: 98.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.8, typeId: "GASOLINE" }
   hitbox: { length: 5.0, width: 2.25, height: 2.25 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.125, yoffset: 0.125, zoffset: 0.344 }
+    { type: seat, steer: true, xoffset: 0.125, yoffset: 0.31, zoffset: 0.344 }
   ]
   rig: {
     nativeTransform: true

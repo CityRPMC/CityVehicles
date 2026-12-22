@@ -1,0 +1,33 @@
+{
+  id: "cv_dump_truck"
+  displayName: "Heavy 6x6 Dump Truck"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_dump_truck/body"
+  price: 78000.0
+  trunkSize: 54
+  maxSpeed: { base: 76.0, max: 95.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 42.0, max: 67.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 135.0, max: 189.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 4.0, typeId: "DIESEL" }
+  hitbox: { length: 5.3, width: 2.6, height: 2.85 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.531, yoffset: 0.838, zoffset: 0.344 }
+    { type: seat, steer: false, xoffset: 0.531, yoffset: 0.838, zoffset: -0.344 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/body", tintableItemModel: "cityvehicles:cv_dump_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fl", xoffset: 0.9875, yoffset: 0.5, zoffset: 1.0625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fr", xoffset: -0.9875, yoffset: 0.5, zoffset: 1.0625, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_ml", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_ml", xoffset: 0.9875, yoffset: 0.5, zoffset: -1.0938, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_mr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_mr", xoffset: -0.9875, yoffset: 0.5, zoffset: -1.0938, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rl", xoffset: 0.9875, yoffset: 0.5, zoffset: -1.9688, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rr", xoffset: -0.9875, yoffset: 0.5, zoffset: -1.9688, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/steering", xoffset: 0.3438, yoffset: 1.3125, zoffset: 1.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

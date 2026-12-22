@@ -1,0 +1,31 @@
+{
+  id: "cv_muscle"
+  displayName: "V8 Muscle Fastback"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_muscle/body"
+  price: 62000.0
+  trunkSize: 18
+  maxSpeed: { base: 136.0, max: 170.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 86.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 72.0, max: 100.8, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.6, typeId: "GASOLINE" }
+  hitbox: { length: 4.5, width: 2.25, height: 2.0 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.3, zoffset: 0.325 }
+    { type: seat, steer: false, xoffset: -0.25, yoffset: 0.3, zoffset: -0.325 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.0
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/body", tintableItemModel: "cityvehicles:cv_muscle/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fl", xoffset: 0.9375, yoffset: 0.425, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fr", xoffset: -0.9375, yoffset: 0.425, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rl", xoffset: 0.95, yoffset: 0.425, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rr", xoffset: -0.95, yoffset: 0.425, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/steering", xoffset: 0.325, yoffset: 1.125, zoffset: 0.2188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+    ]
+  }
+}

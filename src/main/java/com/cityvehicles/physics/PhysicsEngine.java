@@ -52,10 +52,25 @@ public class PhysicsEngine {
     private final VehicleRenderer renderer;
     private final Set<UUID> turnAssistPlayers = new HashSet<>();
     private final Map<UUID, Float> lastDriverLookYaw = new HashMap<>();
+    private volatile double avgTickMicros;
+    private volatile int lastTickedVehicles;
+    private volatile int lastSleepingVehicles;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
         this.renderer = renderer;
+    }
+
+    public double getAvgTickMicros() {
+        return avgTickMicros;
+    }
+
+    public int getLastTickedVehicles() {
+        return lastTickedVehicles;
+    }
+
+    public int getLastSleepingVehicles() {
+        return lastSleepingVehicles;
     }
 
     /** Toggles opt-in Turn-Assist Driver Camera (OFF by default). */
@@ -74,6 +89,9 @@ public class PhysicsEngine {
     }
 
     public void tickAll(Collection<ActiveVehicle> activeVehicles, Map<UUID, ActiveVehicle> byUuid) {
+        long startNs = System.nanoTime();
+        int ticked = 0;
+        int sleeping = 0;
         for (ActiveVehicle vehicle : activeVehicles) {
             if (vehicle.isShowroomDisplay() || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) {
                 continue;
@@ -81,6 +99,7 @@ public class PhysicsEngine {
             Location loc = vehicle.getLocation();
             World world = loc.getWorld();
             if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
+                sleeping++;
                 continue;
             }
             boolean isIdleParked = vehicle.getDriverUuid() == null
@@ -94,11 +113,17 @@ public class PhysicsEngine {
                 if (vehicle.getActiveSoundPhase() != null) {
                     vehicle.setActiveSoundPhase(null, 0L);
                 }
+                sleeping++;
                 continue;
             }
             tickVehicle(vehicle, byUuid);
             renderer.updateTransforms(vehicle, 0.05);
+            ticked++;
         }
+        double elapsedUs = (System.nanoTime() - startNs) / 1000.0;
+        this.avgTickMicros = this.avgTickMicros == 0.0 ? elapsedUs : (this.avgTickMicros * 0.90 + elapsedUs * 0.10);
+        this.lastTickedVehicles = ticked;
+        this.lastSleepingVehicles = sleeping;
     }
 
     private void tickVehicle(ActiveVehicle vehicle, Map<UUID, ActiveVehicle> byUuid) {
@@ -413,8 +438,10 @@ public class PhysicsEngine {
             }
         }
 
-        // 6. Entity collisions if moving fast
-        if (Math.abs(speed) > 18.0) {
+        // 6. Entity collisions (zero entity-tree scans when trample/knockback are disabled; staggered every 4 ticks when enabled)
+        boolean checkEntities = config.getBoolean("physics.collisions.pedestrian-trample-damage", false)
+                || config.getBoolean("physics.collisions.pedestrian-knockback", false);
+        if (checkEntities && Math.abs(speed) > 18.0 && tick % 4 == 0) {
             for (Entity nearby : world.getNearbyEntities(vehicle.getLocation(), stats.hitboxWidth() * 0.6, stats.hitboxHeight() * 0.6, stats.hitboxLength() * 0.6)) {
                 if (nearby instanceof LivingEntity living
                         && !vehicle.getSeatedPlayers().containsValue(living.getUniqueId())
