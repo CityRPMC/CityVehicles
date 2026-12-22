@@ -713,8 +713,10 @@ public class VehicleRenderer {
             updateItemParts(vehicle, loc);
         }
 
-        // Teleport hitboxes using cached entity references
-        positionHitboxes(vehicle, loc);
+        // Throttle Interaction hitboxes while moving fast (every 5 ticks) to reduce high-speed teleport jitter
+        if (Math.abs(vehicle.getCurrentSpeedKmh()) <= 15.0 || vehicle.getTickCounter() % 5L == 0L) {
+            positionHitboxes(vehicle, loc);
+        }
 
         // Update Seat Mount locations using cached entity references
         for (SeatSpec seat : template.seats()) {

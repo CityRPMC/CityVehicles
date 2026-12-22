@@ -1,0 +1,33 @@
+{
+  id: "cv_helicopter"
+  displayName: "Bell 429 Executive Heli"
+  typeId: "helicopter"
+  iconItemModel: "cityvehicles:cv_helicopter/body"
+  price: 325000.0
+  trunkSize: 27
+  maxSpeed: { base: 124.0, max: 158.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 84.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 160.0, max: 220.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.6, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.85, pitch: 0.95, duration: 0.7 } }
+  hitbox: { length: 5.6, width: 2.85, height: 3.4 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.36, yoffset: 1.05, zoffset: 0.82 }
+    { type: seat, steer: false, xoffset: -0.36, yoffset: 1.05, zoffset: 0.82 }
+    { type: seat, steer: false, xoffset: 0.36, yoffset: 1.05, zoffset: -0.35 }
+    { type: seat, steer: false, xoffset: -0.36, yoffset: 1.05, zoffset: -0.35 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.75
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_helicopter/body", tintableItemModel: "cityvehicles:cv_helicopter/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: true }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_helicopter/steering", xoffset: 0.3438, yoffset: 1.3062, zoffset: 1.5812, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "rotor_main", role: ROTOR_MAIN, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_helicopter/rotor_main", xoffset: 0.0, yoffset: 3.2313, zoffset: 0.3438, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "rotor_tail", role: ROTOR_TAIL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_helicopter/rotor_tail", xoffset: 0.2234, yoffset: 2.3719, zoffset: -3.0078, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  id: "cv_yacht"
+  displayName: "Azure 48 Luxury Yacht"
+  typeId: "boat"
+  iconItemModel: "cityvehicles:cv_yacht/body"
+  price: 260000.0
+  trunkSize: 45
+  maxSpeed: { base: 78.0, max: 104.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 70.0, max: 92.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 190.0, max: 260.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.4, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:entity.generic.splash", volume: 0.5, pitch: 0.78, duration: 0.7 }, idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.28, pitch: 0.65, duration: 0.8 }, accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.58, pitch: 1.0, duration: 0.6 }, driving: { sound: "minecraft:entity.player.swim", volume: 0.45, pitch: 0.82, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.7, duration: 0.65 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.bass", volume: 0.95, pitch: 0.65, duration: 0.7 } }
+  hitbox: { length: 7.8, width: 3.25, height: 3.6 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.52, yoffset: 1.38, zoffset: -0.3 }
+    { type: seat, steer: false, xoffset: -0.52, yoffset: 1.38, zoffset: -0.3 }
+    { type: seat, steer: false, xoffset: 0.85, yoffset: 1.32, zoffset: -1.75 }
+    { type: seat, steer: false, xoffset: -0.85, yoffset: 1.32, zoffset: -1.75 }
+    { type: seat, steer: false, xoffset: 0.45, yoffset: 1.32, zoffset: -2.65 }
+    { type: seat, steer: false, xoffset: -0.45, yoffset: 1.32, zoffset: -2.65 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 3.05
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_yacht/body", tintableItemModel: "cityvehicles:cv_yacht/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 3.05, nativeTransform: true, paintable: true }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_yacht/steering", xoffset: 0.5338, yoffset: 1.9062, zoffset: 0.1525, rotationOffset: 0.0, scale: 3.05, nativeTransform: true, paintable: false }
+    ]
+  }
+}

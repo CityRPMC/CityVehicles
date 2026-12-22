@@ -13,7 +13,9 @@
   "vehicles/fleet/cv_garbage_truck.hjson",
   "vehicles/fleet/cv_gwagon.hjson",
   "vehicles/fleet/cv_hatchback.hjson",
+  "vehicles/fleet/cv_helicopter.hjson",
   "vehicles/fleet/cv_hypercar.hjson",
+  "vehicles/fleet/cv_jetski.hjson",
   "vehicles/fleet/cv_lamborghini.hjson",
   "vehicles/fleet/cv_limousine.hjson",
   "vehicles/fleet/cv_luxury_sedan.hjson",
@@ -22,6 +24,7 @@
   "vehicles/fleet/cv_offroad_jeep.hjson",
   "vehicles/fleet/cv_pickup.hjson",
   "vehicles/fleet/cv_police.hjson",
+  "vehicles/fleet/cv_police_heli.hjson",
   "vehicles/fleet/cv_porsche.hjson",
   "vehicles/fleet/cv_private_jet.hjson",
   "vehicles/fleet/cv_prop_plane.hjson",
@@ -33,6 +36,7 @@
   "vehicles/fleet/cv_supercar.hjson",
   "vehicles/fleet/cv_taxi.hjson",
   "vehicles/fleet/cv_tow_truck.hjson",
+  "vehicles/fleet/cv_yacht.hjson",
   "fuels/gasoline.hjson",
   "rims/default.hjson"
 ]

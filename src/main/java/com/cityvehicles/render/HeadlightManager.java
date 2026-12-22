@@ -25,8 +25,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class HeadlightManager {
 
     private static final double RANGE_SQ = 64.0 * 64.0;
+    private static final double MIN_MOVE_SQ = 4.0 * 4.0;
+    private static final long MIN_INTERVAL_TICKS = 5L;
     private final FileConfiguration config;
     private final Map<UUID, List<Location>> activeBeams = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastUpdateTick = new ConcurrentHashMap<>();
+    private final Map<UUID, Location> lastAnchor = new ConcurrentHashMap<>();
 
     public HeadlightManager(FileConfiguration config) {
         this.config = config;
@@ -48,6 +52,16 @@ public class HeadlightManager {
             return;
         }
 
+        // Throttle fake light block updates while cruising fast so client chunk-light rebuilds never stutter FPS
+        long tick = vehicle.getTickCounter();
+        Long prevTick = lastUpdateTick.get(vehicle.getVehicleUuid());
+        Location prevAnchor = lastAnchor.get(vehicle.getVehicleUuid());
+        if (prevTick != null && prevAnchor != null && prevAnchor.getWorld() == world) {
+            if ((tick - prevTick) < MIN_INTERVAL_TICKS || prevAnchor.distanceSquared(loc) < MIN_MOVE_SQ) {
+                return;
+            }
+        }
+
         double halfLen = vehicle.getTemplate().stats().hitboxLength() * 0.5;
         Location near = VehicleRenderer.computeWorldOffset(loc, 0, 1.0, halfLen + 2.5);
         Location far = VehicleRenderer.computeWorldOffset(loc, 0, 1.0, halfLen + 7.5);
@@ -56,6 +70,8 @@ public class HeadlightManager {
         if (far.getBlock().getType().isAir()) target.add(far.getBlock().getLocation());
 
         List<Location> prev = activeBeams.get(vehicle.getVehicleUuid());
+        lastUpdateTick.put(vehicle.getVehicleUuid(), tick);
+        lastAnchor.put(vehicle.getVehicleUuid(), loc.clone());
         if (sameCells(prev, target)) {
             return; // Zero packets while still inside the same block cell
         }
@@ -85,6 +101,8 @@ public class HeadlightManager {
     }
 
     public void clearHeadlights(UUID vehicleUuid) {
+        lastUpdateTick.remove(vehicleUuid);
+        lastAnchor.remove(vehicleUuid);
         List<Location> prev = activeBeams.remove(vehicleUuid);
         if (prev != null) {
             restoreBlocks(prev);

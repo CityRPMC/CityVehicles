@@ -32,6 +32,7 @@
       { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fr", xoffset: -0.9275, yoffset: 0.2981, zoffset: 0.1325, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
       { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_rl", xoffset: 0.0, yoffset: 0.2981, zoffset: 2.3519, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/steering", xoffset: 0.3975, yoffset: 1.2587, zoffset: 1.2587, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/propeller", xoffset: 0.0, yoffset: 1.1262, zoffset: 2.9564, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
     ]
   }
 }

@@ -368,41 +368,57 @@ public class PhysicsEngine {
             vehicle.stepRotorRpm(engineActive);
         }
 
-        // Bike banking roll into turns
+        // Bike / airborne plane / boat banking roll into turns
         if (category == VehicleCategory.BIKE) {
             float targetRoll = -steerInput * (float) Math.min(24.0, Math.abs(speed) * 0.3);
             vehicle.setBodyRollDeg(vehicle.getBodyRollDeg() + (targetRoll - vehicle.getBodyRollDeg()) * 0.3f);
+        } else if (category == VehicleCategory.PLANE && !belowBlock.getType().isSolid()) {
+            float targetRoll = -steerInput * (float) Math.min(22.0, Math.abs(speed) * 0.18);
+            vehicle.setBodyRollDeg(vehicle.getBodyRollDeg() + (targetRoll - vehicle.getBodyRollDeg()) * 0.22f);
+        } else if ((category == VehicleCategory.BOAT || category == VehicleCategory.HOVERCRAFT) && surface == SurfaceType.WATER) {
+            float targetRoll = -steerInput * (float) Math.min(12.0, Math.abs(speed) * 0.16);
+            vehicle.setBodyRollDeg(vehicle.getBodyRollDeg() + (targetRoll - vehicle.getBodyRollDeg()) * 0.25f);
         } else {
             vehicle.setBodyRollDeg(vehicle.getBodyRollDeg() * 0.8f);
         }
 
         // 4. Category-Specific Vertical & Turret Articulation
         double verticalDelta = 0.0;
+        boolean onSolidGround = belowBlock.getType().isSolid();
+        Double boatWaterSurfaceY = null;
         switch (category) {
             case HELICOPTER -> {
                 if (!immobilized && driver != null) {
                     if (jump) verticalDelta = 0.28;
                     else if (sprint) verticalDelta = -0.24;
-                    else verticalDelta = 0.0;
-                    vehicle.setBodyPitchDeg(forward ? 8f : (backward ? -6f : 0f));
+                    else verticalDelta = 0.0; // stable zero-drift hover
+                    float targetPitch = forward ? 8f : (backward ? -6f : 0f);
+                    vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.25f);
                 } else {
-                    verticalDelta = belowBlock.getType().isSolid() ? 0.0 : -0.18;
+                    verticalDelta = onSolidGround ? 0.0 : -0.18;
+                    vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() * 0.8f);
                 }
             }
             case PLANE -> {
-                if (!immobilized && driver != null) {
-                    if (Math.abs(speed) >= stats.liftoffSpeedKmh() && jump) {
-                        verticalDelta = 0.32;
-                        vehicle.setBodyPitchDeg(-14f);
-                    } else if (!belowBlock.getType().isSolid()) {
-                        double pitchLookup = driver.getLocation().getPitch();
-                        verticalDelta = Math.max(-0.35, Math.min(0.35, -pitchLookup * 0.008));
-                        vehicle.setBodyPitchDeg((float) pitchLookup * 0.5f);
-                    } else {
-                        vehicle.setBodyPitchDeg(0f);
-                    }
-                } else if (!belowBlock.getType().isSolid()) {
-                    verticalDelta = -0.22;
+                boolean driverActive = !immobilized && driver != null;
+                verticalDelta = computePlaneVerticalDelta(driverActive, jump, sprint, onSolidGround, speed, stats.liftoffSpeedKmh());
+                float targetPitch;
+                if (onSolidGround && verticalDelta <= 0.0) {
+                    targetPitch = 0f;
+                    vehicle.setBodyRollDeg(0f);
+                } else if (verticalDelta > 0.05) {
+                    targetPitch = -14f;
+                } else if (verticalDelta < -0.05) {
+                    targetPitch = 12f;
+                } else {
+                    targetPitch = 0f;
+                }
+                vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.2f);
+                // Wingtip contrails on executive jets at high airborne cruise speed
+                if (!onSolidGround && "cv_private_jet".equalsIgnoreCase(template.id()) && Math.abs(speed) > 100.0 && tick % 2 == 0) {
+                    double wingX = stats.hitboxWidth() * 0.95;
+                    world.spawnParticle(Particle.CLOUD, VehicleRenderer.computeWorldOffset(loc, wingX, 0.9, -0.8, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0.04, 0.04, 0.04, 0.0);
+                    world.spawnParticle(Particle.CLOUD, VehicleRenderer.computeWorldOffset(loc, -wingX, 0.9, -0.8, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0.04, 0.04, 0.04, 0.0);
                 }
             }
             case SUBMARINE -> {
@@ -410,15 +426,26 @@ public class PhysicsEngine {
                     if (jump) verticalDelta = 0.16;
                     else if (sprint) verticalDelta = -0.16;
                     world.spawnParticle(Particle.BUBBLE, loc.clone().add(0, 0.4, 0), 3, 0.2, 0.1, 0.2, 0.02);
-                } else if (!belowBlock.getType().isSolid()) {
+                } else if (!onSolidGround) {
                     verticalDelta = -0.18;
                 }
             }
             case BOAT, HOVERCRAFT -> {
-                if (currentBlock.getType() == Material.WATER) {
-                    verticalDelta = 0.04;
-                } else if (!belowBlock.getType().isSolid()) {
+                boatWaterSurfaceY = findWaterSurfaceY(loc);
+                if (boatWaterSurfaceY != null) {
+                    double targetY = computeBoatTargetY(loc.getY(), boatWaterSurfaceY, tick);
+                    verticalDelta = targetY - loc.getY();
+                    float targetPlanePitch = -(float) Math.min(5.0, Math.max(0.0, speed) * 0.06);
+                    vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPlanePitch - vehicle.getBodyPitchDeg()) * 0.2f);
+                    if (Math.abs(speed) > 10.0 && tick % 2 == 0) {
+                        Location wake = VehicleRenderer.computeWorldOffset(loc, 0, 0.1, -stats.hitboxLength() * 0.48);
+                        world.spawnParticle(Particle.SPLASH, wake, 3, 0.35, 0.05, 0.2, 0.02);
+                    }
+                } else if (!onSolidGround) {
                     verticalDelta = -0.20;
+                    vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() * 0.85f);
+                } else {
+                    vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() * 0.8f);
                 }
             }
             case TANK -> {
@@ -467,17 +494,56 @@ public class PhysicsEngine {
         boolean free3dCategory = category == VehicleCategory.PLANE
                 || category == VehicleCategory.HELICOPTER
                 || category == VehicleCategory.SUBMARINE
-                || ((category == VehicleCategory.BOAT || category == VehicleCategory.HOVERCRAFT) && currentBlock.getType() == Material.WATER);
+                || ((category == VehicleCategory.BOAT || category == VehicleCategory.HOVERCRAFT) && boatWaterSurfaceY != null);
 
         if (free3dCategory) {
             Location nextLoc = loc.clone().add(dx, verticalDelta, dz);
-            Block targetBlock = nextLoc.getBlock();
-            if (!targetBlock.isPassable() && targetBlock.getType().isSolid()
-                    && category != VehicleCategory.PLANE && category != VehicleCategory.HELICOPTER) {
-                handleCollision(vehicle, Math.abs(speed), nextLoc, null);
-                vehicle.setLocation(loc);
-            } else {
+            if (category == VehicleCategory.PLANE || category == VehicleCategory.HELICOPTER) {
+                // Horizontal wall/mountain collision (prevent clipping through buildings/terrain)
+                Location wallProbe = nextLoc.clone().add(0, 0.8, 0);
+                Block wallBlock = wallProbe.getBlock();
+                if (!wallBlock.isPassable() && wallBlock.getType().isSolid()) {
+                    handleCollision(vehicle, Math.abs(speed), nextLoc, null);
+                    nextLoc.setX(loc.getX());
+                    nextLoc.setZ(loc.getZ());
+                }
+                // True ground / roof / helipad touchdown clamping (fixes endless descent clipping!)
+                Block groundUnder = nextLoc.clone().subtract(0, 0.05, 0).getBlock();
+                if (groundUnder.getType().isSolid() && verticalDelta <= 0.0) {
+                    double groundTopY = groundUnder.getY() + 1.0;
+                    if (nextLoc.getY() < groundTopY) {
+                        nextLoc.setY(groundTopY);
+                    }
+                    vehicle.setBodyPitchDeg(0f);
+                    vehicle.setBodyRollDeg(0f);
+                }
+                // Prevent flying below world minHeight
+                if (nextLoc.getY() < world.getMinHeight() + 1.0) {
+                    nextLoc.setY(world.getMinHeight() + 1.0);
+                }
                 vehicle.setLocation(nextLoc);
+            } else if (category == VehicleCategory.BOAT || category == VehicleCategory.HOVERCRAFT) {
+                // Shore/dock solid-block collision stops boats cleanly without launching onto land
+                Location bowProbe = VehicleRenderer.computeWorldOffset(nextLoc, 0, 0.35, stats.hitboxLength() * 0.42);
+                Block shoreBlock = bowProbe.getBlock();
+                if (!shoreBlock.isPassable() && shoreBlock.getType().isSolid()) {
+                    handleCollision(vehicle, Math.abs(speed), bowProbe, null);
+                    vehicle.setLocation(loc);
+                } else {
+                    Double nextWaterY = findWaterSurfaceY(nextLoc);
+                    if (nextWaterY != null) {
+                        nextLoc.setY(computeBoatTargetY(loc.getY(), nextWaterY, tick));
+                    }
+                    vehicle.setLocation(nextLoc);
+                }
+            } else {
+                Block targetBlock = nextLoc.getBlock();
+                if (!targetBlock.isPassable() && targetBlock.getType().isSolid()) {
+                    handleCollision(vehicle, Math.abs(speed), nextLoc, null);
+                    vehicle.setLocation(loc);
+                } else {
+                    vehicle.setLocation(nextLoc);
+                }
             }
         } else {
             moveLandVehicle(vehicle, loc, world, dx, dz, speed, stats);
@@ -1089,5 +1155,60 @@ public class PhysicsEngine {
                 statusBadge
         );
         driver.sendActionBar(MM.deserialize(hud));
+    }
+
+    /**
+     * Arcade Option A plane vertical velocity:
+     * Space (jump) climbs, Ctrl (sprint) descends, release both for auto-level cruise
+     * (or gentle glide descent below stall speed). Mouse is free to look around!
+     */
+    public static double computePlaneVerticalDelta(
+            boolean driverActive,
+            boolean jump,
+            boolean sprint,
+            boolean onGround,
+            double speedKmh,
+            double liftoffSpeedKmh
+    ) {
+        if (onGround) {
+            return (driverActive && jump && Math.abs(speedKmh) >= liftoffSpeedKmh) ? 0.32 : 0.0;
+        }
+        if (!driverActive) {
+            return -0.22;
+        }
+        if (jump) {
+            return 0.30;
+        }
+        if (sprint) {
+            return -0.28;
+        }
+        return Math.abs(speedKmh) >= liftoffSpeedKmh * 0.55 ? 0.0 : -0.14;
+    }
+
+    /** Smoothly locks a boat's Y onto the water surface with a gentle wave bob. */
+    public static double computeBoatTargetY(double currentY, double waterSurfaceY, long tick) {
+        double bob = Math.sin(tick * 0.14) * 0.035;
+        double desiredY = waterSurfaceY + bob;
+        return currentY + (desiredY - currentY) * 0.35;
+    }
+
+    /** Scans the water column around {@code loc} to locate the top water surface Y, or {@code null} if dry. */
+    private static Double findWaterSurfaceY(Location loc) {
+        World world = loc.getWorld();
+        if (world == null) return null;
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        for (int dy = 1; dy >= -1; dy--) {
+            Block b = world.getBlockAt(bx, by + dy, bz);
+            if (b.getType() == Material.WATER) {
+                Block above = world.getBlockAt(bx, by + dy + 1, bz);
+                if (above.getType() == Material.WATER) {
+                    return (double) (above.getY()) + 0.85;
+                }
+                return (double) b.getY() + 0.85;
+            }
+        }
+        return null;
     }
 }

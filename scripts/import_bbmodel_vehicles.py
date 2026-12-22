@@ -67,6 +67,11 @@ TARGET_SCALES: dict[str, float] = {
     "cv_classic_cruiser": 2.12,
     "cv_prop_plane": 2.65,
     "cv_private_jet": 3.10,
+    # 4 new v1.14 air & marine vehicles
+    "cv_helicopter": 2.75,
+    "cv_police_heli": 2.75,
+    "cv_jetski": 1.65,
+    "cv_yacht": 3.05,
 }
 
 # Exact vanilla sound presets
@@ -290,9 +295,70 @@ NEW_VEHICLE_SPECS: dict[str, dict[str, Any]] = {
         "horn": ("minecraft:block.note_block.chime", 0.90, 0.82),
         "key_rgb": (228, 232, 238),
     },
+    "cv_helicopter": {
+        "displayName": "Bell 429 Executive Heli",
+        "typeId": "helicopter",
+        "price": 325000.0,
+        "trunkSize": 27,
+        "maxSpeed": (124.0, 158.0),
+        "accel": (84.0, 100.0),
+        "fuelTank": (160.0, 220.0),
+        "fuelUsage": 3.6,
+        "hitbox": (5.60, 2.85, 3.40),
+        "seats": [(0.36, 1.05, 0.82, True), (-0.36, 1.05, 0.82, False), (0.36, 1.05, -0.35, False), (-0.36, 1.05, -0.35, False)],
+        "sounds": PLANE_SOUNDS,
+        "horn": ("minecraft:block.note_block.chime", 0.85, 0.95),
+        "key_rgb": (226, 230, 236),
+    },
+    "cv_police_heli": {
+        "displayName": "CityPD Tactical Air-1",
+        "typeId": "helicopter",
+        "requiredRoleGroup": "police",
+        "price": 0.0,
+        "trunkSize": 27,
+        "maxSpeed": (134.0, 168.0),
+        "accel": (88.0, 100.0),
+        "fuelTank": (180.0, 240.0),
+        "fuelUsage": 3.4,
+        "hitbox": (5.60, 2.85, 3.40),
+        "seats": [(0.36, 1.05, 0.82, True), (-0.36, 1.05, 0.82, False), (0.36, 1.05, -0.35, False), (-0.36, 1.05, -0.35, False)],
+        "sounds": PLANE_SOUNDS,
+        "horn": ("minecraft:block.note_block.flute", 0.95, 1.35),
+        "key_rgb": (38, 44, 54),
+    },
+    "cv_jetski": {
+        "displayName": "WaveRunner Sport Jetski",
+        "typeId": "boat",
+        "price": 18500.0,
+        "trunkSize": 9,
+        "maxSpeed": (96.0, 126.0),
+        "accel": (88.0, 100.0),
+        "fuelTank": (42.0, 62.0),
+        "fuelUsage": 2.0,
+        "hitbox": (2.85, 1.35, 1.45),
+        "seats": [(0.0, 0.42, 0.05, True), (0.0, 0.46, -0.58, False)],
+        "sounds": '{ start: { sound: "minecraft:entity.generic.splash", volume: 0.45, pitch: 1.15, duration: 0.55 }, idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.25, pitch: 0.9, duration: 0.65 }, accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.player.swim", volume: 0.42, pitch: 1.15, duration: 0.6 }, slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.32, pitch: 0.85, duration: 0.55 } }',
+        "horn": ("minecraft:block.note_block.pling", 0.80, 1.3),
+        "key_rgb": (24, 168, 216),
+    },
+    "cv_yacht": {
+        "displayName": "Azure 48 Luxury Yacht",
+        "typeId": "boat",
+        "price": 260000.0,
+        "trunkSize": 45,
+        "maxSpeed": (78.0, 104.0),
+        "accel": (70.0, 92.0),
+        "fuelTank": (190.0, 260.0),
+        "fuelUsage": 3.4,
+        "hitbox": (7.80, 3.25, 3.60),
+        "seats": [(0.52, 1.38, -0.30, True), (-0.52, 1.38, -0.30, False), (0.85, 1.32, -1.75, False), (-0.85, 1.32, -1.75, False), (0.45, 1.32, -2.65, False), (-0.45, 1.32, -2.65, False)],
+        "sounds": '{ start: { sound: "minecraft:entity.generic.splash", volume: 0.5, pitch: 0.78, duration: 0.7 }, idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.28, pitch: 0.65, duration: 0.8 }, accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.58, pitch: 1.0, duration: 0.6 }, driving: { sound: "minecraft:entity.player.swim", volume: 0.45, pitch: 0.82, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.7, duration: 0.65 } }',
+        "horn": ("minecraft:block.note_block.bass", 0.95, 0.65),
+        "key_rgb": (29, 70, 126),
+    },
 }
 
-PART_GROUPS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering")
+PART_GROUPS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "rotor_main", "rotor_tail", "propeller")
 
 
 def _round_list(vals: list[float], digits: int = 4) -> list[float]:
@@ -579,6 +645,10 @@ VEHICLE_KEY_STYLES: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], 
     "cv_speedboat":       (( 32, 114, 206), (176, 122,  72), "boat"),
     "cv_prop_plane":      ((222, 228, 236), ( 44, 108, 188), "plane"),
     "cv_private_jet":     ((230, 234, 242), (216, 174,  58), "plane"),
+    "cv_helicopter":      ((226, 230, 236), (240, 164,  24), "heli"),
+    "cv_police_heli":     (( 38,  44,  54), (238, 242, 248), "police"),
+    "cv_jetski":          (( 24, 168, 216), (242, 248, 255), "boat"),
+    "cv_yacht":           (( 29,  70, 126), (178, 124,  74), "boat"),
 }
 
 
@@ -748,6 +818,14 @@ def _make_key_icon_png(
         set_px(4, 10, acc_hi)
         set_px(5, 10, accent)
         set_px(4, 9, acc_hi)
+    elif motif == "heli":
+        # Spinning rotor cross emblem
+        set_px(2, 9, acc_hi)
+        set_px(3, 9, accent)
+        set_px(4, 9, acc_hi)
+        set_px(5, 9, accent)
+        set_px(4, 10, acc_dark)
+        set_px(4, 11, acc_hi)
     elif motif == "boat":
         # Crisp white wave crest + teak dot
         set_px(2, 11, (228, 244, 255))
@@ -875,6 +953,12 @@ def _rig_parts_block(vid: str, scale: float, present_parts: list[str], pivots: d
             role = "FRONT_WHEEL"
         elif p in ("wheel_rl", "wheel_rr"):
             role = "REAR_WHEEL"
+        elif p == "rotor_main":
+            role = "ROTOR_MAIN"
+        elif p == "rotor_tail":
+            role = "ROTOR_TAIL"
+        elif p == "propeller":
+            role = "PROPELLER"
         else:
             role = "STEERING_WHEEL"
         lines.append(
@@ -915,12 +999,15 @@ def _write_new_hjson(hjson_path: Path, vid: str, scale: float, present_parts: li
     strat_block = ""
     if "liftoffSpeed" in spec:
         strat_block = f'\n  typeStrategies: [\n    {{ liftoffSpeed: {spec["liftoffSpeed"]} }}\n  ]'
+    role_block = ""
+    if "requiredRoleGroup" in spec:
+        role_block = f'\n  requiredRoleGroup: "{spec["requiredRoleGroup"]}"'
     rig_inner = _rig_parts_block(vid, scale, present_parts, pivots, has_dump_bed=False)
     hjson = (
         "{\n"
         f'  id: "{vid}"\n'
         f'  displayName: "{spec["displayName"]}"\n'
-        f'  typeId: "{spec["typeId"]}"\n'
+        f'  typeId: "{spec["typeId"]}"{role_block}\n'
         f'  iconItemModel: "cityvehicles:{vid}/body"\n'
         f'  price: {spec["price"]}\n'
         f'  trunkSize: {spec["trunkSize"]}\n'
@@ -996,6 +1083,10 @@ def apply_bbmodel_overrides(
             raise RuntimeError(f"{vid}: duplicate cube names in manifest.json")
 
         present_parts = [p for p in PART_GROUPS if p in pivots]
+        # Extract spinning nose propeller on cv_prop_plane
+        if vid == "cv_prop_plane" and "propeller" not in present_parts:
+            present_parts.append("propeller")
+            pivots["propeller"] = [8.0, 14.8, -9.85]
         body_elems: list[dict[str, Any]] = []
         body_tint_elems: list[dict[str, Any]] = []
         dump_bed_elems: list[dict[str, Any]] = []
@@ -1012,7 +1103,10 @@ def apply_bbmodel_overrides(
             elem_clean = _clean_elem(elem)
             elem_clean["name"] = name
 
-            if parent in part_elems:
+            if vid == "cv_prop_plane" and name in ("stripe_spinner", "chassis_prop_v", "chassis_prop_h"):
+                px, py, pz = pivots["propeller"]
+                part_elems["propeller"].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
+            elif parent in part_elems:
                 px, py, pz = pivots[parent]
                 part_elems[parent].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
             elif vid == "cv_dump_truck" and _is_dump_bed_elem(name):

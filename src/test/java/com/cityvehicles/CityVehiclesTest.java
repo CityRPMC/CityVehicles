@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(34, loaded, "Expected exactly 34 bundled default fleet templates");
+        assertEquals(38, loaded, "Expected exactly 38 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -71,7 +71,7 @@ class CityVehiclesTest {
                     "Driver F1 eye line too low on " + tpl.id() + ": eyeY=" + eyeY + " height=" + tpl.stats().hitboxHeight());
         }
 
-        // Verify all 34 custom studio vehicles are present & RGB-tintable
+        // Verify all 38 custom studio vehicles are present & RGB-tintable
         for (String customId : List.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
@@ -80,7 +80,8 @@ class CityVehiclesTest {
                 "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus",
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
-                "cv_prop_plane", "cv_private_jet"
+                "cv_prop_plane", "cv_private_jet",
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -141,7 +142,7 @@ class CityVehiclesTest {
         }
 
         // Verify 100% of every iconItemModel, part itemModel, tintableItemModel, key model, model JSON, and PNG texture
-        Set<String> custom34 = Set.of(
+        Set<String> custom38 = Set.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
                 "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
@@ -149,7 +150,8 @@ class CityVehiclesTest {
                 "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus",
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
-                "cv_prop_plane", "cv_private_jet"
+                "cv_prop_plane", "cv_private_jet",
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -180,7 +182,7 @@ class CityVehiclesTest {
             String name = entry.getKey();
             if (!name.startsWith("assets/cityvehicles/models/item/cv_") || !name.endsWith(".json")) continue;
             String vid = name.substring("assets/cityvehicles/models/item/".length()).split("/", 2)[0];
-            if (!custom34.contains(vid)) continue;
+            if (!custom38.contains(vid)) continue;
             JsonObject m = JsonParser.parseString(new String(entry.getValue(), StandardCharsets.UTF_8)).getAsJsonObject();
             if (!m.has("elements")) continue;
             for (var je : m.getAsJsonArray("elements")) {
@@ -451,7 +453,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(340L, fxModelCount, "Expected 34 default tintable vehicles * 10 FX wraps = 340 item models");
+        assertEquals(380L, fxModelCount, "Expected 38 default tintable vehicles * 10 FX wraps = 380 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
@@ -890,6 +892,53 @@ class CityVehiclesTest {
         assertNotNull(pizzaScoot);
         assertEquals("cv_scooter", pizzaScoot.getTemplateId());
         assertEquals(0xE53935, pizzaScoot.getPaintRgb());
+    }
+
+    @Test
+    void testV114FlightBoatAndSmoothnessFixes() throws Exception {
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+
+        // 1. Role-gating on cv_police_heli
+        Player civilian = fakePlayerWithPerms(Map.of("cityvehicles.buy.*", true));
+        Player officer = fakePlayerWithPerms(Map.of("cityvehicles.buy.*", true, "cityvehicles.buy.police", true));
+        assertFalse(CityPermissions.canBuyVehicle(civilian, registry.get("cv_police_heli")));
+        assertTrue(CityPermissions.canBuyVehicle(officer, registry.get("cv_police_heli")));
+        assertTrue(CityPermissions.canBuyVehicle(civilian, registry.get("cv_helicopter")));
+
+        // 2. Rotating rotor & propeller rig roles
+        for (String heliId : List.of("cv_helicopter", "cv_police_heli")) {
+            VisualSpec.ItemParts hp = assertInstanceOf(VisualSpec.ItemParts.class, registry.get(heliId).visual());
+            assertTrue(hp.parts().stream().anyMatch(p -> p.role() == BoneRole.ROTOR_MAIN), heliId + " missing ROTOR_MAIN");
+            assertTrue(hp.parts().stream().anyMatch(p -> p.role() == BoneRole.ROTOR_TAIL), heliId + " missing ROTOR_TAIL");
+        }
+        VisualSpec.ItemParts pp = assertInstanceOf(VisualSpec.ItemParts.class, registry.get("cv_prop_plane").visual());
+        assertTrue(pp.parts().stream().anyMatch(p -> p.role() == BoneRole.PROPELLER), "cv_prop_plane missing PROPELLER");
+
+        // 3. Plane arcade Option A vertical physics (Space climb, Ctrl descend, auto-level cruise, stall glide)
+        assertEquals(0.0, PhysicsEngine.computePlaneVerticalDelta(true, false, false, true, 30.0, 48.0), 1e-6);
+        assertEquals(0.0, PhysicsEngine.computePlaneVerticalDelta(true, true, false, true, 30.0, 48.0), 1e-6);
+        assertEquals(0.32, PhysicsEngine.computePlaneVerticalDelta(true, true, false, true, 52.0, 48.0), 1e-6);
+        assertEquals(0.30, PhysicsEngine.computePlaneVerticalDelta(true, true, false, false, 80.0, 48.0), 1e-6);
+        assertEquals(-0.28, PhysicsEngine.computePlaneVerticalDelta(true, false, true, false, 80.0, 48.0), 1e-6);
+        assertEquals(0.0, PhysicsEngine.computePlaneVerticalDelta(true, false, false, false, 80.0, 48.0), 1e-6);
+        assertEquals(-0.14, PhysicsEngine.computePlaneVerticalDelta(true, false, false, false, 15.0, 48.0), 1e-6);
+        assertEquals(-0.22, PhysicsEngine.computePlaneVerticalDelta(false, false, false, false, 80.0, 48.0), 1e-6);
+
+        // 4. Boat smooth water-surface lock (never bounces wildly out of water)
+        double lockedY = PhysicsEngine.computeBoatTargetY(62.2, 62.85, 10L);
+        assertTrue(lockedY > 62.2 && lockedY < 62.95, "Expected smooth lerp toward water surface, got " + lockedY);
+        double steadyY = PhysicsEngine.computeBoatTargetY(62.85, 62.85, 25L);
+        assertTrue(Math.abs(steadyY - 62.85) < 0.04, "Boat should hold steady at water surface with subtle bob, got " + steadyY);
+
+        // 5. High-speed smoothness defaults in config.yml
+        try (InputStream cfgIn = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            assertNotNull(cfgIn);
+            var cfg = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(cfgIn, StandardCharsets.UTF_8));
+            assertEquals(2, cfg.getInt("rendering.interpolation-duration-ticks"));
+            assertEquals(2, cfg.getInt("rendering.teleport-duration-ticks"));
+        }
     }
 
     @Test
