@@ -141,7 +141,30 @@ def _encode_png_rgba(w: int, h: int, pixels: bytearray) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
 
 
-def _build_tint_texture(png_bytes: bytes, paint_uv_rects: list[tuple[float, float, float, float]]) -> bytes:
+def _apply_glass_alpha(px: bytearray, w: int, h: int, glass_uv_rects: list[tuple[float, float, float, float]], alpha: int = 105) -> None:
+    """Make windshield UV pixels translucent (alpha=105) so exteriors stay glossy while interiors shine through."""
+    sx, sy = w / 16.0, h / 16.0
+    visited: set[tuple[int, int]] = set()
+    for u0, v0, u1, v1 in glass_uv_rects:
+        x0 = max(0, int(min(u0, u1) * sx))
+        y0 = max(0, int(min(v0, v1) * sy))
+        x1 = min(w, max(x0 + 1, int(round(max(u0, u1) * sx))))
+        y1 = min(h, max(y0 + 1, int(round(max(v0, v1) * sy))))
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if (x, y) in visited:
+                    continue
+                visited.add((x, y))
+                i = (y * w + x) * 4
+                if px[i + 3] > 0:
+                    px[i + 3] = min(px[i + 3], alpha)
+
+
+def _build_tint_texture(
+    png_bytes: bytes,
+    paint_uv_rects: list[tuple[float, float, float, float]],
+    glass_uv_rects: list[tuple[float, float, float, float]],
+) -> bytes:
     """Create <id>_tint.png by desaturating ONLY paint_* UV pixel rectangles to neutral luminance."""
     w, h, px = _decode_png_rgba(png_bytes)
     sx, sy = w / 16.0, h / 16.0
@@ -165,11 +188,13 @@ def _build_tint_texture(png_bytes: bytes, paint_uv_rects: list[tuple[float, floa
                 boosted = int(max(95, min(252, round(lum * 1.12 + 18))))
                 px[i], px[i + 1], px[i + 2] = boosted, boosted, boosted
 
+    _apply_glass_alpha(px, w, h, glass_uv_rects, alpha=105)
     return _encode_png_rgba(w, h, px)
 
 
-def _optimize_png(png_bytes: bytes) -> bytes:
+def _optimize_png(png_bytes: bytes, glass_uv_rects: list[tuple[float, float, float, float]]) -> bytes:
     w, h, px = _decode_png_rgba(png_bytes)
+    _apply_glass_alpha(px, w, h, glass_uv_rects, alpha=105)
     return _encode_png_rgba(w, h, px)
 
 
@@ -270,15 +295,21 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
             raise RuntimeError(f"{vid}: element count mismatch ({len(elems)} vs {len(cubes)})")
 
         pivots = {g["name"]: g["origin"] for g in manifest["groups"]}
+        cube_by_name = {c["name"]: c for c in cubes}
+        if len(cube_by_name) != len(cubes):
+            raise RuntimeError(f"{vid}: duplicate cube names in manifest.json")
         body_elems: list[dict[str, Any]] = []
         body_tint_elems: list[dict[str, Any]] = []
         part_elems: dict[str, list[dict[str, Any]]] = {p: [] for p in PART_GROUPS}
         paint_uv_rects: list[tuple[float, float, float, float]] = []
+        glass_uv_rects: list[tuple[float, float, float, float]] = []
 
-        for elem, cube in zip(elems, cubes):
+        for elem in elems:
+            name = elem.get("name", "")
+            if name not in cube_by_name:
+                raise RuntimeError(f"{vid}: raw_model element '{name}' missing from manifest.json")
+            cube = cube_by_name[name]
             parent = cube.get("parent", "body")
-            name = cube.get("name", elem.get("name", ""))
-            # Ensure element preserves name for debugging/VIP FX scripts
             elem_clean = _clean_elem(elem)
             elem_clean["name"] = name
 
@@ -286,6 +317,15 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
                 px, py, pz = pivots[parent]
                 part_elems[parent].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
             else:
+                # One-way translucent windshield: cull interior-facing down & south faces for clear 1st-person view
+                if name.startswith("glass_windshield_"):
+                    faces = elem_clean.get("faces", {})
+                    for f in faces.values():
+                        uv = f.get("uv")
+                        if uv and len(uv) == 4:
+                            glass_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
+                    faces.pop("down", None)
+                    faces.pop("south", None)
                 # Body element (chassis, paint, carbon/cladding, glass, lights, interior)
                 body_elems.append(elem_clean)
                 tint_copy = copy.deepcopy(elem_clean)
@@ -297,9 +337,23 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
                             paint_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
                 body_tint_elems.append(tint_copy)
 
-        # Optimize textures
-        atlas_png = _optimize_png(raw_png)
-        tint_png = _build_tint_texture(raw_png, paint_uv_rects)
+        # Strict sanity assertion: every wheel must be tightly centered around (8, 8, 8)
+        for wp in PART_GROUPS[:4]:
+            w_elems = part_elems[wp]
+            if not w_elems:
+                raise RuntimeError(f"{vid}: {wp} has 0 elements!")
+            xs = [v for e in w_elems for v in (e["from"][0], e["to"][0])]
+            ys = [v for e in w_elems for v in (e["from"][1], e["to"][1])]
+            zs = [v for e in w_elems for v in (e["from"][2], e["to"][2])]
+            if min(xs) < 5.5 or max(xs) > 10.5 or min(ys) < 3.5 or max(ys) > 12.5 or min(zs) < 3.5 or max(zs) > 12.5:
+                raise RuntimeError(
+                    f"{vid}/{wp} off-center! x=[{min(xs):.2f},{max(xs):.2f}] "
+                    f"y=[{min(ys):.2f},{max(ys):.2f}] z=[{min(zs):.2f},{max(zs):.2f}]"
+                )
+
+        # Optimize textures (with translucent windshield alpha!)
+        atlas_png = _optimize_png(raw_png, glass_uv_rects)
+        tint_png = _build_tint_texture(raw_png, paint_uv_rects, glass_uv_rects)
 
         tex_ref = f"cityvehicles:item/{vid}"
         tint_ref = f"cityvehicles:item/{vid}_tint"

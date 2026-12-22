@@ -79,7 +79,7 @@ def main() -> None:
                     "supported_formats": [46, 99],
                     "min_format": [46, 0],
                     "max_format": [999, 0],
-                    "description": "CityVehicles v1.11 Production Fleet Pack (Blockbench Aventador SVJ & Cybertruck + 20 Smooth v2 Vehicles + 10 VIP FX Wraps)",
+                    "description": "CityVehicles v1.12 Production Fleet Pack (Fixed Blockbench Wheels & Translucent One-Way Windshields)",
                 }
             },
             indent=2,
