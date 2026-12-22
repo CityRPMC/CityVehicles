@@ -980,6 +980,60 @@ def add_side_body_with_arches(
         add_wheel_arch(elems, hw, wz, wheel_r, tint, arch_tile=arch_tile, flare_out=flare_out)
 
 
+def _norm_x_rot_box(
+    x0: float, x1: float,
+    cy: float, cz: float,
+    y_size: float, z_size: float,
+    angle: float,
+    tile: str,
+    tint: bool,
+    face_tiles: dict[str, str] | None = None,
+) -> dict:
+    """
+    Wraps X-axis rotation strictly into Minecraft's universal [-45.0, +45.0] limit
+    by swapping Y/Z dimensions and remapping face tiles by ±90 deg — producing the
+    exact same 3D geometry and world-facing textures with 100% valid JSON rotations.
+    """
+    while angle > 180.0:
+        angle -= 360.0
+    while angle <= -180.0:
+        angle += 360.0
+
+    cx = (x0 + x1) * 0.5
+    ft = dict(face_tiles) if face_tiles else {}
+    while angle > 45.0:
+        angle -= 90.0
+        y_size, z_size = z_size, y_size
+        old_ft = {f: ft.get(f, tile) for f in ("north", "south", "east", "west", "up", "down")}
+        ft = {
+            "north": old_ft["up"],
+            "south": old_ft["down"],
+            "up": old_ft["south"],
+            "down": old_ft["north"],
+            "east": old_ft["east"],
+            "west": old_ft["west"],
+        }
+    while angle < -45.0:
+        angle += 90.0
+        y_size, z_size = z_size, y_size
+        old_ft = {f: ft.get(f, tile) for f in ("north", "south", "east", "west", "up", "down")}
+        ft = {
+            "south": old_ft["up"],
+            "north": old_ft["down"],
+            "up": old_ft["north"],
+            "down": old_ft["south"],
+            "east": old_ft["east"],
+            "west": old_ft["west"],
+        }
+
+    return box(
+        x0, cy - y_size * 0.5, cz - z_size * 0.5,
+        x1, cy + y_size * 0.5, cz + z_size * 0.5,
+        tile=tile, tint=tint, face_tiles=ft if ft else None,
+        rot={"axis": "x", "angle": angle, "origin": [cx, cy, cz]},
+    )
+
+
 def add_angled_panel(
     elems: list[dict],
     x0: float, x1: float,
@@ -996,20 +1050,12 @@ def add_angled_panel(
     length = math.sqrt(dy * dy + dz * dz)
     if length < 0.05:
         return
-    # Positive X rotation tilts -Z UP, +Z DOWN? Verify:
-    # For vector (0, 0, dz): rot X by +a -> (0, -dz*sin(a), dz*cos(a)).
-    # So we want sin(a) = -dy / length, cos(a) = dz / length -> angle = degrees(atan2(-dy, dz)).
+    # Vector (0, 0, dz) rotated around X by +a -> (0, -dz*sin(a), dz*cos(a)).
     angle = math.degrees(math.atan2(-dy, dz))
     cy = (y_front + y_rear) * 0.5
     cz = (z_front + z_rear) * 0.5
-    cx = (x0 + x1) * 0.5
     ft = {"up": up_tile} if up_tile else None
-    elems.append(box(
-        x0, cy - thickness * 0.5, cz - length * 0.5,
-        x1, cy + thickness * 0.5, cz + length * 0.5,
-        tile=tile, tint=tint, face_tiles=ft,
-        rot={"axis": "x", "angle": angle, "origin": [cx, cy, cz]},
-    ))
+    elems.append(_norm_x_rot_box(x0, x1, cy, cz, thickness, length, angle, tile, tint, ft))
 
 
 def add_pillar_strut(
@@ -1028,17 +1074,10 @@ def add_pillar_strut(
     if length < 0.05:
         return
     # Vector (0, dy, 0) rotated around X by +a -> (0, dy*cos(a), dy*sin(a)).
-    # We want z to move by dz and y by dy -> angle = degrees(atan2(dz, dy)).
     angle = math.degrees(math.atan2(dz, dy))
     cy = (y_bot + y_top) * 0.5
     cz = (z_bot + z_top) * 0.5
-    cx = (x0 + x1) * 0.5
-    elems.append(box(
-        x0, cy - length * 0.5, cz - depth * 0.5,
-        x1, cy + length * 0.5, cz + depth * 0.5,
-        tile=tile, tint=tint,
-        rot={"axis": "x", "angle": angle, "origin": [cx, cy, cz]},
-    ))
+    elems.append(_norm_x_rot_box(x0, x1, cy, cz, length, depth, angle, tile, tint))
 
 
 def add_seats_and_dash(elems: list[dict], hw: float, dash_z: float, seat_zs: list[float], floor_y: float, belt_y: float) -> None:

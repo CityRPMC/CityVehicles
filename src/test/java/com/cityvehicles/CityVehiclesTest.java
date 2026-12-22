@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -141,6 +142,11 @@ class CityVehiclesTest {
         }
 
         // Verify 100% of every iconItemModel, part itemModel, tintableItemModel, key model, model JSON, and PNG texture
+        Set<String> custom15 = Set.of(
+                "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
+                "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
+                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat"
+        );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
             NamespacedKey keyModel = VehicleItemManager.resolveKeyItemModel(tpl.id());
@@ -162,6 +168,28 @@ class CityVehiclesTest {
                         verifyItemModelChain(packEntries, part.tintableItemModel(), tpl.id() + "/" + part.id() + " [tint]");
                         verifiedItems++;
                     }
+                }
+            }
+        }
+        // Strict Minecraft [-45.0, +45.0] rotation + [-16.0, 32.0] coord validation on all 15 custom vehicles (incl. FX wraps)
+        for (var entry : packEntries.entrySet()) {
+            String name = entry.getKey();
+            if (!name.startsWith("assets/cityvehicles/models/item/cv_") || !name.endsWith(".json")) continue;
+            String vid = name.substring("assets/cityvehicles/models/item/".length()).split("/", 2)[0];
+            if (!custom15.contains(vid)) continue;
+            JsonObject m = JsonParser.parseString(new String(entry.getValue(), StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!m.has("elements")) continue;
+            for (var je : m.getAsJsonArray("elements")) {
+                JsonObject e = je.getAsJsonObject();
+                for (String key : new String[]{"from", "to"}) {
+                    for (var c : e.getAsJsonArray(key)) {
+                        double val = c.getAsDouble();
+                        assertTrue(val >= -16.0 && val <= 32.0, "Out-of-bounds coord in " + name + ": " + val);
+                    }
+                }
+                if (e.has("rotation")) {
+                    double ang = e.getAsJsonObject("rotation").get("angle").getAsDouble();
+                    assertTrue(ang >= -45.0 && ang <= 45.0, "Rotation angle out of [-45, 45] in " + name + ": " + ang);
                 }
             }
         }
