@@ -40,11 +40,17 @@ public class VehicleItemManager {
         PAINT_SPRAY_GUN,
         PAINT_BUCKET,
         REPAIR_KIT,
+        TIRE_KIT,
+        JUMP_STARTER,
+        BODY_PANEL,
+        ENGINE_PART,
         FIRE_EXTINGUISHER,
         WHEEL_CLAMP,
         ROAD_WAND,
         VIP_FX_TOKEN
     }
+
+    private static final NamespacedKey MINETORIO_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_spare_parts");
 
     private static final int[] SPRAY_PRESET_COLORS = {
             0xD32F2F, // Crimson Red
@@ -385,6 +391,72 @@ public class VehicleItemManager {
         if (stack == null || !stack.hasItemMeta()) return "GASOLINE";
         String val = stack.getItemMeta().getPersistentDataContainer().get(fuelTypeKey, PersistentDataType.STRING);
         return val != null ? val : "GASOLINE";
+    }
+
+    public boolean isMinetorioSpareParts(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta() || MINETORIO_SPARE_PARTS_KEY == null) {
+            return false;
+        }
+        return stack.getItemMeta().getPersistentDataContainer().has(MINETORIO_SPARE_PARTS_KEY, PersistentDataType.STRING);
+    }
+
+    public ItemStack createTireKit() {
+        return createSimpleTool(Material.BLACK_CONCRETE, ItemKind.TIRE_KIT,
+                "<dark_gray>🛞 <white>Spare Tire & Patch Kit",
+                List.of("<gray>Restores vehicle <green>Tires</green> to 100%", "<yellow>Right-Click Vehicle <gray>to install (3s)", "<dark_gray>Craftable in Minetorio"));
+    }
+
+    public ItemStack createJumpStarter() {
+        return createSimpleTool(Material.COPPER_INGOT, ItemKind.JUMP_STARTER,
+                "<gold>⚡ Jump-Starter Battery Pack",
+                List.of("<gray>Recharges vehicle <yellow>Battery</yellow> to 100%", "<yellow>Right-Click Vehicle <gray>to jump-start (3s)", "<dark_gray>Craftable in Minetorio"));
+    }
+
+    public ItemStack createBodyPanelKit() {
+        return createSimpleTool(Material.IRON_INGOT, ItemKind.BODY_PANEL,
+                "<gray>🔩 <white>Body Weld & Panel Kit",
+                List.of("<gray>Repairs <aqua>+45% Body</aqua> damage", "<yellow>Right-Click Vehicle <gray>to weld panels (4s)", "<dark_gray>Craftable in Minetorio"));
+    }
+
+    public ItemStack createEnginePartKit() {
+        return createSimpleTool(Material.PISTON, ItemKind.ENGINE_PART,
+                "<gold>⚙ Engine Rebuild Kit",
+                List.of("<gray>Repairs <green>+50% Engine</green> & clears stalls", "<yellow>Open Hood first · Right-Click Vehicle (5s)", "<dark_gray>Craftable in Minetorio"));
+    }
+
+    public ItemStack createItemById(String id) {
+        if (id == null) return null;
+        return switch (id.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "repair_kit" -> createRepairKit();
+            case "tire_kit" -> createTireKit();
+            case "jump_starter" -> createJumpStarter();
+            case "body_panel" -> createBodyPanelKit();
+            case "engine_part" -> createEnginePartKit();
+            case "extinguisher" -> createFireExtinguisher();
+            case "spray_gun" -> createPaintSprayGun(0xD32F2F);
+            case "paint_bucket" -> createPaintBucket(0x1976D2);
+            case "jerrycan_gas" -> createJerrycan("GASOLINE", 25.0, 25.0);
+            case "jerrycan_diesel" -> createJerrycan("DIESEL", 25.0, 25.0);
+            case "jerrycan_jet" -> createJerrycan("AVIATION_JET", 25.0, 25.0);
+            default -> null;
+        };
+    }
+
+    public static java.util.List<String> allToolItemIds() {
+        return List.of("repair_kit", "tire_kit", "jump_starter", "body_panel", "engine_part",
+                "extinguisher", "spray_gun", "paint_bucket", "jerrycan_gas", "jerrycan_diesel", "jerrycan_jet");
+    }
+
+    private ItemStack createSimpleTool(Material mat, ItemKind kind, String nameMini, List<String> loreMini) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(noItalic(nameMini));
+            meta.lore(loreMini.stream().map(VehicleItemManager::noItalic).toList());
+            meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind.name());
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     public ItemStack createPaintSprayGun(int rgb) {

@@ -23,6 +23,10 @@ public class OwnedVehicle {
 
     private double currentFuel;
     private double currentHealth;
+    private double engineHealth = 100.0;
+    private double bodyHealth = 100.0;
+    private double tireHealth = 100.0;
+    private double batteryHealth = 100.0;
     private double speedBonus;
     private double fuelTankBonus;
     private double accelerationBonus;
@@ -166,6 +170,71 @@ public class OwnedVehicle {
 
     public void setCurrentHealth(double currentHealth) {
         this.currentHealth = Math.max(0.0, currentHealth);
+    }
+
+    public double getEngineHealth() {
+        return engineHealth;
+    }
+
+    public void setEngineHealth(double engineHealth) {
+        this.engineHealth = clampPct(engineHealth);
+    }
+
+    public double getBodyHealth() {
+        return bodyHealth;
+    }
+
+    public void setBodyHealth(double bodyHealth) {
+        this.bodyHealth = clampPct(bodyHealth);
+    }
+
+    public double getTireHealth() {
+        return tireHealth;
+    }
+
+    public void setTireHealth(double tireHealth) {
+        this.tireHealth = clampPct(tireHealth);
+    }
+
+    public double getBatteryHealth() {
+        return batteryHealth;
+    }
+
+    public void setBatteryHealth(double batteryHealth) {
+        this.batteryHealth = clampPct(batteryHealth);
+    }
+
+    private static double clampPct(double v) {
+        if (Double.isNaN(v)) return 100.0;
+        return Math.max(0.0, Math.min(100.0, v));
+    }
+
+    /** Recomputes overall HP and broken flag from the 4 subsystem percentages. */
+    public void syncOverallHealth(double maxHealth) {
+        double weightedPct = (0.40 * engineHealth + 0.30 * bodyHealth + 0.20 * tireHealth + 0.10 * batteryHealth) / 100.0;
+        this.currentHealth = Math.max(0.0, Math.round(maxHealth * weightedPct * 100.0) / 100.0);
+        this.broken = (engineHealth <= 0.01 || bodyHealth <= 0.01);
+    }
+
+    /** Restores all 4 subsystems and overall HP to 100%. */
+    public void restoreAllComponents(double maxHealth) {
+        this.engineHealth = 100.0;
+        this.bodyHealth = 100.0;
+        this.tireHealth = 100.0;
+        this.batteryHealth = 100.0;
+        this.currentHealth = Math.max(0.0, maxHealth);
+        this.broken = false;
+    }
+
+    /** Splits collision damage realistically across body, engine, tires, and battery. */
+    public void applyComponentCrashDamage(double vehicleDamage, double maxHealth) {
+        if (vehicleDamage <= 0.0 || maxHealth <= 0.0) return;
+        double pctLoss = (vehicleDamage / maxHealth) * 100.0;
+        this.bodyHealth = clampPct(this.bodyHealth - pctLoss * 0.60);
+        this.engineHealth = clampPct(this.engineHealth - pctLoss * 0.45);
+        this.tireHealth = clampPct(this.tireHealth - pctLoss * 0.25);
+        this.batteryHealth = clampPct(this.batteryHealth - pctLoss * 0.10);
+        syncOverallHealth(maxHealth);
     }
 
     public double getSpeedBonus() {

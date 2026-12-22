@@ -26,7 +26,7 @@ public class MechanicInvoiceManager {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     public static final long QUOTE_TTL_MS = 60_000L;
 
-    public enum ServiceType { REPAIR, SPEED, ACCELERATION, HANDLING }
+    public enum ServiceType { REPAIR, REPAIR_ENGINE, REPAIR_BODY, REPAIR_TIRES, REPAIR_BATTERY, SPEED, ACCELERATION, HANDLING }
 
     public record PendingInvoice(
             UUID mechanicUuid,
@@ -134,10 +134,27 @@ public class MechanicInvoiceManager {
         VehicleStatSpec s = tpl.stats();
         switch (service) {
             case REPAIR -> {
-                ov.setCurrentHealth(s.maxHealth());
-                ov.setBroken(false);
+                ov.restoreAllComponents(s.maxHealth());
                 target.setWaterStalled(false);
                 target.setEngineOnFire(false);
+            }
+            case REPAIR_ENGINE -> {
+                ov.setEngineHealth(100.0);
+                ov.syncOverallHealth(s.maxHealth());
+                target.setWaterStalled(false);
+                target.setEngineOnFire(false);
+            }
+            case REPAIR_BODY -> {
+                ov.setBodyHealth(100.0);
+                ov.syncOverallHealth(s.maxHealth());
+            }
+            case REPAIR_TIRES -> {
+                ov.setTireHealth(100.0);
+                ov.syncOverallHealth(s.maxHealth());
+            }
+            case REPAIR_BATTERY -> {
+                ov.setBatteryHealth(100.0);
+                ov.syncOverallHealth(s.maxHealth());
             }
             case SPEED -> ov.setSpeedBonus(Math.min(s.maxSpeedUpgradeBonusKmh(), ov.getSpeedBonus() + s.maxSpeedUpgradeStepKmh()));
             case ACCELERATION -> ov.setAccelerationBonus(Math.min(s.maxAccelerationBonus(), ov.getAccelerationBonus() + s.accelerationUpgradeStep()));

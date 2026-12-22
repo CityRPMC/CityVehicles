@@ -787,8 +787,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "engine" -> handleEngineCommand(player);
             case "rekey" -> handleRekeyCommand(player);
             case "find" -> handleFindCommand(player, args);
+            case "hood" -> handleHoodCommand(player);
+            case "diagnose", "diag" -> handleDiagnoseCommand(player);
             default -> player.sendMessage(MM.deserialize(
-                    "<aqua>CityVehicles: <yellow>/cv <guide|garage|shop|fuel|paint|horn|lock|lights|rename|recover|hitch|unhitch|share|unshare|plate|contract|tickets|insurance|register|engine|rekey|find|mechanic|release|impound|loadprisoner>"));
+                    "<aqua>CityVehicles: <yellow>/v <guide|garage|shop|fuel|paint|horn|lock|lights|hood|diagnose|rename|recover|hitch|unhitch|share|unshare|plate|contract|tickets|insurance|register|engine|rekey|find|mechanic|release|impound|loadprisoner>"));
         }
         return true;
     }
@@ -1234,6 +1236,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             }
             case "givekey" -> handleGiveKey(sender, args);
             case "givefx" -> handleGiveFx(sender, args);
+            case "giveitem" -> handleGiveItem(sender, args);
             case "bay" -> handleBayAdmin(sender, args);
             case "pump" -> handlePumpAdmin(sender, args);
             case "route" -> handleRouteAdmin(sender, args);
@@ -1571,9 +1574,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -1642,6 +1645,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("share".equals(sub)) {
                 return (!cmd.contains("garage") && !"cvg".equals(cmd)) ? null : filterPrefix(List.of("member", "manager", "default"), prefix);
             }
+            if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
+                return null;
+            }
             if ("impoundzone".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }
@@ -1664,7 +1670,64 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return null;
             }
         }
+        if (args.length == 3 && "giveitem".equals(sub) && isAdminCmd(cmd)) {
+            return filterPrefix(VehicleItemManager.allToolItemIds(), prefix);
+        }
         return List.of();
+    }
+
+    private void handleHoodCommand(Player player) {
+        ActiveVehicle target = findNearestAnyVehicle(player, 6.0);
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a vehicle to open its hood."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
+        if (ov.isLocked() && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REPAIR)) {
+            player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first."));
+            return;
+        }
+        boolean next = !target.isHoodOpen();
+        target.setHoodOpen(next);
+        player.getWorld().playSound(target.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.8f, next ? 0.9f : 1.2f);
+        player.sendMessage(MM.deserialize(next
+                ? "<yellow>🔧 Opened Hood (" + ov.getLicensePlate() + "):\n" + com.cityvehicles.repair.RepairManager.formatDiagnostics(ov)
+                : "<gray>🔧 Closed Engine Hood."));
+    }
+
+    private void handleDiagnoseCommand(Player player) {
+        ActiveVehicle target = vehicleManager.getVehicleForPassenger(player).orElseGet(() -> findNearestAnyVehicle(player, 6.0));
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        player.sendMessage(MM.deserialize("<aqua>═══ Diagnostics: <gold>" + ov.getLicensePlate() + "</gold> ═══\n"
+                + com.cityvehicles.repair.RepairManager.formatDiagnostics(ov)
+                + String.format("\n<gray>HP: <white>%.0f/%.0f</white> | Fuel: <gold>%.1f/%.1fL (%s)</gold>",
+                ov.getCurrentHealth(), target.getTemplate().stats().maxHealth(),
+                ov.getCurrentFuel(), ov.getEffectiveFuelTankLiters(target.getTemplate()), target.getTemplate().stats().fuelTypeId())));
+    }
+
+    private void handleGiveItem(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(MM.deserialize("<yellow>Usage: /vadmin giveitem <player> <" + String.join("|", VehicleItemManager.allToolItemIds()) + ">"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            sender.sendMessage(MM.deserialize("<red>Player not found: " + args[1]));
+            return;
+        }
+        ItemStack stack = itemManager.createItemById(args[2]);
+        if (stack == null) {
+            sender.sendMessage(MM.deserialize("<red>Unknown item id: " + args[2]));
+            return;
+        }
+        target.getInventory().addItem(stack).values().forEach(left ->
+                target.getWorld().dropItemNaturally(target.getLocation(), left));
+        sender.sendMessage(MM.deserialize("<green>✔ Gave <gold>" + args[2] + "</gold> to <white>" + target.getName() + "</white> (ready for Minetorio recipes)."));
     }
 
     private ActiveVehicle findTargetOwnedOrSeatedVehicle(Player player) {

@@ -12,7 +12,12 @@ storage:
   vehiclesplus-db-path: "../VehiclesPlus/data.db"
   autosave-interval-seconds: 60
 
+dealership:
+  # Vehicles are crafted via Minetorio by default (/v shop acts as a Catalog & Test-Drive Showroom)
+  gui-buying-enabled: false
+
 economy:
+  gui-sell-enabled: false
   # When true, purchases/upgrades/repaints fail closed if Vault or an Economy provider is missing
   require-vault: true
   sell-refund-ratio: 0.60
@@ -176,11 +181,19 @@ registration:
   duration-days: 30
 
 mechanic:
+  allow-gui-crafting: false
   craft-repair-kit-cost: 120.0
   craft-spray-gun-cost: 180.0
   service-cost: 150.0
   upgrade-cost-multiplier: 0.85
   payout-ratio: 0.85
+
+repair:
+  require-hood-open: true
+  mechanic-speed-multiplier: 2.0
+  mechanic-bonus-multiplier: 1.25
+  tire-wear-enabled: true
+  battery-drain-enabled: true
 
 integrations:
   citypolice:

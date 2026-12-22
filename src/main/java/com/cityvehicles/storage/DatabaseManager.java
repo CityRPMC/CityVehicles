@@ -127,7 +127,11 @@ public class DatabaseManager {
                     "ALTER TABLE cv_vehicles ADD COLUMN impound_zone_id VARCHAR(64);",
                     "ALTER TABLE cv_vehicles ADD COLUMN registration_expires INTEGER NOT NULL DEFAULT 0;",
                     "ALTER TABLE cv_vehicles ADD COLUMN insured_until INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN insurance_claim_used INTEGER NOT NULL DEFAULT 0;"
+                    "ALTER TABLE cv_vehicles ADD COLUMN insurance_claim_used INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN engine_health REAL NOT NULL DEFAULT 100.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN body_health REAL NOT NULL DEFAULT 100.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;"
             };
             for (String ddl : migrations) {
                 try {
@@ -330,8 +334,9 @@ public class DatabaseManager {
                 sirens_enabled, lights_enabled, active_radio_station, trunk_base64,
                 persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
                 shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
-                registration_expires, insured_until, insurance_claim_used
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                registration_expires, insured_until, insurance_claim_used,
+                engine_health, body_health, tire_health, battery_health
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -377,6 +382,10 @@ public class DatabaseManager {
                 ps.setLong(37, v.getRegistrationExpiresMs());
                 ps.setLong(38, v.getInsuredUntilMs());
                 ps.setInt(39, v.isInsuranceClaimUsed() ? 1 : 0);
+                ps.setDouble(40, v.getEngineHealth());
+                ps.setDouble(41, v.getBodyHealth());
+                ps.setDouble(42, v.getTireHealth());
+                ps.setDouble(43, v.getBatteryHealth());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -450,6 +459,10 @@ public class DatabaseManager {
                     v.setRegistrationExpiresMs(rs.getLong("registration_expires"));
                     v.setInsuredUntilMs(rs.getLong("insured_until"));
                     v.setInsuranceClaimUsed(rs.getInt("insurance_claim_used") != 0);
+                    v.setEngineHealth(rs.getDouble("engine_health"));
+                    v.setBodyHealth(rs.getDouble("body_health"));
+                    v.setTireHealth(rs.getDouble("tire_health"));
+                    v.setBatteryHealth(rs.getDouble("battery_health"));
                 } catch (SQLException ignored) {
                 }
                 result.add(v);

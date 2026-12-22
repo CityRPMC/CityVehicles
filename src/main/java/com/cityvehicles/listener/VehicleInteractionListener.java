@@ -69,6 +69,11 @@ public class VehicleInteractionListener implements Listener {
     private GarageBayManager garageBayManager;
     private FuelPumpManager fuelPumpManager;
     private WorldGuardBridge worldGuardBridge;
+    private com.cityvehicles.repair.RepairManager repairManager;
+
+    public void setRepairManager(com.cityvehicles.repair.RepairManager repairManager) {
+        this.repairManager = repairManager;
+    }
 
     public VehicleInteractionListener(
             Plugin plugin,
@@ -422,10 +427,14 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 2. Specialized automotive tools (with ownership & permission checks FIRST)
+        // 2. Specialized automotive tools & Minetorio Spare Parts (with ownership & permission checks FIRST)
         ItemStack held = player.getInventory().getItemInMainHand();
         VehicleItemManager.ItemKind kind = itemManager.getItemKind(held);
         if (kind != null && handleToolOnVehicle(player, vehicle, garage, held, kind)) {
+            return;
+        }
+        if (repairManager != null && itemManager.isMinetorioSpareParts(held)) {
+            repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.MINETORIO_SPARE);
             return;
         }
 
@@ -453,9 +462,10 @@ public class VehicleInteractionListener implements Listener {
             vehicle.setHoodOpen(nextHood);
             player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.8f, nextHood ? 0.9f : 1.2f);
             player.sendMessage(MM.deserialize(nextHood
-                    ? String.format("<yellow>🔧 Engine Bay — HP: <red>%.0f/%.0f</red> | Fuel: <gold>%.1f/%.1fL (%s)</gold>",
+                    ? String.format("<yellow>🔧 Engine Bay — HP: <red>%.0f/%.0f</red> | Fuel: <gold>%.1f/%.1fL (%s)</gold>\n%s",
                     owned.getCurrentHealth(), tpl.stats().maxHealth(),
-                    owned.getCurrentFuel(), owned.getEffectiveFuelTankLiters(tpl), tpl.stats().fuelTypeId())
+                    owned.getCurrentFuel(), owned.getEffectiveFuelTankLiters(tpl), tpl.stats().fuelTypeId(),
+                    com.cityvehicles.repair.RepairManager.formatDiagnostics(owned))
                     : "<gray>🔧 Closed Engine Hood."));
             return;
         }
@@ -611,19 +621,29 @@ public class VehicleInteractionListener implements Listener {
                 return true;
             }
             case REPAIR_KIT -> {
-                if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.REPAIR)) {
-                    player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first before servicing the engine."));
-                    return true;
+                if (repairManager != null) {
+                    return repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.ALL);
                 }
-                owned.setCurrentHealth(tpl.stats().maxHealth());
-                owned.setBroken(false);
+                owned.restoreAllComponents(tpl.stats().maxHealth());
                 vehicle.setWaterStalled(false);
                 vehicle.setEngineOnFire(false);
                 vehicleManager.saveOwnedVehicle(owned);
                 held.setAmount(held.getAmount() - 1);
                 player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_ANVIL_USE, 1.0f, 1.2f);
-                player.sendMessage(MM.deserialize("<green>🔧 Repaired engine to 100% HP and cleared all mechanical faults!"));
+                player.sendMessage(MM.deserialize("<green>🔧 Repaired vehicle to 100% and cleared all faults!"));
                 return true;
+            }
+            case TIRE_KIT -> {
+                return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.TIRES);
+            }
+            case JUMP_STARTER -> {
+                return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.BATTERY);
+            }
+            case BODY_PANEL -> {
+                return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.BODY);
+            }
+            case ENGINE_PART -> {
+                return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.ENGINE);
             }
             case FIRE_EXTINGUISHER -> {
                 vehicle.setEngineOnFire(false);

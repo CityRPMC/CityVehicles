@@ -105,6 +105,8 @@ public class PhysicsEngine {
     private boolean cfgKnockbackDecel;
     private boolean cfgVisualSparks;
     private boolean cfgEngineFireOnCritical;
+    private boolean cfgTireWearEnabled;
+    private boolean cfgBatteryDrainEnabled;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
@@ -143,6 +145,8 @@ public class PhysicsEngine {
         this.cfgKnockbackDecel = config.getBoolean("physics.collisions.knockback-deceleration", true);
         this.cfgVisualSparks = config.getBoolean("physics.collisions.visual-sparks-and-sound", true);
         this.cfgEngineFireOnCritical = config.getBoolean("physics.collisions.engine-fire-when-critical", false);
+        this.cfgTireWearEnabled = config.getBoolean("repair.tire-wear-enabled", true);
+        this.cfgBatteryDrainEnabled = config.getBoolean("repair.battery-drain-enabled", true);
     }
 
     public void setAgreementManager(AgreementManager agreementManager) {
@@ -306,17 +310,36 @@ public class PhysicsEngine {
             vehicle.setWaterStalled(false);
         }
 
-        boolean engineOff = cfgIgnitionEnabled && !vehicle.isEngineOn();
+        boolean engineOff = cfgIgnitionEnabled && (!vehicle.isEngineOn() || owned.getBatteryHealth() <= 0.1);
         boolean immobilized = owned.isWheelClamped() || owned.isImpounded() || owned.isBroken()
                 || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001 || engineOff;
 
         boolean wetRoad = cfgWeatherGripEnabled && world.hasStorm()
                 && !category.isWaterCapable() && category != VehicleCategory.PLANE && category != VehicleCategory.HELICOPTER;
+        double tirePenalty = owned.getTireHealth() <= 0.1 ? 0.45 : (owned.getTireHealth() < 30.0 ? 0.80 : 1.0);
+        double enginePenalty = (owned.getEngineHealth() < 35.0 && (tick % 30L) < 10L) ? 0.85 : 1.0;
         double maxSpeedKmh = owned.getEffectiveMaxSpeedKmh(template);
         double accelRate = owned.getEffectiveAcceleration(template) * 0.014 * cfgAccelMult;
         double brakeRate = Math.max(1.0, stats.brakeForce() * 0.25) * cfgBrakeMult * (wetRoad ? 0.85 : 1.0);
-        double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface) * (wetRoad ? 0.90 : 1.0);
+        double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface) * (wetRoad ? 0.90 : 1.0) * tirePenalty * enginePenalty;
         maxSpeedKmh *= surfaceMult;
+
+        // Realistic misfire smoke & flat tire sound cues
+        if (owned.getEngineHealth() < 35.0 && !immobilized && tick % 12L == 0L) {
+            Location hood = VehicleRenderer.computeWorldOffset(loc, 0, 0.9, stats.hitboxLength() * 0.32);
+            world.spawnParticle(Particle.LARGE_SMOKE, hood, 2, 0.18, 0.1, 0.18, 0.02);
+        }
+        if (owned.getTireHealth() <= 0.1 && Math.abs(vehicle.getCurrentSpeedKmh()) > 8.0 && tick % 15L == 0L) {
+            world.playSound(loc, Sound.BLOCK_GRINDSTONE_USE, SoundCategory.MASTER, 0.35f, 0.7f);
+        }
+        // Gentle battery drain when parked with lights/sirens on; alternator recharge while driving
+        if (cfgBatteryDrainEnabled) {
+            if (Math.abs(vehicle.getCurrentSpeedKmh()) > 5.0 && driver != null && !immobilized) {
+                owned.setBatteryHealth(owned.getBatteryHealth() + 0.008);
+            } else if ((engineOff || driver == null) && (owned.isLightsEnabled() || owned.isSirensEnabled())) {
+                owned.setBatteryHealth(owned.getBatteryHealth() - 0.003);
+            }
+        }
 
         double prevSpeed = vehicle.getCurrentSpeedKmh();
         double speed = prevSpeed;
@@ -403,6 +426,9 @@ public class PhysicsEngine {
         if (drifting) {
             speed *= 0.975;
             vehicle.setCurrentSpeedKmh(speed);
+            if (cfgTireWearEnabled) {
+                owned.setTireHealth(owned.getTireHealth() - 0.004);
+            }
             float targetSlip = -steerInput * 22.0f;
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() + (targetSlip - vehicle.getSlipAngleDeg()) * 0.25f);
             if (cfgTireSmoke) {
@@ -433,6 +459,9 @@ public class PhysicsEngine {
             }
             if (drifting) {
                 turnRate *= cfgDriftYawBoost;
+            }
+            if (owned.getTireHealth() <= 0.1) {
+                turnRate *= 0.65;
             }
             float directionSign = speed >= 0 || turnsInPlace ? 1.0f : -1.0f;
             float deltaYaw = (float) (steerInput * turnRate * directionSign);
@@ -1237,13 +1266,9 @@ public class PhysicsEngine {
 
         if (event.getVehicleDamage() > 0.0) {
             OwnedVehicle owned = vehicle.getOwnedVehicle();
-            double nextHp = Math.max(0.0, owned.getCurrentHealth() - event.getVehicleDamage());
-            owned.setCurrentHealth(nextHp);
-            if (nextHp <= 0.0) {
-                owned.setBroken(true);
-                if (cfgEngineFireOnCritical) {
-                    vehicle.setEngineOnFire(true);
-                }
+            owned.applyComponentCrashDamage(event.getVehicleDamage(), vehicle.getTemplate().stats().maxHealth());
+            if (owned.isBroken() && cfgEngineFireOnCritical) {
+                vehicle.setEngineOnFire(true);
             }
         }
 
@@ -1309,6 +1334,15 @@ public class PhysicsEngine {
         }
         if (agreementManager != null && agreementManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
             statusBadge += " <aqua>[CONTRACT]</aqua>";
+        }
+        if (owned.getTireHealth() <= 0.1) {
+            statusBadge += " <red>[FLAT TIRE]</red>";
+        }
+        if (owned.getEngineHealth() < 35.0) {
+            statusBadge += " <gold>[CHECK ENGINE]</gold>";
+        }
+        if (owned.getBatteryHealth() < 20.0) {
+            statusBadge += " <yellow>[LOW BATTERY]</yellow>";
         }
 
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {

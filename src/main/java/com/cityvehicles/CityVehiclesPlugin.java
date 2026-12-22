@@ -73,6 +73,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private TicketManager ticketManager;
     private AgreementManager agreementManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
+    private com.cityvehicles.repair.RepairManager repairManager;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
     private final CityCorpBridge corpBridge = new CityCorpBridge();
@@ -206,6 +207,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.mechanicInvoiceManager = new MechanicInvoiceManager(
                 vehicleManager, economyBridge, corpBridge, auditLog, this::getConfig);
 
+        this.repairManager = new com.cityvehicles.repair.RepairManager(
+                vehicleManager, itemManager, auditLog, this::getConfig);
+
         this.guiManager.setIntegrations(taxesBridge, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
         this.physicsEngine.setAgreementManager(agreementManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
@@ -217,6 +221,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 this, vehicleManager, itemManager, guiManager, economyBridge);
         interactionListener.setTransitAndTraffic(transitRouteManager, trafficManager);
         interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
+        interactionListener.setRepairManager(repairManager);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(interactionListener, this);
@@ -236,6 +241,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 agreementManager.tick(System.currentTimeMillis()), 40L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
 
         long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
