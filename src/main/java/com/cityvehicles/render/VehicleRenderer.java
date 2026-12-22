@@ -55,6 +55,7 @@ public class VehicleRenderer {
     private final float viewRange;
     private float detailViewRange;
     private boolean sleepStationaryVehicles = true;
+    private boolean enableLicensePlateDisplay = true;
     private final ModelEngineBridge modelEngine;
     private volatile Function<String, RimDesign> rimLookup = id -> null;
     private volatile Plugin plugin;
@@ -76,6 +77,10 @@ public class VehicleRenderer {
     public void setPerformanceOptions(int detailViewDistanceBlocks, boolean sleepStationaryVehicles) {
         this.detailViewRange = Math.max(0.25f, Math.min(this.viewRange, detailViewDistanceBlocks / 64.0f));
         this.sleepStationaryVehicles = sleepStationaryVehicles;
+    }
+
+    public void setEnableLicensePlateDisplay(boolean enableLicensePlateDisplay) {
+        this.enableLicensePlateDisplay = enableLicensePlateDisplay;
     }
 
     public void setPlugin(Plugin plugin) {
@@ -182,8 +187,57 @@ public class VehicleRenderer {
             vehicle.getCachedSeatMounts().put(seat.index(), seatMount);
         }
 
+        // 5. Optional in-world rear bumper TextDisplay license plate
+        if (enableLicensePlateDisplay && !vehicle.isShowroomDisplay() && !vehicle.isAmbientTraffic()) {
+            String plateText = vehicle.getOwnedVehicle().getLicensePlate();
+            if (plateText != null && !plateText.isBlank()) {
+                Location plateLoc = computePlateLocation(vehicle, baseLoc);
+                TextDisplay plateDisplay = world.spawn(plateLoc, TextDisplay.class, disp -> {
+                    disp.setPersistent(false);
+                    disp.text(Component.text(plateText));
+                    disp.setBillboard(Display.Billboard.FIXED);
+                    disp.setBackgroundColor(Color.fromARGB(215, 22, 26, 36));
+                    disp.setShadowed(true);
+                    disp.setSeeThrough(false);
+                    disp.setViewRange(Math.min(0.45f, viewRange));
+                    disp.setTeleportDuration(teleportDurationTicks);
+                    disp.setTransformation(new Transformation(
+                            new Vector3f(0f, 0f, 0f),
+                            new Quaternionf(),
+                            new Vector3f(0.42f, 0.42f, 0.42f),
+                            new Quaternionf()
+                    ));
+                    disp.setInvulnerable(true);
+                    disp.setSilent(true);
+                });
+                vehicle.setPlateDisplayUuid(plateDisplay.getUniqueId());
+                vehicle.setCachedPlateDisplay(plateDisplay);
+            }
+        }
+
         positionHitboxes(vehicle, baseLoc);
         vehicle.snapshotRenderedState(baseLoc);
+    }
+
+    private Location computePlateLocation(ActiveVehicle vehicle, Location loc) {
+        double hbLen = Math.max(1.4, vehicle.getTemplate().stats().hitboxLength());
+        Location plateLoc = computeWorldOffset(
+                loc, 0.0, 0.56, -hbLen * 0.49 - 0.06,
+                vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()
+        );
+        plateLoc.setYaw(loc.getYaw() + 180f);
+        plateLoc.setPitch(0f);
+        return plateLoc;
+    }
+
+    public void updateLicensePlateText(ActiveVehicle vehicle) {
+        if (vehicle == null) return;
+        Entity ent = resolveEntity(vehicle.getPlateDisplayUuid(), vehicle.getCachedPlateDisplay());
+        if (ent instanceof TextDisplay td) {
+            vehicle.setCachedPlateDisplay(td);
+            String plateText = vehicle.getOwnedVehicle().getLicensePlate();
+            td.text(Component.text(plateText != null ? plateText : ""));
+        }
     }
 
     private static int computeExtraBodyHitboxCount(double length, double width) {
@@ -271,6 +325,14 @@ public class VehicleRenderer {
             if (trunk != null) {
                 vehicle.getCachedZoneHitboxes().put("trunk", trunk);
                 teleportIfMoved(trunk, computeWorldOffset(loc, 0, 0.35, -zoneZ));
+            }
+        }
+        UUID plateId = vehicle.getPlateDisplayUuid();
+        if (plateId != null) {
+            Entity plate = resolveEntity(plateId, vehicle.getCachedPlateDisplay());
+            if (plate != null) {
+                vehicle.setCachedPlateDisplay(plate);
+                teleportIfMoved(plate, computePlateLocation(vehicle, loc));
             }
         }
     }

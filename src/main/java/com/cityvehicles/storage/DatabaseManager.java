@@ -117,11 +117,26 @@ public class DatabaseManager {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_owner ON cv_vehicles(owner_uuid);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_garage ON cv_vehicles(garage_name);");
 
-            // Safe forward migration for existing databases missing vip_fx_id
-            try {
-                stmt.execute("ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);");
-            } catch (SQLException ignored) {
-                // Column already exists
+            // Safe forward migration for existing databases missing newer columns
+            String[] migrations = {
+                    "ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);",
+                    "ALTER TABLE cv_vehicles ADD COLUMN shared_drivers_json TEXT;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN rental_expires_at INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN rental_corp_name VARCHAR(64);",
+                    "ALTER TABLE cv_vehicles ADD COLUMN leased INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN lease_remaining REAL NOT NULL DEFAULT 0.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN lease_installment REAL NOT NULL DEFAULT 0.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN lease_next_due INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN lease_missed INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN repo_flagged INTEGER NOT NULL DEFAULT 0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN lease_corp_name VARCHAR(64);"
+            };
+            for (String ddl : migrations) {
+                try {
+                    stmt.execute(ddl);
+                } catch (SQLException ignored) {
+                    // Column already exists
+                }
             }
 
             stmt.execute("""
@@ -270,8 +285,10 @@ public class DatabaseManager {
                 speed_bonus, fuel_tank_bonus, acceleration_bonus, turning_bonus,
                 locked, wheel_clamped, impounded, impound_reason, broken, drifted,
                 sirens_enabled, lights_enabled, active_radio_station, trunk_base64,
-                persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
+                shared_drivers_json, rental_expires_at, rental_corp_name,
+                leased, lease_remaining, lease_installment, lease_next_due, lease_missed, repo_flagged, lease_corp_name
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -308,6 +325,17 @@ public class DatabaseManager {
                 ps.setDouble(29, v.getPersistentZ());
                 ps.setFloat(30, v.getPersistentYaw());
                 ps.setString(31, v.getVipFxId());
+                List<String> sharedList = v.getSharedDrivers().stream().map(UUID::toString).toList();
+                ps.setString(32, GSON.toJson(sharedList));
+                ps.setLong(33, v.getRentalExpiresAtMs());
+                ps.setString(34, v.getRentalCorpName());
+                ps.setInt(35, v.isLeased() ? 1 : 0);
+                ps.setDouble(36, v.getLeaseRemainingBalance());
+                ps.setDouble(37, v.getLeaseInstallmentAmount());
+                ps.setLong(38, v.getLeaseNextDueMs());
+                ps.setInt(39, v.getLeaseMissedPayments());
+                ps.setInt(40, v.isRepoFlagged() ? 1 : 0);
+                ps.setString(41, v.getLeaseCorpName());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -361,6 +389,30 @@ public class DatabaseManager {
                 v.setPersistentY(rs.getDouble("persistent_y"));
                 v.setPersistentZ(rs.getDouble("persistent_z"));
                 v.setPersistentYaw(rs.getFloat("persistent_yaw"));
+                try {
+                    String sharedJson = rs.getString("shared_drivers_json");
+                    if (sharedJson != null && !sharedJson.isBlank()) {
+                        List<String> ids = GSON.fromJson(sharedJson, new TypeToken<List<String>>() {}.getType());
+                        if (ids != null) {
+                            for (String s : ids) {
+                                try {
+                                    v.addSharedDriver(UUID.fromString(s));
+                                } catch (IllegalArgumentException ignored) {
+                                }
+                            }
+                        }
+                    }
+                    v.setRentalExpiresAtMs(rs.getLong("rental_expires_at"));
+                    v.setRentalCorpName(rs.getString("rental_corp_name"));
+                    v.setLeased(rs.getInt("leased") != 0);
+                    v.setLeaseRemainingBalance(rs.getDouble("lease_remaining"));
+                    v.setLeaseInstallmentAmount(rs.getDouble("lease_installment"));
+                    v.setLeaseNextDueMs(rs.getLong("lease_next_due"));
+                    v.setLeaseMissedPayments(rs.getInt("lease_missed"));
+                    v.setRepoFlagged(rs.getInt("repo_flagged") != 0);
+                    v.setLeaseCorpName(rs.getString("lease_corp_name"));
+                } catch (SQLException ignored) {
+                }
                 result.add(v);
             }
         }

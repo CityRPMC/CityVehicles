@@ -76,6 +76,7 @@ public class ActiveVehicle {
     private final List<UUID> bodyHitboxUuids = new CopyOnWriteArrayList<>();
     private UUID modelCarrierUuid;
     private UUID bedrockFallbackUuid;
+    private UUID plateDisplayUuid;
     private Object externalModelHandle;
     private final Map<String, UUID> partDisplayUuids = new ConcurrentHashMap<>();
     private final Map<String, Transformation> lastPartTransformations = new ConcurrentHashMap<>();
@@ -88,6 +89,7 @@ public class ActiveVehicle {
     private Entity cachedRootInteraction;
     private Entity cachedModelCarrier;
     private Entity cachedBedrockFallback;
+    private Entity cachedPlateDisplay;
     private final Map<String, Entity> cachedPartDisplays = new ConcurrentHashMap<>();
     private final Map<Integer, Entity> cachedSeatMounts = new ConcurrentHashMap<>();
     private final Map<UUID, Entity> cachedBodyHitboxes = new ConcurrentHashMap<>();
@@ -107,6 +109,8 @@ public class ActiveVehicle {
     // Towing, animations, signals, test drive & Showroom state
     private UUID towedVehicleUuid;
     private UUID towingVehicleUuid;
+    private float towedYaw;
+    private boolean hasTowedYaw;
     private float towLoadProgress;
     private boolean towUnloading;
     private boolean dumpBedRaised;
@@ -832,6 +836,39 @@ public class ActiveVehicle {
         this.cachedBedrockFallback = cachedBedrockFallback;
     }
 
+    public UUID getPlateDisplayUuid() {
+        return plateDisplayUuid;
+    }
+
+    public void setPlateDisplayUuid(UUID plateDisplayUuid) {
+        this.plateDisplayUuid = plateDisplayUuid;
+    }
+
+    public Entity getCachedPlateDisplay() {
+        return cachedPlateDisplay;
+    }
+
+    public void setCachedPlateDisplay(Entity cachedPlateDisplay) {
+        this.cachedPlateDisplay = cachedPlateDisplay;
+    }
+
+    public float getTowedYaw() {
+        return hasTowedYaw ? towedYaw : (location != null ? location.getYaw() : 0f);
+    }
+
+    public void setTowedYaw(float towedYaw) {
+        this.towedYaw = towedYaw;
+        this.hasTowedYaw = true;
+    }
+
+    public void clearTowedYaw() {
+        this.hasTowedYaw = false;
+    }
+
+    public boolean hasTowedYaw() {
+        return hasTowedYaw;
+    }
+
     public boolean isShowroomDisplay() {
         return showroomDisplay;
     }
@@ -864,6 +901,7 @@ public class ActiveVehicle {
         all.addAll(bodyHitboxUuids);
         if (modelCarrierUuid != null) all.add(modelCarrierUuid);
         if (bedrockFallbackUuid != null) all.add(bedrockFallbackUuid);
+        if (plateDisplayUuid != null) all.add(plateDisplayUuid);
         all.addAll(partDisplayUuids.values());
         all.addAll(seatMountUuids.values());
         all.addAll(zoneHitboxUuids.values());
@@ -886,6 +924,8 @@ public class ActiveVehicle {
         cachedModelCarrier = null;
         bedrockFallbackUuid = null;
         cachedBedrockFallback = null;
+        plateDisplayUuid = null;
+        cachedPlateDisplay = null;
         rootInteractionUuid = null;
         cachedRootInteraction = null;
         externalModelHandle = null;

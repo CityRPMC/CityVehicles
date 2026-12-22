@@ -2,7 +2,10 @@ package com.cityvehicles.model;
 
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Represents a player-owned or server-spawned vehicle instance persisted in the normalized database.
@@ -42,6 +45,22 @@ public class OwnedVehicle {
     private double persistentY;
     private double persistentZ;
     private float persistentYaw;
+
+    // Per-vehicle shared drivers (strict ownership model: only owner, sharedDrivers, or garage/corp members can drive)
+    private final Set<UUID> sharedDrivers = ConcurrentHashMap.newKeySet();
+
+    // Rental metadata (rentalExpiresAtMs > 0 means timed rental)
+    private long rentalExpiresAtMs;
+    private String rentalCorpName;
+
+    // Lease / financing metadata
+    private boolean leased;
+    private double leaseRemainingBalance;
+    private double leaseInstallmentAmount;
+    private long leaseNextDueMs;
+    private int leaseMissedPayments;
+    private boolean repoFlagged;
+    private String leaseCorpName;
 
     public OwnedVehicle(UUID vehicleUuid, String templateId, UUID ownerUuid) {
         this.vehicleUuid = vehicleUuid;
@@ -307,6 +326,119 @@ public class OwnedVehicle {
 
     public void setPersistentYaw(float persistentYaw) {
         this.persistentYaw = persistentYaw;
+    }
+
+    public Set<UUID> getSharedDrivers() {
+        return Collections.unmodifiableSet(sharedDrivers);
+    }
+
+    public boolean addSharedDriver(UUID uuid) {
+        if (uuid == null || uuid.equals(ownerUuid)) return false;
+        return sharedDrivers.add(uuid);
+    }
+
+    public boolean removeSharedDriver(UUID uuid) {
+        if (uuid == null) return false;
+        return sharedDrivers.remove(uuid);
+    }
+
+    public boolean isSharedDriver(UUID uuid) {
+        return uuid != null && sharedDrivers.contains(uuid);
+    }
+
+    public void setSharedDrivers(Set<UUID> drivers) {
+        sharedDrivers.clear();
+        if (drivers != null) {
+            for (UUID u : drivers) {
+                if (u != null && !u.equals(ownerUuid)) {
+                    sharedDrivers.add(u);
+                }
+            }
+        }
+    }
+
+    public long getRentalExpiresAtMs() {
+        return rentalExpiresAtMs;
+    }
+
+    public void setRentalExpiresAtMs(long rentalExpiresAtMs) {
+        this.rentalExpiresAtMs = Math.max(0L, rentalExpiresAtMs);
+    }
+
+    public boolean isRental() {
+        return rentalExpiresAtMs > 0L;
+    }
+
+    public boolean isRentalExpired(long nowMs) {
+        return rentalExpiresAtMs > 0L && nowMs >= rentalExpiresAtMs;
+    }
+
+    public String getRentalCorpName() {
+        return rentalCorpName;
+    }
+
+    public void setRentalCorpName(String rentalCorpName) {
+        this.rentalCorpName = (rentalCorpName == null || rentalCorpName.isBlank()) ? null : rentalCorpName.trim();
+    }
+
+    public boolean isLeased() {
+        return leased;
+    }
+
+    public void setLeased(boolean leased) {
+        this.leased = leased;
+    }
+
+    public double getLeaseRemainingBalance() {
+        return leaseRemainingBalance;
+    }
+
+    public void setLeaseRemainingBalance(double leaseRemainingBalance) {
+        this.leaseRemainingBalance = Math.max(0.0, leaseRemainingBalance);
+    }
+
+    public double getLeaseInstallmentAmount() {
+        return leaseInstallmentAmount;
+    }
+
+    public void setLeaseInstallmentAmount(double leaseInstallmentAmount) {
+        this.leaseInstallmentAmount = Math.max(0.0, leaseInstallmentAmount);
+    }
+
+    public long getLeaseNextDueMs() {
+        return leaseNextDueMs;
+    }
+
+    public void setLeaseNextDueMs(long leaseNextDueMs) {
+        this.leaseNextDueMs = Math.max(0L, leaseNextDueMs);
+    }
+
+    public int getLeaseMissedPayments() {
+        return leaseMissedPayments;
+    }
+
+    public void setLeaseMissedPayments(int leaseMissedPayments) {
+        this.leaseMissedPayments = Math.max(0, leaseMissedPayments);
+    }
+
+    public boolean isRepoFlagged() {
+        return repoFlagged;
+    }
+
+    public void setRepoFlagged(boolean repoFlagged) {
+        this.repoFlagged = repoFlagged;
+    }
+
+    public String getLeaseCorpName() {
+        return leaseCorpName;
+    }
+
+    public void setLeaseCorpName(String leaseCorpName) {
+        this.leaseCorpName = (leaseCorpName == null || leaseCorpName.isBlank()) ? null : leaseCorpName.trim();
+    }
+
+    public boolean isRestrictedModification() {
+        return isRental() || isLeased();
     }
 
     public double getEffectiveMaxSpeedKmh(VehicleTemplate template) {

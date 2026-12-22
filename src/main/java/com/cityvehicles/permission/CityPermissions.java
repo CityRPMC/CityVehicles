@@ -1,8 +1,11 @@
 package com.cityvehicles.permission;
 
+import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.integration.CityPoliceBridge;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleTemplate;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -10,51 +13,127 @@ import org.bukkit.entity.Player;
 import java.util.Locale;
 
 /**
- * Brand-new LuckPerms-friendly permission checks for CityVehicles ({@code cityvehicles.*}).
+ * LuckPerms-friendly permission checks for CityVehicles ({@code cityvehicles.*}) with optional
+ * soft-hook integration to {@code CityPolice} (on-duty officer sync) and {@code CityCorp}
+ * (corporate fleet garages prefixed {@code corp:<name>}).
  *
- * <p>Per-vehicle nodes follow {@code cityvehicles.<action>.<template_id>} (always lowercase):
- * <ul>
- *   <li>{@code cityvehicles.buy.<id>} / {@code cityvehicles.buy.*}</li>
- *   <li>{@code cityvehicles.spawn.<id>} / {@code cityvehicles.spawn.*}</li>
- *   <li>{@code cityvehicles.ride.<id>} / {@code cityvehicles.ride.*}</li>
- *   <li>{@code cityvehicles.tune.<id>} / {@code cityvehicles.tune.*}</li>
- * </ul>
- * Explicit per-vehicle nodes in LuckPerms (whether {@code true} or {@code false}) always take precedence over
- * the {@code .*} wildcard, supporting both allow-list and block-list server setups.
+ * <p>Per-vehicle precedence (highest to lowest):
+ * <ol>
+ *   <li>{@code cityvehicles.admin}</li>
+ *   <li>Explicit {@code cityvehicles.<action>.<template_id>} (true or false)</li>
+ *   <li>Role group {@code cityvehicles.<action>.<roleGroup>} (or {@link #isPolice} for {@code police})</li>
+ *   <li>Explicit category node (e.g. {@code cityvehicles.ride.aircraft}, {@code cityvehicles.ride.boat})</li>
+ *   <li>Wildcard {@code cityvehicles.<action>.*}</li>
+ * </ol>
  */
 public final class CityPermissions {
 
     public static final String ADMIN = "cityvehicles.admin";
     public static final String POLICE = "cityvehicles.police";
+    public static final String POLICE_IMPOUND = "cityvehicles.police.impound";
+    public static final String POLICE_RELEASE = "cityvehicles.police.release";
+    public static final String POLICE_CLAMP = "cityvehicles.police.clamp";
+    public static final String POLICE_PLATE = "cityvehicles.police.plate";
+    public static final String POLICE_SIREN = "cityvehicles.police.siren";
+
     public static final String USE = "cityvehicles.use";
     public static final String DEALERSHIP = "cityvehicles.dealership";
     public static final String GARAGE = "cityvehicles.garage";
     public static final String GARAGE_SHARE = "cityvehicles.garage.share";
     public static final String FUEL = "cityvehicles.fuel";
     public static final String PAINT = "cityvehicles.paint";
+    public static final String RENT = "cityvehicles.rent";
+    public static final String LEASE = "cityvehicles.lease";
+    public static final String PLATE_CUSTOM = "cityvehicles.plate.custom";
+
     public static final String TOW = "cityvehicles.tow";
+    public static final String TOW_FLATBED = "cityvehicles.tow.flatbed";
+    public static final String TOW_IMPOUND_DROPOFF = "cityvehicles.tow.impound_dropoff";
+    public static final String TOW_REPO = "cityvehicles.tow.repo";
+
+    public static final String MECHANIC = "cityvehicles.mechanic";
+    public static final String MECHANIC_CRAFT = "cityvehicles.mechanic.craft";
+    public static final String MECHANIC_INSTALL = "cityvehicles.mechanic.install";
+    public static final String MECHANIC_REPAIR = "cityvehicles.mechanic.repair";
+
+    public static final String CORP_FLEET = "cityvehicles.corp.fleet";
+    public static final String CORP_DEALERSHIP = "cityvehicles.corp.dealership";
+    public static final String CORP_RENTAL = "cityvehicles.corp.rental";
+
+    private static volatile CityPoliceBridge policeBridge;
+    private static volatile CityCorpBridge corpBridge;
+    private static volatile boolean requirePoliceOnDuty = false;
 
     private CityPermissions() {}
+
+    public static void configureBridges(CityPoliceBridge police, CityCorpBridge corp, boolean requireOnDuty) {
+        policeBridge = police;
+        corpBridge = corp;
+        requirePoliceOnDuty = requireOnDuty;
+    }
+
+    public static CityPoliceBridge getPoliceBridge() {
+        return policeBridge;
+    }
+
+    public static CityCorpBridge getCorpBridge() {
+        return corpBridge;
+    }
 
     public static boolean isAdmin(CommandSender sender) {
         return sender != null && sender.hasPermission(ADMIN);
     }
 
     public static boolean isPolice(CommandSender sender) {
-        return sender != null && (sender.hasPermission(POLICE) || sender.hasPermission(ADMIN));
+        if (sender == null) return false;
+        if (sender.hasPermission(ADMIN)) return true;
+        if (sender.hasPermission(POLICE)) {
+            if (requirePoliceOnDuty && sender instanceof Player p && policeBridge != null && policeBridge.isAvailable() && policeBridge.isPolice(p)) {
+                return policeBridge.isOnDuty(p.getUniqueId());
+            }
+            return true;
+        }
+        if (sender instanceof Player p && policeBridge != null) {
+            return policeBridge.isAuthorizedOfficer(p, requirePoliceOnDuty);
+        }
+        return false;
+    }
+
+    public static boolean hasPoliceAction(CommandSender sender, String subNode) {
+        if (sender == null) return false;
+        if (sender.hasPermission(ADMIN)) return true;
+        if (subNode != null && sender.isPermissionSet(subNode)) {
+            if (!sender.hasPermission(subNode)) return false;
+            if (requirePoliceOnDuty && sender instanceof Player p && policeBridge != null && policeBridge.isAvailable() && policeBridge.isPolice(p)) {
+                return policeBridge.isOnDuty(p.getUniqueId());
+            }
+            return true;
+        }
+        return isPolice(sender);
+    }
+
+    public static boolean isMechanic(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(MECHANIC));
+    }
+
+    public static boolean isTowAuthorized(CommandSender sender, String subNode) {
+        if (sender == null) return false;
+        if (sender.hasPermission(ADMIN)) return true;
+        if (subNode != null && sender.isPermissionSet(subNode)) {
+            return sender.hasPermission(subNode);
+        }
+        return sender.hasPermission(TOW);
     }
 
     /**
-     * Resolves the maximum number of active non-showroom vehicles a player may have spawned at once.
-     * Admins are unlimited ({@link Integer#MAX_VALUE}); otherwise scans {@code cityvehicles.active.<n>}
-     * effective permissions for the highest positive integer {@code n}, falling back to {@code defaultLimit}.
+     * Resolves the highest positive integer suffix for a numeric permission prefix (e.g. {@code cityvehicles.active.}).
      */
-    public static int resolveActiveVehicleLimit(Player player, int defaultLimit) {
+    public static int resolveNumericLimit(Player player, String prefix, int defaultLimit) {
         int fallback = Math.max(1, defaultLimit);
         if (player == null) return fallback;
         if (isAdmin(player)) return Integer.MAX_VALUE;
         int best = -1;
-        String prefix = "cityvehicles.active.";
+        String lowerPrefix = prefix.toLowerCase(Locale.ROOT);
         var perms = player.getEffectivePermissions();
         if (perms != null) {
             for (var info : perms) {
@@ -62,9 +141,9 @@ public final class CityPermissions {
                 String perm = info.getPermission();
                 if (perm == null) continue;
                 String lower = perm.toLowerCase(Locale.ROOT);
-                if (!lower.startsWith(prefix)) continue;
+                if (!lower.startsWith(lowerPrefix)) continue;
                 try {
-                    int n = Integer.parseInt(lower.substring(prefix.length()).trim());
+                    int n = Integer.parseInt(lower.substring(lowerPrefix.length()).trim());
                     if (n > best) {
                         best = n;
                     }
@@ -73,6 +152,18 @@ public final class CityPermissions {
             }
         }
         return best > 0 ? best : fallback;
+    }
+
+    public static int resolveActiveVehicleLimit(Player player, int defaultLimit) {
+        return resolveNumericLimit(player, "cityvehicles.active.", defaultLimit);
+    }
+
+    public static int resolveGarageVehicleLimit(Player player, int defaultLimit) {
+        return resolveNumericLimit(player, "cityvehicles.garage.limit.", defaultLimit);
+    }
+
+    public static int resolveLeaseLimit(Player player, int defaultLimit) {
+        return resolveNumericLimit(player, "cityvehicles.lease.limit.", defaultLimit);
     }
 
     public static boolean canBuyVehicle(Player player, VehicleTemplate template) {
@@ -85,6 +176,20 @@ public final class CityPermissions {
 
     public static boolean canDriveVehicle(Player player, VehicleTemplate template) {
         return checkVehicleNode(player, "ride", template);
+    }
+
+    /**
+     * Strict per-vehicle ownership check: only the owner, explicitly shared drivers,
+     * garage members with {@link GaragePermission#RIDE}, or members of a {@code corp:<name>}
+     * corporate fleet garage (or admins) may operate the driver's seat.
+     */
+    public static boolean canDriveOwnedVehicle(Player player, OwnedVehicle vehicle, Garage garage) {
+        if (player == null || vehicle == null) return false;
+        if (isAdmin(player)) return true;
+        if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
+        if (vehicle.isSharedDriver(player.getUniqueId())) return true;
+        if (garage != null && garage.hasPermission(player.getUniqueId(), GaragePermission.RIDE)) return true;
+        return isCorporateGarageMember(player, vehicle.getGarageName());
     }
 
     public static boolean canEnterSeat(Player player, VehicleTemplate template, boolean isDriverSeat) {
@@ -116,7 +221,24 @@ public final class CityPermissions {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;
         if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
-        return garage != null && garage.hasPermission(player.getUniqueId(), perm);
+        if (vehicle.isSharedDriver(player.getUniqueId()) && (perm == GaragePermission.RIDE || perm == GaragePermission.LOCK || perm == GaragePermission.SPAWN)) {
+            return true;
+        }
+        if (garage != null && garage.hasPermission(player.getUniqueId(), perm)) return true;
+        if ((perm == GaragePermission.RIDE || perm == GaragePermission.LOCK || perm == GaragePermission.SPAWN)
+                && isCorporateGarageMember(player, vehicle.getGarageName())) {
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean isCorporateGarageMember(Player player, String garageName) {
+        if (player == null || garageName == null) return false;
+        String trimmed = garageName.trim();
+        if (!trimmed.toLowerCase(Locale.ROOT).startsWith("corp:")) return false;
+        String corpName = trimmed.substring(5).trim();
+        if (corpName.isEmpty() || corpBridge == null) return false;
+        return corpBridge.isCorpMember(player.getUniqueId(), corpName);
     }
 
     public static String nodeFor(String action, String templateId) {
@@ -125,6 +247,18 @@ public final class CityPermissions {
 
     public static String roleNodeFor(String action, String roleGroup) {
         return "cityvehicles." + action.toLowerCase(Locale.ROOT) + "." + sanitizeId(roleGroup);
+    }
+
+    public static String categoryGroupNodeFor(String action, VehicleCategory category) {
+        if (category == null) return null;
+        String group = switch (category) {
+            case PLANE, HELICOPTER -> "aircraft";
+            case BOAT, SUBMARINE, HOVERCRAFT -> "boat";
+            case BIKE -> "bike";
+            case CAR -> "car";
+            default -> category.name().toLowerCase(Locale.ROOT);
+        };
+        return "cityvehicles." + action.toLowerCase(Locale.ROOT) + "." + group;
     }
 
     private static boolean checkVehicleNode(Player player, String action, VehicleTemplate template) {
@@ -136,8 +270,19 @@ public final class CityPermissions {
         }
         String roleGroup = template.requiredRoleGroup();
         if (roleGroup != null && !roleGroup.isBlank()) {
+            if ("police".equalsIgnoreCase(roleGroup) && isPolice(player)) {
+                return true;
+            }
             String roleNode = roleNodeFor(action, roleGroup);
             return player.hasPermission(roleNode);
+        }
+        String exactCategory = "cityvehicles." + action.toLowerCase(Locale.ROOT) + "." + template.category().name().toLowerCase(Locale.ROOT);
+        if (player.isPermissionSet(exactCategory)) {
+            return player.hasPermission(exactCategory);
+        }
+        String groupCategory = categoryGroupNodeFor(action, template.category());
+        if (groupCategory != null && !groupCategory.equals(exactCategory) && player.isPermissionSet(groupCategory)) {
+            return player.hasPermission(groupCategory);
         }
         String wildcard = "cityvehicles." + action.toLowerCase(Locale.ROOT) + ".*";
         return player.hasPermission(wildcard);

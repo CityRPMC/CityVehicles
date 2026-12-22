@@ -313,10 +313,29 @@ public class VehicleManager implements VehiclesAPI {
         return Collections.unmodifiableCollection(garages.values());
     }
 
+    public Optional<OwnedVehicle> findVehicleByPlate(String plate) {
+        if (plate == null || plate.isBlank()) return Optional.empty();
+        String needle = plate.trim();
+        for (OwnedVehicle ov : ownedVehicles.values()) {
+            if (ov.getLicensePlate() != null && ov.getLicensePlate().equalsIgnoreCase(needle)) {
+                return Optional.of(ov);
+            }
+        }
+        return Optional.empty();
+    }
+
     @Override
     public Optional<ActiveVehicle> spawnVehicle(OwnedVehicle ownedVehicle, Location location, Player spawner) {
         if (ownedVehicle.isImpounded()) {
             return Optional.empty();
+        }
+        if (spawner != null) {
+            var pb = CityPermissions.getPoliceBridge();
+            if (pb != null && pb.isCuffed(spawner.getUniqueId())) {
+                spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                        .deserialize("<red>You cannot spawn vehicles while handcuffed."));
+                return Optional.empty();
+            }
         }
         if (worldGuardBridge != null && spawner != null
                 && !CityPermissions.isAdmin(spawner)
@@ -572,8 +591,20 @@ public class VehicleManager implements VehiclesAPI {
                 break;
             }
         }
+        if (!lockSeat) {
+            var pb = CityPermissions.getPoliceBridge();
+            if (pb != null && pb.isCuffed(passenger.getUniqueId())) {
+                return false;
+            }
+        }
         if (!lockSeat && targetSeat != null && !CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), targetSeat.driver())) {
             return false;
+        }
+        if (!lockSeat && targetSeat != null && targetSeat.driver() && !vehicle.isTestDrive()) {
+            Garage garage = getGarage(vehicle.getOwnedVehicle().getGarageName()).orElse(null);
+            if (!CityPermissions.canDriveOwnedVehicle(passenger, vehicle.getOwnedVehicle(), garage)) {
+                return false;
+            }
         }
 
         VehicleEnterEvent enterEvent = new VehicleEnterEvent(vehicle, passenger, seatIndex);
@@ -597,10 +628,28 @@ public class VehicleManager implements VehiclesAPI {
     }
 
     public boolean seatInNextAvailableSeat(ActiveVehicle vehicle, Player passenger) {
+        var pb = CityPermissions.getPoliceBridge();
+        if (pb != null && pb.isCuffed(passenger.getUniqueId())) {
+            return false;
+        }
+        Garage garage = getGarage(vehicle.getOwnedVehicle().getGarageName()).orElse(null);
+        boolean canOwnDrive = vehicle.isTestDrive() || CityPermissions.canDriveOwnedVehicle(passenger, vehicle.getOwnedVehicle(), garage);
         for (SeatSpec seat : vehicle.getTemplate().seats()) {
-            if (!vehicle.getSeatedPlayers().containsKey(seat.index())
-                    && CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), seat.driver())) {
+            if (vehicle.getSeatedPlayers().containsKey(seat.index())) continue;
+            if (seat.driver() && !canOwnDrive) continue;
+            if (CityPermissions.canEnterSeat(passenger, vehicle.getTemplate(), seat.driver())) {
                 return seatPassenger(vehicle, passenger, seat.index(), false);
+            }
+        }
+        return false;
+    }
+
+    /** Seats a cuffed suspect into an open locked non-driver seat of a vehicle. */
+    public boolean seatPrisonerInRear(ActiveVehicle vehicle, Player suspect) {
+        if (vehicle == null || suspect == null) return false;
+        for (SeatSpec seat : vehicle.getTemplate().seats()) {
+            if (!seat.driver() && !vehicle.getSeatedPlayers().containsKey(seat.index())) {
+                return seatPassenger(vehicle, suspect, seat.index(), true);
             }
         }
         return false;

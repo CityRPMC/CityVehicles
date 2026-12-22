@@ -1,0 +1,68 @@
+package com.cityvehicles.integration;
+
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
+
+import java.lang.reflect.Method;
+
+/**
+ * Zero-hard-dependency reflective soft-hook bridge to {@code CityTaxes}.
+ * Routes sales taxes, speed camera fines, impound buyouts, and vanity plate fees
+ * directly into the city treasury ({@code TaxMan#deposit(OfflinePlayer, double)}).
+ */
+public class CityTaxesBridge {
+
+    private Method getDatabaseManagerMethod;
+    private Method getTaxManMethod;
+    private Method taxManDepositMethod;
+    private boolean initialized;
+
+    private boolean ensureHooked() {
+        Plugin candidate = Bukkit.getPluginManager().getPlugin("CityTaxes");
+        if (candidate == null || !candidate.isEnabled()) {
+            initialized = false;
+            return false;
+        }
+        if (initialized) return true;
+        try {
+            Class<?> mainClass = Class.forName("com.olziedev.citytaxes.CityTaxes");
+            getDatabaseManagerMethod = mainClass.getMethod("getDatabaseManager");
+            Object dbManager = getDatabaseManagerMethod.invoke(null);
+            if (dbManager == null) return false;
+            getTaxManMethod = dbManager.getClass().getMethod("getTaxMan");
+            Object taxMan = getTaxManMethod.invoke(dbManager);
+            if (taxMan != null) {
+                taxManDepositMethod = taxMan.getClass().getMethod("deposit", OfflinePlayer.class, double.class);
+            }
+            initialized = true;
+            return true;
+        } catch (Throwable ignored) {
+            initialized = false;
+            return false;
+        }
+    }
+
+    public boolean isAvailable() {
+        return ensureHooked();
+    }
+
+    public boolean depositToTreasury(OfflinePlayer payer, double amount, String reason) {
+        if (amount <= 0.0 || !ensureHooked()) return false;
+        try {
+            Object dbManager = getDatabaseManagerMethod.invoke(null);
+            if (dbManager == null) return false;
+            Object taxMan = getTaxManMethod.invoke(dbManager);
+            if (taxMan == null) return false;
+            Method depM = taxManDepositMethod != null ? taxManDepositMethod : taxMan.getClass().getMethod("deposit", OfflinePlayer.class, double.class);
+            return Boolean.TRUE.equals(depM.invoke(taxMan, payer, amount));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static double calculateSalesTax(double basePrice, double ratePercent) {
+        if (basePrice <= 0.0 || ratePercent <= 0.0) return 0.0;
+        return Math.round(basePrice * (ratePercent / 100.0) * 100.0) / 100.0;
+    }
+}

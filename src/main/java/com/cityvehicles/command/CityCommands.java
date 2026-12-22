@@ -2,9 +2,12 @@ package com.cityvehicles.command;
 
 import com.cityvehicles.CityVehiclesPlugin;
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.economy.RentalLeaseManager;
+import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.model.ActiveVehicle;
@@ -73,6 +76,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
     private FuelPumpManager fuelPumpManager;
+    private EnforcementManager enforcementManager;
+    private RentalLeaseManager rentalLeaseManager;
+    private CityTaxesBridge taxesBridge;
 
     public void setTransitAndTraffic(TransitRouteManager transitRouteManager, AmbientTrafficManager trafficManager) {
         this.transitRouteManager = transitRouteManager;
@@ -82,6 +88,12 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     public void setExtras(GarageBayManager garageBayManager, FuelPumpManager fuelPumpManager) {
         this.garageBayManager = garageBayManager;
         this.fuelPumpManager = fuelPumpManager;
+    }
+
+    public void setEcosystem(EnforcementManager enforcementManager, RentalLeaseManager rentalLeaseManager, CityTaxesBridge taxesBridge) {
+        this.enforcementManager = enforcementManager;
+        this.rentalLeaseManager = rentalLeaseManager;
+        this.taxesBridge = taxesBridge;
     }
 
     public CityCommands(
@@ -396,12 +408,33 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "unhitch", "unload" -> {
                 ActiveVehicle current = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (current != null && current.getTowedVehicleUuid() != null) {
-                    if (current.getTemplate().isFlatbedCarrier()) {
+                    ActiveVehicle towed = vehicleManager.getActiveVehicle(current.getTowedVehicleUuid()).orElse(null);
+                    boolean inImpoundZone = enforcementManager != null && enforcementManager.findImpoundZone(current.getLocation()).isPresent();
+                    if (inImpoundZone && towed != null && CityPermissions.isTowAuthorized(player, CityPermissions.TOW_IMPOUND_DROPOFF)) {
+                        OwnedVehicle towedOv = towed.getOwnedVehicle();
+                        boolean wasRepo = towedOv.isRepoFlagged();
+                        vehicleManager.clearTowLinks(current);
+                        if (wasRepo && CityPermissions.isTowAuthorized(player, CityPermissions.TOW_REPO)) {
+                            double repoBounty = plugin.getConfig().getDouble("leases.repo-bounty", 500.0);
+                            vehicleManager.impoundVehicle(towedOv, "Repossessed (defaulted lease)");
+                            if (repoBounty > 0.0) economy.deposit(player, repoBounty);
+                            player.sendMessage(MM.deserialize("<gold>🪝 Repossessed <white>" + towedOv.getLicensePlate()
+                                    + "</white>! Earned repo bounty: <green>" + economy.format(repoBounty) + "</green>."));
+                        } else {
+                            double payout = plugin.getConfig().getDouble("impound.tow-dropoff-payout", 250.0);
+                            vehicleManager.impoundVehicle(towedOv, "Towed to Impound Lot by " + player.getName());
+                            if (payout > 0.0) economy.deposit(player, payout);
+                            player.sendMessage(MM.deserialize("<gold>🪝 Impounded <white>" + towedOv.getLicensePlate()
+                                    + "</white> at the Impound Lot! Tow payout: <green>" + economy.format(payout) + "</green>."));
+                        }
+                        player.playSound(current.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.1f);
+                    } else if (current.getTemplate().isFlatbedCarrier()) {
                         current.setTowUnloading(true);
                         player.playSound(current.getLocation(), org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 0.75f, 0.8f);
                         player.sendMessage(MM.deserialize("<yellow>🪝 Winching vehicle down the flatbed ramp..."));
                     } else {
                         vehicleManager.clearTowLinks(current);
+                        towed = null;
                         player.sendMessage(MM.deserialize("<yellow>⛓ Unhitched towed vehicle."));
                     }
                 } else {
@@ -615,7 +648,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(MM.deserialize(next ? "<gold>🚓 Wheel clamp APPLIED." : "<green>🚓 Wheel clamp REMOVED."));
             }
             case "impound" -> {
-                if (!CityPermissions.isPolice(player)) {
+                if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_IMPOUND)) {
                     player.sendMessage(MM.deserialize("<red>Only police officers can use /cv impound."));
                     return true;
                 }
@@ -628,8 +661,43 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 vehicleManager.impoundVehicle(target.getOwnedVehicle(), reason);
                 player.sendMessage(MM.deserialize("<gold>🚓 Impounded vehicle (<reason>).", Placeholder.unparsed("reason", reason)));
             }
+            case "release" -> {
+                if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_RELEASE)) {
+                    player.sendMessage(MM.deserialize("<red>Only police officers can use /cv release."));
+                    return true;
+                }
+                if (args.length < 2) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv release <licensePlate|vehicleUuid>"));
+                    return true;
+                }
+                String query = args[1].trim();
+                for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
+                    if (ov.isImpounded() && (query.equalsIgnoreCase(ov.getLicensePlate())
+                            || ov.getVehicleUuid().toString().equalsIgnoreCase(query))) {
+                        vehicleManager.releaseFromImpound(ov);
+                        player.sendMessage(MM.deserialize("<green>✔ Released <gold><name></gold> (<plate>) from impound!",
+                                Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId()),
+                                Placeholder.unparsed("plate", String.valueOf(ov.getLicensePlate()))));
+                        return true;
+                    }
+                }
+                player.sendMessage(MM.deserialize("<red>No impounded vehicle matching '<q>' found.", Placeholder.unparsed("q", query)));
+            }
+            case "share", "shared" -> handleShareCommand(player, args);
+            case "unshare" -> handleUnshareCommand(player, args);
+            case "plate" -> handlePlateCommand(player, args);
+            case "mechanic" -> {
+                if (!CityPermissions.isMechanic(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.MECHANIC + "<red>) to open the Mechanic Workshop."));
+                    return true;
+                }
+                ActiveVehicle nearby = findNearestAnyVehicle(player, 6.0);
+                guiManager.openMechanicWorkshop(player, nearby);
+            }
+            case "rent" -> handleRentCommand(player, args);
+            case "lease" -> handleLeaseCommand(player, args);
             default -> player.sendMessage(MM.deserialize(
-                    "<aqua>CityVehicles: <yellow>/cv <guide|garage|shop|fuel|paint|horn|lock|lights|rename|recover|hitch|unhitch>"));
+                    "<aqua>CityVehicles: <yellow>/cv <guide|garage|shop|fuel|paint|horn|lock|lights|rename|recover|hitch|unhitch|share|unshare|plate|rent|lease|mechanic|release|impound>"));
         }
         return true;
     }
@@ -1075,6 +1143,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "pump" -> handlePumpAdmin(sender, args);
             case "route" -> handleRouteAdmin(sender, args);
             case "road" -> handleRoadAdmin(sender, args);
+            case "impoundzone" -> handleImpoundZoneAdmin(sender, args);
+            case "camera" -> handleCameraAdmin(sender, args);
             case "perf", "profiler" -> {
                 double mspt = 0.0;
                 try {
@@ -1402,12 +1472,16 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
+                case "cvadmin", "cva" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "sell", "accept"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "rent", "lease", "sell", "accept"));
+                    if (CityPermissions.isMechanic(sender)) {
+                        vSubs.add("mechanic");
+                    }
                     if (CityPermissions.isPolice(sender)) {
                         vSubs.add("clamp");
                         vSubs.add("impound");
+                        vSubs.add("release");
                     }
                     yield vSubs;
                 }
@@ -1466,13 +1540,289 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(vehicleManager.getTemplateRegistryMap().keySet(), prefix);
             }
             if ("share".equals(sub)) {
-                return filterPrefix(List.of("member", "manager", "default"), prefix);
+                return "cv".equals(cmd) ? null : filterPrefix(List.of("member", "manager", "default"), prefix);
+            }
+            if ("impoundzone".equals(sub) && "cvadmin".equals(cmd)) {
+                return filterPrefix(List.of("create", "remove", "list"), prefix);
+            }
+            if ("camera".equals(sub) && "cvadmin".equals(cmd)) {
+                return filterPrefix(List.of("create", "remove", "list"), prefix);
+            }
+            if ("rent".equals(sub)) {
+                List<String> opts = new ArrayList<>(List.of("list", "return"));
+                opts.addAll(vehicleManager.getTemplateRegistryMap().keySet());
+                return filterPrefix(opts, prefix);
+            }
+            if ("lease".equals(sub)) {
+                return filterPrefix(List.of("start", "list", "pay"), prefix);
+            }
+            if ("plate".equals(sub)) {
+                return filterPrefix(List.of("set"), prefix);
             }
             if ("spawn".equals(sub)) {
                 return null;
             }
         }
         return List.of();
+    }
+
+    private ActiveVehicle findTargetOwnedOrSeatedVehicle(Player player) {
+        ActiveVehicle seated = vehicleManager.getVehicleForPassenger(player).orElse(null);
+        if (seated != null && (player.getUniqueId().equals(seated.getOwnedVehicle().getOwnerUuid()) || CityPermissions.isAdmin(player))) {
+            return seated;
+        }
+        ActiveVehicle nearest = findNearestAnyVehicle(player, 6.0);
+        if (nearest != null && (player.getUniqueId().equals(nearest.getOwnedVehicle().getOwnerUuid()) || CityPermissions.isAdmin(player))) {
+            return nearest;
+        }
+        return null;
+    }
+
+    private void handleShareCommand(Player player, String[] args) {
+        ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own to manage shared drivers."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        if (args.length < 2 || "shared".equalsIgnoreCase(args[0])) {
+            guiManager.openSharedDriversMenu(player, ov);
+            return;
+        }
+        Player invited = Bukkit.getPlayerExact(args[1]);
+        UUID targetUuid = invited != null ? invited.getUniqueId() : Bukkit.getOfflinePlayer(args[1]).getUniqueId();
+        if (targetUuid.equals(ov.getOwnerUuid())) {
+            player.sendMessage(MM.deserialize("<yellow>You already own this vehicle."));
+            return;
+        }
+        if (ov.addSharedDriver(targetUuid)) {
+            vehicleManager.saveOwnedVehicle(ov);
+            player.sendMessage(MM.deserialize("<green>✔ Added <gold>" + args[1] + "</gold> as a shared driver on <white>" + ov.getLicensePlate() + "</white>!"));
+            if (invited != null) {
+                invited.sendMessage(MM.deserialize("<green>🔑 <gold>" + player.getName() + "</gold> shared their vehicle (<white>" + ov.getLicensePlate() + "</white>) with you!"));
+            }
+        } else {
+            player.sendMessage(MM.deserialize("<yellow>" + args[1] + " is already a shared driver on this vehicle."));
+        }
+    }
+
+    private void handleUnshareCommand(Player player, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(MM.deserialize("<yellow>Usage: /cv unshare <player>"));
+            return;
+        }
+        ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own to remove shared drivers."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        Player removedOnline = Bukkit.getPlayerExact(args[1]);
+        UUID targetUuid = removedOnline != null ? removedOnline.getUniqueId() : Bukkit.getOfflinePlayer(args[1]).getUniqueId();
+        if (ov.removeSharedDriver(targetUuid)) {
+            vehicleManager.saveOwnedVehicle(ov);
+            player.sendMessage(MM.deserialize("<yellow>Removed <white>" + args[1] + "</white> from shared drivers on <white>" + ov.getLicensePlate() + "</white>."));
+        } else {
+            player.sendMessage(MM.deserialize("<gray>" + args[1] + " was not shared on this vehicle."));
+        }
+    }
+
+    private void handlePlateCommand(Player player, String[] args) {
+        if (args.length >= 2 && "set".equalsIgnoreCase(args[0 + 1])) {
+            if (!player.hasPermission(CityPermissions.PLATE_CUSTOM) && !CityPermissions.isAdmin(player)) {
+                player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.PLATE_CUSTOM + "<red>) for vanity license plates."));
+                return;
+            }
+            if (args.length < 3) {
+                player.sendMessage(MM.deserialize("<yellow>Usage: /cv plate set <PLATE>"));
+                return;
+            }
+            ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+            if (target == null) {
+                player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own."));
+                return;
+            }
+            String newPlate = args[2].trim().toUpperCase(Locale.ROOT);
+            if (!newPlate.matches("^[A-Z0-9-]{3,10}$")) {
+                player.sendMessage(MM.deserialize("<red>Plate must be 3–10 characters (A-Z, 0-9, or -)."));
+                return;
+            }
+            if (vehicleManager.findVehicleByPlate(newPlate).isPresent()) {
+                player.sendMessage(MM.deserialize("<red>License plate <white>" + newPlate + "</white> is already registered!"));
+                return;
+            }
+            double fee = plugin.getConfig().getDouble("plates.vanity-fee", 1000.0);
+            if (fee > 0.0 && !economy.withdraw(player, fee)) {
+                player.sendMessage(MM.deserialize("<red>Vanity plates cost <gold>" + economy.format(fee) + "</gold>."));
+                return;
+            }
+            if (fee > 0.0 && taxesBridge != null) {
+                taxesBridge.depositToTreasury(player, fee, "Vanity plate: " + newPlate);
+            }
+            target.getOwnedVehicle().setLicensePlate(newPlate);
+            vehicleManager.saveOwnedVehicle(target.getOwnedVehicle());
+            vehicleManager.getRenderer().updateLicensePlateText(target);
+            player.sendMessage(MM.deserialize("<green>✔ Updated license plate to <gold>" + newPlate + "</gold>!"));
+            return;
+        }
+        if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_PLATE)) {
+            player.sendMessage(MM.deserialize("<red>Only police officers can run plate lookups."));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(MM.deserialize("<yellow>Usage: /cv plate <ABC-123>  |  /cv plate set <NEWPLATE>"));
+            return;
+        }
+        String query = args[1].trim();
+        OwnedVehicle ov = vehicleManager.findVehicleByPlate(query).orElse(null);
+        if (ov == null) {
+            player.sendMessage(MM.deserialize("<red>No registered vehicle found with plate <white>" + query + "</white>."));
+            return;
+        }
+        String ownerName = ov.getOwnerUuid() != null ? String.valueOf(Bukkit.getOfflinePlayer(ov.getOwnerUuid()).getName()) : "Server/City";
+        ActiveVehicle live = vehicleManager.getActiveVehicle(ov.getVehicleUuid()).orElse(null);
+        String locStr = live != null && live.getLocation().getWorld() != null
+                ? String.format("%s (%.0f, %.0f, %.0f)", live.getLocation().getWorld().getName(), live.getLocation().getX(), live.getLocation().getY(), live.getLocation().getZ())
+                : "Stored in garage";
+        player.sendMessage(MM.deserialize(
+                "<aqua>═══ DMV Plate Lookup: <gold>" + ov.getLicensePlate() + "</gold> ═══\n"
+                        + "<gray>Model: <white>" + ov.getTemplateId() + " <dark_gray>| <gray>Owner: <white>" + ownerName + "\n"
+                        + "<gray>Status: " + (ov.isImpounded() ? "<red>IMPOUNDED" : (ov.isRepoFlagged() ? "<gold>REPO FLAGGED" : (ov.isRental() ? "<aqua>RENTAL" : "<green>ACTIVE")))
+                        + " <dark_gray>| <gray>Lock: " + (ov.isLocked() ? "<red>LOCKED" : "<green>OPEN") + "\n"
+                        + "<gray>Location: <white>" + locStr
+        ));
+    }
+
+    private void handleRentCommand(Player player, String[] args) {
+        if (rentalLeaseManager == null) {
+            player.sendMessage(MM.deserialize("<red>Rentals are currently disabled."));
+            return;
+        }
+        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
+            guiManager.openRentalShop(player);
+            return;
+        }
+        if ("return".equalsIgnoreCase(args[1])) {
+            OwnedVehicle rental = vehicleManager.getAllOwnedVehicles().stream()
+                    .filter(v -> player.getUniqueId().equals(v.getOwnerUuid()) && v.isRental())
+                    .findFirst().orElse(null);
+            if (rental == null) {
+                player.sendMessage(MM.deserialize("<gray>You don't have an active rental vehicle."));
+                return;
+            }
+            rentalLeaseManager.returnRental(player, rental);
+            return;
+        }
+        VehicleTemplate tpl = vehicleManager.getTemplate(args[1]).orElse(null);
+        if (tpl == null) {
+            player.sendMessage(MM.deserialize("<red>Unknown vehicle model: <white>" + args[1]));
+            return;
+        }
+        int minutes = 60;
+        if (args.length >= 3) {
+            String dur = args[2].toLowerCase(Locale.ROOT);
+            minutes = switch (dur) {
+                case "15m" -> 15;
+                case "30m" -> 30;
+                case "1h", "60m" -> 60;
+                case "24h", "1d" -> 1440;
+                default -> (int) Math.max(5, parseDouble(dur.replace("m", ""), 60));
+            };
+        }
+        rentalLeaseManager.startRental(player, tpl, minutes, null);
+    }
+
+    private void handleLeaseCommand(Player player, String[] args) {
+        if (rentalLeaseManager == null) {
+            player.sendMessage(MM.deserialize("<red>Leases are currently disabled."));
+            return;
+        }
+        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
+            List<OwnedVehicle> leased = vehicleManager.getAllOwnedVehicles().stream()
+                    .filter(v -> player.getUniqueId().equals(v.getOwnerUuid()) && v.isLeased())
+                    .toList();
+            if (leased.isEmpty()) {
+                player.sendMessage(MM.deserialize("<gray>You have no active vehicle leases. Start one with <yellow>/cv lease start <model></yellow>."));
+                return;
+            }
+            player.sendMessage(MM.deserialize("<aqua>═══ Your Active Leases ═══"));
+            for (OwnedVehicle ov : leased) {
+                player.sendMessage(MM.deserialize("<gold>" + ov.getLicensePlate() + "</gold> <white>" + ov.getCustomName()
+                        + " <dark_gray>| <gray>Remaining: <yellow>" + economy.format(ov.getLeaseRemainingBalance())
+                        + (ov.isRepoFlagged() ? " <red>[REPO]" : "")));
+            }
+            return;
+        }
+        if ("start".equalsIgnoreCase(args[1]) && args.length >= 3) {
+            VehicleTemplate tpl = vehicleManager.getTemplate(args[2]).orElse(null);
+            if (tpl == null) {
+                player.sendMessage(MM.deserialize("<red>Unknown vehicle model: <white>" + args[2]));
+                return;
+            }
+            rentalLeaseManager.startLease(player, tpl, null);
+            return;
+        }
+        if ("pay".equalsIgnoreCase(args[1]) && args.length >= 3) {
+            OwnedVehicle ov = vehicleManager.findVehicleByPlate(args[2]).orElse(null);
+            if (ov == null || (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player))) {
+                player.sendMessage(MM.deserialize("<red>You do not own a leased vehicle with plate <white>" + args[2] + "</white>."));
+                return;
+            }
+            boolean payoff = args.length >= 4 && "all".equalsIgnoreCase(args[3]);
+            rentalLeaseManager.makeLeasePayment(player, ov, payoff);
+            return;
+        }
+        player.sendMessage(MM.deserialize("<yellow>Usage: /cv lease <list|start <model>|pay <plate> [all]>"));
+    }
+
+    private void handleImpoundZoneAdmin(CommandSender sender, String[] args) {
+        if (enforcementManager == null) return;
+        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
+            sender.sendMessage(MM.deserialize("<aqua>Impound Dropoff Zones (" + enforcementManager.getImpoundZones().size() + "):"));
+            for (var z : enforcementManager.getImpoundZones()) {
+                sender.sendMessage(MM.deserialize(String.format("<gray>• <gold>%s</gold> (%s %.0f, %.0f, %.0f r=%.0f)", z.id(), z.world(), z.x(), z.y(), z.z(), z.radius())));
+            }
+            return;
+        }
+        if ("create".equalsIgnoreCase(args[1]) && sender instanceof Player p && args.length >= 3) {
+            double r = args.length >= 4 ? Math.max(2.0, parseDouble(args[3], 12.0)) : 12.0;
+            var loc = p.getLocation();
+            enforcementManager.addImpoundZone(new EnforcementManager.ImpoundZone(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), r));
+            sender.sendMessage(MM.deserialize("<green>✔ Created impound dropoff zone <gold>" + args[2] + "</gold> (radius " + r + ")."));
+            return;
+        }
+        if ("remove".equalsIgnoreCase(args[1]) && args.length >= 3) {
+            boolean ok = enforcementManager.removeImpoundZone(args[2]);
+            sender.sendMessage(MM.deserialize(ok ? "<green>✔ Removed impound zone." : "<red>Zone not found."));
+            return;
+        }
+        sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin impoundzone <create <id> [radius]|remove <id>|list>"));
+    }
+
+    private void handleCameraAdmin(CommandSender sender, String[] args) {
+        if (enforcementManager == null) return;
+        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
+            sender.sendMessage(MM.deserialize("<aqua>Speed Cameras (" + enforcementManager.getSpeedCameras().size() + "):"));
+            for (var c : enforcementManager.getSpeedCameras()) {
+                sender.sendMessage(MM.deserialize(String.format("<gray>• <gold>%s</gold> limit=%.0f km/h fine=%.0f r=%.0f", c.id(), c.limitKmh(), c.fineAmount(), c.radius())));
+            }
+            return;
+        }
+        if ("create".equalsIgnoreCase(args[1]) && sender instanceof Player p && args.length >= 5) {
+            double limit = Math.max(10.0, parseDouble(args[3], 80.0));
+            double fine = Math.max(0.0, parseDouble(args[4], 250.0));
+            double r = args.length >= 6 ? Math.max(2.0, parseDouble(args[5], 12.0)) : 12.0;
+            var loc = p.getLocation();
+            enforcementManager.addSpeedCamera(new EnforcementManager.SpeedCamera(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), r, limit, fine));
+            sender.sendMessage(MM.deserialize("<green>✔ Placed speed camera <gold>" + args[2] + "</gold> (limit " + limit + " km/h, fine " + economy.format(fine) + ")."));
+            return;
+        }
+        if ("remove".equalsIgnoreCase(args[1]) && args.length >= 3) {
+            boolean ok = enforcementManager.removeSpeedCamera(args[2]);
+            sender.sendMessage(MM.deserialize(ok ? "<green>✔ Removed speed camera." : "<red>Camera not found."));
+            return;
+        }
+        sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin camera <create <id> <limitKmh> <fine> [radius]|remove <id>|list>"));
     }
 
     private static List<String> filterPrefix(Iterable<String> candidates, String lowerPrefix) {

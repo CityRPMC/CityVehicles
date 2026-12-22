@@ -75,8 +75,15 @@ public final class EconomyBridge {
      * @return {@code true} if the charge succeeded (or {@code amount <= 0}).
      */
     public boolean withdraw(Player player, double amount) {
+        return withdraw((OfflinePlayer) player, amount);
+    }
+
+    public boolean withdraw(OfflinePlayer player, double amount) {
         if (amount <= 0.0) {
             return true;
+        }
+        if (player == null) {
+            return false;
         }
         if (!isAvailable()) {
             return !requireVault;

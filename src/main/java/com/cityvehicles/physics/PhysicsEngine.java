@@ -1,6 +1,12 @@
 package com.cityvehicles.physics;
 
 import com.cityvehicles.api.event.VehicleCollisionEvent;
+import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.economy.RentalLeaseManager;
+import com.cityvehicles.enforcement.EnforcementManager;
+import com.cityvehicles.integration.CityHealthBridge;
+import com.cityvehicles.integration.CityPoliceBridge;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
@@ -61,6 +67,11 @@ public class PhysicsEngine {
     private volatile int lastSleepingVehicles;
     private HeadlightManager headlightManager;
     private WorldGuardBridge worldGuardBridge;
+    private EnforcementManager enforcementManager;
+    private EconomyBridge economyBridge;
+    private CityTaxesBridge taxesBridge;
+    private CityPoliceBridge policeBridge;
+    private CityHealthBridge healthBridge;
     private java.util.function.Consumer<ActiveVehicle> testDriveExpireHandler;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
@@ -71,6 +82,20 @@ public class PhysicsEngine {
     public void setHeadlightAndWorldGuard(HeadlightManager headlightManager, WorldGuardBridge worldGuardBridge) {
         this.headlightManager = headlightManager;
         this.worldGuardBridge = worldGuardBridge;
+    }
+
+    public void setEcosystemBridges(
+            EnforcementManager enforcementManager,
+            EconomyBridge economyBridge,
+            CityTaxesBridge taxesBridge,
+            CityPoliceBridge policeBridge,
+            CityHealthBridge healthBridge
+    ) {
+        this.enforcementManager = enforcementManager;
+        this.economyBridge = economyBridge;
+        this.taxesBridge = taxesBridge;
+        this.policeBridge = policeBridge;
+        this.healthBridge = healthBridge;
     }
 
     public void setTestDriveExpireHandler(java.util.function.Consumer<ActiveVehicle> handler) {
@@ -650,10 +675,38 @@ public class PhysicsEngine {
                         }
                     }
                 } else {
-                    Location hitchLoc = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), 0, 0, -stats.hitboxLength() * 0.95);
-                    hitchLoc.setYaw(vehicle.getLocation().getYaw());
+                    Location hitchAnchor = VehicleRenderer.computeWorldOffset(vehicle.getLocation(), 0, 0, -stats.hitboxLength() * 0.52);
+                    double followDist = Math.max(2.2, (stats.hitboxLength() + towed.getTemplate().stats().hitboxLength()) * 0.52);
+                    Location prevTowed = towed.getLocation();
+                    float trailYaw = computeTrailerFollowYaw(
+                            hitchAnchor.getX(), hitchAnchor.getZ(),
+                            prevTowed.getX(), prevTowed.getZ(),
+                            towed.getTowedYaw()
+                    );
+                    double rad = Math.toRadians(trailYaw);
+                    double nextX = hitchAnchor.getX() + Math.sin(rad) * followDist;
+                    double nextZ = hitchAnchor.getZ() - Math.cos(rad) * followDist;
+                    Location hitchLoc = new Location(world, nextX, vehicle.getLocation().getY(), nextZ, trailYaw, 0f);
+                    towed.setTowedYaw(trailYaw);
                     towed.setLocation(hitchLoc);
+                    towed.markRenderDirty();
                     renderer.updateTransforms(towed, 0.05);
+                }
+            }
+        }
+
+        // 8b. Speed cameras (every 10 ticks when moving above 25 km/h)
+        if (enforcementManager != null && tick % 10L == 0L && Math.abs(speed) > 25.0) {
+            enforcementManager.checkSpeedCameras(vehicle, economyBridge, taxesBridge, policeBridge);
+        }
+
+        // 8c. CityHealth EMS Ambulance passenger stabilization
+        if (healthBridge != null && tick % 40L == 0L && !vehicle.getSeatedPlayers().isEmpty()) {
+            boolean ambEnabled = config.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", true);
+            for (var entry : vehicle.getSeatedPlayers().entrySet()) {
+                Player p = Bukkit.getPlayer(entry.getValue());
+                if (p != null) {
+                    healthBridge.tickAmbulanceStabilization(vehicle, p, ambEnabled);
                 }
             }
         }
@@ -1092,6 +1145,21 @@ public class PhysicsEngine {
             }
         }
 
+        // Opt-in CityHealth crash trauma on hard impacts
+        if (healthBridge != null) {
+            boolean traumaEnabled = config.getBoolean("integrations.cityhealth.crash-injuries-enabled", false);
+            double traumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 75.0);
+            double traumaChance = config.getDouble("integrations.cityhealth.crash-injury-chance", 0.45);
+            if (traumaEnabled && impactSpeedKmh >= traumaThreshold) {
+                for (UUID occupantId : vehicle.getSeatedPlayers().values()) {
+                    Player occupant = Bukkit.getPlayer(occupantId);
+                    if (occupant != null) {
+                        healthBridge.triggerCrashTrauma(occupant, impactSpeedKmh, true, traumaThreshold, traumaChance);
+                    }
+                }
+            }
+        }
+
         if (hitEntity instanceof LivingEntity living) {
             if (event.getEntityDamage() > 0.0) {
                 living.damage(event.getEntityDamage());
@@ -1132,6 +1200,12 @@ public class PhysicsEngine {
             long remSec = Math.max(0L, (vehicle.getTestDriveExpiresAtMs() - System.currentTimeMillis() + 999L) / 1000L);
             statusBadge += " <light_purple>[TEST " + remSec + "s]</light_purple>";
         }
+        if (owned.isRental()) {
+            statusBadge += " <aqua>[RENTAL " + RentalLeaseManager.formatRentalRemaining(owned, System.currentTimeMillis()) + "]</aqua>";
+        }
+        if (owned.isRepoFlagged()) {
+            statusBadge += " <red>[REPO]</red>";
+        }
 
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
             var zoneOpt = worldGuardBridge.findSpeedZone(
@@ -1155,6 +1229,19 @@ public class PhysicsEngine {
                 statusBadge
         );
         driver.sendActionBar(MM.deserialize(hud));
+    }
+
+    /**
+     * Computes articulated trailer-follow yaw (Minecraft degrees: 0 = +Z, 90 = -X)
+     * pointing from the towed vehicle toward the tow hitch anchor.
+     */
+    public static float computeTrailerFollowYaw(double hitchX, double hitchZ, double towedX, double towedZ, float fallbackYaw) {
+        double dx = hitchX - towedX;
+        double dz = hitchZ - towedZ;
+        if ((dx * dx + dz * dz) < 0.0004) {
+            return normalizeYaw(fallbackYaw);
+        }
+        return normalizeYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
     }
 
     /**

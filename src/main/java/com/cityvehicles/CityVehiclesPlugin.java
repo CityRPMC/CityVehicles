@@ -6,11 +6,18 @@ import com.cityvehicles.api.crafting.VehicleCraftingService;
 import com.cityvehicles.api.transit.TransitRouteApi;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.economy.RentalLeaseManager;
+import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
+import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.integration.CityHealthBridge;
+import com.cityvehicles.integration.CityPoliceBridge;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.integration.CityVehiclesExpansion;
 import com.cityvehicles.integration.WorldGuardBridge;
+import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.listener.VehicleInteractionListener;
@@ -58,7 +65,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private GarageBayManager garageBayManager;
     private HeadlightManager headlightManager;
     private FuelPumpManager fuelPumpManager;
+    private EnforcementManager enforcementManager;
+    private RentalLeaseManager rentalLeaseManager;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
+    private final CityPoliceBridge policeBridge = new CityPoliceBridge();
+    private final CityCorpBridge corpBridge = new CityCorpBridge();
+    private final CityTaxesBridge taxesBridge = new CityTaxesBridge();
+    private final CityHealthBridge healthBridge = new CityHealthBridge();
 
     public static VehiclesAPI getAPI() {
         return apiInstance;
@@ -110,6 +123,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
         );
         this.vehicleRenderer.setPlugin(this);
+        this.vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));
+        CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         this.vehicleManager.setWorldGuardBridge(worldGuardBridge);
@@ -162,6 +177,15 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
         this.fuelPumpManager.load();
 
+        this.enforcementManager = new EnforcementManager(dataDir, getLogger());
+        this.enforcementManager.load();
+
+        this.rentalLeaseManager = new RentalLeaseManager(
+                vehicleManager, economyBridge, corpBridge, taxesBridge, this::getConfig);
+
+        this.guiManager.setIntegrations(taxesBridge, rentalLeaseManager, enforcementManager);
+        this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
+
         VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
         Bukkit.getServicesManager().register(VehicleCraftingApi.class, craftingService, this, ServicePriority.Normal);
 
@@ -186,6 +210,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
             Bukkit.getScheduler().runTaskTimer(this, () ->
                     radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
         }
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                rentalLeaseManager.tick(System.currentTimeMillis()), 40L, 20L);
 
         long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
@@ -211,6 +237,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         );
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         commands.setExtras(garageBayManager, fuelPumpManager);
+        commands.setEcosystem(enforcementManager, rentalLeaseManager, taxesBridge);
         for (String cmdName : List.of("cv", "cvgarage", "cvfuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {

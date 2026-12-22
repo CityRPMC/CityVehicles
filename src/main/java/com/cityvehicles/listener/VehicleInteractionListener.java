@@ -450,9 +450,32 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
+        // 4b. Police quick-load cuffed suspect into rear locked seat of a police vehicle
+        var pb = CityPermissions.getPoliceBridge();
+        if (pb != null && CityPermissions.isPolice(player)
+                && "police".equalsIgnoreCase(tpl.requiredRoleGroup())
+                && !player.isSneaking()) {
+            for (Player nearby : vehicle.getLocation().getWorld().getPlayers()) {
+                if (nearby.equals(player)) continue;
+                if (nearby.getLocation().distanceSquared(player.getLocation()) <= 16.0
+                        && pb.isCuffed(nearby.getUniqueId())
+                        && vehicleManager.getVehicleForPassenger(nearby).isEmpty()) {
+                    if (vehicleManager.seatPrisonerInRear(vehicle, nearby)) {
+                        player.sendMessage(MM.deserialize("<gold>🚓 Loaded handcuffed suspect <white>" + nearby.getName() + "</white> into the locked rear seat."));
+                        nearby.sendMessage(MM.deserialize("<red>🔒 You were placed in the locked back seat of a police vehicle."));
+                        return;
+                    }
+                }
+            }
+        }
+
         // 5. Default: Mount seat if unlocked, not loaded on a flatbed, and permitted
         if (vehicle.getTowingVehicleUuid() != null) {
             player.sendMessage(MM.deserialize("<yellow>Unload this vehicle from the flatbed before getting in."));
+            return;
+        }
+        if (pb != null && pb.isCuffed(player.getUniqueId())) {
+            player.sendMessage(MM.deserialize("<red>You cannot enter a vehicle while handcuffed."));
             return;
         }
         if (!unlockedOrAuthorized) {
@@ -461,7 +484,10 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
         if (!vehicleManager.seatInNextAvailableSeat(vehicle, player)) {
-            if (!CityPermissions.canDriveVehicle(player, tpl)) {
+            boolean canOwnDrive = vehicle.isTestDrive() || CityPermissions.canDriveOwnedVehicle(player, owned, garage);
+            if (!canOwnDrive) {
+                player.sendMessage(MM.deserialize("<red>You must be the owner or a shared driver to drive this vehicle. <gray>Ask the owner to run <yellow>/cv share " + player.getName() + "</yellow>."));
+            } else if (!CityPermissions.canDriveVehicle(player, tpl)) {
                 player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>"
                         + CityPermissions.nodeFor("ride", tpl.id()) + "<red>) to drive this vehicle."));
             } else {
@@ -629,10 +655,20 @@ public class VehicleInteractionListener implements Listener {
             }
         }
 
-        // 1. Enforce prisoner seat locking
+        // 1. Enforce prisoner seat locking & CityPolice handcuffed transport rules
+        var pbDismount = CityPermissions.getPoliceBridge();
         if (seatIdx >= 0 && vehicle.isSeatLocked(seatIdx)) {
+            boolean allowStationRelease = pbDismount != null && pbDismount.isCuffed(player.getUniqueId())
+                    && pbDismount.isInPoliceStation(player);
+            if (!allowStationRelease) {
+                event.setCancelled(true);
+                player.sendMessage(MM.deserialize("<red>🔒 Your seat is locked from the outside!"));
+                return;
+            }
+        }
+        if (pbDismount != null && pbDismount.isCuffed(player.getUniqueId()) && !pbDismount.isInPoliceStation(player)) {
             event.setCancelled(true);
-            player.sendMessage(MM.deserialize("<red>🔒 Your seat is locked from the outside!"));
+            player.sendMessage(MM.deserialize("<red>🔒 You cannot exit the vehicle while handcuffed outside a police station."));
             return;
         }
 
