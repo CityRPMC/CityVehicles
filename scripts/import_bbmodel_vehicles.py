@@ -522,43 +522,258 @@ def _optimize_png(
     return _encode_png_indexed(w, h, px, 192) if quantize else _encode_png_rgba(w, h, px)
 
 
-def _make_key_icon_png(rgb: tuple[int, int, int]) -> bytes:
-    """Generates a crisp 16x16 pixel-art vehicle key fob icon tinted to the vehicle's primary color."""
+def _hue_shift(rgb: tuple[int, int, int], light_delta: float, warm_cool: float = 0.0) -> tuple[int, int, int]:
+    """Shift luminance while subtly warming highlights and cooling shadows for crisp pixel art."""
+    r, g, b = rgb
+    if light_delta >= 0:
+        nr = r + (255 - r) * light_delta + warm_cool * 10
+        ng = g + (255 - g) * light_delta + warm_cool * 4
+        nb = b + (255 - b) * light_delta - warm_cool * 8
+    else:
+        d = -light_delta
+        nr = r * (1.0 - d) - warm_cool * 10
+        ng = g * (1.0 - d) - warm_cool * 2
+        nb = b * (1.0 - d) + warm_cool * 14
+    return (max(0, min(255, int(round(nr)))), max(0, min(255, int(round(ng)))), max(0, min(255, int(round(nb)))))
+
+
+# Signature (primary_rgb, accent_rgb, motif) for ALL 34 CityVehicles v1.13 vehicles
+VEHICLE_KEY_STYLES: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], str]] = {
+    # Exotics & performance
+    "cv_lamborghini":     ((236, 192,  26), ( 32,  36,  44), "super"),
+    "cv_cybertruck":      ((178, 186, 196), ( 44,  48,  56), "cyber"),
+    "cv_hypercar":        (( 34, 114, 224), ( 22,  28,  42), "super"),
+    "cv_porsche":         ((218, 224, 234), (222,  46,  42), "sport"),
+    "cv_supercar":        ((208,  38,  44), (242, 196,  48), "super"),
+    "cv_sport_coupe":     (( 44, 108, 218), (232, 238, 246), "sport"),
+    "cv_muscle":          ((132,  56, 198), ( 36,  34,  44), "muscle"),
+    # Luxury & classic
+    "cv_luxury_sedan":    ((174, 182, 194), (228, 190,  86), "luxury"),
+    "cv_limousine":       (( 42,  46,  54), (228, 190,  86), "luxury"),
+    "cv_gwagon":          (( 54,  60,  70), (206,  52,  52), "luxury"),
+    "cv_luxury_suv":      (( 76,  86,  98), (214, 182,  92), "luxury"),
+    "cv_classic_cruiser": (( 54, 184, 182), (244, 240, 224), "classic"),
+    # Daily drivers
+    "cv_sedan":           ((184, 192, 204), ( 66, 128, 198), "car"),
+    "cv_hatchback":       (( 52, 168, 112), (238, 242, 246), "car"),
+    "cv_pickup":          ((184, 188, 196), (222,  76,  46), "truck"),
+    "cv_offroad_jeep":    (( 78, 134,  72), (224,  58,  48), "truck"),
+    "cv_atv":             ((232, 118,  34), ( 44,  46,  52), "bike"),
+    # Two-wheelers
+    "cv_bicycle":         (( 62, 178, 224), (238, 242, 248), "bike"),
+    "cv_scooter":         ((106, 212, 182), (178, 122,  78), "bike"),
+    "cv_sportbike":       ((214,  48,  44), (236, 240, 246), "bike"),
+    # Commercial & utility
+    "cv_forklift":        ((238, 190,  32), ( 42,  46,  52), "utility"),
+    "cv_delivery_van":    ((224, 230, 238), ( 56,  98, 168), "van"),
+    "cv_box_truck":       ((228, 232, 240), ( 46,  52,  62), "van"),
+    "cv_tow_truck":       ((232, 166,  28), ( 40,  44,  52), "utility"),
+    "cv_dump_truck":      ((228, 162,  24), ( 88,  94, 102), "utility"),
+    "cv_garbage_truck":   (( 48, 142,  76), (242, 186,  34), "utility"),
+    # Emergency, transit, marine & air
+    "cv_police":          (( 38,  44,  54), (238, 242, 248), "police"),
+    "cv_ambulance":       ((236, 240, 246), (218,  36,  42), "ambulance"),
+    "cv_fire_truck":      ((204,  34,  38), (238, 196,  54), "fire"),
+    "cv_taxi":            ((240, 190,  28), ( 30,  32,  38), "taxi"),
+    "cv_city_bus":        (( 42, 104, 192), (252, 174,  30), "bus"),
+    "cv_speedboat":       (( 32, 114, 206), (176, 122,  72), "boat"),
+    "cv_prop_plane":      ((222, 228, 236), ( 44, 108, 188), "plane"),
+    "cv_private_jet":     ((230, 234, 242), (216, 174,  58), "plane"),
+}
+
+
+def _make_key_icon_png(
+    primary: tuple[int, int, int],
+    accent: tuple[int, int, int] = (232, 238, 246),
+    motif: str = "car",
+) -> bytes:
+    """
+    Draws a crisp 16x16 diagonal Minecraft-style pixel-art vehicle key fob icon:
+    - Hue-shifted highlight/midtone/shadow fob body with dark-tinted selective outline
+    - Diagonal metallic key blade with specular bevel & notched teeth
+    - Category motif (beacon dots, cross, checker, wing crest, racing stripe, etc.)
+    """
     w = h = 16
     px = bytearray(w * h * 4)
-    br, bg, bb = rgb
 
-    def set_px(x: int, y: int, r: int, g: int, b: int, a: int = 255) -> None:
+    def set_px(x: int, y: int, rgb: tuple[int, int, int], a: int = 255) -> None:
         if 0 <= x < w and 0 <= y < h:
             i = (y * w + x) * 4
-            px[i], px[i + 1], px[i + 2], px[i + 3] = r, g, b, a
+            px[i], px[i + 1], px[i + 2], px[i + 3] = rgb[0], rgb[1], rgb[2], a
 
-    dark = (max(0, br - 55), max(0, bg - 55), max(0, bb - 55))
-    hi = (min(255, br + 45), min(255, bg + 45), min(255, bb + 45))
-    # Key ring + fob body
-    for y in range(2, 14):
-        for x in range(4, 12):
-            if (x in (4, 11) and y in (2, 13)):
-                continue
-            if y in (2, 13) or x in (4, 11):
-                set_px(x, y, 28, 32, 38)
-            elif y <= 4:
-                set_px(x, y, hi[0], hi[1], hi[2])
-            elif y >= 11:
-                set_px(x, y, dark[0], dark[1], dark[2])
-            else:
-                set_px(x, y, br, bg, bb)
-    # Key buttons + blade tip
-    set_px(7, 5, 224, 232, 240)
-    set_px(8, 5, 224, 232, 240)
-    set_px(7, 8, 52, 58, 68)
-    set_px(8, 8, 52, 58, 68)
-    set_px(7, 10, 220, 62, 52)
-    set_px(8, 10, 220, 62, 52)
-    # Metallic key blade top
-    for y in (0, 1):
-        set_px(7, y, 188, 196, 206)
-        set_px(8, y, 224, 230, 238)
+    # Color ramps (warm lights, cool shadows)
+    outline = _hue_shift(primary, -0.72, 0.9)
+    dark = _hue_shift(primary, -0.34, 0.65)
+    mid = primary
+    hi = _hue_shift(primary, 0.30, 0.7)
+    spec = _hue_shift(primary, 0.62, 0.5)
+
+    acc_hi = _hue_shift(accent, 0.25, 0.4)
+    acc_dark = _hue_shift(accent, -0.25, 0.4)
+
+    steel_out = (52, 60, 74)
+    steel_mid = (168, 178, 194)
+    steel_hi = (228, 236, 246)
+    steel_sh = (118, 128, 144)
+
+    if motif == "classic":
+        # Vintage rounded chrome-bow key
+        steel_mid = (206, 200, 186)
+        steel_hi = (246, 244, 234)
+        steel_sh = (146, 140, 128)
+        steel_out = (72, 66, 56)
+
+    # 1. Diagonal key blade (bottom-left -> top-right) with 2 crisp notched teeth
+    blade_pts = [
+        (7, 8, steel_hi), (8, 7, steel_hi), (9, 6, steel_hi), (10, 5, steel_hi), (11, 4, steel_hi), (12, 3, steel_hi), (13, 2, steel_hi),
+        (7, 9, steel_mid), (8, 8, steel_mid), (9, 7, steel_mid), (10, 6, steel_mid), (11, 5, steel_mid), (12, 4, steel_mid), (13, 3, steel_mid),
+        (14, 2, steel_hi), (14, 3, steel_sh),
+        # Two distinct protruding key teeth
+        (11, 6, steel_mid), (11, 7, steel_sh),
+        (13, 4, steel_mid), (13, 5, steel_sh),
+    ]
+    blade_outline = [
+        (6, 7), (7, 6), (8, 5), (9, 4), (10, 3), (11, 2), (12, 1), (13, 1), (14, 1),
+        (15, 2), (15, 3), (14, 4), (14, 5), (13, 6), (12, 6), (12, 7), (11, 8), (10, 7), (9, 8), (8, 9),
+    ]
+    for x, y in blade_outline:
+        set_px(x, y, steel_out)
+    for x, y, col in blade_pts:
+        set_px(x, y, col)
+
+    # 2. Sleek fob body (lower-left corner, connected cleanly to the blade!)
+    fob_rows = [
+        "   OOOO  ",
+        "  OHHSMO ",
+        " OHMMAMO ",
+        " OHMMMMO ",
+        " OMMAADO ",
+        " OMMMDDO ",
+        "  ODDDDO ",
+        "   OOOO  ",
+    ]
+    ox, oy = 0, 7
+    if motif == "bike":
+        fob_rows = [
+            "   OOOO  ",
+            "  OHHSMO ",
+            "  OMMAMO ",
+            "  OMMMMO ",
+            "  OMMDDO ",
+            "  ODDDDO ",
+            "   OOOO  ",
+        ]
+        ox, oy = 0, 8
+    elif motif in ("van", "bus", "utility", "truck"):
+        fob_rows = [
+            "  OOOOO  ",
+            " OHHHSMO ",
+            " OHMMMAO ",
+            " OHMMMDO ",
+            " OMMADDO ",
+            " OMMDDDO ",
+            " ODDDDDO ",
+            "  OOOOO  ",
+        ]
+        ox, oy = 0, 7
+
+    if motif == "luxury":
+        outline = (118, 86, 24)
+        spec = (255, 242, 178)
+
+    cmap = {"O": outline, "H": hi, "S": spec, "M": mid, "D": dark, "A": acc_hi}
+    for ry, row in enumerate(fob_rows):
+        for rx, ch in enumerate(row):
+            if ch != " ":
+                set_px(ox + rx, oy + ry, cmap[ch])
+
+    # Subtle steel/gold keyring eyelet tucked at bottom-left corner
+    ring_col = (214, 174, 68) if motif in ("luxury", "fire", "plane") else steel_mid
+    set_px(1, 13, steel_out)
+    set_px(2, 14, ring_col)
+    set_px(1, 14, steel_out)
+
+    # 3. Category-specific crisp pixel motif overlay on the fob face
+    if motif == "police":
+        # Red & blue LED strobe dots + crisp white center
+        set_px(2, 9, (255, 48, 52))
+        set_px(3, 9, (242, 246, 255))
+        set_px(4, 9, (46, 134, 255))
+        set_px(3, 11, (198, 206, 218))
+    elif motif == "ambulance":
+        # Clear red cross emblem
+        set_px(4, 9, accent)
+        set_px(3, 10, accent)
+        set_px(4, 10, accent)
+        set_px(5, 10, accent)
+        set_px(4, 11, accent)
+    elif motif == "fire":
+        # Gold Maltese shield highlight + white reflective stripe
+        set_px(3, 9, accent)
+        set_px(4, 9, acc_hi)
+        set_px(5, 9, accent)
+        set_px(3, 11, (244, 246, 250))
+        set_px(4, 11, (244, 246, 250))
+    elif motif == "taxi":
+        # Iconic yellow/black checker band
+        set_px(2, 10, accent)
+        set_px(4, 10, accent)
+        set_px(6, 10, accent)
+        set_px(3, 11, accent)
+        set_px(5, 11, accent)
+    elif motif == "bus":
+        # Amber route header LED bar + glass line
+        set_px(2, 9, accent)
+        set_px(3, 9, acc_hi)
+        set_px(4, 9, accent)
+        set_px(5, 9, acc_hi)
+        set_px(2, 11, (152, 206, 248))
+        set_px(3, 11, (152, 206, 248))
+    elif motif in ("super", "sport", "muscle"):
+        # Diagonal racing stripe + tiny button dot
+        set_px(3, 9, acc_hi)
+        set_px(4, 10, accent)
+        set_px(5, 11, acc_dark)
+        set_px(2, 11, (236, 242, 250))
+    elif motif == "cyber":
+        # Iconic full-width DRL cyan/white light bar
+        set_px(2, 9, (220, 246, 255))
+        set_px(3, 9, (255, 255, 255))
+        set_px(4, 9, (255, 255, 255))
+        set_px(5, 9, (220, 246, 255))
+    elif motif == "plane":
+        # Wing crest emblem
+        set_px(2, 10, acc_hi)
+        set_px(3, 10, accent)
+        set_px(4, 10, acc_hi)
+        set_px(5, 10, accent)
+        set_px(4, 9, acc_hi)
+    elif motif == "boat":
+        # Crisp white wave crest + teak dot
+        set_px(2, 11, (228, 244, 255))
+        set_px(3, 10, (148, 214, 252))
+        set_px(4, 11, (228, 244, 255))
+        set_px(5, 10, accent)
+    elif motif == "classic":
+        # Cream two-tone insert + chrome dot
+        set_px(2, 10, accent)
+        set_px(3, 10, accent)
+        set_px(4, 10, accent)
+        set_px(5, 10, accent)
+        set_px(3, 11, (224, 62, 58))
+    elif motif == "luxury":
+        # Gold crest badge in center
+        set_px(3, 10, accent)
+        set_px(4, 10, acc_hi)
+        set_px(4, 11, acc_dark)
+    else:
+        # Clean lock / unlock / panic micro buttons
+        set_px(3, 9, (238, 244, 252))
+        set_px(4, 10, acc_hi)
+        set_px(4, 12, (224, 58, 52))
+
+    # Crisp corner glint on metal blade tip
+    set_px(13, 2, (255, 255, 255))
     return _encode_png_rgba(w, h, px)
 
 
@@ -889,25 +1104,33 @@ def apply_bbmodel_overrides(
                 {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/dump_bed"}}, separators=(",", ":")
             ).encode("utf-8")
 
-        # Update existing .hjson OR emit complete new .hjson + key icon for the 12 new vehicles
+        # Update existing .hjson OR emit complete new .hjson for the 12 new vehicles
         hjson_path = fleet_hjson_dir / f"{vid}.hjson"
         if hjson_path.exists():
             _update_existing_hjson_rig(hjson_path, vid, scale, present_parts, pivots, has_dump_bed)
         elif vid in NEW_VEHICLE_SPECS:
             _write_new_hjson(hjson_path, vid, scale, present_parts, pivots)
             added_hjson.append(f"vehicles/fleet/{vid}.hjson")
-            key_png = _make_key_icon_png(NEW_VEHICLE_SPECS[vid]["key_rgb"])
-            zip_entries[f"assets/cityvehicles/textures/item/{vid}_key.png"] = key_png
-            zip_entries[f"assets/cityvehicles/models/item/{vid}_key.json"] = json.dumps(
-                {"parent": "minecraft:item/generated", "textures": {"layer0": f"cityvehicles:item/{vid}_key"}},
-                separators=(",", ":"),
-            ).encode("utf-8")
-            zip_entries[f"assets/cityvehicles/items/{vid}_key.json"] = json.dumps(
-                {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}_key"}},
-                separators=(",", ":"),
-            ).encode("utf-8")
         else:
             raise RuntimeError(f"Missing .hjson spec for {vid}")
+
+        # Unified custom 16x16 pixel-art key icon & universal item model for ALL 34 vehicles
+        # Remove any legacy pixel/<vid>_key.* indirection left by generate_custom_15_vehicles.py
+        zip_entries.pop(f"assets/cityvehicles/models/item/pixel/{vid}_key.json", None)
+        zip_entries.pop(f"assets/cityvehicles/textures/item/pixel/{vid}_key.png", None)
+        style_primary, style_accent, style_motif = VEHICLE_KEY_STYLES.get(
+            vid, (NEW_VEHICLE_SPECS.get(vid, {}).get("key_rgb", (184, 192, 204)), (232, 238, 246), "car")
+        )
+        key_png = _make_key_icon_png(style_primary, style_accent, style_motif)
+        zip_entries[f"assets/cityvehicles/textures/item/{vid}_key.png"] = key_png
+        zip_entries[f"assets/cityvehicles/models/item/{vid}_key.json"] = json.dumps(
+            {"parent": "minecraft:item/generated", "textures": {"layer0": f"cityvehicles:item/{vid}_key"}},
+            separators=(",", ":"),
+        ).encode("utf-8")
+        zip_entries[f"assets/cityvehicles/items/{vid}_key.json"] = json.dumps(
+            {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}_key"}},
+            separators=(",", ":"),
+        ).encode("utf-8")
 
         print(
             f"BB [{vid:18s}]: body={len(body_elems):3d} wheels={len([p for p in present_parts if p.startswith('wheel_')])} "
