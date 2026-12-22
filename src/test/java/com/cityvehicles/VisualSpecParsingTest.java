@@ -13,7 +13,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifies the 15-vehicle default native rig fleet and optional ModelEngine blueprint parsing.
+ * Verifies the 17-vehicle default native rig fleet and optional ModelEngine blueprint parsing.
  */
 class VisualSpecParsingTest {
 
@@ -22,13 +22,13 @@ class VisualSpecParsingTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(15, loaded, "Expected exactly 15 bundled default fleet templates");
+        assertEquals(17, loaded, "Expected exactly 17 bundled default fleet templates");
         assertFalse(registry.containsKey("cyber-duck"), "Legacy VehiclesPlus templates must be removed");
         assertFalse(registry.containsKey("cv_patrol"), "Earlier archive pack vehicles must be excluded from default fleet");
         assertFalse(registry.containsKey("ar_comet_kart"), "Earlier arkham_rides vehicles must be excluded from default fleet");
 
         long nativeCount = registry.values().stream().filter(VehicleTemplate::isNativeRig).count();
-        assertEquals(15, nativeCount, "All 15 bundled default templates must use native ItemDisplay rigs");
+        assertEquals(17, nativeCount, "All 17 bundled default templates must use native ItemDisplay rigs");
 
         VehicleTemplate supercar = registry.get("cv_supercar");
         assertNotNull(supercar);

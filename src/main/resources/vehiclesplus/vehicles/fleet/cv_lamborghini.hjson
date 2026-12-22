@@ -1,0 +1,33 @@
+{
+  id: "cv_lamborghini"
+  displayName: "Lamborghini Aventador SVJ"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_lamborghini/body"
+  price: 425000.0
+  trunkSize: 18
+  maxSpeed: { base: 192.0, max: 240.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 86.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 75.0, max: 105.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.8, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.45, pitch: 0.65, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.45, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.25, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.85, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.9, pitch: 1.35, duration: 0.55 } }
+  hitbox: { length: 4.97, width: 2.51, height: 1.87 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.154, yoffset: 0.28, zoffset: 0.41 }
+    { type: seat, steer: false, xoffset: 0.154, yoffset: 0.28, zoffset: -0.41 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.05
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/body", tintableItemModel: "cityvehicles:cv_lamborghini/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fl", xoffset: 1.0955, yoffset: 0.4036, zoffset: 1.7169, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_fr", xoffset: -1.0955, yoffset: 0.4036, zoffset: 1.7169, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rl", xoffset: 1.0955, yoffset: 0.4036, zoffset: -1.5887, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/wheel_rr", xoffset: -1.0955, yoffset: 0.4036, zoffset: -1.5887, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lamborghini/steering", xoffset: 0.41, yoffset: 0.9737, zoffset: 0.6919, rotationOffset: 0.0, scale: 2.05, nativeTransform: true, paintable: false }
+    ]
+  }
+}

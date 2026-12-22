@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(15, loaded, "Expected exactly 15 bundled default fleet templates");
+        assertEquals(17, loaded, "Expected exactly 17 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -71,11 +71,12 @@ class CityVehiclesTest {
                     "Driver F1 eye line too low on " + tpl.id() + ": eyeY=" + eyeY + " height=" + tpl.stats().hitboxHeight());
         }
 
-        // Verify all 15 brand-new custom vehicles are present & RGB-tintable
+        // Verify all 17 brand-new custom vehicles are present & RGB-tintable
         for (String customId : List.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
-                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat"
+                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
+                "cv_lamborghini", "cv_cybertruck"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -139,7 +140,8 @@ class CityVehiclesTest {
         Set<String> custom15 = Set.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
-                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat"
+                "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
+                "cv_lamborghini", "cv_cybertruck"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -441,7 +443,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(150L, fxModelCount, "Expected 15 default tintable vehicles * 10 FX wraps = 150 item models");
+        assertEquals(170L, fxModelCount, "Expected 17 default tintable vehicles * 10 FX wraps = 170 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {

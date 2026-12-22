@@ -1,13 +1,15 @@
-# CityVehicles (v1.04)
+# CityVehicles (v1.05)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+**.
 
-## Default Fleet (15 Sculpted Vehicles)
+## Default Fleet (17 Sculpted Vehicles)
 
-All 15 default vehicles ship with custom `128×128` pixel-art atlases, open 3D wheel-well cavities, spinning/steerable wheels, rotating steering wheels, elevated F1 windshield sightlines, dual 16×16 GUI / 32×32 world smart key fobs, RGB body tinting, and **10 GPU-animated VIP FX wraps** (`150` wrap models total).
+All 17 default vehicles ship with custom `128×128` pixel-art atlases, open 3D wheel-well cavities, spinning/steerable solid octagonal wheels, rotating steering wheels, elevated F1 windshield sightlines, dual 16×16 GUI / 32×32 world smart key fobs, RGB body tinting, zero coplanar Z-fighting, and **10 GPU-animated VIP FX wraps** (`170` wrap models total).
 
 | ID | Display Name | Inspiration | Category |
 | :--- | :--- | :--- | :--- |
+| `cv_lamborghini` | Lamborghini Aventador SVJ | Lamborghini Aventador SVJ | Car |
+| `cv_cybertruck` | Tesla Cybertruck | Tesla Cybertruck Cyberbeast | Car |
 | `cv_supercar` | Apex GT Supercar | Lamborghini Huracán / Ferrari 488 GTB | Car |
 | `cv_muscle` | V8 Muscle Fastback | 1969 Dodge Charger R/T | Car |
 | `cv_sport_coupe` | Turbo Drift Coupe | Nissan Skyline R34 GT-R (RHD) | Car |

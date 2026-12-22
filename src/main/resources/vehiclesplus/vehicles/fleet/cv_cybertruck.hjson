@@ -1,0 +1,35 @@
+{
+  id: "cv_cybertruck"
+  displayName: "Tesla Cybertruck"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_cybertruck/body"
+  price: 135000.0
+  trunkSize: 45
+  maxSpeed: { base: 162.0, max: 202.5, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 84.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 95.0, max: 133.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.8, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.7, pitch: 1.15, duration: 0.9 } }
+  hitbox: { length: 6.01, width: 3.03, height: 2.8 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.744, yoffset: 0.802, zoffset: 0.476 }
+    { type: seat, steer: false, xoffset: 0.744, yoffset: 0.802, zoffset: -0.476 }
+    { type: seat, steer: false, xoffset: -0.372, yoffset: 0.802, zoffset: 0.476 }
+    { type: seat, steer: false, xoffset: -0.372, yoffset: 0.802, zoffset: -0.476 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.38
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/body", tintableItemModel: "cityvehicles:cv_cybertruck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fl", xoffset: 1.2346, yoffset: 0.5727, zoffset: 2.023, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fr", xoffset: -1.2346, yoffset: 0.5727, zoffset: 2.023, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rl", xoffset: 1.2346, yoffset: 0.5727, zoffset: -1.7552, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rr", xoffset: -1.2346, yoffset: 0.5727, zoffset: -1.7552, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/steering", xoffset: 0.476, yoffset: 1.547, zoffset: 1.1603, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+    ]
+  }
+}

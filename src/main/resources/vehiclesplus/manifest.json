@@ -1,9 +1,11 @@
 [
   "vehicles/fleet/cv_box_truck.hjson",
+  "vehicles/fleet/cv_cybertruck.hjson",
   "vehicles/fleet/cv_delivery_van.hjson",
   "vehicles/fleet/cv_dump_truck.hjson",
   "vehicles/fleet/cv_garbage_truck.hjson",
   "vehicles/fleet/cv_hatchback.hjson",
+  "vehicles/fleet/cv_lamborghini.hjson",
   "vehicles/fleet/cv_limousine.hjson",
   "vehicles/fleet/cv_luxury_suv.hjson",
   "vehicles/fleet/cv_muscle.hjson",
