@@ -137,9 +137,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
         return switch (cmd) {
-            case "garage", "cvgarage", "cvg" -> handleGarage(sender, args);
-            case "fuel", "cvfuel", "cvgas" -> handleFuel(sender, args);
-            case "cvadmin", "cva" -> handleAdmin(sender, args);
+            case "garage", "garages", "cvgarage", "cvg" -> handleGarage(sender, args);
+            case "fuel", "gas", "cvfuel", "cvgas" -> handleFuel(sender, args);
+            case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> handleAdmin(sender, args);
             default -> handleVehicle(sender, args);
         };
     }
@@ -1569,9 +1569,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             List<String> base = switch (cmd) {
-                case "garage", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
-                case "fuel", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
+                case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
+                case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
                 default -> {
                     List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept"));
                     if (CityPermissions.isMechanic(sender)) {
@@ -1605,7 +1605,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 opts.add("none");
                 return filterPrefix(opts, prefix);
             }
-            if ("bay".equals(sub) && "cvadmin".equals(cmd)) {
+            if ("bay".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("set", "remove", "list"), prefix);
             }
             if ("pump".equals(sub)) {
@@ -1640,19 +1640,19 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(vehicleManager.getTemplateRegistryMap().keySet(), prefix);
             }
             if ("share".equals(sub)) {
-                return "cv".equals(cmd) ? null : filterPrefix(List.of("member", "manager", "default"), prefix);
+                return (!cmd.contains("garage") && !"cvg".equals(cmd)) ? null : filterPrefix(List.of("member", "manager", "default"), prefix);
             }
-            if ("impoundzone".equals(sub) && "cvadmin".equals(cmd)) {
+            if ("impoundzone".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }
-            if ("camera".equals(sub) && "cvadmin".equals(cmd)) {
+            if ("camera".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }
             if ("contract".equals(sub) || "contracts".equals(sub)) {
                 return filterPrefix(List.of("rent", "lease", "finance", "accept", "decline", "return", "cancel", "pay", "list"), prefix);
             }
             if ("tickets".equals(sub) || "ticket".equals(sub)) {
-                return filterPrefix("cvadmin".equals(cmd) ? List.of("waive") : List.of("pay"), prefix);
+                return filterPrefix(isAdminCmd(cmd) ? List.of("waive") : List.of("pay"), prefix);
             }
             if ("insurance".equals(sub)) {
                 return filterPrefix(List.of("buy", "claim"), prefix);
@@ -2124,6 +2124,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return;
         }
         sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin camera <create <id> <limitKmh> <fine> [radius]|remove <id>|list>"));
+    }
+
+    private static boolean isAdminCmd(String cmd) {
+        return "cvadmin".equals(cmd) || "cva".equals(cmd) || "vadmin".equals(cmd)
+                || "vehicleadmin".equals(cmd) || "vehiclesadmin".equals(cmd);
     }
 
     private static List<String> filterPrefix(Iterable<String> candidates, String lowerPrefix) {

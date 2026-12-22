@@ -21,19 +21,19 @@ libraries:
 commands:
   cv:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, sharing, P2P contracts, tickets, and towing
-    aliases: [cityvehicles]
+    aliases: [cityvehicles, v, vehicle, vehicles]
     usage: /cv <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|signal|dump|camera|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept>
   cvgarage:
     description: Open personal or shared garages and manage roles and members
-    aliases: [cvg]
+    aliases: [cvg, garage, garages]
     usage: /cvgarage [open|create|delete|share|unshare|members|rename|transfer|addcar]
   cvfuel:
     description: Open the Fuel & Automotive Utility Shop or refill a Jerrycan
-    aliases: [cvgas]
+    aliases: [cvgas, fuel, gas]
     usage: /cvfuel [shop|fill]
   cvadmin:
     description: CityVehicles administration, spawning, showroom placement, enforcement zones, VehiclesPlus migration, and reload
-    aliases: [cva]
+    aliases: [cva, vadmin, vehicleadmin, vehiclesadmin]
     usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|impound|release|perf|stats>
 
 permissions:
