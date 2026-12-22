@@ -186,8 +186,8 @@ public class VehicleRenderer {
     }
 
     private Location resolveSeatLocation(ActiveVehicle vehicle, Location baseLoc, SeatSpec seat) {
-        if (seat.megBoneName() != null && modelEngine != null) {
-            Location boneLoc = modelEngine.getSeatBoneWorldLocation(vehicle, seat.megBoneName());
+        if (modelEngine != null && (seat.megBoneName() != null || vehicle.getTemplate().visual() instanceof VisualSpec.ModelEngine)) {
+            Location boneLoc = modelEngine.getSeatBoneWorldLocation(vehicle, seat);
             if (boneLoc != null) {
                 boneLoc.setYaw(baseLoc.getYaw() + seat.yawOffset());
                 return boneLoc;

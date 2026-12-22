@@ -1,6 +1,8 @@
 package com.cityvehicles.render;
 
 import com.cityvehicles.model.ActiveVehicle;
+import com.cityvehicles.model.BoneRole;
+import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VisualSpec;
 import com.ticxo.modelengine.api.ModelEngineAPI;
 import com.ticxo.modelengine.api.animation.handler.AnimationHandler;
@@ -13,28 +15,33 @@ import com.ticxo.modelengine.api.model.bone.ModelBone;
 import org.bukkit.Color;
 import org.bukkit.Location;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /**
  * Renders ModelEngine ({@code MEG}) blueprints for vehicles through the public ModelEngine R4 API.
+ *
+ * <p>Performs zero-config bone discovery on spawn (wheels with spatial front/rear fallback, steering wheel,
+ * seats ordered driver-first then front-to-back, headlights, brakelights, and paintable body bones), while
+ * still honoring any explicit bone overrides in {@link VisualSpec.ModelEngine}.
  *
  * <p>This is the only class referencing ModelEngine types and is only loaded when the ModelEngine plugin is
  * enabled on the server, so CityVehicles runs cleanly with or without ModelEngine installed.
  */
 final class ModelEngineBridge {
 
-    private static final List<String> NON_PAINT_BONE_KEYWORDS = List.of(
-            "wheel", "tire", "tyre", "rim", "window", "glass", "windshield",
-            "light", "lamp", "headlight", "taillight", "seat", "chair", "interior",
-            "dashboard", "steer", "plate", "license", "engine", "exhaust", "grill",
-            "mirror", "wiper", "rotor", "propeller", "track", "tread"
-    );
-
     private final Logger logger;
     private final int renderRadius;
+
+    private record LocalPos(double x, double y, double z) {}
 
     /** Per-vehicle state kept in {@link ActiveVehicle#getExternalModelHandle()}. */
     private static final class Handle {
@@ -42,13 +49,31 @@ final class ModelEngineBridge {
         final ModeledEntity modeledEntity;
         final ActiveModel model;
         final VisualSpec.ModelEngine spec;
+        final Map<String, BoneRole> detectedRoles;
+        final Set<String> headlightBones;
+        final Set<String> brakelightBones;
+        final List<String> seatBoneOrder;
         Boolean lastLightsState;
+        Boolean lastBrakingState;
 
-        Handle(Dummy<?> dummy, ModeledEntity modeledEntity, ActiveModel model, VisualSpec.ModelEngine spec) {
+        Handle(
+                Dummy<?> dummy,
+                ModeledEntity modeledEntity,
+                ActiveModel model,
+                VisualSpec.ModelEngine spec,
+                Map<String, BoneRole> detectedRoles,
+                Set<String> headlightBones,
+                Set<String> brakelightBones,
+                List<String> seatBoneOrder
+        ) {
             this.dummy = dummy;
             this.modeledEntity = modeledEntity;
             this.model = model;
             this.spec = spec;
+            this.detectedRoles = detectedRoles;
+            this.headlightBones = headlightBones;
+            this.brakelightBones = brakelightBones;
+            this.seatBoneOrder = seatBoneOrder;
         }
     }
 
@@ -79,17 +104,99 @@ final class ModelEngineBridge {
         }
         modeledEntity.addModel(model, true);
 
-        for (String boneName : spec.steeringBones()) {
-            model.getBone(boneName).ifPresent(bone -> bone.setManualAnimator(new SteeringAnimator(vehicle)));
+        // 1. Compute vehicle-local positions for every bone (undoing yaw: +Z forward, +X left, +Y up).
+        double yawRad = Math.toRadians(loc.getYaw());
+        double sinYaw = Math.sin(yawRad);
+        double cosYaw = Math.cos(yawRad);
+        Map<String, LocalPos> localPositions = new HashMap<>();
+        double wheelZSum = 0.0;
+        int wheelCount = 0;
+
+        for (ModelBone bone : model.getBones().values()) {
+            String boneId = bone.getBoneId();
+            Location bLoc = bone.getLocation();
+            LocalPos lp;
+            if (bLoc != null) {
+                double dx = bLoc.getX() - loc.getX();
+                double dy = bLoc.getY() - loc.getY();
+                double dz = bLoc.getZ() - loc.getZ();
+                double localX = dx * cosYaw + dz * sinYaw;
+                double localZ = -dx * sinYaw + dz * cosYaw;
+                lp = new LocalPos(localX, dy, localZ);
+            } else {
+                lp = new LocalPos(0.0, 0.0, 0.0);
+            }
+            localPositions.put(boneId, lp);
+            if (BoneRole.isWheelBoneName(boneId)) {
+                wheelZSum += lp.z();
+                wheelCount++;
+            }
+        }
+        double wheelCenterZ = wheelCount >= 2 ? (wheelZSum / wheelCount) : 0.0;
+
+        // 2. Classify every bone with explicit spec overrides taking priority over auto-detection.
+        Set<String> explicitSteering = new LinkedHashSet<>(spec.steeringBones());
+        Set<String> explicitHeadlights = new LinkedHashSet<>(spec.headlightBones());
+        Map<String, BoneRole> detectedRoles = new LinkedHashMap<>();
+        Set<String> headlightBones = new LinkedHashSet<>(explicitHeadlights);
+        Set<String> brakelightBones = new LinkedHashSet<>();
+        List<String> seatCandidates = new ArrayList<>();
+
+        for (ModelBone bone : model.getBones().values()) {
+            String boneId = bone.getBoneId();
+            LocalPos lp = localPositions.getOrDefault(boneId, new LocalPos(0.0, 0.0, 0.0));
+            BoneRole inferred = BoneRole.isWheelBoneName(boneId)
+                    ? BoneRole.classifyWheelByLocalZ(boneId, lp.z(), wheelCenterZ)
+                    : BoneRole.inferFromBoneName(boneId);
+
+            BoneRole role = inferred;
+            if (explicitHeadlights.contains(boneId)) {
+                role = BoneRole.HEADLIGHT;
+            } else if (explicitSteering.contains(boneId) && inferred != BoneRole.STEERING_WHEEL) {
+                role = BoneRole.FRONT_WHEEL;
+            }
+            detectedRoles.put(boneId, role);
+
+            if (role == BoneRole.HEADLIGHT) {
+                headlightBones.add(boneId);
+            } else if (role == BoneRole.BRAKELIGHT) {
+                brakelightBones.add(boneId);
+            } else if (role == BoneRole.DRIVER_SEAT || role == BoneRole.PASSENGER_SEAT) {
+                seatCandidates.add(boneId);
+            }
         }
 
-        Handle handle = new Handle(dummy, modeledEntity, model, spec);
+        // Order seats: DRIVER_SEAT first, then PASSENGER_SEAT front-to-back (localZ desc), left-to-right (localX desc), then id.
+        seatCandidates.sort(Comparator
+                .<String, Integer>comparing(id -> detectedRoles.get(id) == BoneRole.DRIVER_SEAT ? 0 : 1)
+                .thenComparing(id -> -localPositions.getOrDefault(id, new LocalPos(0, 0, 0)).z())
+                .thenComparing(id -> -localPositions.getOrDefault(id, new LocalPos(0, 0, 0)).x())
+                .thenComparing(Comparator.naturalOrder()));
+
+        // 3. Attach non-reversed manual animators for front wheels, rear wheels, and steering wheel.
+        boolean spinWheels = spec.driveAnimation() == null;
+        for (Map.Entry<String, BoneRole> entry : detectedRoles.entrySet()) {
+            String boneId = entry.getKey();
+            BoneRole role = entry.getValue();
+            if (role == BoneRole.FRONT_WHEEL) {
+                model.getBone(boneId).ifPresent(bone -> bone.setManualAnimator(new FrontWheelAnimator(vehicle, spinWheels)));
+            } else if (role == BoneRole.REAR_WHEEL && spinWheels) {
+                model.getBone(boneId).ifPresent(bone -> bone.setManualAnimator(new RearWheelAnimator(vehicle)));
+            } else if (role == BoneRole.STEERING_WHEEL) {
+                model.getBone(boneId).ifPresent(bone -> bone.setManualAnimator(new SteeringWheelAnimator(vehicle)));
+            }
+        }
+
+        Handle handle = new Handle(
+                dummy, modeledEntity, model, spec,
+                detectedRoles, headlightBones, brakelightBones, List.copyOf(seatCandidates)
+        );
         vehicle.setExternalModelHandle(handle);
 
         if (vehicle.getOwnedVehicle().getPaintRgb() >= 0) {
             applyPaint(vehicle, vehicle.getOwnedVehicle().getPaintRgb());
         }
-        applyHeadlights(handle, vehicle.getOwnedVehicle().isLightsEnabled());
+        applyBoneLightState(handle, vehicle.getOwnedVehicle().isLightsEnabled(), vehicle.isBraking());
         return true;
     }
 
@@ -108,7 +215,11 @@ final class ModelEngineBridge {
         int tintedCount = 0;
         for (ModelBone bone : handle.model.getBones().values()) {
             String boneId = bone.getBoneId();
-            if (spec.steeringBones().contains(boneId) || isNonPaintBone(boneId)) {
+            if (spec.steeringBones().contains(boneId)) {
+                continue;
+            }
+            BoneRole role = handle.detectedRoles.getOrDefault(boneId, BoneRole.CHASSIS);
+            if (!BoneRole.isPaintableRole(role)) {
                 continue;
             }
             bone.setDefaultTint(tint);
@@ -123,17 +234,44 @@ final class ModelEngineBridge {
         }
     }
 
-    private static void applyHeadlights(Handle handle, boolean lightsOn) {
-        if (handle.spec.headlightBones().isEmpty()) return;
-        if (handle.lastLightsState != null && handle.lastLightsState == lightsOn) return;
-        handle.lastLightsState = lightsOn;
-        int lightVal = lightsOn ? 15 : -1;
-        for (String boneName : handle.spec.headlightBones()) {
-            handle.model.getBone(boneName).ifPresent(bone -> {
-                bone.setBlockLight(lightVal);
-                bone.setSkyLight(lightVal);
-            });
+    private static void applyBoneLightState(Handle handle, boolean lightsOn, boolean braking) {
+        if (!handle.headlightBones.isEmpty() && (handle.lastLightsState == null || handle.lastLightsState != lightsOn)) {
+            handle.lastLightsState = lightsOn;
+            int lightVal = lightsOn ? 15 : -1;
+            for (String boneName : handle.headlightBones) {
+                handle.model.getBone(boneName).ifPresent(bone -> {
+                    bone.setBlockLight(lightVal);
+                    bone.setSkyLight(lightVal);
+                });
+            }
         }
+        if (!handle.brakelightBones.isEmpty() && (handle.lastBrakingState == null || handle.lastBrakingState != braking)) {
+            handle.lastBrakingState = braking;
+            int lightVal = braking ? 15 : -1;
+            for (String boneName : handle.brakelightBones) {
+                handle.model.getBone(boneName).ifPresent(bone -> {
+                    bone.setBlockLight(lightVal);
+                    bone.setSkyLight(lightVal);
+                });
+            }
+        }
+    }
+
+    Location getSeatBoneWorldLocation(ActiveVehicle vehicle, SeatSpec seat) {
+        if (seat == null || !(vehicle.getExternalModelHandle() instanceof Handle handle)) {
+            return null;
+        }
+        if (seat.megBoneName() != null) {
+            Location explicit = getSeatBoneWorldLocation(vehicle, seat.megBoneName());
+            if (explicit != null) {
+                return explicit;
+            }
+        }
+        int idx = seat.index();
+        if (idx >= 0 && idx < handle.seatBoneOrder.size()) {
+            return getSeatBoneWorldLocation(vehicle, handle.seatBoneOrder.get(idx));
+        }
+        return null;
     }
 
     Location getSeatBoneWorldLocation(ActiveVehicle vehicle, String boneName) {
@@ -145,15 +283,6 @@ final class ModelEngineBridge {
         return opt.get().getLocation();
     }
 
-    private static boolean isNonPaintBone(String boneId) {
-        if (boneId == null) return false;
-        String lower = boneId.toLowerCase(Locale.ROOT);
-        for (String kw : NON_PAINT_BONE_KEYWORDS) {
-            if (lower.contains(kw)) return true;
-        }
-        return false;
-    }
-
     void update(ActiveVehicle vehicle, boolean engineRunning) {
         if (!(vehicle.getExternalModelHandle() instanceof Handle handle)) return;
         Location loc = vehicle.getLocation();
@@ -162,7 +291,7 @@ final class ModelEngineBridge {
         handle.dummy.setYBodyRot(yaw);
         handle.dummy.setYHeadRot(yaw);
 
-        applyHeadlights(handle, vehicle.getOwnedVehicle().isLightsEnabled());
+        applyBoneLightState(handle, vehicle.getOwnedVehicle().isLightsEnabled(), vehicle.isBraking());
 
         AnimationHandler animations = handle.model.getAnimationHandler();
         double speedKmh = Math.abs(vehicle.getCurrentSpeedKmh());
@@ -208,11 +337,39 @@ final class ModelEngineBridge {
         vehicle.setExternalModelHandle(null);
     }
 
-    /** Rotates a bone around its local Y axis by the vehicle's current steering angle. */
-    private static final class SteeringAnimator implements ManualAnimator {
+    /** Steers a front wheel around local Y (A = left = +X) and optionally spins around local X. */
+    private static final class FrontWheelAnimator implements ManualAnimator {
+        private final ActiveVehicle vehicle;
+        private final boolean spin;
+
+        private FrontWheelAnimator(ActiveVehicle vehicle, boolean spin) {
+            this.vehicle = vehicle;
+            this.spin = spin;
+        }
+
+        @Override
+        public boolean applyBoneDefaultLocal() {
+            return true;
+        }
+
+        @Override
+        public void animate(ModelBone bone) {
+            float steerRad = (float) Math.toRadians(-vehicle.getSteeringAngleDeg());
+            float spinRad = spin ? (float) Math.toRadians(vehicle.getWheelSpinAngleDeg()) : 0f;
+            bone.getLocalTransform().mutateLeftQuaternion(q -> {
+                q.rotateY(steerRad);
+                if (spinRad != 0f) {
+                    q.rotateX(spinRad);
+                }
+            });
+        }
+    }
+
+    /** Spins a rear wheel around local X proportional to vehicle travel. */
+    private static final class RearWheelAnimator implements ManualAnimator {
         private final ActiveVehicle vehicle;
 
-        private SteeringAnimator(ActiveVehicle vehicle) {
+        private RearWheelAnimator(ActiveVehicle vehicle) {
             this.vehicle = vehicle;
         }
 
@@ -223,8 +380,28 @@ final class ModelEngineBridge {
 
         @Override
         public void animate(ModelBone bone) {
-            float radians = (float) Math.toRadians(-vehicle.getSteeringAngleDeg());
-            bone.getLocalTransform().mutateLeftQuaternion(q -> q.rotateY(radians));
+            float spinRad = (float) Math.toRadians(vehicle.getWheelSpinAngleDeg());
+            bone.getLocalTransform().mutateLeftQuaternion(q -> q.rotateX(spinRad));
+        }
+    }
+
+    /** Rotates a steering wheel around local Z so A turns 12-o'clock left (+X). */
+    private static final class SteeringWheelAnimator implements ManualAnimator {
+        private final ActiveVehicle vehicle;
+
+        private SteeringWheelAnimator(ActiveVehicle vehicle) {
+            this.vehicle = vehicle;
+        }
+
+        @Override
+        public boolean applyBoneDefaultLocal() {
+            return true;
+        }
+
+        @Override
+        public void animate(ModelBone bone) {
+            float radians = (float) Math.toRadians(vehicle.getSteeringAngleDeg() * 2.2f);
+            bone.getLocalTransform().mutateLeftQuaternion(q -> q.rotateZ(radians));
         }
     }
 }

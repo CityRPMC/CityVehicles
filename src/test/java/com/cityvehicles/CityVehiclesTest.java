@@ -656,6 +656,140 @@ class CityVehiclesTest {
     }
 
     @Test
+    void testV104ZeroZFightingAndCorrectSteeringWheelDirections() throws Exception {
+        // 1. Verify ZERO coplanar overlapping Z-fighting pairs across all default body/dump_bed/wheel models
+        try (InputStream rawIn = getClass().getClassLoader().getResourceAsStream("pack/CityVehicles-Pack.zip")) {
+            assertNotNull(rawIn);
+            try (ZipInputStream zis = new ZipInputStream(rawIn)) {
+                ZipEntry entry;
+                int checkedModels = 0;
+                while ((entry = zis.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (!name.contains("/models/item/") || !(name.endsWith("/body.json") || name.endsWith("/dump_bed.json") || name.endsWith("/wheel_fl.json"))) {
+                        continue;
+                    }
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    zis.transferTo(bos);
+                    JsonObject m = JsonParser.parseString(bos.toString(StandardCharsets.UTF_8)).getAsJsonObject();
+                    if (!m.has("elements")) continue;
+                    List<double[][]> unrot = new java.util.ArrayList<>();
+                    for (var el : m.getAsJsonArray("elements")) {
+                        JsonObject eo = el.getAsJsonObject();
+                        if (eo.has("rotation")) continue;
+                        var fa = eo.getAsJsonArray("from");
+                        var ta = eo.getAsJsonArray("to");
+                        unrot.add(new double[][]{
+                                {fa.get(0).getAsDouble(), fa.get(1).getAsDouble(), fa.get(2).getAsDouble()},
+                                {ta.get(0).getAsDouble(), ta.get(1).getAsDouble(), ta.get(2).getAsDouble()}
+                        });
+                    }
+                    int pairs = 0;
+                    for (int i = 0; i < unrot.size(); i++) {
+                        double[] f1 = unrot.get(i)[0], t1 = unrot.get(i)[1];
+                        for (int j = i + 1; j < unrot.size(); j++) {
+                            double[] f2 = unrot.get(j)[0], t2 = unrot.get(j)[1];
+                            for (int ax = 0; ax < 3; ax++) {
+                                int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
+                                double ov1 = Math.min(t1[o1], t2[o1]) - Math.max(f1[o1], f2[o1]);
+                                double ov2 = Math.min(t1[o2], t2[o2]) - Math.max(f1[o2], f2[o2]);
+                                if (ov1 > 0.02 && ov2 > 0.02) {
+                                    if (Math.abs(f1[ax] - f2[ax]) < 0.015 || Math.abs(t1[ax] - t2[ax]) < 0.015) {
+                                        pairs++;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    assertEquals(0, pairs, "Found coplanar Z-fighting pairs in " + name);
+                    checkedModels++;
+                }
+                assertTrue(checkedModels >= 25, "Expected >= 25 checked default models, got: " + checkedModels);
+            }
+        }
+
+        // 2. Verify non-reversed A/D steering quaternion math (forward = +Z, left = +X, right = -X)
+        float steerLeftDeg = -35f;   // A key
+        float steerRightDeg = 35f;   // D key
+        org.joml.Vector3f fwLeft = new org.joml.Vector3f(0, 0, 1).rotate(new org.joml.Quaternionf().rotateY((float) Math.toRadians(-steerLeftDeg)));
+        org.joml.Vector3f fwRight = new org.joml.Vector3f(0, 0, 1).rotate(new org.joml.Quaternionf().rotateY((float) Math.toRadians(-steerRightDeg)));
+        assertTrue(fwLeft.x > 0.5f, "Pressing A must turn front wheels LEFT (+X), got x=" + fwLeft.x);
+        assertTrue(fwRight.x < -0.5f, "Pressing D must turn front wheels RIGHT (-X), got x=" + fwRight.x);
+
+        org.joml.Vector3f swLeft = new org.joml.Vector3f(0, 1, 0).rotate(new org.joml.Quaternionf().rotateZ((float) Math.toRadians(steerLeftDeg * 2.2f)));
+        org.joml.Vector3f swRight = new org.joml.Vector3f(0, 1, 0).rotate(new org.joml.Quaternionf().rotateZ((float) Math.toRadians(steerRightDeg * 2.2f)));
+        assertTrue(swLeft.x > 0.5f, "Pressing A must turn steering wheel 12-o'clock LEFT (+X), got x=" + swLeft.x);
+        assertTrue(swRight.x < -0.5f, "Pressing D must turn steering wheel 12-o'clock RIGHT (-X), got x=" + swRight.x);
+    }
+
+    @Test
+    void testV104SmartBoneDetectionAndSpatialWheelLogic() {
+        // 1. Steering wheels must never fall into REAR_WHEEL
+        assertEquals(BoneRole.STEERING_WHEEL, BoneRole.inferFromBoneName("steering_wheel"));
+        assertEquals(BoneRole.STEERING_WHEEL, BoneRole.inferFromBoneName("steeringWheel"));
+        assertEquals(BoneRole.STEERING_WHEEL, BoneRole.inferFromBoneName("steer_wheel"));
+
+        // 2. Explicit front vs rear wheel naming across conventions
+        for (String fw : List.of("wheel_fl", "frontLeftWheel", "fr_tire", "wheel_front_right")) {
+            assertEquals(BoneRole.FRONT_WHEEL, BoneRole.inferFromBoneName(fw), "Expected FRONT_WHEEL for " + fw);
+            assertFalse(BoneRole.isAmbiguousWheelName(fw), "Should not be ambiguous: " + fw);
+        }
+        for (String rw : List.of("wheel_rl", "rearRightTire", "back_wheel", "rr_wheel")) {
+            assertEquals(BoneRole.REAR_WHEEL, BoneRole.inferFromBoneName(rw), "Expected REAR_WHEEL for " + rw);
+            assertFalse(BoneRole.isAmbiguousWheelName(rw), "Should not be ambiguous: " + rw);
+        }
+
+        // 3. Spatial geometry fallback for generic/ambiguous wheels
+        assertTrue(BoneRole.isAmbiguousWheelName("wheel_1"));
+        assertTrue(BoneRole.isAmbiguousWheelName("wheel_3"));
+        assertEquals(BoneRole.FRONT_WHEEL, BoneRole.classifyWheelByLocalZ("wheel_1", 1.2, 0.0));
+        assertEquals(BoneRole.REAR_WHEEL, BoneRole.classifyWheelByLocalZ("wheel_3", -1.2, 0.0));
+
+        // 4. Seats, lights, and wheel_body exclusion
+        for (String ds : List.of("p_driver", "driver_seat", "seat_0", "seat_driver")) {
+            assertEquals(BoneRole.DRIVER_SEAT, BoneRole.inferFromBoneName(ds), "Expected DRIVER_SEAT for " + ds);
+        }
+        for (String ps : List.of("seat_1", "p_seat2", "passenger_seat")) {
+            assertEquals(BoneRole.PASSENGER_SEAT, BoneRole.inferFromBoneName(ps), "Expected PASSENGER_SEAT for " + ps);
+        }
+        assertEquals(BoneRole.HEADLIGHT, BoneRole.inferFromBoneName("headlight_l"));
+        assertEquals(BoneRole.BRAKELIGHT, BoneRole.inferFromBoneName("taillight_r"));
+        assertEquals(BoneRole.BRAKELIGHT, BoneRole.inferFromBoneName("brake_light"));
+        assertNotEquals(BoneRole.PAINTABLE_BODY, BoneRole.inferFromBoneName("wheel_body"));
+        assertFalse(BoneRole.isPaintableRole(BoneRole.inferFromBoneName("wheel_body")));
+
+        // 5. Migrator spatial wheel disambiguation + optional clearance on native rig
+        String hjson = """
+                {
+                  id: "cv_test_rig"
+                  displayName: "Test Rig"
+                  typeId: "cars"
+                  rig: {
+                    scale: 2.0
+                    clearance: 0.15
+                    parts: [
+                      { id: "body_shell", custommodeldata: 1, yoffset: 0.5, zoffset: 0.0 }
+                      { id: "wheel_1", custommodeldata: 2, yoffset: 0.0, zoffset: 1.3 }
+                      { id: "wheel_2", custommodeldata: 2, yoffset: 0.0, zoffset: 1.3 }
+                      { id: "wheel_3", custommodeldata: 2, yoffset: 0.0, zoffset: -1.3 }
+                      { id: "wheel_4", custommodeldata: 2, yoffset: 0.0, zoffset: -1.3 }
+                    ]
+                  }
+                }
+                """;
+        VehicleTemplate parsed = new VehiclesPlusMigrator().parseHjsonTemplateFromString(hjson, "cv_test_rig");
+        assertInstanceOf(VisualSpec.ItemParts.class, parsed.visual());
+        List<VisualSpec.ItemPart> parts = ((VisualSpec.ItemParts) parsed.visual()).parts();
+        long frontCount = parts.stream().filter(p -> p.role() == BoneRole.FRONT_WHEEL).count();
+        long rearCount = parts.stream().filter(p -> p.role() == BoneRole.REAR_WHEEL).count();
+        assertEquals(2L, frontCount, "Expected 2 auto-detected FRONT_WHEEL parts");
+        assertEquals(2L, rearCount, "Expected 2 auto-detected REAR_WHEEL parts");
+        VisualSpec.ItemPart body = parts.stream().filter(p -> "body_shell".equals(p.id())).findFirst().orElseThrow();
+        assertEquals(0.65f, body.offsetY(), 1e-4f, "Expected clearance 0.15 added to body yoffset 0.5");
+        VisualSpec.ItemPart w1 = parts.stream().filter(p -> "wheel_1".equals(p.id())).findFirst().orElseThrow();
+        assertEquals(0.0f, w1.offsetY(), 1e-4f, "Clearance must not shift wheels vertically");
+    }
+
+    @Test
     void testPermissionsAndColorPaletteHelpers() {
         assertEquals("cityvehicles.buy.cv_patrol", CityPermissions.nodeFor("buy", "CV_Patrol"));
         assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));

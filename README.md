@@ -1,4 +1,4 @@
-# CityVehicles (v1.02)
+# CityVehicles (v1.04)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+**.
 
@@ -44,7 +44,7 @@ All 15 default vehicles ship with custom `128×128` pixel-art atlases, open 3D w
 - `/fuel` — `[shop|fill]`
 - `/cvadmin` — `<spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>`
 
-## Resource Pack Installation (`CityVehicles-Pack-1.02.zip`)
+## Resource Pack Installation (`CityVehicles-Pack-1.04.zip`)
 - **Nexo**: place `nexo/CityVehicles-Pack.zip` in `plugins/Nexo/pack/external_packs/` (or merge into `plugins/Nexo/pack/`) and run `/nexo reload pack`.
 - **ItemsAdder**: copy `itemsadder/cityvehicles/` into `plugins/ItemsAdder/contents/` and run `/iazip`.
 - **ModelEngine** (optional): blueprints folder ready at `modelengine/blueprints/`.

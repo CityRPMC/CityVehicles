@@ -237,8 +237,29 @@ public final class VehiclesPlusMigrator {
         if (root.has("rig") && root.get("rig").isJsonObject()) {
             JsonObject rigObj = root.getAsJsonObject("rig");
             float defaultScale = (float) getDouble(rigObj, "scale", 2.0);
+            float rigClearance = (float) getDouble(rigObj, "clearance", getDouble(rigObj, "groundClearance", 0.0));
             boolean nativeTransform = getBool(rigObj, "nativeTransform", true);
             if (rigObj.has("parts") && rigObj.get("parts").isJsonArray()) {
+                record PendingRigPart(
+                        String partId,
+                        String roleStr,
+                        BoneRole initialRole,
+                        Material mat,
+                        Integer cmd,
+                        NamespacedKey model,
+                        NamespacedKey tintModel,
+                        float px,
+                        float py,
+                        float pz,
+                        float yaw,
+                        boolean paintable,
+                        float scale,
+                        boolean nativePart
+                ) {}
+                List<PendingRigPart> pendingParts = new ArrayList<>();
+                double wheelZSum = 0.0;
+                int wheelCount = 0;
+
                 int partIdx = 0;
                 for (JsonElement rpEl : rigObj.getAsJsonArray("parts")) {
                     if (!rpEl.isJsonObject()) continue;
@@ -276,14 +297,32 @@ public final class VehiclesPlusMigrator {
                         pScale = 1.5f;
                     }
 
+                    if ((roleStr == null || roleStr.isBlank()) && BoneRole.isWheelBoneName(partId)) {
+                        wheelZSum += pz;
+                        wheelCount++;
+                    }
                     if (pModel != null || pCmd != null) {
-                        itemParts.add(new VisualSpec.ItemPart(
-                                partId, role, pMat, pCmd, pModel,
-                                px, py, pz, pYaw, pPaintable,
-                                null, 0f, null, pScale, pNative, pTintModel
+                        pendingParts.add(new PendingRigPart(
+                                partId, roleStr, role, pMat, pCmd, pModel, pTintModel,
+                                px, py, pz, pYaw, pPaintable, pScale, pNative
                         ));
                     }
                     partIdx++;
+                }
+
+                double avgWheelZ = wheelCount >= 2 ? (wheelZSum / wheelCount) : 0.0;
+                for (PendingRigPart p : pendingParts) {
+                    BoneRole resolvedRole = p.initialRole();
+                    if ((p.roleStr() == null || p.roleStr().isBlank()) && BoneRole.isAmbiguousWheelName(p.partId())) {
+                        resolvedRole = BoneRole.classifyWheelByLocalZ(p.partId(), p.pz(), avgWheelZ);
+                    }
+                    boolean isWheel = resolvedRole == BoneRole.FRONT_WHEEL || resolvedRole == BoneRole.REAR_WHEEL;
+                    float resolvedY = (rigClearance != 0f && !isWheel) ? (p.py() + rigClearance) : p.py();
+                    itemParts.add(new VisualSpec.ItemPart(
+                            p.partId(), resolvedRole, p.mat(), p.cmd(), p.model(),
+                            p.px(), resolvedY, p.pz(), p.yaw(), p.paintable(),
+                            null, 0f, null, p.scale(), p.nativePart(), p.tintModel()
+                    ));
                 }
             }
             if (iconItemModel == null && !itemParts.isEmpty()) {
