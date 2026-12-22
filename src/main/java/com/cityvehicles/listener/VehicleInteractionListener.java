@@ -4,7 +4,9 @@ import com.cityvehicles.api.event.VehicleLeaveEvent;
 import com.cityvehicles.api.event.VehicleLockStateChangeEvent;
 import com.cityvehicles.api.transit.TransitBoardEvent;
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
+import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.model.ActiveVehicle;
@@ -12,7 +14,9 @@ import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.permission.CityPermissions;
+import com.cityvehicles.showroom.GarageBayManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
 import com.cityvehicles.traffic.RoadGraph;
 import com.cityvehicles.traffic.RoadNode;
@@ -62,6 +66,9 @@ public class VehicleInteractionListener implements Listener {
     private final EconomyBridge economy;
     private TransitRouteManager transitRouteManager;
     private AmbientTrafficManager trafficManager;
+    private GarageBayManager garageBayManager;
+    private FuelPumpManager fuelPumpManager;
+    private WorldGuardBridge worldGuardBridge;
 
     public VehicleInteractionListener(
             Plugin plugin,
@@ -82,10 +89,25 @@ public class VehicleInteractionListener implements Listener {
         this.trafficManager = trafficManager;
     }
 
+    public void setExtras(GarageBayManager garageBayManager, FuelPumpManager fuelPumpManager, WorldGuardBridge worldGuardBridge) {
+        this.garageBayManager = garageBayManager;
+        this.fuelPumpManager = fuelPumpManager;
+        this.worldGuardBridge = worldGuardBridge;
+    }
+
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Player player = event.getPlayer();
+
+        // Physical gas station fuel pump interaction (0 tick cost, event-driven)
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null && fuelPumpManager != null) {
+            if (fuelPumpManager.handlePumpInteract(player, event.getClickedBlock(), vehicleManager, itemManager, economy, plugin.getConfig())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+
         ItemStack held = player.getInventory().getItemInMainHand();
         VehicleItemManager.ItemKind kind = itemManager.getItemKind(held);
         if (kind == null) return;
@@ -189,6 +211,11 @@ public class VehicleInteractionListener implements Listener {
                 player.sendMessage(MM.deserialize("<red>Unknown vehicle blueprint on key: <white>" + tplId));
                 return;
             }
+            Location spawnLoc = event.getClickedBlock().getLocation().add(0.5, 1.0, 0.5);
+            if (worldGuardBridge != null && !worldGuardBridge.isVehicleAllowed(spawnLoc)) {
+                player.sendMessage(MM.deserialize("<red>Vehicles are disabled in this region."));
+                return;
+            }
             if (!CityPermissions.canSpawnVehicle(player, tpl)) {
                 player.sendMessage(MM.deserialize("<red>🔒 You lack permission (<gray>"
                         + (tpl.requiredRoleGroup() != null ? CityPermissions.roleNodeFor("spawn", tpl.requiredRoleGroup()) : CityPermissions.nodeFor("spawn", tpl.id()))
@@ -201,7 +228,6 @@ public class VehicleInteractionListener implements Listener {
             ov.setCurrentHealth(tpl.stats().maxHealth());
             vehicleManager.registerOwnedVehicle(ov);
 
-            Location spawnLoc = event.getClickedBlock().getLocation().add(0.5, 1.0, 0.5);
             spawnLoc.setYaw(player.getLocation().getYaw());
             vehicleManager.spawnVehicle(ov, spawnLoc, player);
 
@@ -451,6 +477,27 @@ public class VehicleInteractionListener implements Listener {
         VehicleTemplate tpl = vehicle.getTemplate();
 
         switch (kind) {
+            case VIP_FX_TOKEN -> {
+                if (!CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.TUNE)
+                        && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.UPGRADE)) {
+                    player.sendMessage(MM.deserialize("<red>🔒 You can only apply wraps to vehicles you own or manage!"));
+                    return true;
+                }
+                String fxId = itemManager.getVoucherTemplateId(held);
+                VipFxWrap fx = VipFxWrap.fromId(fxId).orElse(null);
+                if (fx == null) return true;
+                if (!(tpl.visual() instanceof com.cityvehicles.model.VisualSpec.ItemParts ip)
+                        || ip.parts().stream().noneMatch(p -> p.paintable() && p.tintableItemModel() != null)) {
+                    player.sendMessage(MM.deserialize("<yellow>This vehicle uses a fixed livery and cannot equip animated wraps."));
+                    return true;
+                }
+                vehicleManager.getRenderer().applyVipFx(vehicle, fx.id());
+                vehicleManager.saveOwnedVehicle(owned);
+                held.setAmount(held.getAmount() - 1);
+                player.playSound(vehicle.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.4f);
+                player.sendMessage(MM.deserialize("<green>✨ Equipped <color:" + fx.swatchHex() + ">" + fx.displayName() + "</color> animated wrap!"));
+                return true;
+            }
             case VEHICLE_KEY -> {
                 UUID boundUuid = itemManager.getKeyfobVehicleUuid(held);
                 if (player.isSneaking() && boundUuid != null && boundUuid.equals(owned.getVehicleUuid())
@@ -625,6 +672,9 @@ public class VehicleInteractionListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        if (garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
+            garageBayManager.exitBay(player);
+        }
         vehicleManager.getVehicleForPassenger(player)
                 .ifPresent(v -> vehicleManager.handlePassengerDismount(v, player));
     }

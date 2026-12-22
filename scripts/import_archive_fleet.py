@@ -787,6 +787,11 @@ def main() -> None:
     generated_files.extend(custom_files)
     generated_files.sort()
 
+    # 4c. Generate 10 GPU-animated VIP FX wraps across all 38 tintable vehicles
+    import generate_vip_fx
+    fx_vehicles, fx_models = generate_vip_fx.append_vip_fx(zip_entries)
+    print(f"VIP FX wraps: 10 animated strips, {fx_vehicles} tintable vehicles, {fx_models} body_fx models")
+
     # 5. Write fleet-only vehiclesplus/manifest.json (77 fleet templates + default fuel & rim)
     manifest = list(generated_files) + ["fuels/gasoline.hjson", "rims/default.hjson"]
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

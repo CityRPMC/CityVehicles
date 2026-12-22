@@ -70,6 +70,17 @@ public final class CityPermissions {
         return checkVehicleNode(player, "tune", template);
     }
 
+    public static boolean canUseVipFx(Player player, String fxId) {
+        if (player == null) return false;
+        if (isAdmin(player)) return true;
+        if (fxId == null || fxId.isBlank() || "none".equalsIgnoreCase(fxId)) return true;
+        String specific = "cityvehicles.vipfx." + sanitizeId(fxId);
+        if (player.isPermissionSet(specific)) {
+            return player.hasPermission(specific);
+        }
+        return player.hasPermission("cityvehicles.vipfx.*");
+    }
+
     public static boolean hasVehicleAccess(Player player, OwnedVehicle vehicle, Garage garage, GaragePermission perm) {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;

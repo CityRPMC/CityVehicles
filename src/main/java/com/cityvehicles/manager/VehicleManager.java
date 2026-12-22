@@ -42,6 +42,11 @@ public class VehicleManager implements VehiclesAPI {
 
     private final DatabaseManager database;
     private final VehicleRenderer renderer;
+    private com.cityvehicles.render.HeadlightManager headlightManager;
+
+    public void setHeadlightManager(com.cityvehicles.render.HeadlightManager headlightManager) {
+        this.headlightManager = headlightManager;
+    }
 
     private final Map<String, VehicleTemplate> templates = new ConcurrentHashMap<>();
     private final Map<String, RimDesign> rimDesigns = new ConcurrentHashMap<>();
@@ -364,6 +369,9 @@ public class VehicleManager implements VehiclesAPI {
         }
         for (UUID entityUuid : active.getAllSpawnedEntityUuids()) {
             activeByEntityUuid.remove(entityUuid);
+        }
+        if (headlightManager != null) {
+            headlightManager.clearHeadlights(vehicleUuid);
         }
         renderer.destroy(active);
         active.removeAllEntities();

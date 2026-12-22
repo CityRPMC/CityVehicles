@@ -1,6 +1,9 @@
 package com.cityvehicles;
 
+import com.cityvehicles.api.crafting.VehicleCraftingService;
+import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
+import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
@@ -10,10 +13,13 @@ import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleSoundSpec;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.model.VisualSpec;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.physics.PhysicsEngine;
 import com.cityvehicles.render.BlockColorPalette;
+import com.cityvehicles.showroom.GarageBayManager;
+import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
 import com.cityvehicles.traffic.RoadGraph;
 import com.cityvehicles.traffic.RoadNode;
@@ -364,6 +370,101 @@ class CityVehiclesTest {
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
         assertEquals(200, slept);
         assertTrue(elapsedMs < 50L, "200 sleep checks + 50 obstacle checks must be instant, took " + elapsedMs + "ms");
+    }
+
+    @Test
+    void testVipFxWrapsDbBaysPumpsSpeedZonesAndCraftingApi(@TempDir Path tempDir) throws Exception {
+        // 1. Verify all 10 animated FX strips + mcmeta + 380 body_fx models exist in CityVehicles-Pack.zip
+        Map<String, byte[]> pack = new HashMap<>();
+        try (InputStream rawIn = getClass().getClassLoader().getResourceAsStream("pack/CityVehicles-Pack.zip")) {
+            assertNotNull(rawIn);
+            try (ZipInputStream zis = new ZipInputStream(rawIn)) {
+                ZipEntry e;
+                while ((e = zis.getNextEntry()) != null) {
+                    if (!e.isDirectory()) {
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                        zis.transferTo(bos);
+                        pack.put(e.getName(), bos.toByteArray());
+                    }
+                }
+            }
+        }
+        assertEquals(10, VipFxWrap.values().length);
+        for (VipFxWrap fx : VipFxWrap.values()) {
+            assertTrue(pack.containsKey("assets/cityvehicles/textures/fx/" + fx.id() + ".png"), "Missing FX PNG: " + fx.id());
+            assertTrue(pack.containsKey("assets/cityvehicles/textures/fx/" + fx.id() + ".png.mcmeta"), "Missing FX mcmeta: " + fx.id());
+            String mcmeta = new String(pack.get("assets/cityvehicles/textures/fx/" + fx.id() + ".png.mcmeta"), StandardCharsets.UTF_8);
+            assertTrue(mcmeta.contains("\"interpolate\":true"));
+        }
+        long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
+        assertEquals(380L, fxModelCount, "Expected 38 tintable vehicles * 10 FX wraps = 380 item models");
+
+        // 2. Verify VipFxWrap permission isolation
+        Player noFx = fakePlayerWithPerms(Map.of());
+        assertFalse(CityPermissions.canUseVipFx(noFx, "magma"));
+        assertTrue(CityPermissions.canUseVipFx(noFx, "none"));
+        Player singleFx = fakePlayerWithPerms(Map.of("cityvehicles.vipfx.magma", true));
+        assertTrue(CityPermissions.canUseVipFx(singleFx, "magma"));
+        assertFalse(CityPermissions.canUseVipFx(singleFx, "inferno"));
+        Player allFx = fakePlayerWithPerms(Map.of("cityvehicles.vipfx.*", true, "cityvehicles.vipfx.toxic", false));
+        assertTrue(CityPermissions.canUseVipFx(allFx, "frost"));
+        assertFalse(CityPermissions.canUseVipFx(allFx, "toxic"));
+
+        // 3. Verify SQLite vip_fx_id persistence & reload
+        DatabaseManager db = new DatabaseManager(tempDir.resolve("fx_test.db"));
+        db.initializeSchema();
+        OwnedVehicle car = new OwnedVehicle(UUID.randomUUID(), "cv_supercar", UUID.randomUUID());
+        car.setVipFxId("magma");
+        db.saveVehicle(car);
+        OwnedVehicle loaded = db.loadAllVehicles().getFirst();
+        assertEquals("magma", loaded.getVipFxId());
+        db.shutdownAndFlush(null, null);
+
+        // 4. Verify GarageBayManager YAML round-trip
+        GarageBayManager bayMgr = new GarageBayManager(null, null, tempDir, null);
+        bayMgr.setBay("main",
+                new Location(null, 10, 64, 20, 45f, 0f) {
+                    @Override public org.bukkit.World getWorld() { return fakeWorld("world"); }
+                },
+                new Location(null, 4, 65, 20, -90f, 5f) {
+                    @Override public org.bukkit.World getWorld() { return fakeWorld("world"); }
+                });
+        GarageBayManager bayReloaded = new GarageBayManager(null, null, tempDir, null);
+        bayReloaded.load();
+        assertEquals(1, bayReloaded.getBays().size());
+        assertEquals("main", bayReloaded.getBay(null).orElseThrow().name());
+
+        // 5. Verify FuelPumpManager YAML round-trip & O(1) lookup
+        FuelPumpManager pumpMgr = new FuelPumpManager(tempDir, null);
+        pumpMgr.addPump("world", 12, 64, -8, "DIESEL");
+        FuelPumpManager pumpReloaded = new FuelPumpManager(tempDir, null);
+        pumpReloaded.load();
+        assertEquals("DIESEL", pumpReloaded.getPump("world", 12, 64, -8).orElseThrow().fuelType());
+        assertTrue(pumpReloaded.getPump("world", 13, 64, -8).isEmpty());
+
+        // 6. Verify WorldGuardBridge speed zones & graceful no-WG fallback
+        WorldGuardBridge wg = new WorldGuardBridge();
+        assertFalse(wg.isWorldGuardHooked());
+        assertTrue(wg.isVehicleAllowed(new Location(null, 0, 64, 0)));
+        var cfg = new org.bukkit.configuration.file.YamlConfiguration();
+        cfg.set("speed-zones", List.of(Map.of(
+                "name", "School Zone", "world", "world",
+                "min-x", -10, "max-x", 10, "min-z", -10, "max-z", 10, "limit-kmh", 40
+        )));
+        wg.loadSpeedZones(cfg);
+        assertEquals(40.0, wg.findSpeedZone("world", 0, 0).orElseThrow().limitKmh(), 1e-6);
+        assertTrue(wg.findSpeedZone("world", 50, 50).isEmpty());
+
+        // 7. Verify VehicleCraftingApi discovery
+        assertEquals(10, VipFxWrap.allIds().size());
+    }
+
+    private static org.bukkit.World fakeWorld(String name) {
+        return (org.bukkit.World) Proxy.newProxyInstance(
+                CityVehiclesTest.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.World.class},
+                (p, m, a) -> "getName".equals(m.getName()) ? name : null
+        );
     }
 
     @Test

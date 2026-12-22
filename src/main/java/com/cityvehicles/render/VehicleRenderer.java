@@ -5,6 +5,7 @@ import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.RimDesign;
 import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.model.VisualSpec;
 import io.papermc.paper.entity.TeleportFlag;
 import net.kyori.adventure.text.Component;
@@ -289,14 +290,17 @@ public class VehicleRenderer {
         Quaternionf orientation = vehicleOrientation(vehicle, baseLoc);
         RimDesign activeRim = rimLookup.apply(vehicle.getOwnedVehicle().getRimDesignId());
         int paintRgb = vehicle.getOwnedVehicle().getPaintRgb();
+        String vipFxId = vehicle.getOwnedVehicle().getVipFxId();
+        boolean emissiveFx = VipFxWrap.fromId(vipFxId).map(VipFxWrap::emissive).orElse(false);
 
         for (VisualSpec.ItemPart part : spec.parts()) {
-            ItemStack stack = createPartItem(part, paintRgb, activeRim);
+            ItemStack stack = createPartItem(part, paintRgb, vipFxId, activeRim);
             Transformation initial = computePartTransformation(vehicle, part, orientation);
             ItemDisplay.ItemDisplayTransform displayTransform = part.nativeTransform()
                     ? ItemDisplay.ItemDisplayTransform.NONE
                     : ItemDisplay.ItemDisplayTransform.HEAD;
             float partViewRange = isDetailSubPart(part.role()) ? detailViewRange : viewRange;
+            boolean glowPart = emissiveFx && part.paintable();
             ItemDisplay display = world.spawn(origin, ItemDisplay.class, disp -> {
                 disp.setPersistent(false);
                 disp.setItemStack(stack);
@@ -304,6 +308,9 @@ public class VehicleRenderer {
                 disp.setViewRange(partViewRange);
                 disp.setShadowRadius(0f);
                 disp.setShadowStrength(0f);
+                if (glowPart) {
+                    disp.setBrightness(new Display.Brightness(15, 15));
+                }
                 disp.setInterpolationDuration(0);
                 disp.setTransformation(initial);
             });
@@ -323,7 +330,7 @@ public class VehicleRenderer {
         };
     }
 
-    private static ItemStack createPartItem(VisualSpec.ItemPart part, int paintRgb, RimDesign activeRim) {
+    public static ItemStack createPartItem(VisualSpec.ItemPart part, int paintRgb, String vipFxId, RimDesign activeRim) {
         boolean isWheel = part.role() == BoneRole.FRONT_WHEEL || part.role() == BoneRole.REAR_WHEEL;
         Material mat = part.material();
         Integer cmd = part.customModelData();
@@ -337,10 +344,16 @@ public class VehicleRenderer {
             effectiveRgb = activeRim.defaultRgb();
         }
 
+        NamespacedKey fxModel = (part.paintable() && vipFxId != null && part.tintableItemModel() != null)
+                ? VipFxWrap.resolveItemModel(part.tintableItemModel(), vipFxId)
+                : null;
+
         ItemStack stack = new ItemStack(mat);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            if (effectiveRgb >= 0 && part.tintableItemModel() != null) {
+            if (fxModel != null) {
+                meta.setItemModel(fxModel);
+            } else if (effectiveRgb >= 0 && part.tintableItemModel() != null) {
                 meta.setItemModel(part.tintableItemModel());
             } else if (itemModel != null) {
                 meta.setItemModel(itemModel);
@@ -355,7 +368,7 @@ public class VehicleRenderer {
                 cmdComp.setFloats(List.of(cmd.floatValue()));
                 meta.setCustomModelDataComponent(cmdComp);
             }
-            if (effectiveRgb >= 0 && meta instanceof LeatherArmorMeta leather) {
+            if (fxModel == null && effectiveRgb >= 0 && meta instanceof LeatherArmorMeta leather) {
                 leather.setColor(Color.fromRGB(effectiveRgb & 0xFFFFFF));
             }
             stack.setItemMeta(meta);
@@ -539,6 +552,7 @@ public class VehicleRenderer {
      */
     public void applyPaintColor(ActiveVehicle vehicle, int newPaintRgb) {
         vehicle.getOwnedVehicle().setPaintRgb(newPaintRgb);
+        vehicle.getOwnedVehicle().setVipFxId(null);
 
         if (vehicle.getTemplate().visual() instanceof VisualSpec.ItemParts spec) {
             RimDesign activeRim = rimLookup.apply(vehicle.getOwnedVehicle().getRimDesignId());
@@ -548,7 +562,8 @@ public class VehicleRenderer {
                 Entity ent = resolveEntity(entityId, vehicle.getCachedPartDisplays().get(part.id()));
                 if (ent instanceof ItemDisplay id) {
                     vehicle.getCachedPartDisplays().put(part.id(), ent);
-                    id.setItemStack(createPartItem(part, newPaintRgb, activeRim));
+                    id.setItemStack(createPartItem(part, newPaintRgb, null, activeRim));
+                    id.setBrightness(null);
                 }
             }
             vehicle.markRenderDirty();
@@ -557,6 +572,29 @@ public class VehicleRenderer {
 
         if (vehicle.getTemplate().visual() instanceof VisualSpec.ModelEngine && modelEngine != null) {
             modelEngine.applyPaint(vehicle, newPaintRgb);
+        }
+    }
+
+    /** Applies or clears a GPU-animated VIP FX wrap on all paintable body parts in 1 packet per part. */
+    public void applyVipFx(ActiveVehicle vehicle, String vipFxId) {
+        String normalized = (vipFxId == null || vipFxId.isBlank() || "none".equalsIgnoreCase(vipFxId)) ? null : vipFxId.toLowerCase();
+        vehicle.getOwnedVehicle().setVipFxId(normalized);
+        boolean emissive = VipFxWrap.fromId(normalized).map(VipFxWrap::emissive).orElse(false);
+
+        if (vehicle.getTemplate().visual() instanceof VisualSpec.ItemParts spec) {
+            RimDesign activeRim = rimLookup.apply(vehicle.getOwnedVehicle().getRimDesignId());
+            int paintRgb = vehicle.getOwnedVehicle().getPaintRgb();
+            for (VisualSpec.ItemPart part : spec.parts()) {
+                if (!part.paintable()) continue;
+                UUID entityId = vehicle.getPartDisplayUuids().get(part.id());
+                Entity ent = resolveEntity(entityId, vehicle.getCachedPartDisplays().get(part.id()));
+                if (ent instanceof ItemDisplay id) {
+                    vehicle.getCachedPartDisplays().put(part.id(), ent);
+                    id.setItemStack(createPartItem(part, paintRgb, normalized, activeRim));
+                    id.setBrightness(emissive ? new Display.Brightness(15, 15) : null);
+                }
+            }
+            vehicle.markRenderDirty();
         }
     }
 
@@ -570,11 +608,12 @@ public class VehicleRenderer {
         }
         RimDesign activeRim = rimLookup.apply(rimDesignId);
         int paintRgb = vehicle.getOwnedVehicle().getPaintRgb();
+        String vipFxId = vehicle.getOwnedVehicle().getVipFxId();
         for (VisualSpec.ItemPart part : spec.parts()) {
             if (part.role() != BoneRole.FRONT_WHEEL && part.role() != BoneRole.REAR_WHEEL) continue;
             UUID entityId = vehicle.getPartDisplayUuids().get(part.id());
             if (entityId != null && Bukkit.getEntity(entityId) instanceof ItemDisplay id) {
-                id.setItemStack(createPartItem(part, paintRgb, activeRim));
+                id.setItemStack(createPartItem(part, paintRgb, vipFxId, activeRim));
             }
         }
     }

@@ -14,6 +14,7 @@ public class OwnedVehicle {
     private String garageName;
     private String customName;
     private int paintRgb;
+    private String vipFxId;
     private String rimDesignId;
     private String licensePlate;
 
@@ -106,6 +107,14 @@ public class OwnedVehicle {
 
     public void setPaintRgb(int paintRgb) {
         this.paintRgb = paintRgb < 0 ? -1 : (paintRgb & 0xFFFFFF);
+    }
+
+    public String getVipFxId() {
+        return vipFxId;
+    }
+
+    public void setVipFxId(String vipFxId) {
+        this.vipFxId = (vipFxId == null || vipFxId.isBlank() || "none".equalsIgnoreCase(vipFxId)) ? null : vipFxId.trim().toLowerCase();
     }
 
     public String getRimDesignId() {

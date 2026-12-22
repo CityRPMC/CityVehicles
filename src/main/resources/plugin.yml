@@ -16,7 +16,7 @@ commands:
   vehicles:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, horn, locks, and towing
     aliases: [cv, v, vehicle, cityvehicles]
-    usage: /vehicles <guide|garage|shop|fuel|paint|horn|lock|lights|siren|doors|camera|rename|recover|hitch|unhitch>
+    usage: /vehicles <guide|garage|bay|shop|fuel|paint|fx|horn|lock|lights|siren|doors|camera|rename|recover|hitch|unhitch>
   garage:
     description: Open personal or shared garages and manage roles and members
     aliases: [garages, cvgarage]
@@ -28,7 +28,7 @@ commands:
   cvadmin:
     description: CityVehicles administration, spawning, showroom placement, VehiclesPlus migration, and reload
     aliases: [vadmin, cva, vehicleadmin]
-    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givevoucher|route|road|migrate|reload|calibrate|impound|release|stats>
+    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|givevoucher|bay|pump|route|road|migrate|reload|calibrate|impound|release|perf|stats>
 
 permissions:
   cityvehicles.admin:
@@ -81,4 +81,7 @@ permissions:
     default: op
   cityvehicles.buy.transit:
     description: Purchase bus/tram/metro/transit fleet vehicles (not granted by cityvehicles.buy.*)
+    default: op
+  cityvehicles.vipfx.*:
+    description: Equip all 10 GPU-animated VIP FX vehicle wraps (override per wrap via cityvehicles.vipfx.<id>)
     default: op

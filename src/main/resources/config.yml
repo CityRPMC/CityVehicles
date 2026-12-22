@@ -33,6 +33,8 @@ rendering:
   detail-view-distance-blocks: 48
   enable-exhaust-particles: true
   enable-tire-smoke: true
+  # Set true to project virtual Material.LIGHT headlight beams during daytime too
+  headlights-daytime: false
 
 performance:
   # Skip all transform updates, hitbox teleports, and packet sends for idle parked vehicles
@@ -107,3 +109,13 @@ traffic:
     - ar_retro_convertible
     - ar_city_bus
     - cv_minibus
+
+# Optional city speed-camera zones (shows [CAMERA <limit>] alert on driver HUD when speeding)
+speed-zones: []
+#  - name: "Downtown School Zone"
+#    world: "world"
+#    min-x: -100
+#    max-x: 100
+#    min-z: -100
+#    max-z: 100
+#    limit-kmh: 45

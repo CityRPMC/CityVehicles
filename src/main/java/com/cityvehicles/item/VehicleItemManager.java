@@ -42,7 +42,8 @@ public class VehicleItemManager {
         REPAIR_KIT,
         FIRE_EXTINGUISHER,
         WHEEL_CLAMP,
-        ROAD_WAND
+        ROAD_WAND,
+        VIP_FX_TOKEN
     }
 
     private static final int[] SPRAY_PRESET_COLORS = {
@@ -254,6 +255,23 @@ public class VehicleItemManager {
                     noItalic("<red>Shift+Right-Click <gray>Toggle intersection STOP node")
             ));
             meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.ROAD_WAND.name());
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    public ItemStack createVipFxToken(com.cityvehicles.model.VipFxWrap fx) {
+        ItemStack item = new ItemStack(Material.NETHER_STAR);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(noItalic("<color:" + fx.swatchHex() + ">✦ Animated Wrap Token: " + fx.displayName()));
+            meta.lore(List.of(
+                    noItalic("<gray>Wrap ID: <white>" + fx.id()),
+                    noItalic("<yellow>Right-Click a tintable vehicle <gray>to apply this animated FX wrap!"),
+                    noItalic("<dark_gray>GPU-animated · Zero TPS impact")
+            ));
+            meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.VIP_FX_TOKEN.name());
+            meta.getPersistentDataContainer().set(templateIdKey, PersistentDataType.STRING, fx.id());
             item.setItemMeta(meta);
         }
         return item;

@@ -86,6 +86,7 @@ public class DatabaseManager {
                     garage_name VARCHAR(64),
                     custom_name VARCHAR(128),
                     paint_rgb INTEGER NOT NULL DEFAULT -1,
+                    vip_fx_id VARCHAR(32),
                     rim_design_id VARCHAR(64) DEFAULT 'default',
                     license_plate VARCHAR(16),
                     current_fuel REAL NOT NULL DEFAULT 65.0,
@@ -115,6 +116,13 @@ public class DatabaseManager {
 
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_owner ON cv_vehicles(owner_uuid);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_garage ON cv_vehicles(garage_name);");
+
+            // Safe forward migration for existing databases missing vip_fx_id
+            try {
+                stmt.execute("ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);");
+            } catch (SQLException ignored) {
+                // Column already exists
+            }
 
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS cv_garages (
@@ -262,8 +270,8 @@ public class DatabaseManager {
                 speed_bonus, fuel_tank_bonus, acceleration_bonus, turning_bonus,
                 locked, wheel_clamped, impounded, impound_reason, broken, drifted,
                 sirens_enabled, lights_enabled, active_radio_station, trunk_base64,
-                persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -299,6 +307,7 @@ public class DatabaseManager {
                 ps.setDouble(28, v.getPersistentY());
                 ps.setDouble(29, v.getPersistentZ());
                 ps.setFloat(30, v.getPersistentYaw());
+                ps.setString(31, v.getVipFxId());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -324,6 +333,10 @@ public class DatabaseManager {
                 v.setGarageName(rs.getString("garage_name"));
                 v.setCustomName(rs.getString("custom_name"));
                 v.setPaintRgb(rs.getInt("paint_rgb"));
+                try {
+                    v.setVipFxId(rs.getString("vip_fx_id"));
+                } catch (SQLException ignored) {
+                }
                 v.setRimDesignId(rs.getString("rim_design_id"));
                 v.setLicensePlate(rs.getString("license_plate"));
                 v.setCurrentFuel(rs.getDouble("current_fuel"));

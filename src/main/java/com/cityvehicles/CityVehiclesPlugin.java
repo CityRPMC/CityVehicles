@@ -1,12 +1,16 @@
 package com.cityvehicles;
 
 import com.cityvehicles.api.VehiclesAPI;
+import com.cityvehicles.api.crafting.VehicleCraftingApi;
+import com.cityvehicles.api.crafting.VehicleCraftingService;
 import com.cityvehicles.api.transit.TransitRouteApi;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
 import com.cityvehicles.integration.CityVehiclesExpansion;
+import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.listener.VehicleInteractionListener;
@@ -14,7 +18,9 @@ import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.physics.PhysicsEngine;
+import com.cityvehicles.render.HeadlightManager;
 import com.cityvehicles.render.VehicleRenderer;
+import com.cityvehicles.showroom.GarageBayManager;
 import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
 import com.cityvehicles.transit.TransitRouteManager;
@@ -48,9 +54,18 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private GuiManager guiManager;
     private TransitRouteManager transitRouteManager;
     private AmbientTrafficManager trafficManager;
+    private GarageBayManager garageBayManager;
+    private HeadlightManager headlightManager;
+    private FuelPumpManager fuelPumpManager;
+    private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
 
     public static VehiclesAPI getAPI() {
         return apiInstance;
+    }
+
+    @Override
+    public void onLoad() {
+        worldGuardBridge.registerFlagIfPresent(getLogger());
     }
 
     @Override
@@ -116,6 +131,11 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.radioManager = new RadioManager();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
+        this.headlightManager = new HeadlightManager(getConfig());
+        this.vehicleManager.setHeadlightManager(headlightManager);
+        this.worldGuardBridge.loadSpeedZones(getConfig());
+        this.physicsEngine.setHeadlightAndWorldGuard(headlightManager, worldGuardBridge);
+
         this.transitRouteManager = new TransitRouteManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
         this.transitRouteManager.load();
         Bukkit.getServicesManager().register(TransitRouteApi.class, this.transitRouteManager, this, ServicePriority.Normal);
@@ -123,19 +143,30 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.trafficManager = new AmbientTrafficManager(vehicleManager, vehicleRenderer, getConfig(), dataDir, getLogger());
         this.trafficManager.load();
 
+        this.garageBayManager = new GarageBayManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
+        this.garageBayManager.load();
+
+        this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
+        this.fuelPumpManager.load();
+
+        VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
+        Bukkit.getServicesManager().register(VehicleCraftingApi.class, craftingService, this, ServicePriority.Normal);
+
         VehicleInteractionListener interactionListener = new VehicleInteractionListener(
                 this, vehicleManager, itemManager, guiManager, economyBridge);
         interactionListener.setTransitAndTraffic(transitRouteManager, trafficManager);
+        interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(interactionListener, this);
 
-        // 7. Start 20Hz Physics Loop, 20Hz Autonomous Transit, 10Hz Ambient Traffic, Radio Loop, & Periodic Async Autosave
+        // 7. Start 20Hz Physics Loop, 20Hz Autonomous Transit, 10Hz Ambient Traffic, 10Hz 3D Garage Bay, Radio Loop, & Autosave
         int tickRate = Math.max(1, getConfig().getInt("physics.tick-rate", 1));
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 physicsEngine.tickAll(vehicleManager.getActiveVehicles(), vehicleManager.getActiveByUuidMap()), 1L, tickRate);
         Bukkit.getScheduler().runTaskTimer(this, () -> transitRouteManager.tickAutonomousShuttles(), 2L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, () -> trafficManager.tick10Hz(), 4L, 2L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> garageBayManager.tickBays(), 4L, 2L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 trafficManager.tickWandPreview(stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND), 10L, 10L);
         if (getConfig().getBoolean("radio.enabled", true)) {
@@ -160,6 +191,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 physicsEngine, economyBridge, dataDir
         );
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
+        commands.setExtras(garageBayManager, fuelPumpManager);
         for (String cmdName : List.of("vehicles", "garage", "fuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
@@ -177,6 +209,16 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (garageBayManager != null) {
+            garageBayManager.closeAllSessions();
+            garageBayManager.save();
+        }
+        if (headlightManager != null) {
+            headlightManager.clearAll();
+        }
+        if (fuelPumpManager != null) {
+            fuelPumpManager.save();
+        }
         if (trafficManager != null) {
             trafficManager.despawnAll();
             trafficManager.save();
@@ -242,6 +284,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
             trafficManager.load();
             trafficManager.setEnabled(getConfig().getBoolean("traffic.enabled", true));
         }
+        if (garageBayManager != null) {
+            garageBayManager.load();
+        }
+        if (fuelPumpManager != null) {
+            fuelPumpManager.load();
+        }
+        worldGuardBridge.loadSpeedZones(getConfig());
 
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         loadTemplatesAndRims(migrator, false);

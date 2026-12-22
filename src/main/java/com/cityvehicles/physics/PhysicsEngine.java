@@ -1,6 +1,7 @@
 package com.cityvehicles.physics;
 
 import com.cityvehicles.api.event.VehicleCollisionEvent;
+import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.OwnedVehicle;
@@ -10,6 +11,7 @@ import com.cityvehicles.model.VehicleSoundSpec;
 import com.cityvehicles.model.VehicleStatSpec;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VisualSpec;
+import com.cityvehicles.render.HeadlightManager;
 import com.cityvehicles.render.VehicleRenderer;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -55,10 +57,17 @@ public class PhysicsEngine {
     private volatile double avgTickMicros;
     private volatile int lastTickedVehicles;
     private volatile int lastSleepingVehicles;
+    private HeadlightManager headlightManager;
+    private WorldGuardBridge worldGuardBridge;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
         this.renderer = renderer;
+    }
+
+    public void setHeadlightAndWorldGuard(HeadlightManager headlightManager, WorldGuardBridge worldGuardBridge) {
+        this.headlightManager = headlightManager;
+        this.worldGuardBridge = worldGuardBridge;
     }
 
     public double getAvgTickMicros() {
@@ -118,6 +127,9 @@ public class PhysicsEngine {
             }
             tickVehicle(vehicle, byUuid);
             renderer.updateTransforms(vehicle, 0.05);
+            if (headlightManager != null) {
+                headlightManager.updateHeadlights(vehicle);
+            }
             ticked++;
         }
         double elapsedUs = (System.nanoTime() - startNs) / 1000.0;
@@ -897,6 +909,17 @@ public class PhysicsEngine {
                 : (vehicle.isWaterStalled() ? " <red>[STALLED]"
                 : (vehicle.isHandbrakeActive() ? " <gold>[DRIFT]"
                 : (owned.isSirensEnabled() ? " <aqua>[SIREN]" : "")));
+
+        if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
+            var zoneOpt = worldGuardBridge.findSpeedZone(
+                    vehicle.getLocation().getWorld().getName(),
+                    vehicle.getLocation().getX(),
+                    vehicle.getLocation().getZ()
+            );
+            if (zoneOpt.isPresent() && speedInt > zoneOpt.get().limitKmh()) {
+                statusBadge += String.format(" <red>[CAMERA %.0f]", zoneOpt.get().limitKmh());
+            }
+        }
 
         String hud = String.format(
                 "<aqua>⚡ %d km/h</aqua> <dark_gray>|</dark_gray> <gold>⚙ [%s]</gold> <dark_gray>|</dark_gray> %s⛽ %d%%</%s> <dark_gray>|</dark_gray> <red>❤ %d</red>%s",
