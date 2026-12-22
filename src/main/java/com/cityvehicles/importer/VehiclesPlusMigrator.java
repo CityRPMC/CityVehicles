@@ -55,6 +55,145 @@ public final class VehiclesPlusMigrator {
 
     private static final int DEFAULT_LEATHER_RGB = 0xA06540;
 
+    /**
+     * Explicit consolidation mapping from all 90 active legacy VehiclesPlus model IDs
+     * (case-insensitive lookup via lower-case keys) to the 34 CityVehicles v1.13 studio templates.
+     */
+    public static final Map<String, String> CONSOLIDATED_MODEL_MAP = createConsolidatedModelMap();
+
+    /**
+     * Default factory paint tints applied when migrating color-named legacy models
+     * that did not store an explicit RGB tint in the VehiclesPlus database.
+     */
+    public static final Map<String, Integer> DEFAULT_MIGRATED_TINT_RGB = Map.of(
+            "red-motorcycle", 0xD62828,
+            "green-motorcycle", 0x22A842,
+            "pizza-bike", 0xE53935
+    );
+
+    private static Map<String, String> createConsolidatedModelMap() {
+        Map<String, String> m = new LinkedHashMap<>();
+        // Bicycles, scooters, motorcycles & ATV
+        m.put("bike", "cv_bicycle");
+        m.put("red-motorcycle", "cv_sportbike");
+        m.put("green-motorcycle", "cv_sportbike");
+        m.put("city_scooter", "cv_scooter");
+        m.put("pizza-bike", "cv_scooter");
+        m.put("wiatka_m150", "cv_scooter");
+        m.put("atv", "cv_atv");
+        // Off-road / SUV / G-Wagon
+        m.put("beep-strangler", "cv_offroad_jeep");
+        m.put("ford_bronco_1992", "cv_offroad_jeep");
+        m.put("suzuki_jimny_1977", "cv_offroad_jeep");
+        m.put("chubby-explorer", "cv_luxury_suv");
+        m.put("suzuki_grand_vitara_2004", "cv_luxury_suv");
+        m.put("bends-g550", "cv_gwagon");
+        // Exotics, Porsche, Hypercars & Supercars
+        m.put("torche-954", "cv_porsche");
+        m.put("torche-999", "cv_porsche");
+        m.put("porsche_718_cayman_2017", "cv_porsche");
+        m.put("boles-fanum", "cv_luxury_sedan");
+        m.put("dinkin-j0n", "cv_luxury_sedan");
+        m.put("bulgogi-centodieci", "cv_hypercar");
+        m.put("bulgogi-supersport", "cv_hypercar");
+        m.put("limbo-aventura", "cv_lamborghini");
+        m.put("lamborghini_countach_1985", "cv_lamborghini");
+        m.put("lamborghini_murcielago_2005", "cv_lamborghini");
+        m.put("cyber-duck", "cv_cybertruck");
+        m.put("ferrari_f50_1995", "cv_supercar");
+        m.put("lotus_esprit_v8_1996", "cv_supercar");
+        m.put("volkswagen_w12", "cv_supercar");
+        m.put("volkswagen_w12_syncro", "cv_supercar");
+        // Muscle cars
+        m.put("mogg-contester", "cv_muscle");
+        m.put("chubby-corwet", "cv_muscle");
+        m.put("chevrolet_monte_carlo_ss_1986", "cv_muscle");
+        m.put("chevrolet_el_camino_1982", "cv_muscle");
+        m.put("lowrider", "cv_muscle");
+        // Sport coupes (GT-R / Skyline / JDM / BMW)
+        m.put("g-sun-kitty", "cv_sport_coupe");
+        m.put("g-sun-skyview", "cv_sport_coupe");
+        m.put("bmw_e30_1985", "cv_sport_coupe");
+        m.put("gnw-e92", "cv_sport_coupe");
+        m.put("gnw-m4", "cv_sport_coupe");
+        m.put("nissan_skyline_r34_gt_r", "cv_sport_coupe");
+        m.put("toyota_ae86_trueno", "cv_sport_coupe");
+        m.put("honda_nsx_type_r_1992", "cv_sport_coupe");
+        m.put("toyota_supra_mk4_1997", "cv_sport_coupe");
+        m.put("soobuwu-wrx", "cv_sport_coupe");
+        // Sedans & Hatchbacks
+        m.put("donda-civil", "cv_sedan");
+        m.put("toyauto-crayola", "cv_sedan");
+        m.put("g-sun-centre", "cv_sedan");
+        m.put("funguy-geneva", "cv_sedan");
+        m.put("warszawa", "cv_sedan");
+        m.put("alfa_romeo_159", "cv_sedan");
+        m.put("toyota_corona_sedan_1975", "cv_sedan");
+        m.put("toyota_comfort", "cv_sedan");
+        m.put("mercedes_benz_190", "cv_sedan");
+        m.put("mercedes_benz_w124", "cv_sedan");
+        m.put("suzuki_baleno_esteem_1998", "cv_sedan");
+        m.put("mini-goober", "cv_hatchback");
+        m.put("hauty-c3", "cv_hatchback");
+        m.put("opel_astra_f", "cv_hatchback");
+        m.put("volkswagen_gol_2000_gti_1999", "cv_hatchback");
+        // Classic Cruisers
+        m.put("chubby-belair", "cv_classic_cruiser");
+        m.put("vintage-vehicle", "cv_classic_cruiser");
+        m.put("fjord-galactic", "cv_classic_cruiser");
+        m.put("buick_lesabre_1975", "cv_classic_cruiser");
+        m.put("chrysler_imperial_lebaron_1971", "cv_classic_cruiser");
+        m.put("chrysler_saratoga_1960", "cv_classic_cruiser");
+        m.put("dodge_monaco_1974", "cv_classic_cruiser");
+        m.put("plymouth_fury_sedan_1972", "cv_classic_cruiser");
+        m.put("ford_galaxie_sedan_1966", "cv_classic_cruiser");
+        // Pickups, Vans & Utility
+        m.put("fjord-f350", "cv_pickup");
+        m.put("fjord-raptor", "cv_pickup");
+        m.put("kei_truck", "cv_pickup");
+        m.put("opel_campo_cab", "cv_pickup");
+        m.put("van", "cv_delivery_van");
+        m.put("postman-car", "cv_delivery_van");
+        m.put("ford_courier_van_1999", "cv_delivery_van");
+        m.put("volkswagen_transporter_t1", "cv_delivery_van");
+        m.put("mercedes_benz_mb100_1988", "cv_delivery_van");
+        m.put("opel_astra_f_delvan", "cv_delivery_van");
+        m.put("forklift", "cv_forklift");
+        m.put("flatbed_truck_1938", "cv_tow_truck");
+        m.put("truck", "cv_box_truck");
+        m.put("rubbish_truck", "cv_garbage_truck");
+        // Emergency, Limo, Marine & Aircraft
+        m.put("police-car", "cv_police");
+        m.put("ambulance", "cv_ambulance");
+        m.put("fire-engine", "cv_fire_truck");
+        m.put("limousine", "cv_limousine");
+        m.put("boat", "cv_speedboat");
+        m.put("plane-v1", "cv_prop_plane");
+        m.put("plane-v2", "cv_prop_plane");
+        m.put("vestra", "cv_prop_plane");
+        m.put("private-jet", "cv_private_jet");
+        return Map.copyOf(m);
+    }
+
+    /**
+     * Resolves a legacy VehiclesPlus model ID to its consolidated CityVehicles template ID,
+     * or returns the original ID if it has no consolidation mapping.
+     */
+    public static String resolveConsolidatedTemplateId(String legacyModelId) {
+        if (legacyModelId == null || legacyModelId.isBlank()) {
+            return legacyModelId;
+        }
+        String key = legacyModelId.trim().toLowerCase(Locale.ROOT);
+        return CONSOLIDATED_MODEL_MAP.getOrDefault(key, legacyModelId);
+    }
+
+    public static Integer resolveDefaultMigratedTintRgb(String legacyModelId) {
+        if (legacyModelId == null || legacyModelId.isBlank()) {
+            return null;
+        }
+        return DEFAULT_MIGRATED_TINT_RGB.get(legacyModelId.trim().toLowerCase(Locale.ROOT));
+    }
+
     public record MigrationReport(
             int templatesImported,
             int vehiclesMigrated,
@@ -678,7 +817,11 @@ public final class VehiclesPlusMigrator {
                 for (Path file : hjsonFiles) {
                     try {
                         VehicleTemplate tpl = parseHjsonTemplate(file);
-                        templateRegistry.put(tpl.id().toLowerCase(Locale.ROOT), tpl);
+                        String tplKey = tpl.id().toLowerCase(Locale.ROOT);
+                        if (CONSOLIDATED_MODEL_MAP.containsKey(tplKey)) {
+                            continue; // Consolidated into a bundled v1.13 cv_* studio template
+                        }
+                        templateRegistry.put(tplKey, tpl);
                         importedTemplates++;
                     } catch (Exception ignored) {
                     }
@@ -842,8 +985,9 @@ public final class VehiclesPlusMigrator {
             UUID uuid = parseUuidSafe(getStr(obj, "uuid", fallbackUuid));
             if (uuid == null) return null;
 
-            String modelId = getStr(obj, "vehicleModel", "Carolla");
-            String displayName = VehicleTemplate.cleanDisplayName(getStr(obj, "displayName", modelId), modelId);
+            String legacyModelId = getStr(obj, "vehicleModel", "Carolla");
+            String modelId = resolveConsolidatedTemplateId(legacyModelId);
+            String displayName = VehicleTemplate.cleanDisplayName(getStr(obj, "displayName", legacyModelId), legacyModelId);
             String garageName = vehicleToGarage != null ? vehicleToGarage.getOrDefault(uuid, "server") : "server";
 
             // Resolve true owner UUID from the owning garage (since VP names personal garages after player usernames)
@@ -861,7 +1005,14 @@ public final class VehiclesPlusMigrator {
             ov.setDrifted(getBool(obj, "drifted", true));
             ov.setLocked(getBool(obj, "locked", true));
             ov.setPersistentSpawn(getBool(obj, "persistent", false));
-            ov.setPaintRgb(extractLegacyPaintRgb(obj));
+            int paintRgb = extractLegacyPaintRgb(obj);
+            if (paintRgb == -1) {
+                Integer fallbackTint = resolveDefaultMigratedTintRgb(legacyModelId);
+                if (fallbackTint != null) {
+                    paintRgb = fallbackTint;
+                }
+            }
+            ov.setPaintRgb(paintRgb);
 
             // Migrate trunk items if present and running on a live Bukkit server
             if (obj.has("trunkSlots") && obj.get("trunkSlots").isJsonObject()) {

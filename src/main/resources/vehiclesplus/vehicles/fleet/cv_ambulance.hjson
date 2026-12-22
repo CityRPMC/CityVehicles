@@ -26,13 +26,11 @@
     scale: 2.45
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/body", tintableItemModel: "cityvehicles:cv_ambulance/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_fl", xoffset: 1.2403, yoffset: 0.5666, zoffset: 2.0825, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_fr", xoffset: -1.2403, yoffset: 0.5666, zoffset: 2.0825, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_rl", xoffset: 1.2403, yoffset: 0.5666, zoffset: -2.1131, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_rr", xoffset: -1.2403, yoffset: 0.5666, zoffset: -2.1131, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/steering", xoffset: 0.5206, yoffset: 1.5925, zoffset: 1.2863, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "siren_red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/siren_red", xoffset: 0.5206, yoffset: 3.0778, zoffset: 0.245, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
-      { id: "siren_blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/siren_blue", xoffset: -0.5206, yoffset: 3.0778, zoffset: 0.245, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_fl", xoffset: 1.1331, yoffset: 0.5206, zoffset: 1.9906, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_fr", xoffset: -1.1331, yoffset: 0.5206, zoffset: 1.9906, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_rl", xoffset: 1.1331, yoffset: 0.5206, zoffset: -1.7763, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/wheel_rr", xoffset: -1.1331, yoffset: 0.5206, zoffset: -1.7763, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_ambulance/steering", xoffset: 0.4594, yoffset: 1.3781, zoffset: 1.0413, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
     ]
   }
 }

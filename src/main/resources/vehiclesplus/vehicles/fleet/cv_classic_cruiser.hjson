@@ -1,0 +1,35 @@
+{
+  id: "cv_classic_cruiser"
+  displayName: "57 Classic Boulevard Cruiser"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_classic_cruiser/body"
+  price: 46000.0
+  trunkSize: 27
+  maxSpeed: { base: 102.0, max: 128.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 66.0, max: 90.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 68.0, max: 94.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.4, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.75, pitch: 0.96, duration: 0.7 } }
+  hitbox: { length: 5.2, width: 2.32, height: 2.08 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.38, yoffset: 0.44, zoffset: 0.14 }
+    { type: seat, steer: false, xoffset: -0.38, yoffset: 0.44, zoffset: 0.14 }
+    { type: seat, steer: false, xoffset: 0.38, yoffset: 0.44, zoffset: -0.92 }
+    { type: seat, steer: false, xoffset: -0.38, yoffset: 0.44, zoffset: -0.92 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.12
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/body", tintableItemModel: "cityvehicles:cv_classic_cruiser/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/wheel_fl", xoffset: 1.0335, yoffset: 0.4107, zoffset: 1.6165, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/wheel_fr", xoffset: -1.0335, yoffset: 0.4107, zoffset: 1.6165, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/wheel_rl", xoffset: 1.0335, yoffset: 0.4107, zoffset: -1.431, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/wheel_rr", xoffset: -1.0335, yoffset: 0.4107, zoffset: -1.431, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_classic_cruiser/steering", xoffset: 0.3975, yoffset: 0.901, zoffset: 0.7685, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+    ]
+  }
+}

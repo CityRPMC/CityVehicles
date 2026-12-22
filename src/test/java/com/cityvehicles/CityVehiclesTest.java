@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(22, loaded, "Expected exactly 22 bundled default fleet templates");
+        assertEquals(34, loaded, "Expected exactly 34 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -71,13 +71,16 @@ class CityVehiclesTest {
                     "Driver F1 eye line too low on " + tpl.id() + ": eyeY=" + eyeY + " height=" + tpl.stats().hitboxHeight());
         }
 
-        // Verify all 22 custom vehicles are present & RGB-tintable
+        // Verify all 34 custom studio vehicles are present & RGB-tintable
         for (String customId : List.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
                 "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
                 "cv_lamborghini", "cv_cybertruck",
-                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus"
+                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus",
+                "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
+                "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
+                "cv_prop_plane", "cv_private_jet"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -138,12 +141,15 @@ class CityVehiclesTest {
         }
 
         // Verify 100% of every iconItemModel, part itemModel, tintableItemModel, key model, model JSON, and PNG texture
-        Set<String> custom15 = Set.of(
+        Set<String> custom34 = Set.of(
                 "cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_sedan", "cv_hatchback",
                 "cv_luxury_suv", "cv_pickup", "cv_delivery_van", "cv_tow_truck", "cv_box_truck",
                 "cv_limousine", "cv_sportbike", "cv_garbage_truck", "cv_dump_truck", "cv_speedboat",
                 "cv_lamborghini", "cv_cybertruck",
-                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus"
+                "cv_police", "cv_ambulance", "cv_fire_truck", "cv_taxi", "cv_city_bus",
+                "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
+                "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
+                "cv_prop_plane", "cv_private_jet"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -174,7 +180,7 @@ class CityVehiclesTest {
             String name = entry.getKey();
             if (!name.startsWith("assets/cityvehicles/models/item/cv_") || !name.endsWith(".json")) continue;
             String vid = name.substring("assets/cityvehicles/models/item/".length()).split("/", 2)[0];
-            if (!custom15.contains(vid)) continue;
+            if (!custom34.contains(vid)) continue;
             JsonObject m = JsonParser.parseString(new String(entry.getValue(), StandardCharsets.UTF_8)).getAsJsonObject();
             if (!m.has("elements")) continue;
             for (var je : m.getAsJsonArray("elements")) {
@@ -445,7 +451,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(220L, fxModelCount, "Expected 22 default tintable vehicles * 10 FX wraps = 220 item models");
+        assertEquals(340L, fxModelCount, "Expected 34 default tintable vehicles * 10 FX wraps = 340 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
@@ -824,6 +830,66 @@ class CityVehiclesTest {
 
         // 4. Floodgate bridge fails safely when Floodgate is absent
         assertFalse(com.cityvehicles.integration.FloodgateBridge.isBedrockPlayer(UUID.randomUUID()));
+    }
+
+    @Test
+    void testV113Consolidated90ModelMigrationMap() {
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+
+        // Verify exact 90 active legacy VehiclesPlus models map cleanly to bundled v1.13 cv_* studio templates
+        assertEquals(90, VehiclesPlusMigrator.CONSOLIDATED_MODEL_MAP.size(),
+                "Expected all 90 active VehiclesPlus model IDs in CONSOLIDATED_MODEL_MAP");
+        for (var entry : VehiclesPlusMigrator.CONSOLIDATED_MODEL_MAP.entrySet()) {
+            assertTrue(registry.containsKey(entry.getValue()),
+                    "Legacy model '" + entry.getKey() + "' mapped to missing template '" + entry.getValue() + "'");
+        }
+
+        // Verify user-specified IRL mappings
+        assertEquals("cv_muscle", VehiclesPlusMigrator.resolveConsolidatedTemplateId("MOGG-Contester"));
+        assertEquals("cv_sport_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Kitty"));
+        assertEquals("cv_sport_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Skyview"));
+        assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Centre"));
+        assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("FunGuy-Geneva"));
+        assertEquals("cv_hatchback", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Hauty-C3"));
+        assertEquals("cv_classic_cruiser", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Fjord-Galactic"));
+        assertEquals("cv_luxury_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Dinkin-J0N"));
+        assertEquals("cv_gwagon", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Bends-g550"));
+        assertEquals("cv_porsche", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Torche-954"));
+        assertEquals("cv_porsche", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Torche-999"));
+        assertEquals("cv_prop_plane", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Plane-v1"));
+        assertEquals("cv_private_jet", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Private-Jet"));
+
+        // Verify default factory paint tints apply when migrating color-named legacy vehicles with no explicit tint
+        OwnedVehicle redBike = VehiclesPlusMigrator.parseLegacyVehicleJson(
+                UUID.randomUUID().toString(),
+                "{\"uuid\":\"" + UUID.randomUUID() + "\",\"vehicleModel\":\"Red-Motorcycle\",\"displayName\":\"Red Bike\"}",
+                Map.of(),
+                Map.of()
+        );
+        assertNotNull(redBike);
+        assertEquals("cv_sportbike", redBike.getTemplateId());
+        assertEquals(0xD62828, redBike.getPaintRgb());
+
+        OwnedVehicle greenBike = VehiclesPlusMigrator.parseLegacyVehicleJson(
+                UUID.randomUUID().toString(),
+                "{\"uuid\":\"" + UUID.randomUUID() + "\",\"vehicleModel\":\"Green-Motorcycle\",\"displayName\":\"Green Bike\"}",
+                Map.of(),
+                Map.of()
+        );
+        assertNotNull(greenBike);
+        assertEquals("cv_sportbike", greenBike.getTemplateId());
+        assertEquals(0x22A842, greenBike.getPaintRgb());
+
+        OwnedVehicle pizzaScoot = VehiclesPlusMigrator.parseLegacyVehicleJson(
+                UUID.randomUUID().toString(),
+                "{\"uuid\":\"" + UUID.randomUUID() + "\",\"vehicleModel\":\"Pizza-Bike\",\"displayName\":\"Pizza\"}",
+                Map.of(),
+                Map.of()
+        );
+        assertNotNull(pizzaScoot);
+        assertEquals("cv_scooter", pizzaScoot.getTemplateId());
+        assertEquals(0xE53935, pizzaScoot.getPaintRgb());
     }
 
     @Test

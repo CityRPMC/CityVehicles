@@ -1,0 +1,30 @@
+{
+  id: "cv_bicycle"
+  displayName: "City Road Bicycle"
+  typeId: "bike"
+  iconItemModel: "cityvehicles:cv_bicycle/body"
+  price: 1800.0
+  trunkSize: 9
+  maxSpeed: { base: 42.0, max: 58.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 55.0, max: 75.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 80.0, max: 100.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 0.15, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:block.iron_trapdoor.open", volume: 0.3, pitch: 1.4, duration: 0.35 }, idle: { sound: "minecraft:block.note_block.hat", volume: 0.12, pitch: 1.2, duration: 0.5 }, accelerate: { sound: "minecraft:block.ladder.step", volume: 0.28, pitch: 1.35, duration: 0.4 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.18, pitch: 1.45, duration: 0.65 }, slowingDown: { sound: "minecraft:block.ladder.step", volume: 0.2, pitch: 0.9, duration: 0.45 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.bell", volume: 0.65, pitch: 1.65, duration: 0.7 } }
+  hitbox: { length: 1.85, width: 0.72, height: 1.4 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.25, zoffset: -0.05 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 1.25
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/body", tintableItemModel: "cityvehicles:cv_bicycle/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_fl", xoffset: 0.0, yoffset: 0.3281, zoffset: 0.9062, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_rl", xoffset: 0.0, yoffset: 0.3281, zoffset: -0.9063, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/steering", xoffset: 0.0, yoffset: 0.9531, zoffset: 0.6562, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -174,16 +174,23 @@ def append_vip_fx(zip_entries: dict[str, bytes]) -> tuple[int, int]:
         mid = parts[4]
         base_model = json.loads(zip_entries[tint_model_path])
 
+        # Emit ONE shared geometry parent (body_fx_base.json) per vehicle instead of duplicating 10x!
+        fx_base_model = json.loads(json.dumps(base_model))
+        for elem in fx_base_model.get("elements", []):
+            elem.pop("name", None)
+            for fobj in elem.get("faces", {}).values():
+                if "tintindex" in fobj:
+                    del fobj["tintindex"]
+                    fobj["texture"] = "#fx"
+                    fobj["uv"] = [0.0, 0.0, 16.0, 16.0]
+        fx_base_path = f"assets/{ns}/models/item/{mid}/body_fx_base.json"
+        zip_entries[fx_base_path] = json.dumps(fx_base_model, separators=(",", ":")).encode("utf-8")
+
         for fx in FX_IDS:
-            fx_model = json.loads(json.dumps(base_model))
-            textures = fx_model.setdefault("textures", {})
-            textures["fx"] = f"cityvehicles:item/fx/{fx}"
-            for elem in fx_model.get("elements", []):
-                for fobj in elem.get("faces", {}).values():
-                    if "tintindex" in fobj:
-                        del fobj["tintindex"]
-                        fobj["texture"] = "#fx"
-                        fobj["uv"] = [0.0, 0.0, 16.0, 16.0]
+            fx_model = {
+                "parent": f"{ns}:item/{mid}/body_fx_base",
+                "textures": {"fx": f"cityvehicles:item/fx/{fx}"},
+            }
             fx_model_path = f"assets/{ns}/models/item/{mid}/body_fx_{fx}.json"
             fx_item_path = f"assets/{ns}/items/{mid}/body_fx_{fx}.json"
             zip_entries[fx_model_path] = json.dumps(fx_model, separators=(",", ":")).encode("utf-8")

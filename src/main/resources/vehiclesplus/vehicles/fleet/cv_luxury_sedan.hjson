@@ -1,0 +1,35 @@
+{
+  id: "cv_luxury_sedan"
+  displayName: "Royal Sovereign Sedan"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_luxury_sedan/body"
+  price: 142000.0
+  trunkSize: 36
+  maxSpeed: { base: 116.0, max: 144.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 76.0, max: 98.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 82.0, max: 114.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.5, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.8, pitch: 0.88, duration: 0.7 } }
+  hitbox: { length: 5.45, width: 2.38, height: 2.18 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.4, yoffset: 0.48, zoffset: 0.18 }
+    { type: seat, steer: false, xoffset: -0.4, yoffset: 0.48, zoffset: 0.18 }
+    { type: seat, steer: false, xoffset: 0.4, yoffset: 0.48, zoffset: -1.05 }
+    { type: seat, steer: false, xoffset: -0.4, yoffset: 0.48, zoffset: -1.05 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.18
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/body", tintableItemModel: "cityvehicles:cv_luxury_sedan/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fl", xoffset: 1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fr", xoffset: -1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rl", xoffset: 1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rr", xoffset: -1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/steering", xoffset: 0.4088, yoffset: 0.981, zoffset: 0.7358, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -23,14 +23,11 @@
     scale: 2.8
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/body", tintableItemModel: "cityvehicles:cv_garbage_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_fl", xoffset: 1.435, yoffset: 0.6825, zoffset: 2.59, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_fr", xoffset: -1.435, yoffset: 0.6825, zoffset: 2.59, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "wheel_ml", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_ml", xoffset: 1.435, yoffset: 0.6825, zoffset: -1.4875, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "wheel_mr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_mr", xoffset: -1.435, yoffset: 0.6825, zoffset: -1.4875, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_rl", xoffset: 1.435, yoffset: 0.6825, zoffset: -2.8875, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_rr", xoffset: -1.435, yoffset: 0.6825, zoffset: -2.8875, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/steering", xoffset: 0.595, yoffset: 1.925, zoffset: 2.94, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
-      { id: "beacon", role: SIREN_LIGHT, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/beacon", xoffset: 0.0, yoffset: 3.43, zoffset: 2.275, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_fl", xoffset: 1.295, yoffset: 0.665, zoffset: 2.345, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_fr", xoffset: -1.295, yoffset: 0.665, zoffset: 2.345, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_rl", xoffset: 1.295, yoffset: 0.665, zoffset: -2.065, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/wheel_rr", xoffset: -1.295, yoffset: 0.665, zoffset: -2.065, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_garbage_truck/steering", xoffset: 0.525, yoffset: 1.68, zoffset: 2.415, rotationOffset: 0.0, scale: 2.8, nativeTransform: true, paintable: false }
     ]
   }
 }

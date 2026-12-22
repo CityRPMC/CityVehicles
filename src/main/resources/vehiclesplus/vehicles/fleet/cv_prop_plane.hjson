@@ -1,0 +1,37 @@
+{
+  id: "cv_prop_plane"
+  displayName: "Skyline 172 Prop Plane"
+  typeId: "plane"
+  iconItemModel: "cityvehicles:cv_prop_plane/body"
+  price: 165000.0
+  trunkSize: 27
+  maxSpeed: { base: 132.0, max: 168.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 78.0, max: 98.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 120.0, max: 165.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.0, typeId: "GASOLINE" }
+  typeStrategies: [
+    { liftoffSpeed: 48.0 }
+  ]
+  sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.85, pitch: 1.0, duration: 0.7 } }
+  hitbox: { length: 5.8, width: 3.6, height: 2.65 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.65, zoffset: 0.35 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.65, zoffset: 0.35 }
+    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.65, zoffset: -0.65 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.65, zoffset: -0.65 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.65
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/body", tintableItemModel: "cityvehicles:cv_prop_plane/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fl", xoffset: 0.9275, yoffset: 0.2981, zoffset: 0.1325, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fr", xoffset: -0.9275, yoffset: 0.2981, zoffset: 0.1325, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_rl", xoffset: 0.0, yoffset: 0.2981, zoffset: 2.3519, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/steering", xoffset: 0.3975, yoffset: 1.2587, zoffset: 1.2587, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+    ]
+  }
+}

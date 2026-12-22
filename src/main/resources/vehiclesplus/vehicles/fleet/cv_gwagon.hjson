@@ -1,0 +1,35 @@
+{
+  id: "cv_gwagon"
+  displayName: "AMG G63 Luxury 4x4"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_gwagon/body"
+  price: 98000.0
+  trunkSize: 36
+  maxSpeed: { base: 118.0, max: 146.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 80.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 86.0, max: 118.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.8, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.78, pitch: 0.92, duration: 0.7 } }
+  hitbox: { length: 4.95, width: 2.35, height: 2.55 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.72, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.72, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.72, zoffset: -0.88 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.72, zoffset: -0.88 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.25
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/body", tintableItemModel: "cityvehicles:cv_gwagon/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fl", xoffset: 1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fr", xoffset: -1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rl", xoffset: 1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rr", xoffset: -1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/steering", xoffset: 0.45, yoffset: 1.1953, zoffset: 0.8156, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+    ]
+  }
+}

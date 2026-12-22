@@ -1,0 +1,31 @@
+{
+  id: "cv_scooter"
+  displayName: "Urban Classic Scooter"
+  typeId: "bike"
+  iconItemModel: "cityvehicles:cv_scooter/body"
+  price: 5200.0
+  trunkSize: 9
+  maxSpeed: { base: 68.0, max: 88.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 62.0, max: 82.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 24.0, max: 36.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.1, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.35, pitch: 0.75, duration: 0.5 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.25, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.35, pitch: 1.18, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.25, pitch: 0.85, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.75, pitch: 1.5, duration: 0.7 } }
+  hitbox: { length: 2.15, width: 0.92, height: 1.5 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.28, zoffset: -0.08 }
+    { type: seat, steer: false, xoffset: 0.0, yoffset: 0.28, zoffset: -0.55 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 1.4
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/body", tintableItemModel: "cityvehicles:cv_scooter/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_fl", xoffset: 0.0, yoffset: 0.2275, zoffset: 0.9275, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_rl", xoffset: 0.0, yoffset: 0.2275, zoffset: -0.84, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/steering", xoffset: 0.0, yoffset: 0.8925, zoffset: 0.7525, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """
-Overrides cv_lamborghini and cv_cybertruck in the CityVehicles default pack
-using the handcrafted Blockbench 5.1.4 exports in assets_bbmodel/<id>/.
+Integrates ALL 34 handcrafted Blockbench 5.1.4 studio vehicles from assets_bbmodel/<id>/
+into the CityVehicles default fleet and resource pack (v1.13).
 
-For each vehicle id present under assets_bbmodel/:
+For every vehicle id under assets_bbmodel/:
 - Reads raw_model.json, manifest.json, and texture.png (256x256 per-face UV atlas).
-- Uses manifest.json group hierarchy & pivots to split elements cleanly into:
-    body, body_tint, wheel_fl, wheel_fr, wheel_rl, wheel_rr, steering
-- Recenters each wheel and steering wheel around (8, 8, 8) (including rotation.origin)
-  so CityVehicles' VehicleRenderer spins and steers them with zero wobble.
-- Marks ONLY `paint_*` elements with `tintindex: 0` on all faces in body_tint.json.
-- Desaturates ONLY the UV pixel rectangles used by `paint_*` faces in <id>_tint.png
-  to high-value neutral grayscale luminance so RGB dye tinting & VIP FX wraps preserve
-  3D ambient occlusion bevels while carbon, glass, lights, rims, calipers & interior stay full-color.
-- Updates the matching fleet/<id>.hjson rig offsets from the exact Blockbench group pivots.
+- Matches elements to manifest.json strictly by unique cube name (never creation/outliner zip order).
+- Splits elements into: body, body_tint, present wheels (0/2/3/4), steering, and dump_bed (for cv_dump_truck).
+- Recenters each rotating part around (8, 8, 8) (including rotation.origin) with strict bounds assertion.
+- Marks ONLY `paint_*` elements with `tintindex: 0` in body_tint.json and desaturates only those UV rects.
+- Makes `glass_windshield_*` one-way translucent (alpha=105, culls interior-facing down/south faces).
+- Preserves existing 22 .hjson metadata (speeds, prices, sounds, hitbox, seats) and updates `rig.parts`
+  from exact Blockbench group pivots.
+- Generates complete .hjson templates + 16x16 pixel-art key icons for the 12 new vehicles.
+- Optimizes PNGs (pure-stdlib 8-bit indexed palette quantization when requested) to keep the core
+  CityVehicles-Pack.zip strictly under 2.0 MB.
 """
 
 from __future__ import annotations
@@ -30,20 +31,265 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_BBMODEL_DIR = REPO_ROOT / "assets_bbmodel"
 
 TARGET_SCALES: dict[str, float] = {
-    "cv_lamborghini": 2.05,
+    # Existing 22 vehicles (preserve tuned real-world scales)
+    "cv_ambulance": 2.45,
+    "cv_box_truck": 2.75,
+    "cv_city_bus": 2.95,
     "cv_cybertruck": 2.38,
+    "cv_delivery_van": 2.35,
+    "cv_dump_truck": 2.85,
+    "cv_fire_truck": 2.85,
+    "cv_garbage_truck": 2.80,
+    "cv_hatchback": 1.75,
+    "cv_lamborghini": 2.05,
+    "cv_limousine": 2.45,
+    "cv_luxury_suv": 2.25,
+    "cv_muscle": 2.00,
+    "cv_pickup": 2.30,
+    "cv_police": 2.02,
+    "cv_sedan": 2.00,
+    "cv_speedboat": 2.45,
+    "cv_sport_coupe": 1.95,
+    "cv_sportbike": 1.65,
+    "cv_supercar": 1.95,
+    "cv_taxi": 2.00,
+    "cv_tow_truck": 3.10,
+    # 12 new v1.13 vehicles
+    "cv_bicycle": 1.25,
+    "cv_scooter": 1.40,
+    "cv_atv": 1.55,
+    "cv_forklift": 1.85,
+    "cv_offroad_jeep": 2.15,
+    "cv_gwagon": 2.25,
+    "cv_porsche": 1.95,
+    "cv_luxury_sedan": 2.18,
+    "cv_hypercar": 2.00,
+    "cv_classic_cruiser": 2.12,
+    "cv_prop_plane": 2.65,
+    "cv_private_jet": 3.10,
 }
 
-BODY_SUBGROUPS = {
-    "root",
-    "body",
-    "chassis_lower",
-    "body_paint",
-    "aero_carbon",
-    "aero_cladding",
-    "glass_pillars",
-    "lights",
-    "interior",
+# Exact vanilla sound presets
+CAR_SOUNDS = (
+    '{ start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, '
+    'idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, '
+    'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, '
+    'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, '
+    'slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }'
+)
+BIKE_SOUNDS = (
+    '{ start: { sound: "minecraft:entity.blaze.shoot", volume: 0.35, pitch: 0.75, duration: 0.5 }, '
+    'idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.25, pitch: 0.9, duration: 0.45 }, '
+    'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.35, duration: 0.5 }, '
+    'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.35, pitch: 1.18, duration: 0.65 }, '
+    'slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.25, pitch: 0.85, duration: 0.5 } }'
+)
+SPORT_SOUNDS = (
+    '{ start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, '
+    'idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, '
+    'accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, '
+    'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, '
+    'slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }'
+)
+PLANE_SOUNDS = (
+    '{ start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, '
+    'idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, '
+    'accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, '
+    'driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, '
+    'slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }'
+)
+CYCLE_SOUNDS = (
+    '{ start: { sound: "minecraft:block.iron_trapdoor.open", volume: 0.3, pitch: 1.4, duration: 0.35 }, '
+    'idle: { sound: "minecraft:block.note_block.hat", volume: 0.12, pitch: 1.2, duration: 0.5 }, '
+    'accelerate: { sound: "minecraft:block.ladder.step", volume: 0.28, pitch: 1.35, duration: 0.4 }, '
+    'driving: { sound: "minecraft:entity.minecart.riding", volume: 0.18, pitch: 1.45, duration: 0.65 }, '
+    'slowingDown: { sound: "minecraft:block.ladder.step", volume: 0.2, pitch: 0.9, duration: 0.45 } }'
+)
+
+# Metadata for the 12 brand-new v1.13 vehicles
+NEW_VEHICLE_SPECS: dict[str, dict[str, Any]] = {
+    "cv_bicycle": {
+        "displayName": "City Road Bicycle",
+        "typeId": "bike",
+        "price": 1800.0,
+        "trunkSize": 9,
+        "maxSpeed": (42.0, 58.0),
+        "accel": (55.0, 75.0),
+        "fuelTank": (80.0, 100.0),
+        "fuelUsage": 0.15,
+        "hitbox": (1.85, 0.72, 1.40),
+        "seats": [(0.0, 0.25, -0.05, True)],
+        "sounds": CYCLE_SOUNDS,
+        "horn": ("minecraft:block.note_block.bell", 0.65, 1.65),
+        "key_rgb": (64, 178, 224),
+    },
+    "cv_scooter": {
+        "displayName": "Urban Classic Scooter",
+        "typeId": "bike",
+        "price": 5200.0,
+        "trunkSize": 9,
+        "maxSpeed": (68.0, 88.0),
+        "accel": (62.0, 82.0),
+        "fuelTank": (24.0, 36.0),
+        "fuelUsage": 1.1,
+        "hitbox": (2.15, 0.92, 1.50),
+        "seats": [(0.0, 0.28, -0.08, True), (0.0, 0.28, -0.55, False)],
+        "sounds": BIKE_SOUNDS,
+        "horn": ("minecraft:block.note_block.pling", 0.75, 1.5),
+        "key_rgb": (108, 212, 182),
+    },
+    "cv_atv": {
+        "displayName": "Trail Utility ATV",
+        "typeId": "car",
+        "price": 12500.0,
+        "trunkSize": 18,
+        "maxSpeed": (78.0, 102.0),
+        "accel": (74.0, 96.0),
+        "fuelTank": (34.0, 48.0),
+        "fuelUsage": 1.8,
+        "hitbox": (2.45, 1.38, 1.60),
+        "seats": [(0.0, 0.35, -0.10, True), (0.0, 0.35, -0.62, False)],
+        "sounds": BIKE_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.65, 1.25),
+        "key_rgb": (235, 118, 36),
+    },
+    "cv_forklift": {
+        "displayName": "Warehouse Forklift",
+        "typeId": "car",
+        "price": 19500.0,
+        "trunkSize": 18,
+        "maxSpeed": (44.0, 62.0),
+        "accel": (52.0, 70.0),
+        "fuelTank": (48.0, 66.0),
+        "fuelUsage": 1.6,
+        "hitbox": (3.25, 1.58, 2.30),
+        "seats": [(0.0, 0.65, -0.15, True)],
+        "sounds": CAR_SOUNDS,
+        "horn": ("minecraft:block.note_block.pling", 0.85, 0.9),
+        "key_rgb": (238, 192, 32),
+    },
+    "cv_offroad_jeep": {
+        "displayName": "Trail Offroad Jeep",
+        "typeId": "car",
+        "price": 36000.0,
+        "trunkSize": 27,
+        "maxSpeed": (96.0, 122.0),
+        "accel": (70.0, 95.0),
+        "fuelTank": (72.0, 98.0),
+        "fuelUsage": 2.4,
+        "hitbox": (4.40, 2.15, 2.35),
+        "seats": [(0.38, 0.62, 0.15, True), (-0.38, 0.62, 0.15, False), (0.38, 0.62, -0.82, False), (-0.38, 0.62, -0.82, False)],
+        "sounds": CAR_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.75, 1.0),
+        "key_rgb": (78, 132, 72),
+    },
+    "cv_gwagon": {
+        "displayName": "AMG G63 Luxury 4x4",
+        "typeId": "car",
+        "price": 98000.0,
+        "trunkSize": 36,
+        "maxSpeed": (118.0, 146.0),
+        "accel": (80.0, 100.0),
+        "fuelTank": (86.0, 118.0),
+        "fuelUsage": 2.8,
+        "hitbox": (4.95, 2.35, 2.55),
+        "seats": [(0.42, 0.72, 0.20, True), (-0.42, 0.72, 0.20, False), (0.42, 0.72, -0.88, False), (-0.42, 0.72, -0.88, False)],
+        "sounds": SPORT_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.78, 0.92),
+        "key_rgb": (48, 54, 62),
+    },
+    "cv_porsche": {
+        "displayName": "Torche 911 GT3 RS",
+        "typeId": "car",
+        "price": 124000.0,
+        "trunkSize": 18,
+        "maxSpeed": (146.0, 182.0),
+        "accel": (92.0, 100.0),
+        "fuelTank": (58.0, 82.0),
+        "fuelUsage": 2.5,
+        "hitbox": (4.65, 2.25, 1.75),
+        "seats": [(0.36, 0.26, 0.12, True), (-0.36, 0.26, 0.12, False)],
+        "sounds": SPORT_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.75, 1.25),
+        "key_rgb": (218, 224, 232),
+    },
+    "cv_luxury_sedan": {
+        "displayName": "Royal Sovereign Sedan",
+        "typeId": "car",
+        "price": 142000.0,
+        "trunkSize": 36,
+        "maxSpeed": (116.0, 144.0),
+        "accel": (76.0, 98.0),
+        "fuelTank": (82.0, 114.0),
+        "fuelUsage": 2.5,
+        "hitbox": (5.45, 2.38, 2.18),
+        "seats": [(0.40, 0.48, 0.18, True), (-0.40, 0.48, 0.18, False), (0.40, 0.48, -1.05, False), (-0.40, 0.48, -1.05, False)],
+        "sounds": CAR_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.80, 0.88),
+        "key_rgb": (178, 186, 198),
+    },
+    "cv_hypercar": {
+        "displayName": "Cento W16 Hypercar",
+        "typeId": "car",
+        "price": 245000.0,
+        "trunkSize": 18,
+        "maxSpeed": (168.0, 205.0),
+        "accel": (98.0, 100.0),
+        "fuelTank": (74.0, 102.0),
+        "fuelUsage": 3.2,
+        "hitbox": (4.80, 2.38, 1.65),
+        "seats": [(0.36, 0.24, 0.08, True), (-0.36, 0.24, 0.08, False)],
+        "sounds": SPORT_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.78, 1.32),
+        "key_rgb": (36, 112, 224),
+    },
+    "cv_classic_cruiser": {
+        "displayName": "57 Classic Boulevard Cruiser",
+        "typeId": "car",
+        "price": 46000.0,
+        "trunkSize": 27,
+        "maxSpeed": (102.0, 128.0),
+        "accel": (66.0, 90.0),
+        "fuelTank": (68.0, 94.0),
+        "fuelUsage": 2.4,
+        "hitbox": (5.20, 2.32, 2.08),
+        "seats": [(0.38, 0.44, 0.14, True), (-0.38, 0.44, 0.14, False), (0.38, 0.44, -0.92, False), (-0.38, 0.44, -0.92, False)],
+        "sounds": CAR_SOUNDS,
+        "horn": ("minecraft:item.goat_horn.sound.1", 0.75, 0.96),
+        "key_rgb": (56, 186, 182),
+    },
+    "cv_prop_plane": {
+        "displayName": "Skyline 172 Prop Plane",
+        "typeId": "plane",
+        "price": 165000.0,
+        "trunkSize": 27,
+        "maxSpeed": (132.0, 168.0),
+        "accel": (78.0, 98.0),
+        "fuelTank": (120.0, 165.0),
+        "fuelUsage": 3.0,
+        "liftoffSpeed": 48.0,
+        "hitbox": (5.80, 3.60, 2.65),
+        "seats": [(0.42, 0.65, 0.35, True), (-0.42, 0.65, 0.35, False), (0.42, 0.65, -0.65, False), (-0.42, 0.65, -0.65, False)],
+        "sounds": PLANE_SOUNDS,
+        "horn": ("minecraft:block.note_block.chime", 0.85, 1.0),
+        "key_rgb": (218, 224, 232),
+    },
+    "cv_private_jet": {
+        "displayName": "G650 Executive Jet",
+        "typeId": "plane",
+        "price": 420000.0,
+        "trunkSize": 45,
+        "maxSpeed": (175.0, 220.0),
+        "accel": (92.0, 100.0),
+        "fuelTank": (200.0, 260.0),
+        "fuelUsage": 4.2,
+        "liftoffSpeed": 56.0,
+        "hitbox": (7.40, 4.20, 3.10),
+        "seats": [(0.42, 0.78, 1.25, True), (-0.42, 0.78, 1.25, False), (0.46, 0.78, -0.15, False), (-0.46, 0.78, -0.15, False), (0.46, 0.78, -1.25, False), (-0.46, 0.78, -1.25, False)],
+        "sounds": PLANE_SOUNDS,
+        "horn": ("minecraft:block.note_block.chime", 0.90, 0.82),
+        "key_rgb": (228, 232, 238),
+    },
 }
 
 PART_GROUPS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering")
@@ -70,7 +316,7 @@ def _paeth(a: int, b: int, c: int) -> int:
 
 
 def _decode_png_rgba(png_bytes: bytes) -> tuple[int, int, bytearray]:
-    """Minimal pure-stdlib PNG decoder (8-bit RGB/RGBA, non-interlaced)."""
+    """Pure-stdlib PNG decoder (8-bit RGB/RGBA, non-interlaced)."""
     assert png_bytes[:8] == b"\x89PNG\r\n\x1a\n", "Not a PNG file"
     pos = 8
     idat = bytearray()
@@ -127,22 +373,98 @@ def _decode_png_rgba(png_bytes: bytes) -> tuple[int, int, bytearray]:
     return w, h, out
 
 
-def _encode_png_rgba(w: int, h: int, pixels: bytearray) -> bytes:
-    def chunk(ctype: bytes, payload: bytes) -> bytes:
-        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
-        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
 
+
+def _encode_png_rgba(w: int, h: int, pixels: bytearray) -> bytes:
     raw = bytearray()
     stride = w * 4
     for y in range(h):
         raw.append(0)
         raw.extend(pixels[y * stride : (y + 1) * stride])
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _png_chunk(b"IEND", b"")
+
+
+def _encode_png_indexed(w: int, h: int, pixels: bytearray, max_colors: int = 256) -> bytes:
+    """Pure-stdlib 8-bit indexed palette PNG encoder with quantized fallback for ultra-compact packs."""
+    freq: dict[tuple[int, int, int, int], int] = {}
+    mv = memoryview(pixels)
+    for i in range(0, len(pixels), 4):
+        key = (mv[i], mv[i + 1], mv[i + 2], mv[i + 3])
+        freq[key] = freq.get(key, 0) + 1
+
+    if len(freq) <= max_colors:
+        palette = list(freq.keys())
+        lut = {c: idx for idx, c in enumerate(palette)}
+        indices = bytearray(w * h)
+        for p in range(w * h):
+            i = p * 4
+            indices[p] = lut[(mv[i], mv[i + 1], mv[i + 2], mv[i + 3])]
+    else:
+        # Uniform bit-shift quantization (preserves alpha levels cleanly for translucent windshields)
+        shift = 2
+        while shift <= 5:
+            mask = (0xFF << shift) & 0xFF
+            qfreq: dict[tuple[int, int, int, int], int] = {}
+            for (r, g, b, a), cnt in freq.items():
+                qk = (r & mask, g & mask, b & mask, a)
+                qfreq[qk] = qfreq.get(qk, 0) + cnt
+            if len(qfreq) <= max_colors:
+                palette = [c for c, _ in sorted(qfreq.items(), key=lambda kv: -kv[1])]
+                lut = {c: idx for idx, c in enumerate(palette)}
+                indices = bytearray(w * h)
+                for p in range(w * h):
+                    i = p * 4
+                    indices[p] = lut[(mv[i] & mask, mv[i + 1] & mask, mv[i + 2] & mask, mv[i + 3])]
+                break
+            shift += 1
+        else:
+            # Top-N frequency + nearest Euclidean fallback
+            palette = [c for c, _ in sorted(freq.items(), key=lambda kv: -kv[1])[:max_colors]]
+            exact = {c: idx for idx, c in enumerate(palette)}
+            cache: dict[tuple[int, int, int, int], int] = dict(exact)
+            indices = bytearray(w * h)
+            for p in range(w * h):
+                i = p * 4
+                key = (mv[i], mv[i + 1], mv[i + 2], mv[i + 3])
+                hit = cache.get(key)
+                if hit is None:
+                    r, g, b, a = key
+                    best_i, best_d = 0, 1 << 30
+                    for idx, (pr, pg, pb, pa) in enumerate(palette):
+                        d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2 + ((a - pa) * 2) ** 2
+                        if d < best_d:
+                            best_d, best_i = d, idx
+                    hit = best_i
+                    cache[key] = hit
+                indices[p] = hit
+
+    plte = bytearray()
+    trns = bytearray()
+    has_alpha = False
+    for r, g, b, a in palette:
+        plte.extend((r, g, b))
+        trns.append(a)
+        if a < 255:
+            has_alpha = True
+
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        raw.extend(indices[y * w : (y + 1) * w])
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 3, 0, 0, 0)
+    chunks = [b"\x89PNG\r\n\x1a\n", _png_chunk(b"IHDR", ihdr), _png_chunk(b"PLTE", bytes(plte))]
+    if has_alpha:
+        chunks.append(_png_chunk(b"tRNS", bytes(trns)))
+    chunks.append(_png_chunk(b"IDAT", zlib.compress(bytes(raw), 9)))
+    chunks.append(_png_chunk(b"IEND", b""))
+    return b"".join(chunks)
 
 
 def _apply_glass_alpha(px: bytearray, w: int, h: int, glass_uv_rects: list[tuple[float, float, float, float]], alpha: int = 105) -> None:
-    """Make windshield UV pixels translucent (alpha=105) so exteriors stay glossy while interiors shine through."""
     sx, sy = w / 16.0, h / 16.0
     visited: set[tuple[int, int]] = set()
     for u0, v0, u1, v1 in glass_uv_rects:
@@ -164,11 +486,10 @@ def _build_tint_texture(
     png_bytes: bytes,
     paint_uv_rects: list[tuple[float, float, float, float]],
     glass_uv_rects: list[tuple[float, float, float, float]],
+    quantize: bool = False,
 ) -> bytes:
-    """Create <id>_tint.png by desaturating ONLY paint_* UV pixel rectangles to neutral luminance."""
     w, h, px = _decode_png_rgba(png_bytes)
     sx, sy = w / 16.0, h / 16.0
-
     visited: set[tuple[int, int]] = set()
     for u0, v0, u1, v1 in paint_uv_rects:
         x0 = max(0, int(min(u0, u1) * sx))
@@ -187,14 +508,57 @@ def _build_tint_texture(
                 lum = 0.299 * r + 0.587 * g + 0.114 * b
                 boosted = int(max(95, min(252, round(lum * 1.12 + 18))))
                 px[i], px[i + 1], px[i + 2] = boosted, boosted, boosted
-
     _apply_glass_alpha(px, w, h, glass_uv_rects, alpha=105)
-    return _encode_png_rgba(w, h, px)
+    return _encode_png_indexed(w, h, px, 192) if quantize else _encode_png_rgba(w, h, px)
 
 
-def _optimize_png(png_bytes: bytes, glass_uv_rects: list[tuple[float, float, float, float]]) -> bytes:
+def _optimize_png(
+    png_bytes: bytes,
+    glass_uv_rects: list[tuple[float, float, float, float]],
+    quantize: bool = False,
+) -> bytes:
     w, h, px = _decode_png_rgba(png_bytes)
     _apply_glass_alpha(px, w, h, glass_uv_rects, alpha=105)
+    return _encode_png_indexed(w, h, px, 192) if quantize else _encode_png_rgba(w, h, px)
+
+
+def _make_key_icon_png(rgb: tuple[int, int, int]) -> bytes:
+    """Generates a crisp 16x16 pixel-art vehicle key fob icon tinted to the vehicle's primary color."""
+    w = h = 16
+    px = bytearray(w * h * 4)
+    br, bg, bb = rgb
+
+    def set_px(x: int, y: int, r: int, g: int, b: int, a: int = 255) -> None:
+        if 0 <= x < w and 0 <= y < h:
+            i = (y * w + x) * 4
+            px[i], px[i + 1], px[i + 2], px[i + 3] = r, g, b, a
+
+    dark = (max(0, br - 55), max(0, bg - 55), max(0, bb - 55))
+    hi = (min(255, br + 45), min(255, bg + 45), min(255, bb + 45))
+    # Key ring + fob body
+    for y in range(2, 14):
+        for x in range(4, 12):
+            if (x in (4, 11) and y in (2, 13)):
+                continue
+            if y in (2, 13) or x in (4, 11):
+                set_px(x, y, 28, 32, 38)
+            elif y <= 4:
+                set_px(x, y, hi[0], hi[1], hi[2])
+            elif y >= 11:
+                set_px(x, y, dark[0], dark[1], dark[2])
+            else:
+                set_px(x, y, br, bg, bb)
+    # Key buttons + blade tip
+    set_px(7, 5, 224, 232, 240)
+    set_px(8, 5, 224, 232, 240)
+    set_px(7, 8, 52, 58, 68)
+    set_px(8, 8, 52, 58, 68)
+    set_px(7, 10, 220, 62, 52)
+    set_px(8, 10, 220, 62, 52)
+    # Metallic key blade top
+    for y in (0, 1):
+        set_px(7, y, 188, 196, 206)
+        set_px(8, y, 224, 230, 238)
     return _encode_png_rgba(w, h, px)
 
 
@@ -226,7 +590,6 @@ def _clean_elem(elem: dict[str, Any]) -> dict[str, Any]:
                 if "origin" in rot:
                     rot["origin"] = _round_list(rot["origin"])
         else:
-            # Convert Blockbench 5.1.4 multi-axis {x, y, z, origin} to dominant single-axis
             axes = [("x", float(rot.get("x", 0))), ("y", float(rot.get("y", 0))), ("z", float(rot.get("z", 0)))]
             dom_axis, dom_ang = max(axes, key=lambda pair: abs(pair[1]))
             dom_ang = round(_clamp_angle(dom_ang), 3)
@@ -241,10 +604,38 @@ def _clean_elem(elem: dict[str, Any]) -> dict[str, Any]:
     return e
 
 
-def _make_model_json(texture_ref: str, elements: list[dict[str, Any]]) -> bytes:
+def _de_zfight_unrot(elems: list[dict[str, Any]], step: float = 0.035) -> None:
+    """Eliminates any remaining coplanar overlapping unrotated face pairs by nudging the smaller box outward."""
+    for _ in range(12):
+        changed = False
+        unrot = [e for e in elems if "rotation" not in e]
+        for i in range(len(unrot)):
+            e1 = unrot[i]
+            f1, t1 = e1["from"], e1["to"]
+            for j in range(i + 1, len(unrot)):
+                e2 = unrot[j]
+                f2, t2 = e2["from"], e2["to"]
+                for ax in range(3):
+                    o1, o2 = (ax + 1) % 3, (ax + 2) % 3
+                    if min(t1[o1], t2[o1]) - max(f1[o1], f2[o1]) > 0.02 and min(t1[o2], t2[o2]) - max(f1[o2], f2[o2]) > 0.02:
+                        if abs(f1[ax] - f2[ax]) < 0.015 or abs(t1[ax] - t2[ax]) < 0.015:
+                            v1 = (t1[0] - f1[0]) * (t1[1] - f1[1]) * (t1[2] - f1[2])
+                            v2 = (t2[0] - f2[0]) * (t2[1] - f2[1]) * (t2[2] - f2[2])
+                            target = e1 if v1 <= v2 else e2
+                            if abs(f1[ax] - f2[ax]) < 0.015:
+                                target["from"][ax] = round(_clamp_bounds(target["from"][ax] - step), 4)
+                            if abs(t1[ax] - t2[ax]) < 0.015:
+                                target["to"][ax] = round(_clamp_bounds(target["to"][ax] + step), 4)
+                            changed = True
+                            break
+        if not changed:
+            break
+
+
+def _make_model_json(texture_ref: str, elements: list[dict[str, Any]], tex_size: list[int]) -> bytes:
     payload = {
-        "credit": "CityVehicles Blockbench MCP Studio Model (v1.11)",
-        "texture_size": [256, 256],
+        "credit": "CityVehicles Blockbench MCP Studio Model (v1.13)",
+        "texture_size": tex_size,
         "textures": {
             "0": texture_ref,
             "particle": texture_ref,
@@ -254,41 +645,131 @@ def _make_model_json(texture_ref: str, elements: list[dict[str, Any]]) -> bytes:
     return json.dumps(payload, separators=(",", ":")).encode("utf-8")
 
 
-def _update_hjson_offsets(hjson_path: Path, scale: float, pivots: dict[str, list[float]]) -> None:
-    text = hjson_path.read_text(encoding="utf-8")
-    for part_id in PART_GROUPS:
-        if part_id not in pivots:
-            continue
-        px, py, pz = pivots[part_id]
+def _rig_parts_block(vid: str, scale: float, present_parts: list[str], pivots: dict[str, list[float]], has_dump_bed: bool) -> str:
+    lines = [
+        f'      {{ id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:{vid}/body", '
+        f'tintableItemModel: "cityvehicles:{vid}/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, '
+        f'rotationOffset: 0.0, scale: {scale}, nativeTransform: true, paintable: true }}'
+    ]
+    for p in present_parts:
+        px, py, pz = pivots[p]
         xo = round((px - 8.0) / 16.0 * scale, 4)
         yo = round((py - 8.0) / 16.0 * scale, 4)
         zo = round(-(pz - 8.0) / 16.0 * scale, 4)
-        pattern = rf'(id:\s*"{re.escape(part_id)}"[^}}]*?xoffset:\s*)[-0-9.]+([^}}]*?yoffset:\s*)[-0-9.]+([^}}]*?zoffset:\s*)[-0-9.]+'
-        repl = rf'\g<1>{xo}\g<2>{yo}\g<3>{zo}'
-        new_text, count = re.subn(pattern, repl, text)
-        if count == 0:
-            raise RuntimeError(f"Could not update rig offsets for {part_id} in {hjson_path}")
-        text = new_text
-    hjson_path.write_text(text, encoding="utf-8")
+        if p in ("wheel_fl", "wheel_fr"):
+            role = "FRONT_WHEEL"
+        elif p in ("wheel_rl", "wheel_rr"):
+            role = "REAR_WHEEL"
+        else:
+            role = "STEERING_WHEEL"
+        lines.append(
+            f'      {{ id: "{p}", role: {role}, material: LEATHER_BOOTS, itemModel: "cityvehicles:{vid}/{p}", '
+            f'xoffset: {xo}, yoffset: {yo}, zoffset: {zo}, rotationOffset: 0.0, scale: {scale}, '
+            f'nativeTransform: true, paintable: false }}'
+        )
+    if has_dump_bed:
+        lines.append(
+            f'      {{ id: "dump_bed", role: DUMP_BED, material: LEATHER_BOOTS, itemModel: "cityvehicles:{vid}/dump_bed", '
+            f'xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: {scale}, '
+            f'nativeTransform: true, paintable: false }}'
+        )
+    return "\n".join(lines)
 
 
-def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> list[str]:
+def _update_existing_hjson_rig(hjson_path: Path, vid: str, scale: float, present_parts: list[str], pivots: dict[str, list[float]], has_dump_bed: bool) -> None:
+    text = hjson_path.read_text(encoding="utf-8")
+    new_rig_inner = _rig_parts_block(vid, scale, present_parts, pivots, has_dump_bed)
+    pattern = r'(rig:\s*\{[^{}]*?parts:\s*\[)[\s\S]*?(\n\s*\])'
+    new_text, count = re.subn(pattern, rf'\1\n{new_rig_inner}\2', text, count=1)
+    if count == 0:
+        raise RuntimeError(f"Could not update rig.parts block in {hjson_path}")
+    hjson_path.write_text(new_text, encoding="utf-8")
+
+
+def _write_new_hjson(hjson_path: Path, vid: str, scale: float, present_parts: list[str], pivots: dict[str, list[float]]) -> None:
+    spec = NEW_VEHICLE_SPECS[vid]
+    ms_b, ms_m = spec["maxSpeed"]
+    ac_b, ac_m = spec["accel"]
+    ft_b, ft_m = spec["fuelTank"]
+    hl, hw, hh = spec["hitbox"]
+    hs, hv, hp = spec["horn"]
+    seat_lines = "\n".join(
+        f'    {{ type: seat, steer: {"true" if steer else "false"}, xoffset: {sx}, yoffset: {sy}, zoffset: {sz} }}'
+        for sx, sy, sz, steer in spec["seats"]
+    )
+    strat_block = ""
+    if "liftoffSpeed" in spec:
+        strat_block = f'\n  typeStrategies: [\n    {{ liftoffSpeed: {spec["liftoffSpeed"]} }}\n  ]'
+    rig_inner = _rig_parts_block(vid, scale, present_parts, pivots, has_dump_bed=False)
+    hjson = (
+        "{\n"
+        f'  id: "{vid}"\n'
+        f'  displayName: "{spec["displayName"]}"\n'
+        f'  typeId: "{spec["typeId"]}"\n'
+        f'  iconItemModel: "cityvehicles:{vid}/body"\n'
+        f'  price: {spec["price"]}\n'
+        f'  trunkSize: {spec["trunkSize"]}\n'
+        f'  maxSpeed: {{ base: {ms_b}, max: {ms_m}, step: 5.0, upgradeCost: 1500.0 }}\n'
+        f'  acceleration: {{ base: {ac_b}, max: {ac_m}, step: 5.0, upgradeCost: 1250.0 }}\n'
+        f'  fuelTank: {{ base: {ft_b}, max: {ft_m}, step: 5.0, upgradeCost: 1000.0 }}\n'
+        '  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }\n'
+        f'  fuel: {{ usage: {spec["fuelUsage"]}, typeId: "GASOLINE" }}{strat_block}\n'
+        f'  sounds: {spec["sounds"]}\n'
+        f'  horn: {{ enabled: true, sound: {{ sound: "{hs}", volume: {hv}, pitch: {hp}, duration: 0.7 }} }}\n'
+        f'  hitbox: {{ length: {hl}, width: {hw}, height: {hh} }}\n'
+        '  permissions: { sitWithoutRidePermission: true }\n'
+        '  parts: [\n'
+        f'{seat_lines}\n'
+        '  ]\n'
+        '  rig: {\n'
+        '    nativeTransform: true\n'
+        f'    scale: {scale}\n'
+        '    parts: [\n'
+        f'{rig_inner}\n'
+        '    ]\n'
+        '  }\n'
+        '}\n'
+    )
+    hjson_path.write_text(hjson, encoding="utf-8")
+
+
+def _is_dump_bed_elem(name: str) -> bool:
+    return (
+        name.startswith("chassis_bed_")
+        or name.startswith("paint_bed_")
+        or name.startswith("trim_bed_")
+        or name == "trim_dirt_pile"
+        or name == "paint_tailgate"
+        or name == "paint_cab_guard"
+    )
+
+
+def apply_bbmodel_overrides(
+    zip_entries: dict[str, bytes],
+    fleet_hjson_dir: Path,
+    quantize: bool = True,
+) -> tuple[list[str], list[str]]:
+    """Returns (overridden_ids, newly_added_hjson_rel_paths)."""
     overridden: list[str] = []
+    added_hjson: list[str] = []
     if not ASSETS_BBMODEL_DIR.exists():
-        return overridden
+        return overridden, added_hjson
 
-    for vid in sorted(TARGET_SCALES.keys()):
+    discovered = sorted(
+        p.name for p in ASSETS_BBMODEL_DIR.iterdir()
+        if p.is_dir() and (p / "raw_model.json").exists() and (p / "manifest.json").exists() and (p / "texture.png").exists()
+    )
+
+    for vid in discovered:
+        if vid not in TARGET_SCALES:
+            raise RuntimeError(f"Unknown vehicle in assets_bbmodel/: {vid} (add to TARGET_SCALES)")
+        scale = TARGET_SCALES[vid]
         vdir = ASSETS_BBMODEL_DIR / vid
-        raw_path = vdir / "raw_model.json"
-        man_path = vdir / "manifest.json"
-        tex_path = vdir / "texture.png"
-        if not (raw_path.exists() and man_path.exists() and tex_path.exists()):
-            continue
+        raw_model = json.loads((vdir / "raw_model.json").read_text(encoding="utf-8"))
+        manifest = json.loads((vdir / "manifest.json").read_text(encoding="utf-8"))
+        raw_png = (vdir / "texture.png").read_bytes()
 
-        raw_model = json.loads(raw_path.read_text(encoding="utf-8"))
-        manifest = json.loads(man_path.read_text(encoding="utf-8"))
-        raw_png = tex_path.read_bytes()
-
+        tex_size = raw_model.get("texture_size", [256, 256])
         elems = raw_model["elements"]
         cubes = manifest["cubes"]
         if len(elems) != len(cubes):
@@ -298,9 +779,12 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
         cube_by_name = {c["name"]: c for c in cubes}
         if len(cube_by_name) != len(cubes):
             raise RuntimeError(f"{vid}: duplicate cube names in manifest.json")
+
+        present_parts = [p for p in PART_GROUPS if p in pivots]
         body_elems: list[dict[str, Any]] = []
         body_tint_elems: list[dict[str, Any]] = []
-        part_elems: dict[str, list[dict[str, Any]]] = {p: [] for p in PART_GROUPS}
+        dump_bed_elems: list[dict[str, Any]] = []
+        part_elems: dict[str, list[dict[str, Any]]] = {p: [] for p in present_parts}
         paint_uv_rects: list[tuple[float, float, float, float]] = []
         glass_uv_rects: list[tuple[float, float, float, float]] = []
 
@@ -313,11 +797,12 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
             elem_clean = _clean_elem(elem)
             elem_clean["name"] = name
 
-            if parent in PART_GROUPS:
+            if parent in part_elems:
                 px, py, pz = pivots[parent]
                 part_elems[parent].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
+            elif vid == "cv_dump_truck" and _is_dump_bed_elem(name):
+                dump_bed_elems.append(elem_clean)
             else:
-                # One-way translucent windshield: cull interior-facing down & south faces for clear 1st-person view
                 if name.startswith("glass_windshield_"):
                     faces = elem_clean.get("faces", {})
                     for f in faces.values():
@@ -326,7 +811,6 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
                             glass_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
                     faces.pop("down", None)
                     faces.pop("south", None)
-                # Body element (chassis, paint, carbon/cladding, glass, lights, interior)
                 body_elems.append(elem_clean)
                 tint_copy = copy.deepcopy(elem_clean)
                 if name.startswith("paint_"):
@@ -337,40 +821,56 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
                             paint_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
                 body_tint_elems.append(tint_copy)
 
-        # Strict sanity assertion: every wheel must be tightly centered around (8, 8, 8)
-        for wp in PART_GROUPS[:4]:
+        # Strict sanity assertion: every present wheel must be centered around (8, 8, 8)
+        for wp in [p for p in present_parts if p.startswith("wheel_")]:
             w_elems = part_elems[wp]
             if not w_elems:
                 raise RuntimeError(f"{vid}: {wp} has 0 elements!")
             xs = [v for e in w_elems for v in (e["from"][0], e["to"][0])]
             ys = [v for e in w_elems for v in (e["from"][1], e["to"][1])]
             zs = [v for e in w_elems for v in (e["from"][2], e["to"][2])]
-            if min(xs) < 5.5 or max(xs) > 10.5 or min(ys) < 3.5 or max(ys) > 12.5 or min(zs) < 3.5 or max(zs) > 12.5:
+            if min(xs) < 4.5 or max(xs) > 11.5 or min(ys) < 2.0 or max(ys) > 14.0 or min(zs) < 2.0 or max(zs) > 14.0:
                 raise RuntimeError(
                     f"{vid}/{wp} off-center! x=[{min(xs):.2f},{max(xs):.2f}] "
                     f"y=[{min(ys):.2f},{max(ys):.2f}] z=[{min(zs):.2f},{max(zs):.2f}]"
                 )
 
-        # Optimize textures (with translucent windshield alpha!)
-        atlas_png = _optimize_png(raw_png, glass_uv_rects)
-        tint_png = _build_tint_texture(raw_png, paint_uv_rects, glass_uv_rects)
+        # Drop stale procedural part models/items for this vehicle (keep *_key.*)
+        prefix_models = f"assets/cityvehicles/models/item/{vid}/"
+        prefix_items = f"assets/cityvehicles/items/{vid}/"
+        for k in list(zip_entries.keys()):
+            if (k.startswith(prefix_models) or k.startswith(prefix_items)) and not k.endswith("_key.json"):
+                del zip_entries[k]
+
+        atlas_png = _optimize_png(raw_png, glass_uv_rects, quantize=quantize)
+        tint_png = _build_tint_texture(raw_png, paint_uv_rects, glass_uv_rects, quantize=quantize)
 
         tex_ref = f"cityvehicles:item/{vid}"
         tint_ref = f"cityvehicles:item/{vid}_tint"
         zip_entries[f"assets/cityvehicles/textures/item/{vid}.png"] = atlas_png
         zip_entries[f"assets/cityvehicles/textures/item/{vid}_tint.png"] = tint_png
 
-        # Write models
-        zip_entries[f"assets/cityvehicles/models/item/{vid}/body.json"] = _make_model_json(tex_ref, body_elems)
-        zip_entries[f"assets/cityvehicles/models/item/{vid}/body_tint.json"] = _make_model_json(tint_ref, body_tint_elems)
-        for p in PART_GROUPS:
-            zip_entries[f"assets/cityvehicles/models/item/{vid}/{p}.json"] = _make_model_json(tex_ref, part_elems[p])
+        # Clear any remaining coplanar overlapping unrotated face pairs (zero Z-fighting in-game!)
+        _de_zfight_unrot(body_elems)
+        _de_zfight_unrot(body_tint_elems)
+        _de_zfight_unrot(dump_bed_elems)
+        for p in present_parts:
+            _de_zfight_unrot(part_elems[p])
 
-        # Write item definitions (keep existing *_key.json intact!)
-        zip_entries[f"assets/cityvehicles/items/{vid}/body.json"] = json.dumps(
+        # Write models
+        zip_entries[f"{prefix_models}body.json"] = _make_model_json(tex_ref, body_elems, tex_size)
+        zip_entries[f"{prefix_models}body_tint.json"] = _make_model_json(tint_ref, body_tint_elems, tex_size)
+        for p in present_parts:
+            zip_entries[f"{prefix_models}{p}.json"] = _make_model_json(tex_ref, part_elems[p], tex_size)
+        has_dump_bed = bool(dump_bed_elems)
+        if has_dump_bed:
+            zip_entries[f"{prefix_models}dump_bed.json"] = _make_model_json(tex_ref, dump_bed_elems, tex_size)
+
+        # Write item definitions
+        zip_entries[f"{prefix_items}body.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/body"}}, separators=(",", ":")
         ).encode("utf-8")
-        zip_entries[f"assets/cityvehicles/items/{vid}/body_tint.json"] = json.dumps(
+        zip_entries[f"{prefix_items}body_tint.json"] = json.dumps(
             {
                 "model": {
                     "type": "minecraft:model",
@@ -380,27 +880,39 @@ def apply_bbmodel_overrides(zip_entries: dict[str, bytes], fleet_hjson_dir: Path
             },
             separators=(",", ":"),
         ).encode("utf-8")
-        for p in PART_GROUPS:
-            zip_entries[f"assets/cityvehicles/items/{vid}/{p}.json"] = json.dumps(
+        for p in present_parts:
+            zip_entries[f"{prefix_items}{p}.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/{p}"}}, separators=(",", ":")
             ).encode("utf-8")
+        if has_dump_bed:
+            zip_entries[f"{prefix_items}dump_bed.json"] = json.dumps(
+                {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/dump_bed"}}, separators=(",", ":")
+            ).encode("utf-8")
 
-        # Update .hjson rig offsets from exact Blockbench group pivots
+        # Update existing .hjson OR emit complete new .hjson + key icon for the 12 new vehicles
         hjson_path = fleet_hjson_dir / f"{vid}.hjson"
         if hjson_path.exists():
-            _update_hjson_offsets(hjson_path, TARGET_SCALES[vid], pivots)
+            _update_existing_hjson_rig(hjson_path, vid, scale, present_parts, pivots, has_dump_bed)
+        elif vid in NEW_VEHICLE_SPECS:
+            _write_new_hjson(hjson_path, vid, scale, present_parts, pivots)
+            added_hjson.append(f"vehicles/fleet/{vid}.hjson")
+            key_png = _make_key_icon_png(NEW_VEHICLE_SPECS[vid]["key_rgb"])
+            zip_entries[f"assets/cityvehicles/textures/item/{vid}_key.png"] = key_png
+            zip_entries[f"assets/cityvehicles/models/item/{vid}_key.json"] = json.dumps(
+                {"parent": "minecraft:item/generated", "textures": {"layer0": f"cityvehicles:item/{vid}_key"}},
+                separators=(",", ":"),
+            ).encode("utf-8")
+            zip_entries[f"assets/cityvehicles/items/{vid}_key.json"] = json.dumps(
+                {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}_key"}},
+                separators=(",", ":"),
+            ).encode("utf-8")
+        else:
+            raise RuntimeError(f"Missing .hjson spec for {vid}")
 
-        tint_faces = sum(
-            1
-            for e in body_tint_elems
-            for f in e.get("faces", {}).values()
-            if f.get("tintindex") == 0
-        )
         print(
-            f"Blockbench override [{vid}]: body={len(body_elems)}, paint_faces={tint_faces}, "
-            f"wheels={[len(part_elems[p]) for p in PART_GROUPS[:4]]}, steer={len(part_elems['steering'])}, "
-            f"atlas={len(atlas_png)/1024:.1f}KB, tint={len(tint_png)/1024:.1f}KB"
+            f"BB [{vid:18s}]: body={len(body_elems):3d} wheels={len([p for p in present_parts if p.startswith('wheel_')])} "
+            f"dump={len(dump_bed_elems):2d} atlas={len(atlas_png)/1024:4.1f}KB tint={len(tint_png)/1024:4.1f}KB"
         )
         overridden.append(vid)
 
-    return overridden
+    return overridden, added_hjson

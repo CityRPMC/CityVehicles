@@ -1,0 +1,39 @@
+{
+  id: "cv_private_jet"
+  displayName: "G650 Executive Jet"
+  typeId: "plane"
+  iconItemModel: "cityvehicles:cv_private_jet/body"
+  price: 420000.0
+  trunkSize: 45
+  maxSpeed: { base: 175.0, max: 220.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 92.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 200.0, max: 260.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 4.2, typeId: "GASOLINE" }
+  typeStrategies: [
+    { liftoffSpeed: 56.0 }
+  ]
+  sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.9, pitch: 0.82, duration: 0.7 } }
+  hitbox: { length: 7.4, width: 4.2, height: 3.1 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.78, zoffset: 1.25 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.78, zoffset: 1.25 }
+    { type: seat, steer: false, xoffset: 0.46, yoffset: 0.78, zoffset: -0.15 }
+    { type: seat, steer: false, xoffset: -0.46, yoffset: 0.78, zoffset: -0.15 }
+    { type: seat, steer: false, xoffset: 0.46, yoffset: 0.78, zoffset: -1.25 }
+    { type: seat, steer: false, xoffset: -0.46, yoffset: 0.78, zoffset: -1.25 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 3.1
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_private_jet/body", tintableItemModel: "cityvehicles:cv_private_jet/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_private_jet/wheel_fl", xoffset: 0.93, yoffset: 0.31, zoffset: -0.0, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_private_jet/wheel_fr", xoffset: -0.93, yoffset: 0.31, zoffset: -0.0, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_private_jet/wheel_rl", xoffset: 0.0, yoffset: 0.31, zoffset: 3.2163, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_private_jet/steering", xoffset: 0.4262, yoffset: 1.3175, zoffset: 2.0925, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -23,11 +23,11 @@
     scale: 1.95
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/body", tintableItemModel: "cityvehicles:cv_sport_coupe/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fl", xoffset: 0.975, yoffset: 0.4144, zoffset: 1.5844, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fr", xoffset: -0.975, yoffset: 0.4144, zoffset: 1.5844, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rl", xoffset: 0.975, yoffset: 0.4144, zoffset: -1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rr", xoffset: -0.975, yoffset: 0.4144, zoffset: -1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/steering", xoffset: -0.39, yoffset: 1.0725, zoffset: 0.585, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fl", xoffset: 0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_fr", xoffset: -0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rl", xoffset: 0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/wheel_rr", xoffset: -0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sport_coupe/steering", xoffset: 0.3413, yoffset: 0.78, zoffset: 0.4997, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
     ]
   }
 }

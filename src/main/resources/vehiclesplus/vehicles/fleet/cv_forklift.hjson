@@ -1,0 +1,32 @@
+{
+  id: "cv_forklift"
+  displayName: "Warehouse Forklift"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_forklift/body"
+  price: 19500.0
+  trunkSize: 18
+  maxSpeed: { base: 44.0, max: 62.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 52.0, max: 70.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 48.0, max: 66.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.6, typeId: "GASOLINE" }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.85, pitch: 0.9, duration: 0.7 } }
+  hitbox: { length: 3.25, width: 1.58, height: 2.3 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.65, zoffset: -0.15 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 1.85
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/body", tintableItemModel: "cityvehicles:cv_forklift/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fl", xoffset: 0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fr", xoffset: -0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rl", xoffset: 0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rr", xoffset: -0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/steering", xoffset: 0.0, yoffset: 1.0175, zoffset: 0.7169, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+    ]
+  }
+}
