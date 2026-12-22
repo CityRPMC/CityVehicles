@@ -10,22 +10,22 @@
   fuelTank: { base: 72.0, max: 100.8, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 3.6, typeId: "GASOLINE" }
-  hitbox: { length: 4.5, width: 2.25, height: 2.0 }
+  hitbox: { length: 4.9, width: 2.4, height: 2.05 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.3, zoffset: 0.325 }
-    { type: seat, steer: false, xoffset: -0.25, yoffset: 0.3, zoffset: -0.325 }
+    { type: seat, steer: true, xoffset: 0.025, yoffset: 0.338, zoffset: 0.4 }
+    { type: seat, steer: false, xoffset: 0.025, yoffset: 0.338, zoffset: -0.4 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.0
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/body", tintableItemModel: "cityvehicles:cv_muscle/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fl", xoffset: 0.9375, yoffset: 0.425, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fr", xoffset: -0.9375, yoffset: 0.425, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rl", xoffset: 0.95, yoffset: 0.425, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rr", xoffset: -0.95, yoffset: 0.425, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/steering", xoffset: 0.325, yoffset: 1.125, zoffset: 0.2188, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fl", xoffset: 1.0125, yoffset: 0.4375, zoffset: 1.65, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_fr", xoffset: -1.0125, yoffset: 0.4375, zoffset: 1.65, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rl", xoffset: 1.025, yoffset: 0.4375, zoffset: -1.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/wheel_rr", xoffset: -1.025, yoffset: 0.4375, zoffset: -1.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_muscle/steering", xoffset: 0.4, yoffset: 1.125, zoffset: 0.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }

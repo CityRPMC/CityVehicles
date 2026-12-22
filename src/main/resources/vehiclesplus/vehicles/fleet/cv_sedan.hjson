@@ -10,24 +10,24 @@
   fuelTank: { base: 60.0, max: 84.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.0, typeId: "GASOLINE" }
-  hitbox: { length: 4.5, width: 2.15, height: 2.1 }
+  hitbox: { length: 4.9, width: 2.35, height: 2.15 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.156, yoffset: 0.376, zoffset: 0.312 }
-    { type: seat, steer: false, xoffset: -0.156, yoffset: 0.376, zoffset: -0.312 }
-    { type: seat, steer: false, xoffset: -0.938, yoffset: 0.376, zoffset: 0.312 }
-    { type: seat, steer: false, xoffset: -0.938, yoffset: 0.376, zoffset: -0.312 }
+    { type: seat, steer: true, xoffset: 0.1, yoffset: 0.414, zoffset: 0.4 }
+    { type: seat, steer: false, xoffset: 0.1, yoffset: 0.414, zoffset: -0.4 }
+    { type: seat, steer: false, xoffset: -1.025, yoffset: 0.414, zoffset: 0.4 }
+    { type: seat, steer: false, xoffset: -1.025, yoffset: 0.414, zoffset: -0.4 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.0
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/body", tintableItemModel: "cityvehicles:cv_sedan/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_fl", xoffset: 0.9, yoffset: 0.4, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_fr", xoffset: -0.9, yoffset: 0.4, zoffset: 0.875, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_rl", xoffset: 0.9, yoffset: 0.4, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_rr", xoffset: -0.9, yoffset: 0.4, zoffset: -1.5, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/steering", xoffset: 0.3125, yoffset: 1.1562, zoffset: 0.3125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_fl", xoffset: 0.9875, yoffset: 0.425, zoffset: 1.65, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_fr", xoffset: -0.9875, yoffset: 0.425, zoffset: 1.65, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_rl", xoffset: 0.9875, yoffset: 0.425, zoffset: -1.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/wheel_rr", xoffset: -0.9875, yoffset: 0.425, zoffset: -1.575, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sedan/steering", xoffset: 0.4, yoffset: 1.125, zoffset: 0.65, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }

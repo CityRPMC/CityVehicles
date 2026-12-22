@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-Generates 15 brand-new multi-part vehicles matching the exact `cityvehicles` voxel/Blockbench art style:
-- scale = 2.0, ItemDisplayTransform.NONE, model space centered at (8, 8, 8), -Z = front, +Z = rear
-- 128x128 pixel-shaded PNG atlas with semi-transparent glass reflection streaks, bevels, seams, rims, lights
-- Factory-painted body.json + RGB-tintable body_tint.json (tintindex: 0 ONLY on paintable body faces)
-- 6-element octagonal spinning wheels (matching cv_patrol/wheel_fl.json)
-- Tilted -22.5 deg steering wheel (matching cv_patrol/steering.json)
-- Custom amber warning lightbar for tow & garbage trucks, spinning propeller for speedboat
-- Dual 16x16 GUI + 32x32 3D key item models (minecraft:select)
+Generates 15 high-craft, artistic multi-part vehicles modeled after iconic real-world cars,
+matching the exact sculpted Arkham/City `cityvehicles` aesthetic:
+- scale = 2.0, ItemDisplayTransform.NONE, model space centered at (8, 8, 8), -Z = front, +Z = rear, Y=8 = ground
+- Custom 128x128 pixel-art atlas per vehicle: sculpted multi-tone paint shading, crisp panel seams,
+  dedicated 64x16 front & rear fascias, hood graphics, custom alloy rims + brake calipers, framed
+  transparent glass with diagonal specular streaks, quilted leather interiors, gauges, teak/steel beds
+- True arbitrary-angle sloped hoods, raked windshields, sweeping fastbacks, tapered tumblehome cabins,
+  real open 3D wheel-well cavities with 5-piece octagonal fender arches & inner liners
+- 100% compatible with factory paint, RGB dye (body_tint.json), AND all 10 animated VIP FX wraps
+- Every element strictly clamped within [-15.95, 31.95] and every seat eye-line cleared for F1 driving
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 # ---------------------------------------------------------------------------
-# Minimal PNG writer (RGBA, pure stdlib)
+# Pure-stdlib PNG encoder & pixel-art drawing primitives
 # ---------------------------------------------------------------------------
 
 def _encode_png(w: int, h: int, pixels: bytearray) -> bytes:
@@ -37,178 +39,763 @@ def _encode_png(w: int, h: int, pixels: bytearray) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
 
 
-def _clamp(v: float) -> int:
+def _cu8(v: float) -> int:
     return max(0, min(255, int(round(v))))
 
 
-def _shade(rgb: tuple[int, int, int], factor: float) -> tuple[int, int, int, int]:
-    return (_clamp(rgb[0] * factor), _clamp(rgb[1] * factor), _clamp(rgb[2] * factor), 255)
+def _shade(rgb: tuple[int, int, int], f: float, a: int = 255) -> tuple[int, int, int, int]:
+    return (_cu8(rgb[0] * f), _cu8(rgb[1] * f), _cu8(rgb[2] * f), a)
 
 
-def _fill_rect(buf: bytearray, size: int, x0: int, y0: int, x1: int, y1: int, rgba: tuple[int, int, int, int]) -> None:
+def _mix(c1: tuple[int, int, int], c2: tuple[int, int, int], t: float, a: int = 255) -> tuple[int, int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        _cu8(c1[0] + (c2[0] - c1[0]) * t),
+        _cu8(c1[1] + (c2[1] - c1[1]) * t),
+        _cu8(c1[2] + (c2[2] - c1[2]) * t),
+        a,
+    )
+
+
+def _px(buf: bytearray, s: int, x: int, y: int, rgba: tuple[int, int, int, int]) -> None:
+    if 0 <= x < s and 0 <= y < s:
+        i = (y * s + x) * 4
+        buf[i], buf[i + 1], buf[i + 2], buf[i + 3] = rgba
+
+
+def _rect(buf: bytearray, s: int, x0: int, y0: int, x1: int, y1: int, rgba: tuple[int, int, int, int]) -> None:
     r, g, b, a = rgba
-    for y in range(max(0, y0), min(size, y1)):
-        row = y * size * 4
-        for x in range(max(0, x0), min(size, x1)):
+    for y in range(max(0, y0), min(s, y1)):
+        row = y * s * 4
+        for x in range(max(0, x0), min(s, x1)):
             i = row + x * 4
-            buf[i] = r
-            buf[i + 1] = g
-            buf[i + 2] = b
-            buf[i + 3] = a
+            buf[i], buf[i + 1], buf[i + 2], buf[i + 3] = r, g, b, a
+
+
+def _bevel_rect(buf: bytearray, s: int, x0: int, y0: int, x1: int, y1: int, base: tuple[int, int, int]) -> None:
+    # Subtle vertical sheen gradient + top highlight + lower crease + side seam
+    h = max(1, y1 - y0)
+    for y in range(y0, y1):
+        t = (y - y0) / max(1, h - 1)
+        f = 1.12 - 0.24 * t
+        _rect(buf, s, x0, y, x1, y + 1, _shade(base, f))
+    _rect(buf, s, x0, y0, x1, y0 + 1, _shade(base, 1.22))
+    _rect(buf, s, x0, y1 - 1, x1, y1, _shade(base, 0.72))
+    _rect(buf, s, x0, y0, x0 + 1, y1, _shade(base, 0.84))
+    _rect(buf, s, x1 - 1, y0, x1, y1, _shade(base, 0.84))
+
+
+def _circle(buf: bytearray, s: int, cx: float, cy: float, r: float, rgba: tuple[int, int, int, int]) -> None:
+    r2 = r * r
+    for y in range(int(math.floor(cy - r)), int(math.ceil(cy + r)) + 1):
+        for x in range(int(math.floor(cx - r)), int(math.ceil(cx + r)) + 1):
+            dx = x + 0.5 - cx
+            dy = y + 0.5 - cy
+            if dx * dx + dy * dy <= r2:
+                _px(buf, s, x, y, rgba)
+
+
+def _line(buf: bytearray, s: int, x0: int, y0: int, x1: int, y1: int, rgba: tuple[int, int, int, int], w: int = 1) -> None:
+    steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+    for i in range(steps + 1):
+        t = i / steps
+        x = int(round(x0 + (x1 - x0) * t))
+        y = int(round(y0 + (y1 - y0) * t))
+        _rect(buf, s, x, y, x + w, y + w, rgba)
 
 
 # ---------------------------------------------------------------------------
-# 128x128 Atlas Tile Layout (UV coordinates in 0..16 space, each tile = 2x2 UV = 16x16 px)
+# 128x128 Custom Atlas UV Map (0..16 space; 1 UV unit = 8 px)
 # ---------------------------------------------------------------------------
+
 UV = {
-    "paint":      [0.0, 0.0, 2.0, 2.0],   # Primary body panel (tintable!)
-    "paint_dark": [2.0, 0.0, 4.0, 2.0],   # Shaded lower body / crease (tintable!)
-    "paint_top":  [4.0, 0.0, 6.0, 2.0],   # Roof / hood with highlight (tintable!)
-    "trim":       [6.0, 0.0, 8.0, 2.0],   # Dark charcoal bumper/sill/arch
-    "glass":      [8.0, 0.0, 10.0, 2.0],  # Semi-transparent tinted windshield
-    "tire":       [10.0, 0.0, 12.0, 2.0], # Deep rubber tread
-    "rim":        [12.0, 0.0, 14.0, 2.0], # Alloy 5-spoke rim
-    "chrome":     [14.0, 0.0, 16.0, 2.0], # Metallic chrome grille / exhaust
-    "headlight":  [0.0, 2.0, 2.0, 4.0],   # Warm white headlight
-    "taillight":  [2.0, 2.0, 4.0, 4.0],   # Crimson brake/tail light
-    "amber":      [4.0, 2.0, 6.0, 4.0],   # Amber indicator / warning beacon
-    "interior":   [6.0, 2.0, 8.0, 4.0],   # Dark leather seats & dashboard
-    "secondary":  [8.0, 2.0, 10.0, 4.0],  # Accent stripe / cargo box / deck
-    "bed":        [10.0, 2.0, 12.0, 4.0], # Corrugated bed / teak / steel
-    "grille":     [12.0, 2.0, 14.0, 4.0], # Horizontal radiator grille slats
-    "steer":      [14.0, 2.0, 16.0, 4.0], # Steering wheel ring tile
+    # Row 0: Paintable body panels (tintindex: 0 in body_tint.json)
+    "paint":        [0.0,  0.0,  2.0,  2.0],
+    "paint_door":   [2.0,  0.0,  4.0,  2.0],
+    "paint_top":    [4.0,  0.0,  6.0,  2.0],
+    "paint_hood":   [6.0,  0.0,  8.0,  2.0],
+    "paint_dark":   [8.0,  0.0,  10.0, 2.0],
+    "paint_pillar": [10.0, 0.0,  12.0, 2.0],
+    "paint_haunch": [12.0, 0.0,  14.0, 2.0],
+    # Non-tinted secondary accent
+    "secondary":    [14.0, 0.0,  16.0, 2.0],
+
+    # Row 1: Materials, glass, tires, wheels
+    "trim":         [0.0,  2.0,  2.0,  4.0],
+    "carbon":       [2.0,  2.0,  4.0,  4.0],
+    "chrome":       [4.0,  2.0,  6.0,  4.0],
+    "glass":        [6.0,  2.0,  8.0,  4.0],
+    "glass_dark":   [8.0,  2.0,  10.0, 4.0],
+    "tire":         [10.0, 2.0,  12.0, 4.0],
+    "rim":          [12.0, 2.0,  14.0, 4.0],
+    "wheel_well":   [14.0, 2.0,  16.0, 4.0],
+
+    # Row 2: Lighting, grilles, vents, license plate
+    "headlight_l":  [0.0,  4.0,  2.0,  6.0],
+    "headlight_r":  [2.0,  4.0,  4.0,  6.0],
+    "taillight_l":  [4.0,  4.0,  6.0,  6.0],
+    "taillight_r":  [6.0,  4.0,  8.0,  6.0],
+    "grille":       [8.0,  4.0,  10.0, 6.0],
+    "amber":        [10.0, 4.0,  12.0, 6.0],
+    "plate":        [12.0, 4.0,  14.0, 6.0],
+    "louver":       [14.0, 4.0,  16.0, 6.0],
+
+    # Row 3: Interior, beds, teak, hazard, steering, gold, exhaust
+    "interior":     [0.0,  6.0,  2.0,  8.0],
+    "dash":         [2.0,  6.0,  4.0,  8.0],
+    "bed":          [4.0,  6.0,  6.0,  8.0],
+    "teak":         [6.0,  6.0,  8.0,  8.0],
+    "hazard":       [8.0,  6.0,  10.0, 8.0],
+    "steer":        [10.0, 6.0,  12.0, 8.0],
+    "gold":         [12.0, 6.0,  14.0, 8.0],
+    "exhaust":      [14.0, 6.0,  16.0, 8.0],
+
+    # Row 4: Full-width dedicated front & rear fascias (64x16 px each!)
+    "front_fascia": [0.0,  8.0,  8.0,  10.0],
+    "rear_fascia":  [8.0,  8.0,  16.0, 10.0],
+
+    # Row 5: Full-length cargo/side livery & hood graphic (64x16 px each!)
+    "cargo_side":   [0.0,  10.0, 8.0,  12.0],
+    "hood_graphic": [8.0,  10.0, 16.0, 12.0],
+
+    # Row 6: Side door/handle detail strips & secondary body (64x16 px)
+    "door_side_l":  [0.0,  12.0, 8.0,  14.0],
+    "door_side_r":  [8.0,  12.0, 16.0, 14.0],
+
+    # Row 7: Dedicated tinted door/side panel (clean neutral luminance)
+    "roof_detail":  [0.0,  14.0, 8.0,  16.0],
+    "side_accent":  [8.0,  14.0, 16.0, 16.0],
 }
-PAINT_TILES = {"paint", "paint_dark", "paint_top"}
+
+PAINT_TILES = {"paint", "paint_door", "paint_top", "paint_hood", "paint_dark", "paint_pillar", "paint_haunch"}
 
 
-def make_128_atlas(
-    primary: tuple[int, int, int],
-    secondary: tuple[int, int, int],
-    bed_rgb: tuple[int, int, int] = (72, 76, 82),
-    tint_neutral: bool = False,
-) -> bytes:
-    """Builds a pixel-shaded 128x128 atlas matching the Arkham/City aesthetic."""
+# ---------------------------------------------------------------------------
+# Atlas Painter (custom per-vehicle style, lights, grille, rims, fascia)
+# ---------------------------------------------------------------------------
+
+def make_128_atlas(spec: dict, tint_neutral: bool = False) -> bytes:
     s = 128
     buf = bytearray(s * s * 4)
 
-    # Neutral luminance base for tintable body_tint variant so minecraft:dye multiplies accurately
+    primary = spec["primary"]
+    secondary = spec["secondary"]
+    interior_rgb = spec.get("interior", (48, 44, 46))
+    bed_rgb = spec.get("bed", (68, 72, 78))
+    caliper_rgb = spec.get("caliper", (215, 42, 36))
+    rim_style = spec.get("rim_style", "5spoke")
+    grille_style = spec.get("grille_style", "slat")
+    vid = spec["id"]
+
     p_base = (228, 228, 228) if tint_neutral else primary
 
-    # (0,0) paint: subtle top highlight & bottom seam
-    _fill_rect(buf, s, 0, 0, 16, 16, _shade(p_base, 1.0))
-    _fill_rect(buf, s, 0, 0, 16, 2, _shade(p_base, 1.12))
-    _fill_rect(buf, s, 0, 14, 16, 16, _shade(p_base, 0.88))
-    _fill_rect(buf, s, 0, 0, 1, 16, _shade(p_base, 0.90))
-    _fill_rect(buf, s, 15, 0, 16, 16, _shade(p_base, 0.90))
+    # ---- Row 0: Paintable Panels ----
+    # (0,0) paint: smooth vertical studio gradient + subtle edge bevel
+    _bevel_rect(buf, s, 0, 0, 16, 16, p_base)
+    # (16,0) paint_door: rich door panel with vertical shoulder crease, lower rocker shadow & seam
+    for y in range(16):
+        t = y / 15.0
+        if t < 0.28:
+            f = 1.14 - 0.14 * (t / 0.28)
+        elif t < 0.34:
+            f = 1.24  # crisp sunlit beltline crease!
+        elif t < 0.72:
+            f = 1.00 - 0.12 * ((t - 0.34) / 0.38)
+        else:
+            f = 0.78 - 0.10 * ((t - 0.72) / 0.28)
+        _rect(buf, s, 16, y, 32, y + 1, _shade(p_base, f))
+    _rect(buf, s, 16, 0, 17, 16, _shade(p_base, 0.68))
+    _rect(buf, s, 31, 0, 32, 16, _shade(p_base, 0.68))
+    _rect(buf, s, 16, 15, 32, 16, _shade(p_base, 0.58))
 
-    # (16,0) paint_dark
-    _fill_rect(buf, s, 16, 0, 32, 16, _shade(p_base, 0.82))
-    _fill_rect(buf, s, 16, 13, 32, 16, _shade(p_base, 0.72))
+    # (32,0) paint_top: glossy roof/trunk with subtle dual specular bands
+    _bevel_rect(buf, s, 32, 0, 48, 16, _shade(p_base, 1.04))
+    _rect(buf, s, 34, 2, 46, 14, _shade(p_base, 1.12))
+    _rect(buf, s, 36, 3, 44, 13, _shade(p_base, 1.17))
 
-    # (32,0) paint_top: glossy hood/roof center highlight
-    _fill_rect(buf, s, 32, 0, 48, 16, _shade(p_base, 1.04))
-    _fill_rect(buf, s, 35, 3, 45, 13, _shade(p_base, 1.12))
-    _fill_rect(buf, s, 32, 0, 48, 1, _shade(p_base, 0.92))
-    _fill_rect(buf, s, 32, 15, 48, 16, _shade(p_base, 0.92))
+    # (48,0) paint_hood: longitudinal hood power-dome highlights
+    _rect(buf, s, 48, 0, 64, 16, _shade(p_base, 1.02))
+    _rect(buf, s, 51, 1, 61, 15, _shade(p_base, 1.10))
+    _rect(buf, s, 50, 1, 51, 15, _shade(p_base, 0.85))
+    _rect(buf, s, 61, 1, 62, 15, _shade(p_base, 0.85))
+    _rect(buf, s, 48, 0, 64, 1, _shade(p_base, 0.78))
+    _rect(buf, s, 48, 15, 64, 16, _shade(p_base, 0.78))
 
-    # (48,0) trim: matte charcoal plastic/rubber
-    _fill_rect(buf, s, 48, 0, 64, 16, (38, 41, 46, 255))
-    _fill_rect(buf, s, 48, 0, 64, 2, (52, 56, 62, 255))
-    _fill_rect(buf, s, 48, 14, 64, 16, (28, 30, 34, 255))
+    # (64,0) paint_dark: shaded fenders & lower trim panels
+    _bevel_rect(buf, s, 64, 0, 80, 16, _shade(p_base, 0.78))
 
-    # (64,0) glass: semi-transparent tinted glass with diagonal glare streak (great in F1 & F5!)
-    _fill_rect(buf, s, 64, 0, 80, 16, (48, 74, 102, 128))
-    for i in range(16):
-        _fill_rect(buf, s, 64 + i, max(0, 14 - i), min(80, 67 + i), max(0, 16 - i), (185, 220, 245, 155))
-        _fill_rect(buf, s, 64 + i, max(0, 9 - i), min(80, 65 + i), max(0, 11 - i), (150, 195, 230, 130))
-    _fill_rect(buf, s, 64, 0, 80, 1, (26, 36, 48, 220))
-    _fill_rect(buf, s, 64, 15, 80, 16, (26, 36, 48, 220))
+    # (80,0) paint_pillar: crisp tinted pillar tone
+    _bevel_rect(buf, s, 80, 0, 96, 16, _shade(p_base, 0.90))
 
-    # (80,0) tire: dark tread ribs
-    _fill_rect(buf, s, 80, 0, 96, 16, (26, 27, 30, 255))
-    for y in range(0, 16, 4):
-        _fill_rect(buf, s, 80, y, 96, y + 1, (44, 46, 50, 255))
+    # (96,0) paint_haunch: sporty rear quarter highlight
+    for y in range(16):
+        f = 1.18 - 0.34 * (y / 15.0)
+        _rect(buf, s, 96, y, 112, y + 1, _shade(p_base, f))
+    _rect(buf, s, 96, 15, 112, 16, _shade(p_base, 0.68))
 
-    # (96,0) rim: tire sidewall + metallic 5-spoke alloy rim
-    _fill_rect(buf, s, 96, 0, 112, 16, (28, 29, 32, 255))
-    _fill_rect(buf, s, 99, 3, 109, 13, (175, 182, 192, 255))
-    _fill_rect(buf, s, 100, 4, 108, 12, (62, 66, 74, 255))
-    # Cross spokes + hub
-    _fill_rect(buf, s, 103, 3, 105, 13, (205, 212, 222, 255))
-    _fill_rect(buf, s, 99, 7, 109, 9, (205, 212, 222, 255))
-    _fill_rect(buf, s, 102, 6, 106, 10, (140, 148, 158, 255))
+    # (112,0) secondary accent (untinted)
+    _bevel_rect(buf, s, 112, 0, 128, 16, secondary)
 
-    # (112,0) chrome
-    _fill_rect(buf, s, 112, 0, 128, 16, (196, 204, 214, 255))
-    _fill_rect(buf, s, 112, 2, 128, 6, (238, 242, 248, 255))
-    _fill_rect(buf, s, 112, 12, 128, 16, (132, 140, 152, 255))
+    # ---- Row 1: Materials, Glass, Tires, Rims ----
+    # (0,16) trim: matte dark charcoal bumper/splitter plastic
+    _rect(buf, s, 0, 16, 16, 32, (34, 37, 42, 255))
+    _rect(buf, s, 0, 16, 16, 18, (54, 58, 66, 255))
+    _rect(buf, s, 0, 30, 16, 32, (20, 22, 26, 255))
+    for x in range(1, 15, 3):
+        _px(buf, s, x, 22, (42, 46, 52, 255))
 
-    # (0,16) headlight
-    _fill_rect(buf, s, 0, 16, 16, 32, (255, 246, 204, 255))
-    _fill_rect(buf, s, 2, 18, 14, 30, (255, 255, 242, 255))
-
-    # (16,16) taillight
-    _fill_rect(buf, s, 16, 16, 32, 32, (190, 22, 26, 255))
-    _fill_rect(buf, s, 18, 19, 30, 29, (245, 58, 48, 255))
-
-    # (32,16) amber
-    _fill_rect(buf, s, 32, 16, 48, 32, (245, 165, 24, 255))
-    _fill_rect(buf, s, 35, 19, 45, 29, (255, 214, 82, 255))
-
-    # (48,16) interior: dark stitched leather
-    _fill_rect(buf, s, 48, 16, 64, 32, (46, 42, 44, 255))
-    _fill_rect(buf, s, 48, 22, 64, 24, (64, 58, 60, 255))
-
-    # (64,16) secondary accent / cargo box / deck
-    _fill_rect(buf, s, 64, 16, 80, 32, _shade(secondary, 1.0))
-    _fill_rect(buf, s, 64, 16, 80, 2, _shade(secondary, 1.12))
-    _fill_rect(buf, s, 64, 30, 80, 32, _shade(secondary, 0.85))
-    _fill_rect(buf, s, 64, 16, 65, 32, _shade(secondary, 0.88))
-
-    # (80,16) bed / corrugated steel / teak planks
-    _fill_rect(buf, s, 80, 16, 96, 32, _shade(bed_rgb, 1.0))
-    for x in range(80, 96, 4):
-        _fill_rect(buf, s, x, 16, x + 1, 32, _shade(bed_rgb, 0.78))
-        _fill_rect(buf, s, x + 2, 16, x + 3, 32, _shade(bed_rgb, 1.12))
-
-    # (96,16) radiator grille slats
-    _fill_rect(buf, s, 96, 16, 112, 32, (20, 22, 26, 255))
-    for y in range(18, 32, 4):
-        _fill_rect(buf, s, 97, y, 111, y + 2, (110, 118, 128, 255))
-
-    # (112,16) steering wheel ring with transparent center
+    # (16,16) carbon: diagonal carbon-fiber weave
     for y in range(16, 32):
-        for x in range(112, 128):
-            dx = (x - 119.5) / 6.5
-            dy = (y - 23.5) / 6.5
-            dist = math.sqrt(dx * dx + dy * dy)
-            is_spoke = (abs(dy) < 0.22 and dist < 0.9) or (dy > 0 and abs(dx) < 0.22 and dist < 0.9)
-            if 0.68 <= dist <= 1.0 or dist <= 0.24 or is_spoke:
-                i = (y * s + x) * 4
-                c = 42 if dist > 0.68 else 115
-                buf[i] = c
-                buf[i + 1] = c + 2
-                buf[i + 2] = c + 6
-                buf[i + 3] = 255
+        for x in range(16, 32):
+            pat = (x + y) % 4
+            c = 38 if pat < 2 else (52 if pat == 2 else 28)
+            _px(buf, s, x, y, (c, c + 2, c + 5, 255))
+    _rect(buf, s, 16, 16, 32, 17, (72, 76, 84, 255))
+
+    # (32,16) chrome: rich horizon chrome reflection
+    chrome_ramp = [
+        (210, 224, 240), (242, 248, 255), (252, 254, 255), (222, 232, 244),
+        (165, 178, 194), (102, 114, 130), (88, 96, 108),   (148, 156, 166),
+        (198, 202, 208), (224, 226, 230), (178, 182, 188), (138, 144, 152),
+        (108, 114, 122), (124, 130, 138), (144, 150, 158), (94, 100, 108),
+    ]
+    for i, rgb in enumerate(chrome_ramp):
+        _rect(buf, s, 32, 16 + i, 48, 17 + i, (*rgb, 255))
+
+    # (48,16) glass: transparent tinted glass with crisp bezel & specular glare
+    _rect(buf, s, 48, 16, 64, 32, (46, 76, 106, 112))
+    for i in range(16):
+        _rect(buf, s, 48 + i, max(16, 30 - i), min(64, 51 + i), max(16, 32 - i), (205, 232, 252, 160))
+        _rect(buf, s, 48 + i, max(16, 24 - i), min(64, 50 + i), max(16, 25 - i), (168, 212, 242, 130))
+    _rect(buf, s, 48, 16, 64, 17, (24, 30, 38, 235))
+    _rect(buf, s, 48, 31, 64, 32, (24, 30, 38, 235))
+    _rect(buf, s, 48, 16, 49, 32, (24, 30, 38, 220))
+    _rect(buf, s, 63, 16, 64, 32, (24, 30, 38, 220))
+
+    # (64,16) glass_dark: luxury privacy tint glass
+    _rect(buf, s, 64, 16, 80, 32, (20, 28, 40, 185))
+    for i in range(16):
+        _rect(buf, s, 64 + i, max(16, 29 - i), min(80, 67 + i), max(16, 31 - i), (138, 175, 208, 165))
+    _rect(buf, s, 64, 16, 80, 17, (16, 18, 24, 245))
+    _rect(buf, s, 64, 31, 80, 32, (16, 18, 24, 245))
+
+    # (80,16) tire: chunky realistic tread blocks
+    _rect(buf, s, 80, 16, 96, 32, (24, 25, 28, 255))
+    for y in range(16, 32, 4):
+        _rect(buf, s, 80, y, 87, y + 2, (42, 44, 49, 255))
+        _rect(buf, s, 89, (y + 2) if y + 2 < 32 else 16, 96, min(32, y + 4), (42, 44, 49, 255))
+        _rect(buf, s, 87, 16, 89, 32, (16, 17, 20, 255))  # center rain groove
+
+    # (96,16) rim: detailed custom tire sidewall + alloy wheel + brake rotor & caliper!
+    _rect(buf, s, 96, 16, 112, 32, (26, 27, 30, 255))
+    cx, cy = 104.0, 24.0
+    _circle(buf, s, cx, cy, 7.6, (34, 36, 40, 255))  # sidewall
+    _circle(buf, s, cx, cy, 6.6, (18, 20, 24, 255))  # outer tire bead
+    # Rim metal color per style
+    if rim_style == "gold":
+        rim_hi, rim_mid, rim_lo = (248, 210, 92, 255), (212, 168, 52, 255), (132, 98, 28, 255)
+    elif rim_style == "black":
+        rim_hi, rim_mid, rim_lo = (128, 134, 144, 255), (78, 84, 94, 255), (40, 44, 52, 255)
+    elif rim_style == "chrome":
+        rim_hi, rim_mid, rim_lo = (248, 250, 254, 255), (208, 216, 226, 255), (132, 140, 152, 255)
+    else:
+        rim_hi, rim_mid, rim_lo = (238, 242, 248, 255), (192, 200, 212, 255), (120, 128, 140, 255)
+    _circle(buf, s, cx, cy, 6.1, rim_lo)
+    _circle(buf, s, cx, cy, 5.5, rim_mid)
+    _circle(buf, s, cx, cy, 4.9, (46, 50, 58, 255))  # dark wheel barrel
+    # Brake rotor + colored caliper
+    _circle(buf, s, cx, cy, 3.6, (124, 130, 140, 255))
+    _rect(buf, s, 105, 22, 108, 26, (*caliper_rgb, 255))
+    # Spokes by style
+    if rim_style == "yspoke" or rim_style == "gold":
+        for deg in (0, 60, 120, 180, 240, 300):
+            rad = math.radians(deg)
+            _line(buf, s, int(cx), int(cy), int(cx + math.cos(rad) * 5.0), int(cy + math.sin(rad) * 5.0), rim_hi, 1)
+    elif rim_style == "beadlock":
+        _circle(buf, s, cx, cy, 5.5, rim_hi)
+        _circle(buf, s, cx, cy, 4.6, (40, 44, 50, 255))
+        for deg in range(0, 360, 45):
+            rad = math.radians(deg)
+            _px(buf, s, int(cx + math.cos(rad) * 5.2), int(cy + math.sin(rad) * 5.2), (238, 242, 248, 255))
+            if deg % 90 == 0:
+                _line(buf, s, int(cx), int(cy), int(cx + math.cos(rad) * 4.8), int(cy + math.sin(rad) * 4.8), rim_mid, 1)
+    elif rim_style == "commercial":
+        _circle(buf, s, cx, cy, 5.4, rim_mid)
+        for deg in range(0, 360, 60):
+            rad = math.radians(deg)
+            _px(buf, s, int(cx + math.cos(rad) * 3.5), int(cy + math.sin(rad) * 3.5), (26, 28, 32, 255))
+    else:  # 5spoke / chrome / black
+        for deg in (0, 72, 144, 216, 288):
+            rad = math.radians(deg)
+            _line(buf, s, int(round(cx)), int(round(cy)), int(round(cx + math.cos(rad) * 5.1)), int(round(cy + math.sin(rad) * 5.1)), rim_hi, 1)
+    _circle(buf, s, cx, cy, 1.5, rim_lo)
+    _px(buf, s, 103, 23, (*caliper_rgb, 255))
+
+    # (112,16) wheel_well: deep AO inner liner shadow
+    for y in range(16, 32):
+        c = _cu8(14 + (y - 16) * 0.8)
+        _rect(buf, s, 112, y, 128, y + 1, (c, c + 1, c + 2, 255))
+
+    # ---- Row 2: Lights, Grilles, Amber, Plate, Louver ----
+    # (0,32) headlight_l & (16,32) headlight_r
+    for side_x, flip in ((0, False), (16, True)):
+        _rect(buf, s, side_x, 32, side_x + 16, 48, (26, 30, 38, 255))
+        _rect(buf, s, side_x + 1, 34, side_x + 15, 46, (68, 78, 92, 255))
+        _rect(buf, s, side_x + 2, 35, side_x + 14, 45, (238, 246, 255, 255))
+        _rect(buf, s, side_x + 3, 37, side_x + 13, 43, (255, 255, 248, 255))
+        # Bright LED DRL brow
+        _rect(buf, s, side_x + 1, 34, side_x + 15, 36, (255, 255, 255, 255))
+        # Amber side marker corner
+        amb_x = side_x + (1 if flip else 12)
+        _rect(buf, s, amb_x, 38, amb_x + 3, 45, (248, 168, 26, 255))
+
+    # (32,32) taillight_l & (48,32) taillight_r
+    for side_x, flip in ((32, False), (48, True)):
+        _rect(buf, s, side_x, 32, side_x + 16, 48, (42, 12, 14, 255))
+        _rect(buf, s, side_x + 1, 34, side_x + 15, 46, (196, 22, 26, 255))
+        _rect(buf, s, side_x + 2, 36, side_x + 14, 42, (255, 62, 52, 255))
+        _rect(buf, s, side_x + 3, 37, side_x + 13, 39, (255, 138, 118, 255))
+        # White reverse light inset
+        rev_x = side_x + (10 if flip else 2)
+        _rect(buf, s, rev_x, 42, rev_x + 4, 45, (232, 236, 242, 255))
+        # Amber blinker corner
+        amb_x = side_x + (2 if flip else 10)
+        _rect(buf, s, amb_x, 42, amb_x + 4, 45, (248, 162, 24, 255))
+
+    # (64,32) grille
+    _rect(buf, s, 64, 32, 80, 48, (18, 20, 24, 255))
+    if grille_style == "honeycomb":
+        for y in range(33, 47, 2):
+            for x in range(65, 79, 2):
+                if ((x + y) // 2) % 2 == 0:
+                    _px(buf, s, x, y, (68, 74, 84, 255))
+    elif grille_style == "vertical_chrome":
+        for x in range(66, 79, 2):
+            _rect(buf, s, x, 33, x + 1, 47, (218, 224, 234, 255))
+        _rect(buf, s, 64, 32, 80, 34, (238, 242, 248, 255))
+        _rect(buf, s, 64, 46, 80, 48, (186, 194, 206, 255))
+    else:  # horizontal slats
+        for y in range(34, 46, 3):
+            _rect(buf, s, 65, y, 79, y + 1, (164, 174, 186, 255))
+            _rect(buf, s, 65, y + 1, 79, y + 2, (82, 88, 98, 255))
+
+    # (80,32) amber warning / DRL
+    _rect(buf, s, 80, 32, 96, 48, (226, 134, 16, 255))
+    _rect(buf, s, 82, 34, 94, 46, (255, 198, 48, 255))
+    _rect(buf, s, 84, 36, 92, 42, (255, 242, 160, 255))
+
+    # (96,32) license plate
+    _rect(buf, s, 96, 32, 112, 48, (30, 34, 40, 255))
+    _rect(buf, s, 97, 34, 111, 46, (234, 238, 244, 255))
+    _rect(buf, s, 97, 34, 111, 36, (44, 88, 168, 255))  # top color bar
+    for px_x in (99, 101, 103, 105, 107, 109):
+        _rect(buf, s, px_x, 39, px_x + 1, 43, (34, 38, 48, 255))
+
+    # (112,32) louver / intake slats
+    _rect(buf, s, 112, 32, 128, 48, (22, 24, 28, 255))
+    for y in range(34, 48, 3):
+        _rect(buf, s, 113, y, 127, y + 1, (72, 78, 86, 255))
+
+    # ---- Row 3: Interior, Dash, Bed, Teak, Hazard, Steer, Gold, Exhaust ----
+    # (0,48) interior stitched leather
+    _rect(buf, s, 0, 48, 16, 64, _shade(interior_rgb, 1.0))
+    for y in range(50, 64, 4):
+        _rect(buf, s, 1, y, 15, y + 1, _shade(interior_rgb, 0.78))
+        _rect(buf, s, 1, y + 1, 15, y + 2, _shade(interior_rgb, 1.12))
+    _rect(buf, s, 0, 48, 2, 64, _shade(interior_rgb, 0.82))
+    _rect(buf, s, 14, 48, 16, 64, _shade(interior_rgb, 0.82))
+
+    # (16,48) dash with glowing gauges + center screen
+    _rect(buf, s, 16, 48, 32, 64, (32, 34, 38, 255))
+    _rect(buf, s, 16, 48, 32, 50, (54, 58, 64, 255))
+    # Speedo/tach cluster
+    _circle(buf, s, 20.5, 55.5, 2.2, (16, 20, 26, 255))
+    _px(buf, s, 20, 55, (110, 224, 255, 255))
+    _px(buf, s, 21, 55, (255, 92, 68, 255))
+    # Infotainment screen
+    _rect(buf, s, 25, 53, 30, 58, (18, 26, 36, 255))
+    _rect(buf, s, 26, 54, 29, 57, (56, 158, 228, 255))
+
+    # (32,48) bed corrugated steel / diamond plate
+    _rect(buf, s, 32, 48, 48, 64, _shade(bed_rgb, 1.0))
+    for x in range(32, 48, 4):
+        _rect(buf, s, x, 48, x + 1, 64, _shade(bed_rgb, 0.72))
+        _rect(buf, s, x + 2, 48, x + 3, 64, _shade(bed_rgb, 1.18))
+
+    # (48,48) teak varnished mahogany boat deck with white caulking lines
+    _rect(buf, s, 48, 48, 64, 64, (148, 86, 42, 255))
+    for x in range(48, 64, 4):
+        tone = 1.06 if (x // 4) % 2 == 0 else 0.92
+        _rect(buf, s, x, 48, x + 3, 64, _shade((156, 92, 44), tone))
+        _rect(buf, s, x + 3, 48, x + 4, 64, (238, 228, 208, 255))  # crisp caulking line!
+
+    # (64,48) hazard chevron stripes (safety yellow/red)
+    h1 = (242, 186, 24, 255)
+    h2 = (204, 42, 28, 255) if vid == "cv_garbage_truck" else (28, 30, 34, 255)
+    for y in range(48, 64):
+        for x in range(64, 80):
+            dx = abs((x - 72))
+            stripe = ((dx + (y - 48)) // 3) & 1
+            _px(buf, s, x, y, h1 if stripe == 0 else h2)
+
+    # (80,48) steer wheel ring with transparent cutouts
+    for y in range(48, 64):
+        for x in range(80, 96):
+            dx = (x - 87.5) / 6.5
+            dy = (y - 55.5) / 6.5
+            d = math.sqrt(dx * dx + dy * dy)
+            spoke = (abs(dy) < 0.20 and d < 0.92) or (dy > 0 and abs(dx) < 0.20 and d < 0.92)
+            if 0.68 <= d <= 1.0 or d <= 0.28 or spoke:
+                if d > 0.68 and dy < -0.78 and abs(dx) < 0.22:
+                    rgba = (224, 46, 38, 255)  # sport red 12-o'clock marker!
+                elif d > 0.68:
+                    rgba = (42, 44, 48, 255)
+                else:
+                    rgba = (164, 172, 184, 255)
+                _px(buf, s, x, y, rgba)
+
+    # (96,48) gold anodized (forks / calipers / badges)
+    for i in range(16):
+        t = abs((i - 5.0) / 10.0)
+        _rect(buf, s, 96, 48 + i, 112, 49 + i, _mix((250, 212, 86), (146, 102, 22), t))
+
+    # (112,48) exhaust tip (chrome ring + dark hollow bore)
+    _rect(buf, s, 112, 48, 128, 64, (196, 204, 214, 255))
+    _circle(buf, s, 120.0, 56.0, 6.0, (242, 246, 252, 255))
+    _circle(buf, s, 120.0, 56.0, 4.4, (16, 18, 22, 255))
+    _circle(buf, s, 120.0, 57.0, 2.8, (32, 30, 32, 255))
+
+    # ---- Row 4: Dedicated 64x16 Front & Rear Fascias ----
+    _paint_front_fascia(buf, s, 0, 64, vid, p_base, secondary, grille_style)
+    _paint_rear_fascia(buf, s, 64, 64, vid, p_base, secondary)
+
+    # ---- Row 5: Dedicated 64x16 Cargo Side & Hood Graphic ----
+    _paint_cargo_side(buf, s, 0, 80, vid, p_base, secondary, bed_rgb)
+    _paint_hood_graphic(buf, s, 64, 80, vid, p_base, secondary)
+
+    # ---- Row 6: Dedicated 64x16 Door Side Details ----
+    _paint_door_side(buf, s, 0, 96, vid, p_base, secondary, False)
+    _paint_door_side(buf, s, 64, 96, vid, p_base, secondary, True)
+
+    # ---- Row 7: Roof Detail & Side Accent ----
+    _bevel_rect(buf, s, 0, 112, 64, 128, _shade(p_base, 1.06))
+    if vid in ("cv_supercar", "cv_sedan", "cv_luxury_suv", "cv_limousine", "cv_sport_coupe"):
+        # Panoramic glass sunroof accent
+        _rect(buf, s, 14, 114, 50, 124, (24, 34, 48, 255))
+        _line(buf, s, 18, 122, 32, 115, (112, 152, 188, 255), 2)
+    _rect(buf, s, 64, 112, 128, 128, _shade(secondary, 1.0))
+    _rect(buf, s, 64, 114, 128, 116, _shade(secondary, 1.2))
+    _rect(buf, s, 64, 125, 128, 127, _shade(secondary, 0.72))
 
     return _encode_png(s, s, buf)
 
 
+def _paint_front_fascia(buf, s, x0, y0, vid, p_base, sec, grille_style):
+    # Base painted bumper/fascia
+    _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, p_base)
+    dark = (18, 20, 24, 255)
+    chrome = (224, 232, 242, 255)
+    hi = (255, 252, 240, 255)
+    drl = (242, 248, 255, 255)
+    amb = (250, 168, 24, 255)
+    plate_bg = (232, 236, 242, 255)
+
+    if vid == "cv_supercar":
+        # Huracan / Ferrari aggressive triple intakes + sharp angular LED headlights
+        _rect(buf, s, x0 + 2, y0 + 8, x0 + 22, y0 + 15, dark)
+        _rect(buf, s, x0 + 42, y0 + 8, x0 + 62, y0 + 15, dark)
+        _rect(buf, s, x0 + 23, y0 + 9, x0 + 41, y0 + 15, dark)
+        _rect(buf, s, x0 + 1, y0 + 14, x0 + 63, y0 + 16, (34, 38, 44, 255))  # carbon splitter
+        # Sharp Y-style headlights
+        for lx, rx in ((x0 + 3, x0 + 17), (x0 + 47, x0 + 61)):
+            _rect(buf, s, lx, y0 + 2, rx, y0 + 6, (26, 30, 38, 255))
+            _rect(buf, s, lx + 1, y0 + 3, rx - 1, y0 + 5, hi)
+            _rect(buf, s, lx + 1, y0 + 2, rx - 1, y0 + 3, drl)
+        # Badge shield center
+        _rect(buf, s, x0 + 30, y0 + 3, x0 + 34, y0 + 7, (238, 194, 42, 255))
+    elif vid == "cv_muscle":
+        # 1969 Charger full-width recessed grille + quad round headlights + chrome bumper line!
+        _rect(buf, s, x0 + 2, y0 + 2, x0 + 62, y0 + 11, dark)
+        for y in range(y0 + 3, y0 + 10, 2):
+            _rect(buf, s, x0 + 16, y, x0 + 48, y + 1, (72, 76, 84, 255))
+        _rect(buf, s, x0 + 1, y0 + 1, x0 + 63, y0 + 2, chrome)
+        _rect(buf, s, x0 + 1, y0 + 11, x0 + 63, y0 + 13, chrome)
+        # Quad round headlights
+        for cx in (x0 + 6, x0 + 12, x0 + 52, x0 + 58):
+            _circle(buf, s, cx, y0 + 6.5, 2.6, (242, 232, 188, 255))
+            _circle(buf, s, cx, y0 + 6.5, 1.6, hi)
+        _rect(buf, s, x0 + 30, y0 + 5, x0 + 34, y0 + 8, (226, 44, 38, 255))  # R/T badge
+    elif vid == "cv_sport_coupe":
+        # Skyline R34 GT-R wide intercooler + twin-slat upper grille + rectangular aggressive lights
+        _rect(buf, s, x0 + 16, y0 + 8, x0 + 48, y0 + 15, dark)
+        for y in range(y0 + 9, y0 + 15, 2):
+            _rect(buf, s, x0 + 18, y, x0 + 46, y + 1, (192, 202, 214, 255))  # shiny intercooler!
+        _rect(buf, s, x0 + 18, y0 + 3, x0 + 46, y0 + 7, dark)
+        _rect(buf, s, x0 + 30, y0 + 4, x0 + 34, y0 + 6, (228, 38, 42, 255))  # GT-R red badge
+        _rect(buf, s, x0 + 3, y0 + 9, x0 + 13, y0 + 14, dark)  # side brake duct
+        _rect(buf, s, x0 + 51, y0 + 9, x0 + 61, y0 + 14, dark)
+        for lx, rx in ((x0 + 2, x0 + 17), (x0 + 47, x0 + 62)):
+            _rect(buf, s, lx, y0 + 3, rx, y0 + 7, (28, 34, 44, 255))
+            _rect(buf, s, lx + 2, y0 + 4, rx - 2, y0 + 6, hi)
+        _rect(buf, s, x0 + 2, y0 + 4, x0 + 4, y0 + 6, amb)
+        _rect(buf, s, x0 + 60, y0 + 4, x0 + 62, y0 + 6, amb)
+    elif vid == "cv_sedan":
+        # BMW M3 E46 twin kidney grilles + angel-eye halo headlights!
+        for gx in (x0 + 22, x0 + 33):
+            _rect(buf, s, gx, y0 + 2, gx + 9, y0 + 8, chrome)
+            _rect(buf, s, gx + 1, y0 + 3, gx + 8, y0 + 7, dark)
+            for bx in range(gx + 2, gx + 8, 2):
+                _rect(buf, s, bx, y0 + 3, bx + 1, y0 + 7, (76, 82, 92, 255))
+        _rect(buf, s, x0 + 14, y0 + 10, x0 + 50, y0 + 15, dark)
+        _rect(buf, s, x0 + 2, y0 + 11, x0 + 11, y0 + 14, dark)
+        _rect(buf, s, x0 + 53, y0 + 11, x0 + 62, y0 + 14, dark)
+        for cx in (x0 + 7, x0 + 13, x0 + 51, x0 + 57):
+            _circle(buf, s, cx, y0 + 5.0, 2.5, (42, 48, 56, 255))
+            _circle(buf, s, cx, y0 + 5.0, 1.9, (226, 240, 255, 255))
+            _circle(buf, s, cx, y0 + 5.0, 1.1, (195, 224, 255, 255))
+        _rect(buf, s, x0 + 2, y0 + 3, x0 + 4, y0 + 6, amb)
+        _rect(buf, s, x0 + 60, y0 + 3, x0 + 62, y0 + 6, amb)
+        _rect(buf, s, x0 + 27, y0 + 10, x0 + 37, y0 + 14, plate_bg)
+    elif vid == "cv_hatchback":
+        # VW Golf GTI honeycomb lower grille + signature RED stripe across upper grille!
+        _rect(buf, s, x0 + 12, y0 + 2, x0 + 52, y0 + 6, dark)
+        _rect(buf, s, x0 + 3, y0 + 5, x0 + 61, y0 + 6, (224, 34, 38, 255))  # GTI red stripe!
+        _rect(buf, s, x0 + 6, y0 + 9, x0 + 58, y0 + 15, dark)
+        for y in range(y0 + 10, y0 + 15, 2):
+            for x in range(x0 + 8, x0 + 56, 3):
+                _px(buf, s, x, y, (68, 72, 80, 255))
+        _circle(buf, s, x0 + 32, y0 + 4.0, 2.4, chrome)
+        _circle(buf, s, x0 + 32, y0 + 4.0, 1.5, dark)
+        for lx, rx in ((x0 + 2, x0 + 15), (x0 + 49, x0 + 62)):
+            _rect(buf, s, lx, y0 + 2, rx, y0 + 5, hi)
+        _rect(buf, s, x0 + 27, y0 + 9, x0 + 37, y0 + 13, plate_bg)
+    elif vid == "cv_luxury_suv":
+        # Mercedes-AMG G63 bold chrome grille + square-bezel round LED halo headlights!
+        _rect(buf, s, x0 + 18, y0 + 2, x0 + 46, y0 + 10, dark)
+        for bx in range(x0 + 20, x0 + 45, 3):
+            _rect(buf, s, bx, y0 + 2, bx + 1, y0 + 10, chrome)  # Panamericana vertical slats!
+        _circle(buf, s, x0 + 32, y0 + 6.0, 3.2, chrome)
+        _circle(buf, s, x0 + 32, y0 + 6.0, 2.1, dark)
+        _rect(buf, s, x0 + 31, y0 + 4, x0 + 33, y0 + 8, chrome)
+        for cx in (x0 + 9, x0 + 55):
+            _rect(buf, s, cx - 5, y0 + 2, cx + 5, y0 + 10, (24, 26, 30, 255))
+            _circle(buf, s, cx, y0 + 6.0, 3.3, drl)
+            _circle(buf, s, cx, y0 + 6.0, 2.3, (186, 212, 240, 255))
+            _circle(buf, s, cx, y0 + 6.0, 1.4, hi)
+        _rect(buf, s, x0 + 6, y0 + 11, x0 + 58, y0 + 15, dark)
+        _rect(buf, s, x0 + 18, y0 + 12, x0 + 46, y0 + 15, (148, 156, 166, 255))  # skid plate
+    elif vid == "cv_pickup":
+        # Ford F-150 Raptor aggressive blackout grille with 3 signature AMBER marker LEDs!
+        _rect(buf, s, x0 + 14, y0 + 2, x0 + 50, y0 + 10, dark)
+        _rect(buf, s, x0 + 16, y0 + 5, x0 + 48, y0 + 7, (88, 92, 98, 255))
+        for ax in (x0 + 23, x0 + 31, x0 + 39):
+            _rect(buf, s, ax, y0 + 2, ax + 2, y0 + 4, amb)  # Raptor 3 amber LEDs!
+        for lx, rx in ((x0 + 2, x0 + 13), (x0 + 51, x0 + 62)):
+            _rect(buf, s, lx, y0 + 2, rx, y0 + 10, dark)
+            _rect(buf, s, lx + 1, y0 + 3, rx - 1, y0 + 9, amb)  # C-clamp amber DRL
+            _rect(buf, s, lx + 3, y0 + 4, rx - 3, y0 + 8, hi)
+        _rect(buf, s, x0 + 12, y0 + 12, x0 + 52, y0 + 16, (132, 138, 146, 255))  # bash plate
+    elif vid in ("cv_dump_truck", "cv_box_truck", "cv_garbage_truck", "cv_tow_truck"):
+        # Commercial chrome/heavy-duty radiator grille + work headlights
+        _rect(buf, s, x0 + 16, y0 + 2, x0 + 48, y0 + 11, dark)
+        if vid == "cv_dump_truck":
+            for bx in range(x0 + 18, x0 + 47, 3):
+                _rect(buf, s, bx, y0 + 2, bx + 2, y0 + 11, chrome)
+            _rect(buf, s, x0 + 15, y0 + 1, x0 + 49, y0 + 3, chrome)
+        else:
+            for by in range(y0 + 3, y0 + 11, 2):
+                _rect(buf, s, x0 + 17, by, x0 + 47, by + 1, chrome)
+        for lx, rx in ((x0 + 2, x0 + 13), (x0 + 51, x0 + 62)):
+            _rect(buf, s, lx, y0 + 4, rx, y0 + 10, dark)
+            _rect(buf, s, lx + 1, y0 + 5, rx - 1, y0 + 9, hi)
+            _rect(buf, s, lx + 1, y0 + 9, rx - 1, y0 + 10, amb)
+        _rect(buf, s, x0 + 1, y0 + 12, x0 + 63, y0 + 16, (62, 66, 72, 255))
+        _rect(buf, s, x0 + 26, y0 + 12, x0 + 38, y0 + 15, plate_bg)
+    else:
+        # Limousine / Delivery Van clean luxury chrome grille + crisp LED lights
+        _rect(buf, s, x0 + 18, y0 + 2, x0 + 46, y0 + 10, dark)
+        if vid == "cv_limousine":
+            for bx in range(x0 + 19, x0 + 46, 2):
+                _rect(buf, s, bx, y0 + 2, bx + 1, y0 + 10, chrome)
+            _rect(buf, s, x0 + 17, y0 + 1, x0 + 47, y0 + 2, chrome)
+        else:
+            for by in range(y0 + 4, y0 + 10, 2):
+                _rect(buf, s, x0 + 19, by, x0 + 45, by + 1, chrome)
+        for lx, rx in ((x0 + 2, x0 + 16), (x0 + 48, x0 + 62)):
+            _rect(buf, s, lx, y0 + 3, rx, y0 + 8, dark)
+            _rect(buf, s, lx + 1, y0 + 4, rx - 1, y0 + 7, hi)
+            _rect(buf, s, lx + 1, y0 + 3, rx - 1, y0 + 4, drl)
+        _rect(buf, s, x0 + 2, y0 + 11, x0 + 62, y0 + 15, dark)
+        _rect(buf, s, x0 + 27, y0 + 11, x0 + 37, y0 + 14, plate_bg)
+
+
+def _paint_rear_fascia(buf, s, x0, y0, vid, p_base, sec):
+    _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, p_base)
+    dark = (20, 22, 26, 255)
+    red_lo = (146, 16, 22, 255)
+    red_hi = (252, 46, 40, 255)
+    red_glow = (255, 118, 98, 255)
+    white = (238, 242, 248, 255)
+    amb = (248, 162, 24, 255)
+    plate_bg = (234, 238, 244, 255)
+
+    # Plate recess common to cars
+    _rect(buf, s, x0 + 24, y0 + 6, x0 + 40, y0 + 12, _shade(p_base, 0.72))
+    _rect(buf, s, x0 + 26, y0 + 7, x0 + 38, y0 + 11, plate_bg)
+    _rect(buf, s, x0 + 26, y0 + 7, x0 + 38, y0 + 8, (42, 86, 164, 255))
+    for px_x in (28, 30, 32, 34, 36):
+        _px(buf, s, x0 + px_x, y0 + 9, (34, 38, 46, 255))
+
+    if vid == "cv_sport_coupe":
+        # Iconic Skyline R34 GT-R QUAD ROUND taillights!
+        for cx in (x0 + 7, x0 + 15, x0 + 49, x0 + 57):
+            _circle(buf, s, cx, y0 + 5.5, 3.2, dark)
+            _circle(buf, s, cx, y0 + 5.5, 2.7, red_hi)
+            _circle(buf, s, cx, y0 + 5.5, 1.5, red_glow)
+        _rect(buf, s, x0 + 20, y0 + 13, x0 + 44, y0 + 16, dark)
+    elif vid == "cv_muscle":
+        # Iconic 1969 Charger full-width recessed red taillight bar!
+        _rect(buf, s, x0 + 2, y0 + 2, x0 + 62, y0 + 7, dark)
+        _rect(buf, s, x0 + 3, y0 + 3, x0 + 61, y0 + 6, red_hi)
+        _rect(buf, s, x0 + 22, y0 + 3, x0 + 42, y0 + 6, red_lo)
+        for bx in (x0 + 10, x0 + 18, x0 + 46, x0 + 54):
+            _rect(buf, s, bx, y0 + 2, bx + 1, y0 + 7, dark)  # signature vertical dividers
+        _rect(buf, s, x0 + 1, y0 + 11, x0 + 63, y0 + 14, (220, 228, 238, 255))  # chrome bumper
+    elif vid == "cv_supercar":
+        # Twin blade LED tailbar + aggressive lower rear diffuser fins!
+        _rect(buf, s, x0 + 2, y0 + 2, x0 + 62, y0 + 6, dark)
+        _rect(buf, s, x0 + 3, y0 + 3, x0 + 20, y0 + 5, red_hi)
+        _rect(buf, s, x0 + 44, y0 + 3, x0 + 61, y0 + 5, red_hi)
+        _rect(buf, s, x0 + 22, y0 + 3, x0 + 42, y0 + 5, (42, 46, 52, 255))  # vent grille
+        _rect(buf, s, x0 + 6, y0 + 11, x0 + 58, y0 + 16, dark)
+        for fx in range(x0 + 14, x0 + 52, 8):
+            _rect(buf, s, fx, y0 + 11, fx + 1, y0 + 16, (68, 74, 84, 255))  # diffuser strakes
+    elif vid == "cv_delivery_van":
+        # Split rear barn doors seam + vertical tall tail lamps + black handles
+        _rect(buf, s, x0 + 31, y0, x0 + 33, y0 + 16, dark)
+        _rect(buf, s, x0 + 26, y0 + 8, x0 + 29, y0 + 11, dark)
+        for lx, rx in ((x0 + 2, x0 + 7), (x0 + 57, x0 + 62)):
+            _rect(buf, s, lx, y0 + 2, rx, y0 + 13, red_hi)
+            _rect(buf, s, lx + 1, y0 + 8, rx - 1, y0 + 10, white)
+    elif vid == "cv_garbage_truck":
+        # Full high-vis safety chevron rear tailgate!
+        for y in range(y0, y0 + 14):
+            for x in range(x0 + 2, x0 + 62):
+                dx = abs(x - (x0 + 32))
+                stripe = ((dx + (y - y0)) // 4) & 1
+                _px(buf, s, x, y, (244, 188, 26, 255) if stripe == 0 else (202, 38, 28, 255))
+        _rect(buf, s, x0 + 3, y0 + 12, x0 + 12, y0 + 15, red_hi)
+        _rect(buf, s, x0 + 52, y0 + 12, x0 + 61, y0 + 15, red_hi)
+    else:
+        # Clean wide horizontal sculpted LED taillights
+        for lx, rx in ((x0 + 2, x0 + 18), (x0 + 46, x0 + 62)):
+            _rect(buf, s, lx, y0 + 2, rx, y0 + 7, dark)
+            _rect(buf, s, lx + 1, y0 + 3, rx - 1, y0 + 5, red_hi)
+            _rect(buf, s, lx + 1, y0 + 5, rx - 1, y0 + 6, red_glow)
+            _rect(buf, s, lx + 2, y0 + 6, lx + 6, y0 + 7, white)
+            _rect(buf, s, rx - 6, y0 + 6, rx - 2, y0 + 7, amb)
+        _rect(buf, s, x0 + 2, y0 + 13, x0 + 62, y0 + 16, dark)
+
+
+def _paint_cargo_side(buf, s, x0, y0, vid, p_base, sec, bed_rgb):
+    if vid == "cv_box_truck":
+        # Crisp white ribbed commercial aluminum box + blue logistics stripe!
+        _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, sec)
+        for x in range(x0 + 4, x0 + 62, 6):
+            _rect(buf, s, x, y0 + 1, x + 1, y0 + 15, _shade(sec, 0.88))
+        _rect(buf, s, x0, y0 + 9, x0 + 64, y0 + 12, (46, 108, 188, 255))
+        _rect(buf, s, x0, y0 + 14, x0 + 64, y0 + 16, (52, 56, 62, 255))
+    elif vid == "cv_delivery_van":
+        _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, p_base)
+        # Signature courier/express swoosh stripe
+        _rect(buf, s, x0, y0 + 10, x0 + 64, y0 + 13, (*sec, 255))
+        _rect(buf, s, x0, y0 + 9, x0 + 64, y0 + 10, _shade(sec, 1.25))
+        _rect(buf, s, x0 + 16, y0 + 1, x0 + 17, y0 + 15, _shade(p_base, 0.72))  # sliding door seam
+        _rect(buf, s, x0 + 18, y0 + 7, x0 + 22, y0 + 8, (28, 30, 34, 255))  # handle
+    elif vid == "cv_garbage_truck":
+        _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, p_base)
+        for x in range(x0 + 8, x0 + 58, 10):
+            _rect(buf, s, x, y0 + 2, x + 2, y0 + 14, _shade(p_base, 0.76))
+            _rect(buf, s, x + 2, y0 + 2, x + 3, y0 + 14, _shade(p_base, 1.15))
+        _rect(buf, s, x0, y0 + 12, x0 + 64, y0 + 15, (*sec, 255))  # safety stripe
+    else:
+        _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, bed_rgb)
+        for x in range(x0 + 4, x0 + 62, 6):
+            _rect(buf, s, x, y0 + 1, x + 2, y0 + 15, _shade(bed_rgb, 0.80))
+
+
+def _paint_hood_graphic(buf, s, x0, y0, vid, p_base, sec):
+    _bevel_rect(buf, s, x0, y0, x0 + 64, y0 + 16, _shade(p_base, 1.04))
+    if vid == "cv_muscle":
+        # Twin classic matte-black racing stripes!
+        _rect(buf, s, x0 + 22, y0, x0 + 30, y0 + 16, (22, 24, 28, 255))
+        _rect(buf, s, x0 + 34, y0, x0 + 42, y0 + 16, (22, 24, 28, 255))
+    elif vid == "cv_supercar":
+        # Sculpted V-vents + dark center stripe
+        _rect(buf, s, x0 + 28, y0, x0 + 36, y0 + 16, (28, 30, 36, 255))
+        _rect(buf, s, x0 + 14, y0 + 5, x0 + 22, y0 + 11, (22, 24, 28, 255))
+        _rect(buf, s, x0 + 42, y0 + 5, x0 + 50, y0 + 11, (22, 24, 28, 255))
+    elif vid == "cv_sport_coupe":
+        # R34 NACA hood vent & cooling louvers
+        _rect(buf, s, x0 + 18, y0 + 4, x0 + 26, y0 + 9, (22, 26, 32, 255))
+        _rect(buf, s, x0 + 38, y0 + 4, x0 + 46, y0 + 9, (22, 26, 32, 255))
+    elif vid == "cv_pickup":
+        # Aggressive Raptor hood extractor vent
+        _rect(buf, s, x0 + 22, y0 + 3, x0 + 42, y0 + 12, (26, 28, 32, 255))
+        for y in range(y0 + 4, y0 + 12, 2):
+            _rect(buf, s, x0 + 24, y, x0 + 40, y + 1, (54, 58, 66, 255))
+    else:
+        # Subtle power-dome creases
+        _rect(buf, s, x0 + 18, y0 + 2, x0 + 20, y0 + 14, _shade(p_base, 0.84))
+        _rect(buf, s, x0 + 44, y0 + 2, x0 + 46, y0 + 14, _shade(p_base, 0.84))
+
+
+def _paint_door_side(buf, s, x0, y0, vid, p_base, sec, mirror: bool):
+    # Shaded full-length door panel with crisp beltline highlight, seam, door handle & rocker trim
+    for y in range(16):
+        t = y / 15.0
+        if t < 0.22:
+            f = 1.15 - 0.10 * (t / 0.22)
+        elif t < 0.28:
+            f = 1.24
+        elif t < 0.72:
+            f = 0.99 - 0.16 * ((t - 0.28) / 0.44)
+        else:
+            f = 0.76 - 0.08 * ((t - 0.72) / 0.28)
+        _rect(buf, s, x0, y0 + y, x0 + 64, y0 + y + 1, _shade(p_base, f))
+    # Lower side skirt accent line
+    _rect(buf, s, x0, y0 + 14, x0 + 64, y0 + 16, (28, 30, 34, 255))
+    # Door seam lines
+    for sx in (18, 46):
+        dx = (63 - sx) if mirror else sx
+        _rect(buf, s, x0 + dx, y0 + 1, x0 + dx + 1, y0 + 14, _shade(p_base, 0.65))
+    # Handles
+    hx = (63 - 38) if mirror else 38
+    _rect(buf, s, x0 + hx, y0 + 4, x0 + hx + 5, y0 + 5, (32, 34, 40, 255))
+    _rect(buf, s, x0 + hx, y0 + 3, x0 + hx + 5, y0 + 4, (206, 212, 222, 255))
+    # Optional sport/livery stripe
+    if vid in ("cv_supercar", "cv_muscle", "cv_sport_coupe", "cv_hatchback"):
+        _rect(buf, s, x0, y0 + 11, x0 + 64, y0 + 13, (*sec, 255))
+    elif vid == "cv_limousine":
+        _rect(buf, s, x0, y0 + 4, x0 + 64, y0 + 5, (218, 224, 232, 255))  # pinstripe chrome!
+        _rect(buf, s, x0, y0 + 12, x0 + 64, y0 + 13, (218, 224, 232, 255))
+
+
 def make_key_textures(primary: tuple[int, int, int]) -> tuple[bytes, bytes]:
-    """Creates matching 16x16 GUI pixel key and 32x32 3D key textures."""
     def draw_key(sz: int) -> bytes:
         buf = bytearray(sz * sz * 4)
         sc = sz / 16.0
         def r(x0, y0, x1, y1, rgba):
-            _fill_rect(buf, sz, int(x0 * sc), int(y0 * sc), int(x1 * sc), int(y1 * sc), rgba)
-        # Key fob head colored with vehicle primary
-        r(2, 5, 8, 11, _shade(primary, 0.85))
-        r(3, 6, 7, 10, _shade(primary, 1.10))
-        r(4, 7, 5, 9, (22, 24, 28, 255)) # keyring hole
-        r(6, 7, 7, 8, (225, 232, 240, 255)) # button highlight
-        # Metallic shaft + teeth
-        r(8, 7, 14, 9, (186, 194, 204, 255))
-        r(8, 7, 14, 8, (228, 234, 242, 255))
+            _rect(buf, sz, int(x0 * sc), int(y0 * sc), int(x1 * sc), int(y1 * sc), rgba)
+        # Sleek modern smart key fob!
+        r(2, 4, 8, 12, (26, 28, 34, 255))
+        r(3, 5, 7, 11, _shade(primary, 1.05))
+        r(3, 5, 7, 6, _shade(primary, 1.25))
+        r(4, 6, 6, 7, (232, 238, 246, 255))  # lock button
+        r(4, 9, 6, 10, (220, 56, 48, 255))   # panic dot
+        # Chrome shaft + teeth
+        r(8, 7, 14, 9, (196, 204, 214, 255))
+        r(8, 7, 14, 8, (242, 246, 252, 255))
         r(11, 9, 12, 11, (162, 170, 182, 255))
         r(13, 9, 14, 12, (162, 170, 182, 255))
         return _encode_png(sz, sz, buf)
@@ -216,10 +803,10 @@ def make_key_textures(primary: tuple[int, int, int]) -> tuple[bytes, bytes]:
 
 
 # ---------------------------------------------------------------------------
-# Cube / Part Builders
+# Strict Model Geometry Helpers (clamped to [-15.95, 31.95])
 # ---------------------------------------------------------------------------
 
-def _clamp_mc(v: float) -> float:
+def _cl(v: float) -> float:
     return round(max(-15.95, min(31.95, v)), 3)
 
 
@@ -230,41 +817,272 @@ def box(
     tint: bool = False,
     face_tiles: dict[str, str] | None = None,
     rot: dict | None = None,
+    face_uv: dict[str, list[float]] | None = None,
+    skip_faces: set[str] | None = None,
 ) -> dict:
-    """Creates a clean Minecraft model element strictly clamped to [-15.95, 31.95]."""
+    # Ensure proper ordering
+    ax0, ax1 = min(x0, x1), max(x0, x1)
+    ay0, ay1 = min(y0, y1), max(y0, y1)
+    az0, az1 = min(z0, z1), max(z0, z1)
     faces = {}
     for face in ("north", "south", "east", "west", "up", "down"):
+        if skip_faces and face in skip_faces:
+            continue
         t = (face_tiles or {}).get(face, tile)
-        fobj: dict = {"texture": "#0", "uv": UV[t]}
+        uv = (face_uv or {}).get(face, UV[t])
+        fobj: dict = {"texture": "#0", "uv": uv}
         if tint and t in PAINT_TILES:
             fobj["tintindex"] = 0
         faces[face] = fobj
     elem: dict = {
-        "from": [_clamp_mc(x0), _clamp_mc(y0), _clamp_mc(z0)],
-        "to": [_clamp_mc(x1), _clamp_mc(y1), _clamp_mc(z1)],
+        "from": [_cl(ax0), _cl(ay0), _cl(az0)],
+        "to": [_cl(ax1), _cl(ay1), _cl(az1)],
         "faces": faces,
     }
     if rot:
-        elem["rotation"] = rot
+        elem["rotation"] = {
+            "angle": round(float(rot["angle"]), 3),
+            "axis": rot["axis"],
+            "origin": [_cl(rot["origin"][0]), _cl(rot["origin"][1]), _cl(rot["origin"][2])],
+            "rescale": False,
+        }
     return elem
 
 
-def make_wheel_json(tex_ref: str, radius: float = 3.5, width: float = 3.0) -> dict:
-    """Exact 6-element octagonal wheel matching cv_patrol/wheel_fl.json."""
+def add_mirror_pair(elems: list[dict], hw: float, y: float, z: float, tile: str = "paint_dark", tint: bool = False, w: float = 2.1, h: float = 1.25, d: float = 1.1) -> None:
+    """Realistic side mirrors on thin stalks."""
+    for sgn in (-1, 1):
+        base_x = 8.0 + sgn * hw
+        # Stalk
+        stalk_x0 = base_x if sgn > 0 else base_x - 0.8
+        stalk_x1 = base_x + 0.8 if sgn > 0 else base_x
+        elems.append(box(stalk_x0, y - 0.35, z + 0.2, stalk_x1, y + 0.25, z + 0.9, tile="trim"))
+        # Mirror housing
+        mx0 = base_x + 0.55 if sgn > 0 else base_x - 0.55 - w
+        mx1 = base_x + 0.55 + w if sgn > 0 else base_x - 0.55
+        elems.append(box(mx0, y, z, mx1, y + h, z + d, tile=tile, tint=tint, face_tiles={"south": "glass_dark"}))
+
+
+def add_wheel_arch(
+    elems: list[dict],
+    hw: float,
+    cz: float,
+    r: float,
+    tint: bool,
+    arch_tile: str = "paint_dark",
+    flare_out: float = 0.85,
+    flare_in: float = 0.45,
+) -> None:
+    """True 5-piece octagonal sculpted fender flare (matches cv_interceptor exact technique!) + inner backing."""
+    cy = 8.0 + r
+    gap = r + 0.40  # clearance around tire
+    top_y = cy + gap
+    seg_w = gap * 1.06
+    diag_l = gap * 0.96
+    thick = 1.28
+
+    for sgn in (-1, 1):
+        outer_x = 8.0 + sgn * (hw + flare_out)
+        inner_x = 8.0 + sgn * (hw - flare_in)
+        ax0, ax1 = min(outer_x, inner_x), max(outer_x, inner_x)
+        cx_m = (ax0 + ax1) * 0.5
+
+        # Top horizontal arch lip (solid overlap with chamfers!)
+        elems.append(box(ax0, top_y - 0.1, cz - seg_w * 0.54, ax1, top_y + thick, cz + seg_w * 0.54, tile=arch_tile, tint=tint))
+        # Front -45 deg chamfer
+        fcz = cz - gap * 0.65
+        fcy = cy + gap * 0.58
+        elems.append(box(ax0 + 0.03, fcy - 0.62, fcz - diag_l * 0.56, ax1 - 0.03, fcy + 0.62, fcz + diag_l * 0.56,
+                         tile=arch_tile, tint=tint, rot={"axis": "x", "angle": -45, "origin": [cx_m, fcy, fcz]}))
+        # Rear +45 deg chamfer
+        rcz = cz + gap * 0.65
+        rcy = cy + gap * 0.58
+        elems.append(box(ax0 + 0.03, rcy - 0.62, rcz - diag_l * 0.56, ax1 - 0.03, rcy + 0.62, rcz + diag_l * 0.56,
+                         tile=arch_tile, tint=tint, rot={"axis": "x", "angle": 45, "origin": [cx_m, rcy, rcz]}))
+        # Front vertical lip
+        elems.append(box(ax0, cy - r * 0.50, cz - gap - 0.85, ax1, cy + gap * 0.44, cz - gap + 0.30, tile=arch_tile, tint=tint))
+        # Rear vertical lip
+        elems.append(box(ax0, cy - r * 0.50, cz + gap - 0.30, ax1, cy + gap * 0.44, cz + gap + 0.85, tile=arch_tile, tint=tint))
+
+        # Deep recessed dark wheel-well backing plane
+        well_x = 8.0 + sgn * (hw - 2.6)
+        elems.append(box(well_x - 0.1, cy - r * 0.54, cz - gap + 0.1, well_x + 0.1, top_y + 0.05, cz + gap - 0.1, tile="wheel_well"))
+        # Dark curved top liner ceiling inside arch
+        elems.append(box(well_x, top_y - 0.2, cz - gap * 0.85, 8.0 + sgn * hw, top_y + 0.1, cz + gap * 0.85, tile="wheel_well"))
+
+
+def add_side_body_with_arches(
+    elems: list[dict],
+    hw: float,
+    nose_z: float,
+    tail_z: float,
+    floor_y: float,
+    belt_y: float,
+    wheel_zs: list[float],
+    wheel_r: float,
+    tint: bool,
+    arch_tile: str = "paint_dark",
+    flare_out: float = 0.82,
+    door_tile: str = "paint_door",
+) -> None:
+    """
+    Constructs sculpted full-length side body panels WITH real open 3D wheel-well cavities!
+    Zero alpha hacks needed, so factory paint, RGB dye, AND all 10 animated VIP FX wraps work 100%.
+    """
+    wz_sorted = sorted(wheel_zs)
+    arch_half = wheel_r + 0.82
+    arch_top = 8.0 + wheel_r * 2.0 + 0.48
+
+    # Inner recessed core chassis running between wheel wells (kept LOW so it NEVER pokes through sloped hoods or open beds!)
+    core_hw = hw - 2.6
+    core_top = min(belt_y - 3.6, floor_y + 3.0)
+    elems.append(box(8 - core_hw, floor_y, nose_z + 0.8, 8 + core_hw, core_top, tail_z - 0.8, tile="trim"))
+    # Undercarriage floor pan
+    elems.append(box(8 - hw + 0.5, floor_y - 0.35, nose_z + 1.0, 8 + hw - 0.5, floor_y + 0.65, tail_z - 1.0, tile="trim"))
+
+    # Upper continuous beltline shoulder strip above all wheel wells
+    top_strip_y0 = max(arch_top, belt_y - 1.9)
+    for sgn in (-1, 1):
+        sx0 = 8.0 + sgn * hw
+        sx1 = 8.0 + sgn * (hw - 2.6)
+        # Solid upper body side from nose to tail (never clips wheels!)
+        elems.append(box(sx0, top_strip_y0, nose_z, sx1, belt_y, tail_z, tile="paint", tint=tint,
+                         face_tiles={"up": "paint_top"}))
+        # Subtle lower door/bumper solid spans BEFORE, BETWEEN, and AFTER each wheel well
+        spans: list[tuple[float, float]] = []
+        cursor = nose_z
+        for wz in wz_sorted:
+            w_start = max(nose_z, wz - arch_half)
+            w_end = min(tail_z, wz + arch_half)
+            if w_start - cursor > 0.3:
+                spans.append((cursor, w_start))
+            cursor = max(cursor, w_end)
+        if tail_z - cursor > 0.3:
+            spans.append((cursor, tail_z))
+
+        for i, (za, zb) in enumerate(spans):
+            # Door spans (middle) get rich door_side graphic for factory OR paint_door for tint!
+            is_door = (0 < i < len(spans) - 1) or (len(spans) == 2 and i == 1)
+            tile_use = door_tile if is_door else "paint"
+            face_uv = None
+            if not tint and is_door and door_tile == "paint_door" and (zb - za) > 8.0:
+                tile_use = "door_side_l" if sgn < 0 else "door_side_r"
+            elems.append(box(sx0, floor_y + 0.2, za, sx1, top_strip_y0 + 0.05, zb,
+                             tile=tile_use, tint=tint and tile_use in PAINT_TILES, face_uv=face_uv))
+            # Side rocker skirt lip on middle door spans
+            if is_door:
+                sk_x0 = 8.0 + sgn * (hw + 0.28)
+                sk_x1 = 8.0 + sgn * (hw - 0.5)
+                elems.append(box(sk_x0, floor_y - 0.25, za - 0.2, sk_x1, floor_y + 1.05, zb + 0.2, tile="trim"))
+
+    # Add sculpted 5-piece octagonal arches at every axle!
+    for wz in wz_sorted:
+        add_wheel_arch(elems, hw, wz, wheel_r, tint, arch_tile=arch_tile, flare_out=flare_out)
+
+
+def add_angled_panel(
+    elems: list[dict],
+    x0: float, x1: float,
+    y_front: float, z_front: float,
+    y_rear: float, z_rear: float,
+    thickness: float = 0.85,
+    tile: str = "paint_hood",
+    tint: bool = False,
+    up_tile: str | None = None,
+) -> None:
+    """Places a clean sloped panel spanning exactly from (y_front, z_front) to (y_rear, z_rear)."""
+    dy = y_rear - y_front
+    dz = z_rear - z_front
+    length = math.sqrt(dy * dy + dz * dz)
+    if length < 0.05:
+        return
+    # Positive X rotation tilts -Z UP, +Z DOWN? Verify:
+    # For vector (0, 0, dz): rot X by +a -> (0, -dz*sin(a), dz*cos(a)).
+    # So we want sin(a) = -dy / length, cos(a) = dz / length -> angle = degrees(atan2(-dy, dz)).
+    angle = math.degrees(math.atan2(-dy, dz))
+    cy = (y_front + y_rear) * 0.5
+    cz = (z_front + z_rear) * 0.5
+    cx = (x0 + x1) * 0.5
+    ft = {"up": up_tile} if up_tile else None
+    elems.append(box(
+        x0, cy - thickness * 0.5, cz - length * 0.5,
+        x1, cy + thickness * 0.5, cz + length * 0.5,
+        tile=tile, tint=tint, face_tiles=ft,
+        rot={"axis": "x", "angle": angle, "origin": [cx, cy, cz]},
+    ))
+
+
+def add_pillar_strut(
+    elems: list[dict],
+    x0: float, x1: float,
+    y_bot: float, z_bot: float,
+    y_top: float, z_top: float,
+    depth: float = 1.0,
+    tile: str = "paint_pillar",
+    tint: bool = False,
+) -> None:
+    """Angled A/B/C-pillar connecting (y_bot, z_bot) to (y_top, z_top) with exact math."""
+    dy = y_top - y_bot
+    dz = z_top - z_bot
+    length = math.sqrt(dy * dy + dz * dz)
+    if length < 0.05:
+        return
+    # Vector (0, dy, 0) rotated around X by +a -> (0, dy*cos(a), dy*sin(a)).
+    # We want z to move by dz and y by dy -> angle = degrees(atan2(dz, dy)).
+    angle = math.degrees(math.atan2(dz, dy))
+    cy = (y_bot + y_top) * 0.5
+    cz = (z_bot + z_top) * 0.5
+    cx = (x0 + x1) * 0.5
+    elems.append(box(
+        x0, cy - length * 0.5, cz - depth * 0.5,
+        x1, cy + length * 0.5, cz + depth * 0.5,
+        tile=tile, tint=tint,
+        rot={"axis": "x", "angle": angle, "origin": [cx, cy, cz]},
+    ))
+
+
+def add_seats_and_dash(elems: list[dict], hw: float, dash_z: float, seat_zs: list[float], floor_y: float, belt_y: float) -> None:
+    """Detailed interior dashboard, center console, and sculpted bucket seats with headrests."""
+    in_hw = max(2.2, hw - 2.65)
+    # Dashboard (tucked cleanly below sloped hood/windshield!)
+    elems.append(box(8 - in_hw, floor_y + 1.0, dash_z - 0.6, 8 + in_hw, belt_y - 0.55, dash_z + 1.8,
+                     tile="interior", face_tiles={"south": "dash"}))
+    # Center console tunnel
+    if len(seat_zs) > 0 and in_hw > 3.5:
+        elems.append(box(7.1, floor_y + 0.6, dash_z + 1.2, 8.9, belt_y - 2.2, max(seat_zs) + 2.5, tile="trim"))
+    # Bucket seats (2 per row)
+    for row_z in seat_zs:
+        for sgn in (-1, 1):
+            sx0 = 8.0 + sgn * 1.15
+            sx1 = 8.0 + sgn * min(in_hw - 0.25, 5.4)
+            # Cushion
+            elems.append(box(sx0, floor_y + 0.8, row_z - 3.6, sx1, floor_y + 2.3, row_z + 1.8, tile="interior"))
+            # Slightly reclined seatback
+            elems.append(box(sx0, floor_y + 2.1, row_z + 0.5, sx1, belt_y + 1.2, row_z + 2.2,
+                             tile="interior", rot={"axis": "x", "angle": -10, "origin": [(sx0 + sx1) * 0.5, floor_y + 2.1, row_z + 1.3]}))
+            # Headrest
+            hx0 = (sx0 + sx1) * 0.5 - 1.4
+            hx1 = (sx0 + sx1) * 0.5 + 1.4
+            elems.append(box(hx0, belt_y + 1.1, row_z + 1.1, hx1, belt_y + 2.9, row_z + 2.5, tile="interior"))
+
+
+def add_standard_wheel_json(tex_ref: str, radius: float, width: float) -> dict:
+    """Rich 6-element octagonal wheel matching cv_patrol / cv_interceptor exact silhouette."""
     hw = width / 2.0
-    t_off = radius * 0.4142  # tan(22.5 deg) for regular octagon
+    t_off = radius * 0.4142
     face_map = {"north": "tire", "south": "tire", "up": "tire", "down": "tire", "east": "rim", "west": "rim"}
     elems = [
         box(8 - hw, 8 - radius, 8 - t_off, 8 + hw, 8 + radius, 8 + t_off, face_tiles=face_map),
         box(8 - hw, 8 - t_off, 8 - radius, 8 + hw, 8 + t_off, 8 + radius, face_tiles=face_map),
         box(8 - hw, 8 - radius, 8 - t_off, 8 + hw, 8 + radius, 8 + t_off, face_tiles=face_map,
-            rot={"angle": 45, "axis": "x", "origin": [8.0, 8.0, 8.0], "rescale": False}),
+            rot={"angle": 45, "axis": "x", "origin": [8.0, 8.0, 8.0]}),
         box(8 - hw, 8 - t_off, 8 - radius, 8 + hw, 8 + t_off, 8 + radius, face_tiles=face_map,
-            rot={"angle": 45, "axis": "x", "origin": [8.0, 8.0, 8.0], "rescale": False}),
-        # Slightly raised tire tread hubcap accent
-        box(8 - hw - 0.15, 8 - radius * 0.52, 8 - radius * 0.52, 8 + hw + 0.15, 8 + radius * 0.52, 8 + radius * 0.52,
+            rot={"angle": 45, "axis": "x", "origin": [8.0, 8.0, 8.0]}),
+        # Deep-dish sculpted hubcap ring
+        box(8 - hw - 0.14, 8 - radius * 0.56, 8 - radius * 0.56, 8 + hw + 0.14, 8 + radius * 0.56, 8 + radius * 0.56,
             tile="rim"),
-        box(8 - hw - 0.2, 8 - radius * 0.22, 8 - radius * 0.22, 8 + hw + 0.2, 8 + radius * 0.22, 8 + radius * 0.22,
+        # Center lock / chrome axle nut
+        box(8 - hw - 0.22, 8 - radius * 0.18, 8 - radius * 0.18, 8 + hw + 0.22, 8 + radius * 0.18, 8 + radius * 0.18,
             tile="chrome"),
     ]
     return {"textures": {"0": tex_ref, "particle": tex_ref}, "elements": elems}
@@ -289,9 +1107,9 @@ def make_propeller_json(tex_ref: str) -> dict:
     return {
         "textures": {"0": tex_ref, "particle": tex_ref},
         "elements": [
-            box(7.3, 4.6, 7.75, 8.7, 11.4, 8.25, tile="chrome"),
-            box(4.6, 7.3, 7.75, 11.4, 8.7, 8.25, tile="chrome"),
-            box(7.2, 7.2, 7.2, 8.8, 8.8, 8.8, tile="trim"),
+            box(7.1, 4.0, 7.6, 8.9, 12.0, 8.4, tile="chrome", rot={"axis": "y", "angle": 18, "origin": [8.0, 8.0, 8.0]}),
+            box(4.0, 7.1, 7.6, 12.0, 8.9, 8.4, tile="chrome", rot={"axis": "x", "angle": 18, "origin": [8.0, 8.0, 8.0]}),
+            box(6.9, 6.9, 6.8, 9.1, 9.1, 9.2, tile="gold"),
         ],
     }
 
@@ -300,9 +1118,10 @@ def make_beacon_json(tex_ref: str) -> dict:
     return {
         "textures": {"0": tex_ref, "particle": tex_ref},
         "elements": [
-            box(3.0, 7.4, 7.0, 13.0, 8.2, 9.0, tile="trim"),
-            box(3.4, 8.2, 7.2, 7.2, 9.3, 8.8, tile="amber"),
-            box(8.8, 8.2, 7.2, 12.6, 9.3, 8.8, tile="amber"),
+            box(2.5, 7.3, 6.8, 13.5, 8.1, 9.2, tile="trim"),
+            box(2.8, 8.1, 7.0, 6.6, 9.4, 9.0, tile="amber"),
+            box(9.4, 8.1, 7.0, 13.2, 9.4, 9.0, tile="amber"),
+            box(6.6, 8.1, 7.1, 9.4, 9.0, 8.9, tile="chrome"),
         ],
     }
 
@@ -321,400 +1140,1035 @@ def make_key_models(ns: str, mid: str) -> tuple[dict, dict, dict]:
     return item_json, gui_model, world_model
 
 
-# ---------------------------------------------------------------------------
-# Common Car Chassis Helpers (clean Arkham/City proportions)
-# ---------------------------------------------------------------------------
-
-def add_lights_and_mirrors(elems: list[dict], hw: float, nose_z: float, tail_z: float, body_y: float, belt_y: float, tint: bool, front_windshield_z: float, headlight_h: float = 1.6) -> None:
-    # Front bumper, grille, headlights
-    elems.append(box(8 - hw - 0.3, body_y - 0.5, nose_z - 0.9, 8 + hw + 0.3, body_y + 1.4, nose_z + 0.5, tile="trim"))
-    elems.append(box(8 - hw * 0.45, body_y + 0.6, nose_z - 0.35, 8 + hw * 0.45, body_y + 2.8, nose_z + 0.3, tile="grille"))
-    elems.append(box(8 - hw + 0.4, body_y + 1.8, nose_z - 0.4, 8 - hw + 2.8, body_y + 1.8 + headlight_h, nose_z + 0.3, tile="headlight"))
-    elems.append(box(8 + hw - 2.8, body_y + 1.8, nose_z - 0.4, 8 + hw - 0.4, body_y + 1.8 + headlight_h, nose_z + 0.3, tile="headlight"))
-    # Rear bumper, taillights, exhausts
-    elems.append(box(8 - hw - 0.3, body_y - 0.5, tail_z - 0.5, 8 + hw + 0.3, body_y + 1.4, tail_z + 0.9, tile="trim"))
-    elems.append(box(8 - hw + 0.4, body_y + 2.0, tail_z - 0.2, 8 - hw + 3.0, body_y + 3.4, tail_z + 0.4, tile="taillight"))
-    elems.append(box(8 + hw - 3.0, body_y + 2.0, tail_z - 0.2, 8 + hw - 0.4, body_y + 3.4, tail_z + 0.4, tile="taillight"))
-    elems.append(box(8 - hw + 1.2, body_y - 0.4, tail_z + 0.2, 8 - hw + 2.4, body_y + 0.6, tail_z + 1.3, tile="chrome"))
-    elems.append(box(8 + hw - 2.4, body_y - 0.4, tail_z + 0.2, 8 + hw - 1.2, body_y + 0.6, tail_z + 1.3, tile="chrome"))
-    # Side mirrors
-    elems.append(box(8 - hw - 1.5, belt_y + 0.3, front_windshield_z + 0.5, 8 - hw + 0.1, belt_y + 1.5, front_windshield_z + 1.7, tile="paint_dark", tint=tint))
-    elems.append(box(8 + hw - 0.1, belt_y + 0.3, front_windshield_z + 0.5, 8 + hw + 1.5, belt_y + 1.5, front_windshield_z + 1.7, tile="paint_dark", tint=tint))
-
-
-def build_standard_car_body(
-    hw: float, nose_z: float, tail_z: float, floor_y: float, belt_y: float, roof_y: float,
-    cab_front_z: float, cab_rear_z: float, tint: bool,
-    extra_fn: Callable[[list[dict], bool], None] | None = None,
-    open_roof: bool = False,
-) -> list[dict]:
-    """Sculpted Arkham/City multi-part car body with sloped windshield, interior seats, pillars, & trim."""
-    elems: list[dict] = []
-    # Undercarriage / side sills
-    elems.append(box(8 - hw, floor_y - 0.4, nose_z + 0.4, 8 + hw, floor_y + 1.0, tail_z - 0.4, tile="trim"))
-    # Hood section
-    elems.append(box(8 - hw, floor_y + 0.6, nose_z, 8 + hw, belt_y, cab_front_z, tile="paint", tint=tint,
-                     face_tiles={"up": "paint_top"}))
-    # Rear deck / trunk section
-    elems.append(box(8 - hw, floor_y + 0.6, cab_rear_z, 8 + hw, belt_y + 0.3, tail_z, tile="paint", tint=tint,
-                     face_tiles={"up": "paint_top"}))
-    # Lower side doors
-    elems.append(box(8 - hw, floor_y + 0.6, cab_front_z, 8 - hw + 1.0, belt_y, cab_rear_z, tile="paint", tint=tint))
-    elems.append(box(8 + hw - 1.0, floor_y + 0.6, cab_front_z, 8 + hw, belt_y, cab_rear_z, tile="paint", tint=tint))
-    # Fender lip flares
-    for z_pos in (nose_z + 5.5, tail_z - 5.5):
-        elems.append(box(8 - hw - 0.45, floor_y + 1.4, z_pos - 3.6, 8 - hw + 0.1, belt_y - 0.3, z_pos + 3.6, tile="paint_dark", tint=tint))
-        elems.append(box(8 + hw - 0.1, floor_y + 1.4, z_pos - 3.6, 8 + hw + 0.45, belt_y - 0.3, z_pos + 3.6, tile="paint_dark", tint=tint))
-    # Interior dashboard + seats
-    elems.append(box(8 - hw + 1.0, floor_y + 1.0, cab_front_z - 0.4, 8 + hw - 1.0, belt_y - 0.1, cab_front_z + 2.4, tile="interior"))
-    elems.append(box(8 - hw + 1.4, floor_y + 1.0, cab_front_z + 4.8, 8 - 0.8, belt_y + 0.8, cab_front_z + 6.4, tile="interior"))
-    elems.append(box(8 + 0.8, floor_y + 1.0, cab_front_z + 4.8, 8 + hw - 1.4, belt_y + 0.8, cab_front_z + 6.4, tile="interior"))
-    # Windshield (transparent tinted glass!)
-    elems.append(box(8 - hw + 0.6, belt_y - 0.2, cab_front_z + 0.8, 8 + hw - 0.6, roof_y - 0.2, cab_front_z + 1.5, tile="glass"))
-    # A-pillars & C-pillars
-    elems.append(box(8 - hw + 0.1, belt_y, cab_front_z + 0.2, 8 - hw + 0.9, roof_y, cab_front_z + 1.5, tile="paint_dark", tint=tint))
-    elems.append(box(8 + hw - 0.9, belt_y, cab_front_z + 0.2, 8 + hw - 0.1, roof_y, cab_front_z + 1.5, tile="paint_dark", tint=tint))
-    if not open_roof:
-        # Rear glass + C-pillars + roof panel
-        elems.append(box(8 - hw + 0.6, belt_y, cab_rear_z - 1.4, 8 + hw - 0.6, roof_y - 0.2, cab_rear_z - 0.6, tile="glass"))
-        elems.append(box(8 - hw + 0.1, belt_y, cab_rear_z - 1.6, 8 - hw + 1.1, roof_y, cab_rear_z - 0.2, tile="paint_dark", tint=tint))
-        elems.append(box(8 + hw - 1.1, belt_y, cab_rear_z - 1.6, 8 + hw - 0.1, roof_y, cab_rear_z - 0.2, tile="paint_dark", tint=tint))
-        # Side windows (transparent glass)
-        elems.append(box(8 - hw + 0.35, belt_y, cab_front_z + 1.5, 8 - hw + 0.65, roof_y - 0.4, cab_rear_z - 1.6, tile="glass"))
-        elems.append(box(8 + hw - 0.65, belt_y, cab_front_z + 1.5, 8 + hw - 0.35, roof_y - 0.4, cab_rear_z - 1.6, tile="glass"))
-        # Roof
-        elems.append(box(8 - hw + 0.2, roof_y - 0.6, cab_front_z + 0.5, 8 + hw - 0.2, roof_y + 0.4, cab_rear_z - 0.4, tile="paint_top", tint=tint))
-
-    add_lights_and_mirrors(elems, hw, nose_z, tail_z, floor_y + 1.0, belt_y, tint, cab_front_z)
-    if extra_fn:
-        extra_fn(elems, tint)
-    return elems
+def rig_off(mx: float, my: float, mz: float) -> tuple[float, float, float]:
+    """Exact model-space -> ItemDisplay rig offset conversion (matches cv_interceptor.hjson)."""
+    return (round((8.0 - mx) / 8.0, 4), round((my - 8.0) / 8.0, 4), round((8.0 - mz) / 8.0, 4))
 
 
 # ---------------------------------------------------------------------------
-# 15 Distinct Vehicle Blueprints
+# 15 Distinct Iconic Real-World Vehicle Builders
 # ---------------------------------------------------------------------------
 
-def _supercar_extra(e: list[dict], tint: bool) -> None:
-    # Low carbon splitter, side intakes, rear diffuser, tall GT wing
-    e.append(box(1.2, 8.8, -11.4, 14.8, 9.5, -9.2, tile="trim"))
-    e.append(box(1.6, 10.6, 6.0, 2.5, 13.6, 12.0, tile="trim"))
-    e.append(box(13.5, 10.6, 6.0, 14.4, 13.6, 12.0, tile="trim"))
-    e.append(box(4.0, 14.0, 20.5, 5.0, 17.8, 22.0, tile="trim"))
-    e.append(box(11.0, 14.0, 20.5, 12.0, 17.8, 22.0, tile="trim"))
-    e.append(box(1.4, 17.6, 19.6, 14.6, 18.4, 23.0, tile="secondary"))
-    e.append(box(3.5, 14.4, 11.2, 12.5, 15.0, 18.8, tile="grille"))
-
-
-def _muscle_extra(e: list[dict], tint: bool) -> None:
-    # Raised hood blower scoop + twin racing stripes + ducktail spoiler
-    e.append(box(5.8, 15.6, -7.8, 10.2, 17.6, -2.0, tile="chrome"))
-    e.append(box(6.2, 16.0, -8.3, 9.8, 17.2, -7.5, tile="grille"))
-    e.append(box(6.2, 15.7, -10.8, 7.6, 15.9, -1.0, tile="secondary"))
-    e.append(box(8.4, 15.7, -10.8, 9.8, 15.9, -1.0, tile="secondary"))
-    e.append(box(1.8, 16.0, 23.0, 14.2, 17.6, 24.6, tile="trim"))
-
-
-def _coupe_extra(e: list[dict], tint: bool) -> None:
-    # JDM front lip, hood vents, mid-height rear wing
-    e.append(box(1.5, 8.9, -11.0, 14.5, 9.6, -9.2, tile="secondary"))
-    e.append(box(4.0, 15.4, -6.5, 6.2, 15.8, -3.5, tile="grille"))
-    e.append(box(9.8, 15.4, -6.5, 12.0, 15.8, -3.5, tile="grille"))
-    e.append(box(3.8, 15.2, 21.0, 4.8, 18.2, 22.4, tile="paint_dark", tint=tint))
-    e.append(box(11.2, 15.2, 21.0, 12.2, 18.2, 22.4, tile="paint_dark", tint=tint))
-    e.append(box(1.8, 18.0, 20.4, 14.2, 18.8, 23.0, tile="paint_top", tint=tint))
-
-
-def _suv_extra(e: list[dict], tint: bool) -> None:
-    # Roof rack rails + rear-mounted spare tire + skid plates
-    e.append(box(2.2, 26.2, 1.0, 3.0, 27.1, 20.5, tile="chrome"))
-    e.append(box(13.0, 26.2, 1.0, 13.8, 27.1, 20.5, tile="chrome"))
-    e.append(box(2.2, 26.6, 5.0, 13.8, 27.0, 5.8, tile="trim"))
-    e.append(box(2.2, 26.6, 16.0, 13.8, 27.0, 16.8, tile="trim"))
-    e.append(box(5.0, 13.0, 23.5, 11.0, 19.0, 25.4, tile="tire"))
-    e.append(box(6.2, 14.2, 25.2, 9.8, 17.8, 25.8, tile="rim"))
-
-
-def _pickup_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.6, -10.5, 25.5, 9.8, 17.0, 25.0, -1.5, 9.5, tint)
-    # Hollow open cargo bed with corrugated floor & raised side walls + tailgate
-    e = [el for el in e if not (el["from"][2] == 9.5 and el["to"][2] == 25.5 and el["to"][1] > 16.0)]
-    e.append(box(1.6, 11.2, 9.5, 14.4, 12.2, 25.5, tile="bed"))
-    e.append(box(1.4, 11.2, 9.5, 2.6, 17.4, 25.5, tile="paint", tint=tint))
-    e.append(box(13.4, 11.2, 9.5, 14.6, 17.4, 25.5, tile="paint", tint=tint))
-    e.append(box(1.4, 11.2, 24.4, 14.6, 17.4, 25.6, tile="paint_dark", tint=tint))
-    # Bed rollbar
-    e.append(box(2.4, 17.4, 9.8, 3.3, 24.4, 10.7, tile="chrome"))
-    e.append(box(12.7, 17.4, 9.8, 13.6, 24.4, 10.7, tile="chrome"))
-    e.append(box(2.4, 23.6, 9.8, 13.6, 24.5, 10.7, tile="chrome"))
-    return e
-
-
-def _van_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.5, -10.5, 25.0, 9.5, 16.5, 26.8, -4.5, 24.6, tint)
-    # Solid high-roof cargo panels on sides behind driver
-    e.append(box(1.5, 16.4, 3.0, 2.4, 26.4, 24.6, tile="paint", tint=tint))
-    e.append(box(13.6, 16.4, 3.0, 14.5, 26.4, 24.6, tile="paint", tint=tint))
-    e.append(box(1.5, 16.4, 23.8, 14.5, 26.6, 25.0, tile="paint_dark", tint=tint))
-    e.append(box(2.0, 18.2, 4.0, 2.5, 21.0, 23.0, tile="secondary"))
-    e.append(box(13.5, 18.2, 4.0, 14.0, 21.0, 23.0, tile="secondary"))
-    return e
-
-
-def _tow_truck_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.6, -10.5, 27.5, 10.0, 17.4, 25.6, -1.5, 7.5, tint)
-    # Replace rear deck with flatbed recovery deck + winch + boom crane
-    e = [el for el in e if not (el["from"][2] == 7.5 and el["to"][2] == 27.5 and el["to"][1] > 16.0)]
-    e.append(box(1.2, 11.4, 7.5, 14.8, 12.6, 28.0, tile="bed"))
-    e.append(box(1.0, 12.6, 7.5, 1.8, 14.2, 28.0, tile="secondary"))
-    e.append(box(14.2, 12.6, 7.5, 15.0, 14.2, 28.0, tile="secondary"))
-    e.append(box(2.0, 12.6, 7.6, 14.0, 22.8, 8.8, tile="trim"))
-    e.append(box(6.4, 13.0, 9.0, 9.6, 16.5, 11.6, tile="chrome")) # winch drum
-    e.append(box(7.2, 14.0, 10.0, 8.8, 16.0, 24.5, tile="secondary",
-                 rot={"angle": 18, "axis": "x", "origin": [8.0, 14.5, 10.5], "rescale": False}))
-    return e
-
-
-def _box_truck_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.6, -12.0, 28.0, 10.2, 17.6, 25.4, -8.5, 2.0, tint)
-    # Large commercial white/secondary cargo box
-    e = [el for el in e if not (el["from"][2] == 2.0 and el["to"][2] == 28.0 and el["to"][1] > 16.0)]
-    e.append(box(0.4, 12.0, 2.2, 15.6, 30.8, 28.8, tile="secondary"))
-    e.append(box(0.4, 12.0, 2.2, 15.6, 13.2, 28.8, tile="trim"))
-    e.append(box(0.4, 29.8, 2.2, 15.6, 31.2, 28.8, tile="chrome"))
-    e.append(box(1.4, 13.5, 28.5, 14.6, 28.8, 29.1, tile="bed")) # roll-up door
-    return e
-
-
-def _limo_body(tint: bool) -> list[dict]:
-    # Stretched 6-seat luxury limousine
-    e = build_standard_car_body(6.3, -15.5, 31.0, 9.2, 15.8, 23.0, -7.5, 22.0, tint)
-    # Center B-pillar divider + privacy glass tint band
-    e.append(box(1.7, 15.6, 4.0, 2.6, 22.8, 5.4, tile="paint_dark", tint=tint))
-    e.append(box(13.4, 15.6, 4.0, 14.3, 22.8, 5.4, tile="paint_dark", tint=tint))
-    e.append(box(2.2, 10.2, 12.0, 6.6, 15.0, 13.6, tile="interior"))
-    e.append(box(9.4, 10.2, 12.0, 13.8, 15.0, 13.6, tile="interior"))
-    e.append(box(1.5, 10.4, -15.4, 14.5, 10.9, 30.8, tile="chrome")) # chrome side belt trim
-    return e
-
-
-def _sportbike_body(tint: bool) -> list[dict]:
+def _build_supercar(tint: bool) -> list[dict]:
+    """1. Lamborghini Huracan / Ferrari 488 GTB inspired mid-engine wedge supercar."""
     e: list[dict] = []
-    # Main engine cradle & sleek aero fairing
-    e.append(box(6.0, 10.0, -4.5, 10.0, 15.6, 11.5, tile="trim"))
-    e.append(box(5.6, 13.0, -8.5, 10.4, 18.8, -1.5, tile="paint", tint=tint, face_tiles={"up": "paint_top"}))
-    e.append(box(5.8, 15.6, -1.5, 10.2, 19.2, 5.5, tile="paint_top", tint=tint)) # fuel tank
-    e.append(box(6.4, 18.8, -9.2, 9.6, 22.0, -4.8, tile="glass")) # windscreen
-    e.append(box(6.4, 15.2, 5.5, 9.6, 16.8, 14.5, tile="interior")) # stepped saddle
-    e.append(box(6.0, 15.6, 13.5, 10.0, 18.2, 19.2, tile="paint", tint=tint)) # tail cowl
-    e.append(box(6.5, 15.2, -9.0, 9.5, 17.0, -8.2, tile="headlight"))
-    e.append(box(6.6, 16.6, 18.8, 9.4, 18.0, 19.6, tile="taillight"))
-    e.append(box(10.0, 10.5, 6.0, 11.2, 12.2, 16.5, tile="chrome")) # exhaust can
-    e.append(box(4.8, 10.5, 6.0, 6.0, 12.2, 16.5, tile="chrome"))
-    # Front forks
-    e.append(box(6.2, 7.0, -10.5, 7.0, 18.0, -9.4, tile="chrome"))
-    e.append(box(9.0, 7.0, -10.5, 9.8, 18.0, -9.4, tile="chrome"))
+    hw = 9.0  # X = [-1, 17]
+    nose_z, tail_z = -12.5, 27.5
+    floor_y, belt_y, roof_y = 9.1, 15.6, 21.8
+    wz_f, wz_r = -5.0, 20.5
+
+    # Build rear/door side body with arches; start nose slightly higher (13.6) so sloped hood & front fender lip sit 100% flush!
+    add_side_body_with_arches(e, hw, nose_z + 1.0, tail_z, floor_y, 14.8, [wz_f, wz_r], 3.4, tint, flare_out=0.88)
+    # Remove only the two thin horizontal overhang corners ahead of the front wheel arch peak
+    e[:] = [el for el in e if not (el["from"][1] >= 14.7 and el["to"][1] <= 15.4 and el["from"][2] < -11.0)]
+    # Sculpted rear haunch shoulder rising aggressively over rear wheels
+    e.append(box(-1.0, 14.6, 11.2, 1.6, 16.2, tail_z, tile="paint_haunch", tint=tint))
+    e.append(box(14.4, 14.6, 11.2, 17.0, 16.2, tail_z, tile="paint_haunch", tint=tint))
+
+    # Low sculpted nose + butter-smooth wedge sloped hood & matching sloped front fenders!
+    e.append(box(-1.1, 9.6, nose_z - 0.7, 17.1, 13.8, nose_z + 1.6, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    # Carbon front splitter lip + endplates
+    e.append(box(-1.6, 8.9, nose_z - 1.6, 17.6, 9.7, nose_z + 1.4, tile="carbon"))
+    e.append(box(-1.6, 9.6, nose_z - 1.4, -1.0, 11.6, nose_z + 0.8, tile="carbon"))
+    e.append(box(17.0, 9.6, nose_z - 1.4, 17.6, 11.6, nose_z + 0.8, tile="carbon"))
+    # Steeply sloped wedge hood + flush matching sloped fender tops!
+    add_angled_panel(e, -0.9, 16.9, 13.7, nose_z + 0.2, 16.0, -0.2, thickness=1.1,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    # Recessed lower hood vent
+    e.append(box(3.5, 14.5, -8.5, 12.5, 15.1, -5.5, tile="louver"))
+
+    # Aggressive side aero air intakes behind doors!
+    for sgn in (-1, 1):
+        ix0 = 8.0 + sgn * (hw + 0.1)
+        ix1 = 8.0 + sgn * (hw - 0.8)
+        e.append(box(ix0, 10.6, 9.5, ix1, 14.6, 15.2, tile="carbon"))
+        e.append(box(8.0 + sgn * (hw + 0.22), 11.2, 10.0, 8.0 + sgn * (hw - 0.2), 14.0, 13.5, tile="louver"))
+
+    # Sleek tapered cabin greenhouse (tumblehome X = [0.2, 15.8])
+    add_angled_panel(e, 0.8, 15.2, 15.9, -0.6, 21.6, 6.2, thickness=0.35, tile="glass")  # sharply raked windshield!
+    add_pillar_strut(e, 0.0, 1.0, 15.8, -0.5, 21.7, 6.2, depth=1.0, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.0, 16.0, 15.8, -0.5, 21.7, 6.2, depth=1.0, tile="paint_pillar", tint=tint)
+    # Sculpted curved roof
+    e.append(box(0.2, 21.2, 5.8, 15.8, 22.1, 13.5, tile="paint_top", tint=tint,
+                 face_tiles={"up": "paint_top" if tint else "roof_detail"}))
+    # Louvered mid-engine fastback deck descending to tail!
+    add_angled_panel(e, 0.8, 15.2, 21.5, 13.4, 16.5, 26.2, thickness=0.8, tile="carbon", up_tile="louver")
+    # Flying buttresses + flush sail panel fillers tucked strictly underneath the slope!
+    add_angled_panel(e, -0.6, 1.2, 21.5, 13.2, 16.2, 25.8, thickness=1.2, tile="paint_haunch", tint=tint)
+    add_angled_panel(e, 14.8, 16.6, 21.5, 13.2, 16.2, 25.8, thickness=1.2, tile="paint_haunch", tint=tint)
+    e.append(box(-0.3, 15.4, 12.2, 1.1, 20.0, 15.6, tile="paint_haunch", tint=tint))
+    e.append(box(14.9, 15.4, 12.2, 16.3, 20.0, 15.6, tile="paint_haunch", tint=tint))
+    e.append(box(-0.3, 15.4, 15.2, 1.1, 18.4, 19.6, tile="paint_haunch", tint=tint))
+    e.append(box(14.9, 15.4, 15.2, 16.3, 18.4, 19.6, tile="paint_haunch", tint=tint))
+    # Side windows
+    e.append(box(0.35, 15.2, 3.8, 0.7, 20.6, 12.4, tile="glass"))
+    e.append(box(15.3, 15.2, 3.8, 15.65, 20.6, 12.4, tile="glass"))
+
+    # Rear fascia, aggressive carbon diffuser & quad exhaust tips
+    e.append(box(-1.0, 10.6, tail_z - 1.2, 17.0, 16.2, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.2, 9.0, tail_z - 1.0, 17.2, 11.0, tail_z + 0.9, tile="carbon"))
+    for ex_x in (3.0, 5.2, 10.8, 13.0):
+        e.append(box(ex_x - 0.75, 10.0, tail_z - 0.1, ex_x + 0.75, 11.4, tail_z + 1.3, tile="exhaust"))
+    # Sleek swan-neck GT carbon rear wing!
+    e.append(box(4.2, 16.0, 24.4, 5.1, 19.3, 25.8, tile="carbon"))
+    e.append(box(10.9, 16.0, 24.4, 11.8, 19.3, 25.8, tile="carbon"))
+    e.append(box(-1.6, 19.0, 23.8, 17.6, 19.8, 27.6, tile="carbon",
+                 rot={"axis": "x", "angle": -9, "origin": [8.0, 19.4, 25.5]}))
+    e.append(box(-1.8, 18.2, 23.6, -1.3, 20.7, 27.9, tile="paint_dark", tint=tint))  # wing endplate L
+    e.append(box(17.3, 18.2, 23.6, 17.8, 20.7, 27.9, tile="paint_dark", tint=tint))  # wing endplate R
+
+    add_seats_and_dash(e, hw, 1.8, [7.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 16.3, 2.2, tile="carbon")
     return e
 
 
-def _garbage_truck_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.8, -11.5, 29.0, 10.2, 18.0, 26.8, -8.0, 2.0, tint)
-    # Massive rear compactor body + tapered hopper + safety stripes
-    e = [el for el in e if not (el["from"][2] == 2.0 and el["to"][2] == 29.0 and el["to"][1] > 16.0)]
-    e.append(box(0.6, 12.2, 2.2, 15.4, 30.0, 23.0, tile="paint", tint=tint, face_tiles={"up": "paint_top"}))
-    e.append(box(0.6, 12.2, 2.2, 15.4, 14.0, 23.0, tile="secondary"))
-    e.append(box(0.8, 11.8, 23.0, 15.2, 26.8, 30.2, tile="trim")) # compactor hopper
-    e.append(box(1.4, 14.0, 29.6, 14.6, 22.8, 30.6, tile="amber")) # hazard chevron bar
-    e.append(box(1.6, 13.0, 23.5, 14.4, 14.2, 31.0, tile="chrome")) # rear grab bar
-    return e
-
-
-def _dump_truck_body(tint: bool) -> list[dict]:
-    e = build_standard_car_body(6.8, -11.5, 28.0, 10.4, 18.2, 26.6, -8.0, 2.5, tint)
-    # Heavy open dump bed with reinforced vertical ribs & cab shield
-    e = [el for el in e if not (el["from"][2] == 2.5 and el["to"][2] == 28.0 and el["to"][1] > 16.0)]
-    e.append(box(0.6, 12.4, 3.0, 15.4, 13.8, 29.2, tile="bed"))
-    e.append(box(0.6, 13.8, 3.0, 2.0, 25.0, 29.2, tile="paint", tint=tint))
-    e.append(box(14.0, 13.8, 3.0, 15.4, 25.0, 29.2, tile="paint", tint=tint))
-    e.append(box(0.6, 13.8, 3.0, 15.4, 25.0, 4.4, tile="paint_dark", tint=tint))
-    e.append(box(0.6, 24.4, -1.0, 15.4, 25.6, 4.4, tile="trim")) # cab protector visor
-    e.append(box(0.6, 13.8, 27.8, 15.4, 24.6, 29.4, tile="secondary")) # tailgate
-    for z_rib in (7.5, 13.5, 19.5, 25.0):
-        e.append(box(0.1, 13.8, z_rib, 0.7, 24.8, z_rib + 1.2, tile="trim"))
-        e.append(box(15.3, 13.8, z_rib, 15.9, 24.8, z_rib + 1.2, tile="trim"))
-    return e
-
-
-def _speedboat_body(tint: bool) -> list[dict]:
+def _build_muscle(tint: bool) -> list[dict]:
+    """2. 1969 Dodge Charger R/T / Mustang Fastback inspired muscle car with chrome blower!"""
     e: list[dict] = []
-    # Sleek tapered V-hull + teak cockpit floor + wrap windshield + dual outboard trim
-    e.append(box(2.0, 6.5, -6.0, 14.0, 12.4, 24.0, tile="paint", tint=tint, face_tiles={"down": "trim"}))
-    e.append(box(3.2, 7.2, -13.0, 12.8, 12.2, -6.0, tile="paint", tint=tint, face_tiles={"up": "paint_top"}))
-    e.append(box(5.0, 8.2, -16.8, 11.0, 12.0, -13.0, tile="paint_top", tint=tint))
-    e.append(box(3.0, 10.6, -2.0, 13.0, 11.6, 21.0, tile="bed")) # teak cockpit deck
-    e.append(box(2.0, 12.2, -5.0, 14.0, 13.0, -1.5, tile="paint_top", tint=tint))
-    e.append(box(2.6, 12.4, -2.5, 13.4, 17.0, -1.5, tile="glass")) # wrap windshield
-    e.append(box(2.0, 12.2, -2.0, 3.0, 15.2, 22.0, tile="secondary")) # port gunwale
-    e.append(box(13.0, 12.2, -2.0, 14.0, 15.2, 22.0, tile="secondary")) # starboard gunwale
-    e.append(box(2.6, 11.6, 16.5, 13.4, 14.8, 22.2, tile="interior")) # rear lounge bench
-    e.append(box(3.2, 11.6, 3.5, 6.8, 14.8, 5.5, tile="interior")) # helm seat
-    e.append(box(9.2, 11.6, 3.5, 12.8, 14.8, 5.5, tile="interior")) # passenger seat
-    e.append(box(5.8, 10.0, 23.8, 10.2, 15.2, 26.8, tile="trim")) # stern engine housing
-    e.append(box(3.0, 12.8, 22.5, 5.5, 13.6, 24.0, tile="taillight"))
-    e.append(box(10.5, 12.8, 22.5, 13.0, 13.6, 24.0, tile="taillight"))
+    hw = 9.0
+    nose_z, tail_z = -12.8, 28.0
+    floor_y, belt_y, roof_y = 9.4, 16.8, 23.4
+    wz_f, wz_r = -5.2, 20.6
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.5, tint, flare_out=0.78)
+
+    # Long flat sculpted hood with slight rake + dual stripes!
+    add_angled_panel(e, -0.8, 16.8, 15.6, nose_z + 0.4, 16.8, 0.2, thickness=1.2,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    # Iconic chrome supercharger blower + sleeker butterfly intake scoop!
+    e.append(box(5.6, 16.4, -7.2, 10.4, 18.6, -2.0, tile="chrome"))
+    e.append(box(6.0, 16.9, -7.8, 10.0, 18.2, -7.0, tile="louver"))
+    e.append(box(6.3, 17.2, -8.0, 9.7, 17.9, -7.7, tile="secondary"))  # butterfly intake bar
+    # Twin racing stripe overlay strips flush on hood front & trunk
+    if not tint:
+        e.append(box(5.2, 16.22, nose_z + 0.5, 7.2, 16.58, -7.2, tile="trim"))
+        e.append(box(8.8, 16.22, nose_z + 0.5, 10.8, 16.58, -7.2, tile="trim"))
+        e.append(box(5.2, 16.95, 23.6, 7.2, 17.28, tail_z - 0.3, tile="trim"))
+        e.append(box(8.8, 16.95, 23.6, 10.8, 17.28, tail_z - 0.3, tile="trim"))
+    # Recessed iconic Charger quad-headlight grille + chrome bumper!
+    e.append(box(-1.1, 11.4, nose_z - 0.6, 17.1, 16.4, nose_z + 1.0, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.5, 9.8, nose_z - 1.3, 17.5, 11.6, nose_z + 0.8, tile="chrome"))
+    e.append(box(-1.2, 9.1, nose_z - 1.0, 17.2, 9.9, nose_z + 1.0, tile="trim"))  # lower chin lip
+
+    # Raked windshield + A-pillars + sweeping fastback roof & C-pillars!
+    add_angled_panel(e, 0.6, 15.4, 16.9, -0.1, 23.2, 5.2, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.0, 1.0, 16.7, 0.0, 23.3, 5.2, depth=1.0, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.0, 16.0, 16.7, 0.0, 23.3, 5.2, depth=1.0, tile="paint_pillar", tint=tint)
+    e.append(box(0.2, 22.8, 4.9, 15.8, 23.7, 13.8, tile="paint_top", tint=tint))
+    # Iconic sweeping fastback rear glass + solid muscular sail panels & wide C-pillars
+    add_angled_panel(e, 1.0, 15.0, 23.1, 13.6, 17.2, 24.5, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.3, 1.5, 16.8, 24.5, 23.3, 13.4, depth=1.35, tile="paint_haunch", tint=tint)
+    add_pillar_strut(e, 14.5, 16.3, 16.8, 24.5, 23.3, 13.4, depth=1.35, tile="paint_haunch", tint=tint)
+    # Solid Charger fastback sail panels tucked strictly under C-pillar diagonal!
+    e.append(box(-0.2, 16.8, 13.4, 1.2, 21.6, 16.2, tile="paint_haunch", tint=tint))
+    e.append(box(14.8, 16.8, 13.4, 16.2, 21.6, 16.2, tile="paint_haunch", tint=tint))
+    e.append(box(-0.2, 16.8, 15.8, 1.2, 19.6, 19.8, tile="paint_haunch", tint=tint))
+    e.append(box(14.8, 16.8, 15.8, 16.2, 19.6, 19.8, tile="paint_haunch", tint=tint))
+    # Side glass + B-pillar
+    e.append(box(0.4, 17.0, 3.6, 0.7, 22.2, 13.6, tile="glass"))
+    e.append(box(15.3, 17.0, 3.6, 15.6, 22.2, 13.6, tile="glass"))
+    e.append(box(0.1, 16.8, 10.2, 0.8, 22.8, 11.2, tile="chrome"))
+    e.append(box(15.2, 16.8, 10.2, 15.9, 22.8, 11.2, tile="chrome"))
+
+    # Rear deck, ducktail spoiler, full-width red taillight bar, chrome bumper & quad exhaust
+    e.append(box(-0.9, 15.8, 23.0, 16.9, 17.2, tail_z, tile="paint_top", tint=tint))
+    e.append(box(-1.0, 11.4, tail_z - 1.2, 17.0, 16.8, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.4, 9.8, tail_z - 0.8, 17.4, 11.6, tail_z + 1.1, tile="chrome"))
+    e.append(box(-0.6, 17.0, tail_z - 1.6, 16.6, 18.8, tail_z + 0.5, tile="trim",
+                 rot={"axis": "x", "angle": -20, "origin": [8.0, 17.6, tail_z - 0.6]}))  # ducktail lip
+    for ex_x in (2.5, 4.4, 11.6, 13.5):
+        e.append(box(ex_x - 0.6, 9.2, tail_z - 0.2, ex_x + 0.6, 10.4, tail_z + 1.4, tile="exhaust"))
+
+    add_seats_and_dash(e, hw, 2.0, [7.8], floor_y, belt_y)
+    add_mirror_pair(e, hw, 17.3, 2.4, tile="chrome")
     return e
 
 
-# Master registry of the 15 brand-new vehicles
+def _build_sport_coupe(tint: bool) -> list[dict]:
+    """3. Nissan Skyline R34 GT-R inspired JDM coupe with intercooler, quad round tails & wing."""
+    e: list[dict] = []
+    hw = 8.9
+    nose_z, tail_z = -12.4, 27.2
+    floor_y, belt_y, roof_y = 9.2, 16.5, 22.8
+    wz_f, wz_r = -5.0, 20.2
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.4, tint, flare_out=0.82)
+
+    # Sloped R34 hood with twin NACA ducts
+    add_angled_panel(e, -0.7, 16.7, 14.8, nose_z + 0.2, 16.6, -0.2, thickness=1.1,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    # Aggressive front bumper + big shiny intercooler!
+    e.append(box(-1.0, 10.4, nose_z - 0.6, 17.0, 15.2, nose_z + 1.1, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.4, 9.0, nose_z - 1.3, 17.4, 10.4, nose_z + 1.0, tile="carbon"))  # front lip
+
+    # Crisp JDM coupe cabin greenhouse
+    add_angled_panel(e, 0.7, 15.3, 16.6, -0.4, 22.6, 4.8, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.0, 1.0, 16.5, -0.3, 22.7, 4.8, depth=0.95, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.0, 16.0, 16.5, -0.3, 22.7, 4.8, depth=0.95, tile="paint_pillar", tint=tint)
+    e.append(box(0.2, 22.2, 4.6, 15.8, 23.1, 14.6, tile="paint_top", tint=tint,
+                 face_tiles={"up": "paint_top" if tint else "roof_detail"}))
+    add_angled_panel(e, 0.8, 15.2, 22.6, 14.4, 17.0, 21.6, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.0, 1.2, 16.6, 21.6, 22.7, 14.4, depth=1.15, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.8, 16.0, 16.6, 21.6, 22.7, 14.4, depth=1.15, tile="paint_pillar", tint=tint)
+    # Solid C-pillar sail corners tucked cleanly underneath slope
+    e.append(box(0.0, 16.6, 14.4, 1.1, 20.6, 17.2, tile="paint_pillar", tint=tint))
+    e.append(box(14.9, 16.6, 14.4, 16.0, 20.6, 17.2, tile="paint_pillar", tint=tint))
+    e.append(box(0.4, 16.7, 3.6, 0.7, 21.8, 14.8, tile="glass"))
+    e.append(box(15.3, 16.7, 3.6, 15.6, 21.8, 14.8, tile="glass"))
+
+    # Trunk deck, iconic R34 quad-round taillight fascia & tall GT-R wing!
+    e.append(box(-0.9, 15.6, 21.4, 16.9, 17.0, tail_z, tile="paint_top", tint=tint))
+    e.append(box(-1.0, 10.6, tail_z - 1.2, 17.0, 16.6, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.2, 9.2, tail_z - 0.8, 17.2, 10.8, tail_z + 0.9, tile="carbon"))
+    # Single chunky JDM titanium exhaust cannon
+    e.append(box(11.6, 9.3, tail_z - 0.2, 13.8, 11.2, tail_z + 1.6, tile="exhaust"))
+    # Signature R34 high wing
+    e.append(box(1.4, 16.8, 24.4, 2.5, 20.6, 26.8, tile="paint_dark", tint=tint))
+    e.append(box(13.5, 16.8, 24.4, 14.6, 20.6, 26.8, tile="paint_dark", tint=tint))
+    e.append(box(0.4, 20.2, 24.0, 15.6, 21.0, 27.4, tile="paint_top", tint=tint))
+    e.append(box(0.4, 20.0, 23.8, 15.6, 20.4, 24.5, tile="carbon"))  # adjustable flap accent
+
+    add_seats_and_dash(e, hw, 1.8, [7.6], floor_y, belt_y)
+    add_mirror_pair(e, hw, 17.0, 2.2, tile="paint_dark", tint=tint)
+    return e
+
+
+def _build_sedan(tint: bool) -> list[dict]:
+    """4. BMW M3 E46 inspired crisp 3-box executive sport sedan with angel eyes & quad exhaust."""
+    e: list[dict] = []
+    hw = 8.9
+    nose_z, tail_z = -12.6, 27.6
+    floor_y, belt_y, roof_y = 9.4, 16.8, 23.8
+    wz_f, wz_r = -5.2, 20.6
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.4, tint, flare_out=0.68)
+
+    # Gently sculpted hood + twin kidney grille fascia
+    add_angled_panel(e, -0.7, 16.7, 15.5, nose_z + 0.3, 16.8, -0.6, thickness=1.1,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    e.append(box(-1.0, 10.6, nose_z - 0.6, 17.0, 15.8, nose_z + 1.0, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.2, 9.4, nose_z - 1.0, 17.2, 10.8, nose_z + 0.8, tile="trim"))
+
+    # Crisp 4-door 3-box greenhouse with B-pillar
+    add_angled_panel(e, 0.6, 15.4, 16.9, -0.8, 23.6, 4.4, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.0, 1.0, 16.7, -0.7, 23.7, 4.4, depth=0.95, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.0, 16.0, 16.7, -0.7, 23.7, 4.4, depth=0.95, tile="paint_pillar", tint=tint)
+    e.append(box(0.2, 23.2, 4.2, 15.8, 24.1, 16.4, tile="paint_top", tint=tint,
+                 face_tiles={"up": "paint_top" if tint else "roof_detail"}))
+    # Rear window + C-pillars + solid sail corner fillers
+    add_angled_panel(e, 0.8, 15.2, 23.6, 16.2, 17.2, 22.0, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.0, 1.2, 16.8, 22.0, 23.7, 16.2, depth=1.15, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.8, 16.0, 16.8, 22.0, 23.7, 16.2, depth=1.15, tile="paint_pillar", tint=tint)
+    e.append(box(0.0, 16.8, 16.4, 1.1, 20.8, 18.6, tile="paint_pillar", tint=tint))
+    e.append(box(14.9, 16.8, 16.4, 16.0, 20.8, 18.6, tile="paint_pillar", tint=tint))
+    # B-pillars & side glass
+    e.append(box(0.1, 16.8, 9.8, 0.8, 23.4, 11.0, tile="trim"))
+    e.append(box(15.2, 16.8, 9.8, 15.9, 23.4, 11.0, tile="trim"))
+    e.append(box(0.4, 17.0, 3.6, 0.7, 22.8, 17.0, tile="glass"))
+    e.append(box(15.3, 17.0, 3.6, 15.6, 22.8, 17.0, tile="glass"))
+    # Shark-fin roof antenna
+    e.append(box(7.6, 24.0, 14.2, 8.4, 25.1, 16.0, tile="paint_dark", tint=tint))
+
+    # Trunk deck, subtle M-lip spoiler, rear fascia & quad exhaust tips
+    e.append(box(-0.9, 15.8, 21.8, 16.9, 17.2, tail_z, tile="paint_top", tint=tint))
+    e.append(box(-0.6, 17.1, tail_z - 1.1, 16.6, 17.8, tail_z + 0.1, tile="trim"))
+    e.append(box(-1.0, 10.6, tail_z - 1.2, 17.0, 16.8, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.2, 9.5, tail_z - 0.8, 17.2, 10.9, tail_z + 0.8, tile="trim"))
+    for ex_x in (2.8, 4.4, 11.6, 13.2):
+        e.append(box(ex_x - 0.55, 9.5, tail_z - 0.1, ex_x + 0.55, 10.6, tail_z + 1.2, tile="exhaust"))
+
+    add_seats_and_dash(e, hw, 1.4, [7.2, 16.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 17.2, 1.8, tile="paint_dark", tint=tint)
+    return e
+
+
+def _build_hatchback(tint: bool) -> list[dict]:
+    """5. VW Golf GTI Mk8 inspired sporty hot-hatch with crisp sloped hatch & red accent stripe."""
+    e: list[dict] = []
+    hw = 8.7
+    nose_z, tail_z = -10.8, 23.0
+    floor_y, belt_y, roof_y = 9.4, 16.8, 24.4
+    wz_f, wz_r = -4.2, 16.6
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.3, tint, flare_out=0.65)
+
+    # Short sporty sloped hood + GTI red-stripe honeycomb fascia!
+    add_angled_panel(e, -0.5, 16.5, 15.2, nose_z + 0.2, 16.8, -1.2, thickness=1.1,
+                     tile="paint_hood", tint=tint)
+    e.append(box(-0.8, 10.4, nose_z - 0.6, 16.8, 15.6, nose_z + 1.0, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.0, 9.3, nose_z - 1.0, 17.0, 10.6, nose_z + 0.8, tile="trim"))
+
+    # Long sporty hatchback greenhouse
+    add_angled_panel(e, 0.7, 15.3, 16.9, -1.4, 24.2, 4.0, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.1, 1.1, 16.7, -1.2, 24.3, 4.0, depth=0.95, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.9, 15.9, 16.7, -1.2, 24.3, 4.0, depth=0.95, tile="paint_pillar", tint=tint)
+    e.append(box(0.3, 23.8, 3.8, 15.7, 24.7, 19.6, tile="paint_top", tint=tint))
+    # Steeply sloped sporty rear hatch glass + black roof spoiler + solid D-pillar corners!
+    add_angled_panel(e, 0.9, 15.1, 24.2, 19.5, 17.0, 22.8, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.1, 1.4, 16.8, 22.6, 24.3, 19.5, depth=1.15, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.6, 15.9, 16.8, 22.6, 24.3, 19.5, depth=1.15, tile="paint_pillar", tint=tint)
+    e.append(box(0.1, 16.8, 19.6, 1.2, 22.0, 21.8, tile="paint_pillar", tint=tint))
+    e.append(box(14.8, 16.8, 19.6, 15.9, 22.0, 21.8, tile="paint_pillar", tint=tint))
+    e.append(box(0.2, 24.0, 19.2, 15.8, 25.0, 21.8, tile="trim"))  # GTI roof spoiler!
+    # B-pillar & side windows
+    e.append(box(0.2, 16.8, 8.6, 0.9, 24.0, 9.8, tile="trim"))
+    e.append(box(15.1, 16.8, 8.6, 15.8, 24.0, 9.8, tile="trim"))
+    e.append(box(0.45, 17.0, 3.0, 0.75, 23.4, 19.8, tile="glass"))
+    e.append(box(15.25, 17.0, 3.0, 15.55, 23.4, 19.8, tile="glass"))
+
+    # Compact hatch rear fascia & twin exhausts
+    e.append(box(-0.8, 10.6, tail_z - 1.1, 16.8, 17.0, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.0, 9.4, tail_z - 0.8, 17.0, 10.8, tail_z + 0.8, tile="trim"))
+    e.append(box(2.8, 9.5, tail_z - 0.1, 4.4, 10.7, tail_z + 1.2, tile="exhaust"))
+    e.append(box(11.6, 9.5, tail_z - 0.1, 13.2, 10.7, tail_z + 1.2, tile="exhaust"))
+
+    add_seats_and_dash(e, hw, 0.8, [6.6, 14.8], floor_y, belt_y)
+    add_mirror_pair(e, hw, 17.2, 1.4, tile="trim")
+    return e
+
+
+def _build_luxury_suv(tint: bool) -> list[dict]:
+    """6. Mercedes-AMG G63 G-Wagon inspired iconic boxy luxury off-roader with spare tire & hood pods."""
+    e: list[dict] = []
+    hw = 9.2
+    nose_z, tail_z = -12.4, 27.6
+    floor_y, belt_y, roof_y = 10.6, 18.8, 28.0
+    wz_f, wz_r = -5.2, 20.6
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.9, tint,
+                              arch_tile="trim", flare_out=1.05)
+
+    # Tall commanding sculpted hood + iconic G-Wagon hood turn-signal pods!
+    e.append(box(-1.1, 17.6, nose_z + 0.2, 17.1, 18.9, -0.5, tile="paint_hood", tint=tint))
+    e.append(box(-0.6, 18.9, nose_z + 1.2, 0.6, 19.9, nose_z + 3.0, tile="amber"))  # iconic hood pod L
+    e.append(box(15.4, 18.9, nose_z + 1.2, 16.6, 19.9, nose_z + 3.0, tile="amber"))  # iconic hood pod R
+    # Panamericana grille + square-bezel round LED halo fascia + bash plate!
+    e.append(box(-1.3, 12.2, nose_z - 0.6, 17.3, 18.4, nose_z + 1.2, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.8, 10.2, nose_z - 1.5, 17.8, 12.4, nose_z + 0.9, tile="trim"))
+    e.append(box(3.0, 10.0, nose_z - 1.4, 13.0, 11.4, nose_z + 0.2, tile="chrome"))  # skid plate
+
+    # Iconic upright G-Wagon cabin + side protective molding strip
+    add_angled_panel(e, 0.2, 15.8, 18.8, -0.8, 27.6, 1.4, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.7, 0.5, 18.7, -0.7, 27.7, 1.4, depth=1.1, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.5, 16.7, 18.7, -0.7, 27.7, 1.4, depth=1.1, tile="paint_pillar", tint=tint)
+    e.append(box(-0.6, 27.2, 1.1, 16.6, 28.4, 26.8, tile="paint_top", tint=tint,
+                 face_tiles={"up": "paint_top" if tint else "roof_detail"}))
+    # Rear upright window + D-pillars
+    e.append(box(0.4, 19.0, 26.2, 15.6, 27.0, 26.8, tile="glass"))
+    e.append(box(-0.8, 18.8, 25.4, 0.6, 27.6, 27.4, tile="paint_pillar", tint=tint))
+    e.append(box(15.4, 18.8, 25.4, 16.8, 27.6, 27.4, tile="paint_pillar", tint=tint))
+    # B & C pillars + side privacy glass
+    for pz in (8.8, 18.2):
+        e.append(box(-0.6, 18.8, pz, 0.3, 27.2, pz + 1.1, tile="trim"))
+        e.append(box(15.7, 18.8, pz, 16.6, 27.2, pz + 1.1, tile="trim"))
+    e.append(box(-0.3, 19.0, 1.6, 0.1, 26.8, 25.8, tile="glass_dark"))
+    e.append(box(15.9, 19.0, 1.6, 16.3, 26.8, 25.8, tile="glass_dark"))
+    # Running board side steps + chrome roof rails
+    e.append(box(-2.4, 9.8, 0.4, -0.8, 10.6, 15.2, tile="chrome"))
+    e.append(box(16.8, 9.8, 0.4, 18.4, 10.6, 15.2, tile="chrome"))
+    e.append(box(0.8, 28.4, 2.2, 1.7, 29.4, 25.4, tile="chrome"))
+    e.append(box(14.3, 28.4, 2.2, 15.2, 29.4, 25.4, tile="chrome"))
+    e.append(box(0.8, 28.8, 7.5, 15.2, 29.3, 8.4, tile="trim"))
+    e.append(box(0.8, 28.8, 19.5, 15.2, 29.3, 20.4, tile="trim"))
+
+    # Rear tailgate + iconic hard-shell spare tire cover!
+    e.append(box(-1.2, 11.4, tail_z - 1.2, 17.2, 19.0, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.6, 10.2, tail_z - 0.8, 17.6, 11.8, tail_z + 1.1, tile="trim"))
+    e.append(box(3.2, 14.4, tail_z + 0.2, 12.8, 24.0, tail_z + 2.6, tile="trim"))  # spare tire cover ring
+    e.append(box(4.4, 15.6, tail_z + 2.3, 11.6, 22.8, tail_z + 2.9, tile="chrome"))  # polished face
+
+    add_seats_and_dash(e, hw, 1.2, [7.2, 16.5], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.4, 1.2, tile="paint_dark", tint=tint, h=1.8)
+    return e
+
+
+def _build_pickup(tint: bool) -> list[dict]:
+    """7. Ford F-150 Raptor inspired crew-cab off-road pickup with hollow bed, chase rack & amber DRLs."""
+    e: list[dict] = []
+    hw = 9.3
+    nose_z, tail_z = -12.6, 28.6
+    floor_y, belt_y, roof_y = 10.8, 18.6, 26.8
+    wz_f, wz_r = -5.2, 21.6
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.9, tint,
+                              arch_tile="trim", flare_out=1.05)
+
+    # Aggressive Raptor hood + blackout grille with 3 amber LEDs + skid plate
+    add_angled_panel(e, -1.0, 17.0, 17.8, nose_z + 0.3, 18.6, -1.0, thickness=1.2,
+                     tile="paint_hood", tint=tint, up_tile="paint_hood" if tint else "hood_graphic")
+    e.append(box(-1.4, 12.0, nose_z - 0.6, 17.4, 18.0, nose_z + 1.2, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.8, 10.2, nose_z - 1.4, 17.8, 12.2, nose_z + 1.0, tile="trim"))
+    e.append(box(2.5, 9.8, nose_z - 1.2, 13.5, 11.4, nose_z + 0.4, tile="chrome"))
+
+    # Crew cab greenhouse (-1.0 to 10.6)
+    add_angled_panel(e, 0.2, 15.8, 18.6, -1.2, 26.5, 3.0, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.7, 0.4, 18.5, -1.0, 26.6, 3.0, depth=1.05, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.6, 16.7, 18.5, -1.0, 26.6, 3.0, depth=1.05, tile="paint_pillar", tint=tint)
+    e.append(box(-0.5, 26.1, 2.8, 16.5, 27.2, 11.4, tile="paint_top", tint=tint))
+    e.append(box(-0.7, 18.6, 10.2, 16.7, 26.6, 11.4, tile="paint", tint=tint))  # back cab bulkhead
+    e.append(box(1.5, 19.8, 11.3, 14.5, 25.4, 11.55, tile="glass_dark"))  # rear sliding cab window
+    e.append(box(-0.3, 18.8, 2.2, 0.1, 25.8, 10.4, tile="glass"))
+    e.append(box(15.9, 18.8, 2.2, 16.3, 25.8, 10.4, tile="glass"))
+    # Side step bars
+    e.append(box(-2.4, 10.0, 0.0, -1.0, 10.8, 10.8, tile="trim"))
+    e.append(box(17.0, 10.0, 0.0, 18.4, 10.8, 10.8, tile="trim"))
+
+    # Hollow corrugated steel pickup bed (11.4..28.6) with wheel-well humps + tailgate + chase rack!
+    e.append(box(1.2, 12.6, 11.4, 14.8, 13.6, tail_z - 0.6, tile="bed"))
+    e.append(box(1.2, 13.6, 18.2, 3.6, 16.0, 25.0, tile="bed"))  # inner wheel hump L
+    e.append(box(12.4, 13.6, 18.2, 14.8, 16.0, 25.0, tile="bed"))  # inner wheel hump R
+    # Bed rail caps
+    e.append(box(-1.3, 18.4, 11.2, 0.6, 19.1, tail_z, tile="trim"))
+    e.append(box(15.4, 18.4, 11.2, 17.3, 19.1, tail_z, tile="trim"))
+    # Tailgate + fascia
+    e.append(box(-1.2, 11.8, tail_z - 1.2, 17.2, 18.6, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.6, 10.4, tail_z - 0.8, 17.6, 12.0, tail_z + 1.0, tile="trim"))
+    # Sport chase rack / rollbar with amber roof lights!
+    e.append(box(0.0, 19.0, 12.0, 1.1, 26.2, 13.2, tile="trim"))
+    e.append(box(14.9, 19.0, 12.0, 16.0, 26.2, 13.2, tile="trim"))
+    add_pillar_strut(e, 0.1, 1.0, 19.0, 20.4, 25.8, 13.0, depth=0.95, tile="trim")
+    add_pillar_strut(e, 15.0, 15.9, 19.0, 20.4, 25.8, 13.0, depth=0.95, tile="trim")
+    e.append(box(0.0, 25.4, 11.8, 16.0, 26.6, 13.2, tile="trim"))
+    for lx in (4.0, 7.2, 10.4):
+        e.append(box(lx, 26.5, 11.9, lx + 1.6, 27.6, 12.8, tile="amber"))
+
+    add_seats_and_dash(e, hw, 1.0, [6.4], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.2, 1.2, tile="trim", h=1.6)
+    return e
+
+
+def _build_delivery_van(tint: bool) -> list[dict]:
+    """8. Mercedes Sprinter inspired European high-roof cargo delivery van."""
+    e: list[dict] = []
+    hw = 9.0
+    nose_z, tail_z = -12.6, 28.4
+    floor_y, belt_y, roof_y = 9.8, 17.6, 29.8
+    wz_f, wz_r = -5.6, 21.4
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.5, tint,
+                              arch_tile="trim", flare_out=0.62)
+
+    # Sloped compact European nose + steep tall Sprinter windshield!
+    add_angled_panel(e, -0.8, 16.8, 15.4, nose_z + 0.2, 17.8, -5.8, thickness=1.2, tile="paint_hood", tint=tint)
+    e.append(box(-1.0, 10.8, nose_z - 0.6, 17.0, 16.0, nose_z + 1.1, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.4, 9.6, nose_z - 1.2, 17.4, 11.2, nose_z + 0.8, tile="trim"))
+
+    # Steeply raked tall van windshield
+    add_angled_panel(e, -0.2, 16.2, 17.7, -6.2, 28.2, 0.2, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.9, 0.1, 17.6, -6.0, 28.5, 0.2, depth=1.05, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.9, 16.9, 17.6, -6.0, 28.5, 0.2, depth=1.05, tile="paint_pillar", tint=tint)
+    # Cab front side windows
+    e.append(box(-0.7, 17.6, -2.5, -0.35, 27.0, 2.2, tile="glass"))
+    e.append(box(16.35, 17.6, -2.5, 16.7, 27.0, 2.2, tile="glass"))
+
+    # Solid high-roof ribbed cargo body (2.2..28.4) + seamless lower rear barn doors!
+    side_tile = "paint" if tint else "cargo_side"
+    e.append(box(-1.0, 17.5, 2.2, 17.0, 29.2, tail_z, tile=side_tile, tint=tint,
+                 face_tiles={"up": "paint_top", "south": "rear_fascia"}))
+    e.append(box(-0.9, 11.2, tail_z - 1.2, 16.9, 17.8, tail_z, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    # Aerodynamic brow over windshield + roof ribs
+    add_angled_panel(e, -0.8, 16.8, 28.0, 0.0, 29.6, 2.6, thickness=1.0, tile="paint_top", tint=tint)
+    for rz in (6.5, 12.0, 17.5, 23.0):
+        e.append(box(-0.4, 29.2, rz, 16.4, 29.7, rz + 1.0, tile="paint_dark", tint=tint))
+    # Rear step bumper
+    e.append(box(-1.4, 9.6, tail_z - 0.6, 17.4, 11.2, tail_z + 1.2, tile="trim"))
+    e.append(box(-1.0, 11.0, tail_z - 0.1, 17.0, 11.6, tail_z + 1.4, tile="chrome"))  # grip step plate
+
+    add_seats_and_dash(e, hw, -4.0, [0.4], floor_y, belt_y)
+    add_mirror_pair(e, hw, 18.6, -3.2, tile="trim", h=2.4)
+    return e
+
+
+def _build_tow_truck(tint: bool) -> list[dict]:
+    """9. Ford F-550 Flatbed Wrecker with angled dovetail ramp, headache rack, winch & toolboxes."""
+    e: list[dict] = []
+    hw = 9.2
+    nose_z, tail_z = -12.6, 29.8
+    floor_y, belt_y, roof_y = 10.6, 18.4, 26.4
+    wz_f, wz_r = -5.4, 22.8
+
+    # Cab section with front wheel arches only
+    add_side_body_with_arches(e, hw, nose_z, 8.6, floor_y, belt_y, [wz_f], 3.8, tint,
+                              arch_tile="trim", flare_out=0.95)
+    # Heavy chassis frame rails extending back under flatbed
+    e.append(box(3.0, 10.4, 8.0, 5.0, 12.6, tail_z - 1.5, tile="trim"))
+    e.append(box(11.0, 10.4, 8.0, 13.0, 12.6, tail_z - 1.5, tile="trim"))
+    # Side toolboxes under flatbed ahead of rear axle
+    e.append(box(-1.0, 10.4, 9.6, 3.0, 13.8, 16.4, tile="chrome"))
+    e.append(box(13.0, 10.4, 9.6, 17.0, 13.8, 16.4, tile="chrome"))
+
+    # Truck cab front fascia, sloped hood, windshield
+    add_angled_panel(e, -1.0, 17.0, 17.2, nose_z + 0.3, 18.4, -1.2, thickness=1.2, tile="paint_hood", tint=tint)
+    e.append(box(-1.3, 11.4, nose_z - 0.6, 17.3, 17.6, nose_z + 1.1, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.7, 10.0, nose_z - 1.5, 17.7, 12.0, nose_z + 0.9, tile="chrome"))
+    add_angled_panel(e, 0.2, 15.8, 18.4, -1.4, 26.2, 2.2, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.7, 0.4, 18.3, -1.2, 26.3, 2.2, depth=1.05, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 15.6, 16.7, 18.3, -1.2, 26.3, 2.2, depth=1.05, tile="paint_pillar", tint=tint)
+    e.append(box(-0.5, 25.8, 2.0, 16.5, 26.8, 8.6, tile="paint_top", tint=tint))
+    e.append(box(-0.7, 18.4, 7.6, 16.7, 26.2, 8.6, tile="paint", tint=tint))
+    e.append(box(-0.3, 18.6, 1.8, 0.1, 25.4, 7.8, tile="glass"))
+    e.append(box(15.9, 18.6, 1.8, 16.3, 25.4, 7.8, tile="glass"))
+
+    # Headache rack behind cab with hazard stripes & work lights!
+    e.append(box(-1.2, 13.8, 8.8, 17.2, 24.4, 9.8, tile="trim"))
+    e.append(box(-0.4, 22.8, 9.6, 16.4, 24.2, 10.1, tile="hazard"))
+    e.append(box(2.0, 24.4, 8.9, 4.0, 25.6, 9.8, tile="amber"))
+    e.append(box(12.0, 24.4, 8.9, 14.0, 25.6, 9.8, tile="amber"))
+
+    # Hydraulic diamond-plate flatbed deck + side rails + winch drum + angled dovetail ramp!
+    e.append(box(-1.4, 13.6, 9.2, 17.4, 14.8, 26.6, tile="bed"))
+    e.append(box(-1.6, 14.2, 9.2, -0.7, 15.6, 26.6, tile="secondary"))
+    e.append(box(16.7, 14.2, 9.2, 17.6, 15.6, 26.6, tile="secondary"))
+    e.append(box(5.6, 14.8, 10.4, 10.4, 17.8, 13.0, tile="chrome"))  # winch drum
+    e.append(box(7.4, 14.8, 13.0, 8.6, 15.2, 24.0, tile="chrome"))  # tow cable
+    # Angled rear dovetail loading ramp
+    add_angled_panel(e, -1.4, 17.4, 14.2, 26.4, 11.4, tail_z + 0.8, thickness=1.0, tile="bed", up_tile="hazard")
+    # Rear taillight bar
+    e.append(box(-1.4, 11.0, tail_z - 1.2, 17.4, 12.6, tail_z + 0.1, tile="rear_fascia"))
+
+    add_seats_and_dash(e, hw, 0.8, [5.0], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.2, 0.6, tile="chrome", h=2.2)
+    return e
+
+
+def _build_box_truck(tint: bool) -> list[dict]:
+    """10. Isuzu NPR Cab-Over Box Truck with flat-front nose, wind deflector & ribbed aluminum box."""
+    e: list[dict] = []
+    hw = 9.0
+    nose_z, tail_z = -12.6, 29.8
+    floor_y, belt_y = 10.6, 18.2
+    wz_f, wz_r = -6.8, 22.8
+
+    # Cab-over front section (-12.6..1.8)
+    add_side_body_with_arches(e, hw, nose_z, 1.8, floor_y, belt_y, [wz_f], 3.8, tint, arch_tile="trim", flare_out=0.72)
+    # Heavy chassis frame rails under cargo box
+    e.append(box(2.8, 10.6, 1.4, 5.0, 13.2, tail_z - 0.8, tile="trim"))
+    e.append(box(11.0, 10.6, 1.4, 13.2, 13.2, tail_z - 0.8, tile="trim"))
+    e.append(box(-0.6, 10.6, 4.0, 3.0, 13.4, 11.5, tile="chrome"))  # saddle fuel tank L
+    e.append(box(13.0, 10.6, 4.0, 16.6, 13.4, 11.5, tile="chrome"))  # saddle fuel tank R
+
+    # Authentic Isuzu flat cab-over front fascia & steep windshield!
+    e.append(box(-1.2, 11.8, nose_z - 0.5, 17.2, 18.2, nose_z + 1.2, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.5, 10.2, nose_z - 1.2, 17.5, 12.0, nose_z + 0.9, tile="trim"))
+    add_angled_panel(e, -0.5, 16.5, 18.2, nose_z + 0.0, 25.4, nose_z + 3.0, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -1.1, 0.0, 18.0, nose_z + 0.1, 25.5, nose_z + 3.0, depth=1.0, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 16.0, 17.1, 18.0, nose_z + 0.1, 25.5, nose_z + 3.0, depth=1.0, tile="paint_pillar", tint=tint)
+    e.append(box(-1.0, 25.0, nose_z + 2.8, 17.0, 26.0, 1.8, tile="paint_top", tint=tint))
+    e.append(box(-0.8, 18.2, -9.2, -0.4, 25.0, 0.4, tile="glass"))
+    e.append(box(16.4, 18.2, -9.2, 16.8, 25.0, 0.4, tile="glass"))
+    # Aerodynamic roof wind deflector fairing!
+    add_angled_panel(e, -0.6, 16.6, 25.8, -8.5, 31.4, 1.6, thickness=0.8, tile="paint_top", tint=tint)
+
+    # Massive ribbed commercial aluminum cargo box! (untinted white/secondary so livery looks authentic!)
+    e.append(box(-2.0, 13.2, 1.8, 18.0, 31.2, tail_z, tile="cargo_side",
+                 face_tiles={"up": "secondary", "north": "secondary", "south": "bed", "down": "trim"}))
+    # Aluminum corner frame rails
+    e.append(box(-2.2, 13.0, 1.6, 18.2, 14.0, tail_z + 0.2, tile="chrome"))
+    e.append(box(-2.2, 30.6, 1.6, 18.2, 31.6, tail_z + 0.2, tile="chrome"))
+    # Rear step bumper + mudflaps + taillights
+    e.append(box(-1.8, 10.2, tail_z - 0.5, 17.8, 12.2, tail_z + 1.0, tile="trim"))
+    e.append(box(-1.4, 11.4, tail_z - 0.2, 17.4, 13.0, tail_z + 1.2, tile="rear_fascia"))
+
+    add_seats_and_dash(e, hw, -10.8, [-4.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 19.6, -10.4, tile="chrome", w=1.5, h=3.0)
+    return e
+
+
+def _build_limousine(tint: bool) -> list[dict]:
+    """11. Mercedes-Maybach / Lincoln Town Car Stretch VIP Limousine (strictly inside [-15.95, 31.95])."""
+    e: list[dict] = []
+    hw = 8.8
+    nose_z, tail_z = -15.0, 31.0  # Max clean length inside [-15.95, 31.95]!
+    floor_y, belt_y, roof_y = 9.2, 16.2, 22.8
+    wz_f, wz_r = -7.8, 24.4
+
+    add_side_body_with_arches(e, hw, nose_z, tail_z, floor_y, belt_y, [wz_f, wz_r], 3.3, tint, flare_out=0.62)
+
+    # Elegant long luxury hood + Maybach chrome grille!
+    add_angled_panel(e, -0.6, 16.6, 15.2, nose_z + 0.2, 16.2, -3.6, thickness=1.1, tile="paint_hood", tint=tint)
+    e.append(box(-0.9, 10.4, nose_z - 0.6, 16.9, 15.4, nose_z + 1.0, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.1, 9.2, nose_z - 0.9, 17.1, 10.6, nose_z + 0.8, tile="chrome"))  # chrome lower trim
+    # Hood ornament!
+    e.append(box(7.8, 15.6, nose_z + 0.6, 8.2, 17.0, nose_z + 1.0, tile="chrome"))
+
+    # Stretched luxury cabin with chrome B/C/D pillars & dark privacy opera glass!
+    add_angled_panel(e, 0.7, 15.3, 16.3, -3.8, 22.6, 1.4, thickness=0.35, tile="glass")
+    add_pillar_strut(e, 0.1, 1.1, 16.1, -3.6, 22.7, 1.4, depth=0.95, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.9, 15.9, 16.1, -3.6, 22.7, 1.4, depth=0.95, tile="paint_pillar", tint=tint)
+    e.append(box(0.2, 22.2, 1.2, 15.8, 23.1, 21.8, tile="paint_top", tint=tint,
+                 face_tiles={"up": "paint_top" if tint else "roof_detail"}))
+    add_angled_panel(e, 0.9, 15.1, 22.6, 21.6, 16.6, 26.2, thickness=0.35, tile="glass_dark")
+    add_pillar_strut(e, 0.1, 1.4, 16.2, 26.2, 22.7, 21.6, depth=1.2, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 14.6, 15.9, 16.2, 26.2, 22.7, 21.6, depth=1.2, tile="paint_pillar", tint=tint)
+    # Chrome limousine pillar dividers & privacy windows
+    for pz in (4.8, 12.2, 18.0):
+        e.append(box(0.1, 16.2, pz, 0.9, 22.6, pz + 1.0, tile="chrome"))
+        e.append(box(15.1, 16.2, pz, 15.9, 22.6, pz + 1.0, tile="chrome"))
+    e.append(box(0.4, 16.4, 0.6, 0.7, 22.0, 4.8, tile="glass"))
+    e.append(box(15.3, 16.4, 0.6, 15.6, 22.0, 4.8, tile="glass"))
+    e.append(box(0.4, 16.4, 5.6, 0.7, 22.0, 22.4, tile="glass_dark"))
+    e.append(box(15.3, 16.4, 5.6, 15.6, 22.0, 22.4, tile="glass_dark"))
+    # Chrome window sill trim line
+    e.append(box(-0.9, 15.9, -3.5, -0.5, 16.4, 26.2, tile="chrome"))
+    e.append(box(16.5, 15.9, -3.5, 16.9, 16.4, 26.2, tile="chrome"))
+
+    # Long rear trunk & luxury fascia
+    e.append(box(-0.8, 15.2, 25.8, 16.8, 16.4, tail_z, tile="paint_top", tint=tint))
+    e.append(box(-0.9, 10.6, tail_z - 1.0, 16.9, 16.2, tail_z + 0.3, tile="paint", tint=tint,
+                 face_tiles={"south": "rear_fascia"}))
+    e.append(box(-1.1, 9.4, tail_z - 0.8, 17.1, 10.8, tail_z + 0.8, tile="chrome"))
+
+    add_seats_and_dash(e, hw, -2.0, [2.6, 11.4, 19.6], floor_y, belt_y)
+    add_mirror_pair(e, hw, 16.6, -1.6, tile="paint_dark", tint=tint)
+    return e
+
+
+def _build_sportbike(tint: bool) -> list[dict]:
+    """12. Ducati Panigale V4 inspired Italian superbike — sleek flowing lines, trellis frame & gold forks."""
+    e: list[dict] = []
+    # Compact silver/dark engine block & lower carbon belly pan
+    e.append(box(6.1, 10.6, 2.2, 9.9, 14.6, 10.2, tile="trim"))
+    e.append(box(5.9, 11.4, 4.0, 6.2, 13.8, 8.2, tile="chrome"))   # exposed clutch cover L
+    e.append(box(9.8, 11.4, 4.0, 10.1, 13.8, 8.2, tile="chrome"))  # exposed engine cover R
+    e.append(box(6.2, 9.8, 1.2, 9.8, 10.8, 10.4, tile="carbon"))   # aero belly pan
+
+    # Exposed Ducati tubular red/chrome trellis frame struts connecting steering head to swingarm!
+    add_angled_panel(e, 5.7, 6.2, 17.8, 0.2, 14.4, 10.6, thickness=0.75, tile="paint", tint=tint)
+    add_angled_panel(e, 9.8, 10.3, 17.8, 0.2, 14.4, 10.6, thickness=0.75, tile="paint", tint=tint)
+
+    # Flowing front aero fairing & nose cowl (continuous smooth silhouette!)
+    e.append(box(5.5, 13.8, -3.4, 10.5, 17.6, 2.6, tile="paint", tint=tint,
+                 rot={"axis": "x", "angle": -18, "origin": [8.0, 15.6, -0.4]}))
+    # Side fairing blades overlapping nose into belly pan
+    e.append(box(5.1, 11.2, -1.8, 5.8, 16.0, 4.8, tile="paint_dark", tint=tint))
+    e.append(box(10.2, 11.2, -1.8, 10.9, 16.0, 4.8, tile="paint_dark", tint=tint))
+    # Aggressive twin LED eyes & DRL nose intake
+    e.append(box(5.7, 15.2, -4.0, 7.3, 16.3, -3.2, tile="headlight_l"))
+    e.append(box(8.7, 15.2, -4.0, 10.3, 16.3, -3.2, tile="headlight_r"))
+    e.append(box(7.3, 14.9, -3.9, 8.7, 16.0, -3.3, tile="louver"))
+    # Raked racing bubble windscreen
+    add_angled_panel(e, 6.2, 9.8, 17.6, -2.6, 21.8, 1.4, thickness=0.28, tile="glass")
+    # Panigale V4 carbon aero winglets!
+    e.append(box(3.5, 14.6, -1.4, 5.4, 15.3, 0.8, tile="carbon"))
+    e.append(box(10.6, 14.6, -1.4, 12.5, 15.3, 0.8, tile="carbon"))
+
+    # Smooth sculpted fuel tank seamlessly flowing into rider saddle
+    e.append(box(5.6, 16.0, 1.4, 10.4, 18.8, 8.4, tile="paint_top", tint=tint))
+    e.append(box(5.9, 18.4, 2.6, 10.1, 19.3, 7.2, tile="paint_top", tint=tint))
+    add_angled_panel(e, 5.9, 10.1, 18.6, 6.8, 16.6, 9.6, thickness=1.4, tile="paint_top", tint=tint)
+
+    # Low stepped leather racing saddle + sleek upswept superbike tail cowl tucked cleanly into saddle!
+    e.append(box(6.3, 14.8, 8.4, 9.7, 16.2, 14.4, tile="interior"))
+    add_angled_panel(e, 5.9, 10.1, 15.8, 12.6, 17.3, 20.6, thickness=1.75, tile="paint", tint=tint)
+    e.append(box(6.4, 16.3, 19.8, 9.6, 17.7, 21.0, tile="taillight_l"))  # sharp LED tailbar
+
+    # Gold anodized inverted Ohlins front forks cleanly touching front axle (-5.8, 11.4)!
+    add_pillar_strut(e, 5.8, 6.6, 11.2, -5.8, 18.8, -1.4, depth=0.85, tile="gold")
+    add_pillar_strut(e, 9.4, 10.2, 11.2, -5.8, 18.8, -1.4, depth=0.85, tile="gold")
+    # Curved carbon front fender & rear hugger
+    add_angled_panel(e, 6.6, 9.4, 14.6, -8.4, 15.4, -3.4, thickness=0.6, tile="carbon")
+    add_angled_panel(e, 6.6, 9.4, 15.2, 14.0, 15.8, 18.2, thickness=0.55, tile="carbon")
+
+    # Rear aluminum swingarm cleanly meeting rear axle (18.2, 11.4)
+    e.append(box(6.0, 10.7, 10.0, 6.8, 12.1, 18.4, tile="chrome"))
+    e.append(box(9.2, 10.7, 10.0, 10.0, 12.1, 18.4, tile="chrome"))
+    # Sleek titanium exhaust canisters angled gently upward
+    add_angled_panel(e, 10.1, 11.3, 10.6, 9.2, 12.6, 18.0, thickness=1.25, tile="chrome")
+    add_angled_panel(e, 4.7, 5.9, 10.6, 9.2, 12.6, 18.0, thickness=1.25, tile="chrome")
+    e.append(box(10.1, 12.0, 17.8, 11.3, 13.4, 18.7, tile="exhaust"))
+    e.append(box(4.7, 12.0, 17.8, 5.9, 13.4, 18.7, tile="exhaust"))
+    # Clip-on handlebars + brake/clutch levers
+    e.append(box(3.4, 17.6, -1.6, 6.4, 18.4, -0.8, tile="trim"))
+    e.append(box(9.6, 17.6, -1.6, 12.6, 18.4, -0.8, tile="trim"))
+    return e
+
+
+def _build_garbage_truck(tint: bool) -> list[dict]:
+    """13. Mack LR Rear-Loader Garbage Compactor with low-entry cab, ribbed body & angled rear hopper."""
+    e: list[dict] = []
+    hw = 9.2
+    nose_z, tail_z = -12.6, 30.8
+    floor_y, belt_y = 10.6, 18.8
+    wz_f, wz_m, wz_r = -6.8, 16.5, 24.5
+
+    # Low-entry cab-over (-12.6..2.2)
+    add_side_body_with_arches(e, hw, nose_z, 2.2, floor_y, belt_y, [wz_f], 3.9, tint, arch_tile="trim", flare_out=0.8)
+    e.append(box(-1.3, 11.6, nose_z - 0.5, 17.3, 18.6, nose_z + 1.2, tile="paint", tint=tint,
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.6, 10.2, nose_z - 1.3, 17.6, 12.0, nose_z + 0.9, tile="trim"))
+    add_angled_panel(e, -0.6, 16.6, 18.6, nose_z + 0.0, 26.8, nose_z + 3.0, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -1.2, -0.1, 18.4, nose_z + 0.1, 26.9, nose_z + 3.0, depth=1.05, tile="paint_pillar", tint=tint)
+    add_pillar_strut(e, 16.1, 17.2, 18.4, nose_z + 0.1, 26.9, nose_z + 3.0, depth=1.05, tile="paint_pillar", tint=tint)
+    e.append(box(-1.1, 26.4, nose_z + 2.8, 17.1, 27.6, 2.2, tile="paint_top", tint=tint))
+    e.append(box(-0.9, 18.6, -9.2, -0.5, 26.2, 0.8, tile="glass"))
+    e.append(box(16.5, 18.6, -9.2, 16.9, 26.2, 0.8, tile="glass"))
+
+    # Underbody chassis rails & tandem rear axle backing
+    e.append(box(2.6, 10.6, 2.0, 13.4, 13.2, 28.0, tile="trim"))
+
+    # Sculpted ribbed green compactor body! (no overlap z-fighting!)
+    comp_side = "paint" if tint else "cargo_side"
+    e.append(box(-1.6, 13.2, 2.2, 17.6, 30.6, 23.6, tile=comp_side, tint=tint,
+                 face_tiles={"up": "paint_top", "north": "paint_dark"}))
+    # Horizontal safety stripe slightly proud to prevent z-fighting
+    e.append(box(-1.85, 14.0, 2.15, -1.52, 15.6, 23.65, tile="secondary"))
+    e.append(box(17.52, 14.0, 2.15, 17.85, 15.6, 23.65, tile="secondary"))
+    # Vertical structural reinforcement ribs on both sides
+    for rz in (6.5, 12.0, 17.5):
+        e.append(box(-2.05, 13.8, rz, -1.52, 30.0, rz + 1.0, tile="paint_dark", tint=tint))
+        e.append(box(17.52, 13.8, rz, 18.05, 30.0, rz + 1.0, tile="paint_dark", tint=tint))
+    # Rear tandem fender mudguard arches
+    for sgn in (-1, 1):
+        fx0 = 8.0 + sgn * 9.9
+        fx1 = 8.0 + sgn * 8.2
+        e.append(box(fx0, 12.6, 12.4, fx1, 13.4, 28.4, tile="trim"))
+
+    # Tapered angled rear compactor hopper + hydraulic cylinders + hazard tailgate!
+    e.append(box(-1.4, 12.4, 23.6, 17.4, 26.2, tail_z - 1.2, tile="trim", face_tiles={"south": "rear_fascia"}))
+    add_angled_panel(e, -1.4, 17.4, 30.2, 23.4, 25.0, tail_z - 0.6, thickness=1.4, tile="trim")
+    # Chrome hydraulic lift rams
+    add_pillar_strut(e, -1.8, -0.9, 14.8, 24.4, 25.2, 28.8, depth=0.9, tile="chrome")
+    add_pillar_strut(e, 16.9, 17.8, 14.8, 24.4, 25.2, 28.8, depth=0.9, tile="chrome")
+    # Rear rider step bar & chrome grab handles
+    e.append(box(-1.6, 11.4, 27.6, 17.6, 12.6, tail_z + 0.6, tile="chrome"))
+    e.append(box(-1.8, 12.6, tail_z - 0.8, -1.1, 21.0, tail_z - 0.1, tile="chrome"))
+    e.append(box(17.1, 12.6, tail_z - 0.8, 17.8, 21.0, tail_z - 0.1, tile="chrome"))
+
+    add_seats_and_dash(e, hw, -10.8, [-4.2], floor_y, belt_y)
+    add_mirror_pair(e, hw, 20.0, -10.4, tile="chrome", w=1.5, h=3.2)
+    return e
+
+
+def _build_dump_truck(tint: bool) -> list[dict]:
+    """14. Peterbilt 389 6x6 Long-Nose Dump Truck with tall chrome grille & twin vertical exhaust stacks!"""
+    e: list[dict] = []
+    hw = 8.4
+    nose_z, tail_z = -14.2, 30.6
+    floor_y, belt_y = 11.0, 19.2
+    wz_f, wz_m, wz_r = -8.8, 17.5, 25.5
+
+    # Heavy chassis frame + chrome saddle fuel tanks
+    e.append(box(2.8, 10.8, nose_z + 2.0, 13.2, 13.6, tail_z - 1.2, tile="trim"))
+    e.append(box(-1.2, 10.8, 2.2, 2.8, 14.2, 9.6, tile="chrome"))
+    e.append(box(13.2, 10.8, 2.2, 17.2, 14.2, 9.6, tile="chrome"))
+
+    # Iconic Peterbilt long-nose hood + tall chrome radiator grille + twin chrome bumper!
+    e.append(box(1.4, 13.2, nose_z + 0.4, 14.6, 19.4, -3.6, tile="paint_hood", tint=tint))
+    e.append(box(1.2, 12.0, nose_z - 0.4, 14.8, 19.6, nose_z + 1.4, tile="chrome",
+                 face_tiles={"north": "front_fascia"}))
+    e.append(box(-1.6, 10.4, nose_z - 1.2, 17.6, 12.6, nose_z + 0.8, tile="chrome"))
+    # Round classic outboard pod headlights + square fenders over front axle!
+    e.append(box(-1.8, 13.6, nose_z + 0.8, 1.4, 16.0, nose_z + 2.8, tile="chrome",
+                 face_tiles={"north": "headlight_l"}))
+    e.append(box(14.6, 13.6, nose_z + 0.8, 17.8, 16.0, nose_z + 2.8, tile="chrome",
+                 face_tiles={"north": "headlight_r"}))
+    add_wheel_arch(e, 9.2, wz_f, 4.0, tint, arch_tile="paint_dark", flare_out=0.8)
+
+    # Classic tall conventional semi cab (-3.8..4.6)
+    e.append(box(-0.6, 13.4, -3.8, 16.6, 19.4, 4.6, tile="paint", tint=tint))
+    e.append(box(0.0, 19.4, -3.6, 16.0, 26.2, -3.0, tile="glass"))  # upright split semi windshield!
+    e.append(box(7.7, 19.4, -3.7, 8.3, 26.2, -2.9, tile="chrome"))  # windshield center bar
+    e.append(box(-0.6, 19.2, -3.8, 0.4, 26.4, -2.6, tile="paint_pillar", tint=tint))
+    e.append(box(15.6, 19.2, -3.8, 16.6, 26.4, -2.6, tile="paint_pillar", tint=tint))
+    e.append(box(-0.6, 26.0, -4.0, 16.6, 27.2, 4.8, tile="paint_top", tint=tint))
+    e.append(box(-0.8, 25.6, -4.8, 16.8, 26.6, -3.4, tile="chrome"))  # sun visor
+    for lx in (2.4, 5.2, 7.6, 10.0, 12.8):
+        e.append(box(lx, 27.1, -3.2, lx + 0.9, 27.8, -2.2, tile="amber"))  # classic 5 roof clearance lights!
+    e.append(box(-0.6, 19.2, 3.6, 16.6, 26.4, 4.8, tile="paint", tint=tint))
+    e.append(box(-0.4, 19.4, -2.6, 0.0, 25.6, 3.6, tile="glass"))
+    e.append(box(16.0, 19.4, -2.6, 16.4, 25.6, 3.6, tile="glass"))
+
+    # Twin iconic vertical chrome exhaust stacks behind cab!
+    for ex_x in (-1.7, 16.7):
+        e.append(box(ex_x, 14.0, 3.4, ex_x + 1.1, 30.8, 4.5, tile="chrome"))
+        e.append(box(ex_x, 30.4, 3.6, ex_x + 1.1, 31.4, 4.9, tile="exhaust"))
+
+    # Heavy ribbed steel dump bed + angled cab protector visor + tailgate!
+    e.append(box(-1.8, 13.6, 5.8, 17.8, 15.0, tail_z, tile="bed"))
+    e.append(box(-1.8, 15.0, 5.8, -0.3, 26.4, tail_z, tile="paint", tint=tint))
+    e.append(box(16.3, 15.0, 5.8, 17.8, 26.4, tail_z, tile="paint", tint=tint))
+    e.append(box(-1.8, 15.0, 5.8, 17.8, 26.4, 7.2, tile="paint_dark", tint=tint))
+    add_angled_panel(e, -1.8, 17.8, 26.6, 1.2, 26.2, 6.2, thickness=1.0, tile="paint_dark", tint=tint)  # cab shield!
+    e.append(box(-1.8, 15.0, tail_z - 1.4, 17.8, 26.0, tail_z + 0.2, tile="secondary",
+                 face_tiles={"south": "rear_fascia"}))
+    for rz in (10.5, 16.0, 21.5, 26.8):
+        e.append(box(-2.25, 15.0, rz, -1.72, 26.4, rz + 1.1, tile="trim"))
+        e.append(box(17.72, 15.0, rz, 18.25, 26.4, rz + 1.1, tile="trim"))
+    # Rear tandem mudguard fenders
+    for sgn in (-1, 1):
+        fx0 = 8.0 + sgn * 9.9
+        fx1 = 8.0 + sgn * 8.2
+        e.append(box(fx0, 13.0, 13.0, fx1, 13.8, 29.8, tile="trim"))
+
+    add_seats_and_dash(e, hw, -2.6, [1.8], floor_y, belt_y)
+    add_mirror_pair(e, hw, 20.6, -2.6, tile="chrome", w=1.4, h=3.2)
+    return e
+
+
+def _build_speedboat(tint: bool) -> list[dict]:
+    """15. Riva Aquarama / Cigarette Offshore Speedboat with mathematically exact V-hull bow & teak foredeck!"""
+    e: list[dict] = []
+    # Main stern-to-mid hull (Z = -2..24, X = [-1.0, 17.0])
+    e.append(box(-1.0, 8.0, -2.0, 17.0, 11.4, 24.0, tile="secondary", face_tiles={"down": "trim"}))
+    e.append(box(-1.0, 11.4, -2.0, 17.0, 14.8, 24.0, tile="paint", tint=tint))
+
+    # Mathematically exact Y-angled pointed V-hull bow from bow stem (4.8,-14.0) to hull shoulder (-1.0,-2.0)!
+    # dx = 5.8, dz = 12.0 -> angle = atan2(dx, dz) = 25.80 deg, length = 13.33!
+    bow_ang = math.degrees(math.atan2(5.8, 12.0))
+    bow_len = math.sqrt(5.8 * 5.8 + 12.0 * 12.0)
+    mid_z = (-14.0 + -2.0) * 0.5
+    for sgn in (-1, 1):
+        # Left bow wall joins (4.8, -14.0) -> (-1.0, -2.0): mid_x = 1.9, rot angle = +bow_ang?
+        # Check rot Y(+a) on vector (0, 0, +dz): x' = +dz*sin(a), z' = +dz*cos(a).
+        # Going from bow (-14) to shoulder (-2), dz = +12 > 0.
+        # On LEFT side (sgn = -1), we want x to move -5.8 (outward left) -> angle = -bow_ang!
+        # On RIGHT side (sgn = +1), we want x to move +5.8 (outward right) -> angle = +bow_ang!
+        mid_x = 8.0 + sgn * (3.2 + 5.8 * 0.5)
+        ang = sgn * bow_ang
+        # Upper white/painted bow wall
+        e.append(box(mid_x - 0.55, 11.4, mid_z - bow_len * 0.5, mid_x + 0.55, 14.8, mid_z + bow_len * 0.5,
+                     tile="paint", tint=tint, rot={"axis": "y", "angle": ang, "origin": [mid_x, 13.1, mid_z]}))
+        # Lower blue hull chine
+        e.append(box(mid_x - 0.6, 8.0, mid_z - bow_len * 0.5, mid_x + 0.6, 11.4, mid_z + bow_len * 0.5,
+                     tile="secondary", rot={"axis": "y", "angle": ang, "origin": [mid_x, 9.7, mid_z]}))
+        # Chrome bow rub rail strip along outer top edge
+        e.append(box(mid_x - 0.65, 14.6, mid_z - bow_len * 0.5, mid_x + 0.65, 15.2, mid_z + bow_len * 0.5,
+                     tile="chrome", rot={"axis": "y", "angle": ang, "origin": [mid_x, 14.9, mid_z]}))
+
+    # Crisp bow nose cap & chrome cutwater spear
+    e.append(box(4.4, 8.0, -14.4, 11.6, 14.8, -13.0, tile="paint", tint=tint))
+    e.append(box(4.4, 8.0, -14.45, 11.6, 11.4, -13.0, tile="secondary"))
+    e.append(box(4.3, 14.6, -14.6, 11.7, 15.3, -12.8, tile="chrome"))
+    e.append(box(7.6, 8.4, -14.8, 8.4, 15.3, -13.8, tile="chrome"))  # cutwater spear!
+
+    # Gorgeous varnished mahogany/teak foredeck filling seamlessly inside bow V!
+    e.append(box(-0.6, 14.4, -2.0, 16.6, 15.2, 2.2, tile="teak"))
+    e.append(box(1.5, 14.3, -8.0, 14.5, 15.1, -2.0, tile="teak"))
+    e.append(box(4.2, 14.2, -13.4, 11.8, 15.0, -8.0, tile="teak"))
+    e.append(box(7.6, 15.1, -13.0, 8.4, 15.5, 1.5, tile="chrome"))  # Riva centerline chrome spear!
+
+    # Hollow cockpit floor (teak planks!) + port/starboard gunwales + deck-mounted cleats (ZERO floating!)
+    e.append(box(1.0, 11.2, 2.0, 15.0, 12.0, 22.0, tile="teak"))
+    e.append(box(-1.0, 14.6, 2.0, 1.2, 16.0, 24.0, tile="teak", face_tiles={"west": "secondary", "east": "interior"}))
+    e.append(box(14.8, 14.6, 2.0, 17.0, 16.0, 24.0, tile="teak", face_tiles={"east": "secondary", "west": "interior"}))
+    for cx, cz in ((2.6, -5.8), (13.4, -5.8), (-0.4, 15.0), (16.4, 15.0)):
+        e.append(box(cx - 0.35, 15.0, cz, cx + 0.35, 16.3, cz + 1.3, tile="chrome"))
+
+    # Sleek raked wraparound speedboat windshield + chrome frame + angled side wings!
+    add_angled_panel(e, -0.2, 16.2, 15.8, 0.4, 19.6, 4.6, thickness=0.35, tile="glass")
+    add_pillar_strut(e, -0.7, 0.2, 15.6, 0.6, 19.8, 4.6, depth=0.7, tile="chrome")
+    add_pillar_strut(e, 15.8, 16.7, 15.6, 0.6, 19.8, 4.6, depth=0.7, tile="chrome")
+    e.append(box(-0.7, 19.4, 4.3, 16.7, 20.0, 5.0, tile="chrome"))
+    add_angled_panel(e, -0.7, -0.2, 19.6, 4.8, 16.0, 10.6, thickness=0.5, tile="glass")
+    add_angled_panel(e, 16.2, 16.7, 19.6, 4.8, 16.0, 10.6, thickness=0.5, tile="glass")
+
+    # Helm dashboard + cream/saddle leather bucket seats + luxury rear sunpad lounge!
+    e.append(box(1.2, 12.0, 1.8, 14.8, 15.8, 4.4, tile="interior", face_tiles={"south": "dash"}))
+    for sgn in (-1, 1):
+        sx0 = 8.0 + sgn * 1.4
+        sx1 = 8.0 + sgn * 5.8
+        e.append(box(sx0, 12.0, 7.6, sx1, 13.8, 11.8, tile="interior"))
+        e.append(box(sx0, 13.6, 10.6, sx1, 17.6, 12.2, tile="interior"))
+    e.append(box(1.2, 12.0, 17.2, 14.8, 15.8, 22.8, tile="interior"))  # cream sunpad lounge
+    e.append(box(1.2, 15.8, 17.2, 14.8, 16.6, 18.8, tile="interior"))  # backrest bolster
+    # Transom stern + twin outboard racing motor housing!
+    e.append(box(-1.0, 8.0, 23.2, 17.0, 15.8, 24.4, tile="paint", tint=tint, face_tiles={"south": "rear_fascia"}))
+    e.append(box(5.6, 7.4, 24.2, 10.4, 14.8, 27.2, tile="trim"))
+    e.append(box(5.4, 13.8, 23.9, 10.6, 16.2, 27.6, tile="secondary"))  # outboard cowling
+    e.append(box(6.4, 6.2, 25.0, 9.6, 7.6, 28.4, tile="chrome"))  # lower drive unit (propeller mounts at Z=28.6!)
+    # Navigation lights on bow!
+    e.append(box(-0.6, 15.2, 1.0, 0.4, 15.8, 2.0, tile="taillight_l"))
+    e.append(box(15.6, 15.2, 1.0, 16.6, 15.8, 2.0, tile="amber"))
+    return e
+
+
+# ---------------------------------------------------------------------------
+# Master Registry of the 15 Iconic Custom Vehicles (exact model-space math!)
+# ---------------------------------------------------------------------------
+
 CUSTOM_15 = [
     {
         "id": "cv_supercar", "name": "Apex GT Supercar", "cat": "car", "price": 185000.0,
         "speed": 160.0, "accel": 94.0, "tank": 65.0, "usage": 3.4, "trunk": 9,
-        "primary": (210, 36, 42), "secondary": (28, 32, 38), "bed": (40, 42, 48),
-        "hb": (4.4, 1.85, 2.25), "wheel_r": 3.2, "wheel_w": 3.2,
-        "wheels": {"wheel_fl": (-15.0, 6.4, -14.0), "wheel_fr": (15.0, 6.4, -14.0), "wheel_rl": (-15.5, 6.4, 24.0), "wheel_rr": (15.5, 6.4, 24.0)},
-        "steering": (-5.0, 17.5, -2.0), "seats": [(-5.0, 12.0, 4.0), (5.0, 12.0, 4.0)],
-        "body": lambda t: build_standard_car_body(6.6, -10.5, 24.5, 9.2, 14.6, 20.6, -2.0, 13.5, t, _supercar_extra),
+        "primary": (212, 32, 36), "secondary": (24, 26, 32), "interior": (42, 38, 40),
+        "caliper": (244, 198, 28), "rim_style": "yspoke", "grille_style": "honeycomb",
+        "hb": (4.8, 1.9, 2.4), "wheel_r": 3.4, "wheel_w": 3.1,
+        "wheels_m": {"wheel_fl": (-0.2, 11.4, -5.0), "wheel_fr": (16.2, 11.4, -5.0), "wheel_rl": (-0.2, 11.4, 20.5), "wheel_rr": (16.2, 11.4, 20.5)},
+        "steering_m": (4.8, 16.2, 3.0), "seats_m": [(4.8, 12.2, 7.2), (11.2, 12.2, 7.2)],
+        "body": _build_supercar,
     },
     {
         "id": "cv_muscle", "name": "V8 Muscle Fastback", "cat": "car", "price": 62000.0,
         "speed": 136.0, "accel": 86.0, "tank": 72.0, "usage": 3.6, "trunk": 18,
-        "primary": (225, 118, 22), "secondary": (24, 26, 30), "bed": (44, 46, 52),
-        "hb": (4.5, 2.0, 2.25), "wheel_r": 3.4, "wheel_w": 3.0,
-        "wheels": {"wheel_fl": (-15.0, 6.8, -14.0), "wheel_fr": (15.0, 6.8, -14.0), "wheel_rl": (-15.2, 6.8, 24.0), "wheel_rr": (15.2, 6.8, 24.0)},
-        "steering": (-5.2, 18.0, -3.5), "seats": [(-5.2, 12.5, 4.0), (5.2, 12.5, 4.0)],
-        "body": lambda t: build_standard_car_body(6.4, -11.0, 24.5, 9.2, 15.6, 22.6, -1.5, 14.0, t, _muscle_extra),
+        "primary": (224, 108, 20), "secondary": (22, 24, 28), "interior": (46, 38, 34),
+        "caliper": (220, 42, 36), "rim_style": "5spoke", "grille_style": "slat",
+        "hb": (4.9, 2.05, 2.4), "wheel_r": 3.5, "wheel_w": 3.0,
+        "wheels_m": {"wheel_fl": (-0.1, 11.5, -5.2), "wheel_fr": (16.1, 11.5, -5.2), "wheel_rl": (-0.2, 11.5, 20.6), "wheel_rr": (16.2, 11.5, 20.6)},
+        "steering_m": (4.8, 17.0, 3.4), "seats_m": [(4.8, 12.6, 7.8), (11.2, 12.6, 7.8)],
+        "body": _build_muscle,
     },
     {
         "id": "cv_sport_coupe", "name": "Turbo Drift Coupe", "cat": "car", "price": 78000.0,
         "speed": 142.0, "accel": 88.0, "tank": 64.0, "usage": 2.9, "trunk": 18,
-        "primary": (34, 132, 226), "secondary": (32, 36, 44), "bed": (48, 50, 56),
-        "hb": (4.4, 1.95, 2.2), "wheel_r": 3.3, "wheel_w": 2.9,
-        "wheels": {"wheel_fl": (-14.8, 6.6, -13.5), "wheel_fr": (14.8, 6.6, -13.5), "wheel_rl": (-14.8, 6.6, 23.5), "wheel_rr": (14.8, 6.6, 23.5)},
-        "steering": (-5.2, 18.0, -3.0), "seats": [(-5.2, 12.5, 4.0), (5.2, 12.5, 4.0)],
-        "body": lambda t: build_standard_car_body(6.3, -10.5, 24.0, 9.2, 15.2, 22.2, -1.5, 13.5, t, _coupe_extra),
+        "primary": (28, 118, 224), "secondary": (26, 30, 38), "interior": (38, 42, 48),
+        "caliper": (236, 172, 28), "rim_style": "yspoke", "grille_style": "honeycomb",
+        "hb": (4.8, 2.0, 2.35), "wheel_r": 3.4, "wheel_w": 2.9,
+        "wheels_m": {"wheel_fl": (0.0, 11.4, -5.0), "wheel_fr": (16.0, 11.4, -5.0), "wheel_rl": (0.0, 11.4, 20.2), "wheel_rr": (16.0, 11.4, 20.2)},
+        "steering_m": (11.2, 16.8, 3.2), "seats_m": [(11.2, 12.6, 7.6), (4.8, 12.6, 7.6)],  # authentic JDM RHD!
+        "body": _build_sport_coupe,
     },
     {
         "id": "cv_sedan", "name": "City Touring Sedan", "cat": "car", "price": 24000.0,
         "speed": 104.0, "accel": 68.0, "tank": 60.0, "usage": 2.0, "trunk": 27,
-        "primary": (162, 174, 186), "secondary": (52, 58, 66), "bed": (54, 58, 64),
-        "hb": (4.5, 2.1, 2.15), "wheel_r": 3.2, "wheel_w": 2.7,
-        "wheels": {"wheel_fl": (-14.4, 6.4, -14.0), "wheel_fr": (14.4, 6.4, -14.0), "wheel_rl": (-14.4, 6.4, 24.0), "wheel_rr": (14.4, 6.4, 24.0)},
-        "steering": (-5.0, 18.5, -5.0), "seats": [(-5.0, 12.5, 2.5), (5.0, 12.5, 2.5), (-5.0, 12.5, 15.0), (5.0, 12.5, 15.0)],
-        "body": lambda t: build_standard_car_body(6.2, -10.5, 24.5, 9.4, 15.6, 23.6, -2.5, 16.5, t),
+        "primary": (146, 162, 178), "secondary": (36, 40, 48), "interior": (118, 84, 58),
+        "caliper": (214, 42, 38), "rim_style": "5spoke", "grille_style": "slat",
+        "hb": (4.9, 2.15, 2.35), "wheel_r": 3.4, "wheel_w": 2.7,
+        "wheels_m": {"wheel_fl": (0.1, 11.4, -5.2), "wheel_fr": (15.9, 11.4, -5.2), "wheel_rl": (0.1, 11.4, 20.6), "wheel_rr": (15.9, 11.4, 20.6)},
+        "steering_m": (4.8, 17.0, 2.8), "seats_m": [(4.8, 12.8, 7.2), (11.2, 12.8, 7.2), (4.8, 12.8, 16.2), (11.2, 12.8, 16.2)],
+        "body": _build_sedan,
     },
     {
         "id": "cv_hatchback", "name": "Compact Hatchback", "cat": "car", "price": 14000.0,
         "speed": 92.0, "accel": 72.0, "tank": 48.0, "usage": 1.6, "trunk": 18,
-        "primary": (78, 178, 92), "secondary": (46, 52, 56), "bed": (52, 54, 58),
-        "hb": (3.9, 2.15, 2.05), "wheel_r": 3.0, "wheel_w": 2.6,
-        "wheels": {"wheel_fl": (-13.6, 6.0, -11.5), "wheel_fr": (13.6, 6.0, -11.5), "wheel_rl": (-13.6, 6.0, 18.5), "wheel_rr": (13.6, 6.0, 18.5)},
-        "steering": (-4.8, 18.5, -4.5), "seats": [(-4.8, 12.5, 2.5), (4.8, 12.5, 2.5), (-4.8, 12.5, 12.5), (4.8, 12.5, 12.5)],
-        "body": lambda t: build_standard_car_body(5.9, -8.5, 20.0, 9.4, 15.6, 24.0, -2.0, 18.5, t),
+        "primary": (64, 172, 86), "secondary": (32, 36, 42), "interior": (42, 44, 48),
+        "caliper": (222, 38, 34), "rim_style": "black", "grille_style": "honeycomb",
+        "hb": (4.2, 2.2, 2.25), "wheel_r": 3.3, "wheel_w": 2.6,
+        "wheels_m": {"wheel_fl": (0.2, 11.3, -4.2), "wheel_fr": (15.8, 11.3, -4.2), "wheel_rl": (0.2, 11.3, 16.6), "wheel_rr": (15.8, 11.3, 16.6)},
+        "steering_m": (4.8, 17.0, 2.2), "seats_m": [(4.8, 12.8, 6.6), (11.2, 12.8, 6.6), (4.8, 12.8, 14.8), (11.2, 12.8, 14.8)],
+        "body": _build_hatchback,
     },
     {
         "id": "cv_luxury_suv", "name": "Executive Luxury SUV", "cat": "car", "price": 74000.0,
         "speed": 114.0, "accel": 68.0, "tank": 85.0, "usage": 3.0, "trunk": 36,
-        "primary": (44, 50, 62), "secondary": (150, 158, 170), "bed": (52, 56, 62),
-        "hb": (4.7, 2.45, 2.35), "wheel_r": 3.8, "wheel_w": 3.1,
-        "wheels": {"wheel_fl": (-15.8, 7.6, -13.5), "wheel_fr": (15.8, 7.6, -13.5), "wheel_rl": (-15.8, 7.6, 24.5), "wheel_rr": (15.8, 7.6, 24.5)},
-        "steering": (-5.5, 20.5, -4.5), "seats": [(-5.5, 14.5, 2.5), (5.5, 14.5, 2.5), (-5.5, 14.5, 16.0), (5.5, 14.5, 16.0)],
-        "body": lambda t: build_standard_car_body(6.6, -10.5, 24.0, 10.0, 17.6, 26.2, -1.5, 22.8, t, _suv_extra),
+        "primary": (58, 70, 88), "secondary": (166, 174, 186), "interior": (152, 102, 64),
+        "caliper": (224, 42, 34), "rim_style": "black", "grille_style": "vertical_chrome",
+        "hb": (5.0, 2.65, 2.55), "wheel_r": 3.9, "wheel_w": 3.1,
+        "wheels_m": {"wheel_fl": (-0.4, 11.9, -5.2), "wheel_fr": (16.4, 11.9, -5.2), "wheel_rl": (-0.4, 11.9, 20.6), "wheel_rr": (16.4, 11.9, 20.6)},
+        "steering_m": (4.8, 19.2, 2.6), "seats_m": [(4.8, 14.8, 7.2), (11.2, 14.8, 7.2), (4.8, 14.8, 16.5), (11.2, 14.8, 16.5)],
+        "body": _build_luxury_suv,
     },
     {
         "id": "cv_pickup", "name": "Utility Pickup Truck", "cat": "car", "price": 32000.0,
         "speed": 106.0, "accel": 66.0, "tank": 82.0, "usage": 2.9, "trunk": 45,
-        "primary": (184, 52, 46), "secondary": (46, 48, 52), "bed": (66, 70, 76),
-        "hb": (4.7, 2.35, 2.35), "wheel_r": 3.7, "wheel_w": 3.0,
-        "wheels": {"wheel_fl": (-15.6, 7.4, -14.0), "wheel_fr": (15.6, 7.4, -14.0), "wheel_rl": (-15.6, 7.4, 24.5), "wheel_rr": (15.6, 7.4, 24.5)},
-        "steering": (-5.4, 20.0, -5.0), "seats": [(-5.4, 14.0, 2.5), (5.4, 14.0, 2.5)],
-        "body": _pickup_body,
+        "primary": (182, 46, 42), "secondary": (36, 38, 44), "interior": (52, 48, 46), "bed": (62, 66, 72),
+        "caliper": (236, 152, 24), "rim_style": "beadlock", "grille_style": "honeycomb",
+        "hb": (5.1, 2.55, 2.55), "wheel_r": 3.9, "wheel_w": 3.2,
+        "wheels_m": {"wheel_fl": (-0.4, 11.9, -5.2), "wheel_fr": (16.4, 11.9, -5.2), "wheel_rl": (-0.4, 11.9, 21.6), "wheel_rr": (16.4, 11.9, 21.6)},
+        "steering_m": (4.8, 18.8, 2.4), "seats_m": [(4.8, 14.6, 6.4), (11.2, 14.6, 6.4)],
+        "body": _build_pickup,
     },
     {
         "id": "cv_delivery_van", "name": "Cargo Delivery Van", "cat": "car", "price": 29000.0,
         "speed": 96.0, "accel": 58.0, "tank": 78.0, "usage": 2.7, "trunk": 54,
-        "primary": (232, 234, 238), "secondary": (58, 122, 198), "bed": (92, 96, 102),
-        "hb": (4.6, 2.55, 2.3), "wheel_r": 3.5, "wheel_w": 2.9,
-        "wheels": {"wheel_fl": (-15.2, 7.0, -14.0), "wheel_fr": (15.2, 7.0, -14.0), "wheel_rl": (-15.2, 7.0, 24.0), "wheel_rr": (15.2, 7.0, 24.0)},
-        "steering": (-5.5, 19.5, -10.5), "seats": [(-5.5, 14.0, -2.5), (5.5, 14.0, -2.5)],
-        "body": _van_body,
+        "primary": (236, 238, 242), "secondary": (46, 114, 198), "interior": (52, 56, 62), "bed": (96, 100, 108),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.1, 2.75, 2.4), "wheel_r": 3.5, "wheel_w": 2.9,
+        "wheels_m": {"wheel_fl": (0.0, 11.5, -5.6), "wheel_fr": (16.0, 11.5, -5.6), "wheel_rl": (0.0, 11.5, 21.4), "wheel_rr": (16.0, 11.5, 21.4)},
+        "steering_m": (4.6, 18.0, -2.6), "seats_m": [(4.6, 14.0, 0.4), (11.4, 14.0, 0.4)],
+        "body": _build_delivery_van,
     },
     {
         "id": "cv_tow_truck", "name": "Flatbed Tow Truck", "cat": "car", "price": 56000.0,
         "speed": 94.0, "accel": 56.0, "tank": 95.0, "usage": 3.2, "trunk": 36,
-        "primary": (236, 178, 28), "secondary": (46, 50, 56), "bed": (88, 92, 98),
-        "hb": (5.0, 2.55, 2.45), "wheel_r": 3.8, "wheel_w": 3.2, "beacon": (0.0, 26.2, -1.0),
-        "wheels": {"wheel_fl": (-15.8, 7.6, -14.5), "wheel_fr": (15.8, 7.6, -14.5), "wheel_rl": (-15.8, 7.6, 27.5), "wheel_rr": (15.8, 7.6, 27.5)},
-        "steering": (-5.5, 20.5, -5.0), "seats": [(-5.5, 14.5, 2.5), (5.5, 14.5, 2.5)],
-        "body": _tow_truck_body,
+        "primary": (238, 178, 26), "secondary": (38, 42, 48), "interior": (48, 48, 52), "bed": (86, 90, 96),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.3, 2.55, 2.55), "wheel_r": 3.8, "wheel_w": 3.2, "beacon_m": (8.0, 26.8, 5.2),
+        "wheels_m": {"wheel_fl": (-0.2, 11.8, -5.4), "wheel_fr": (16.2, 11.8, -5.4), "wheel_rl": (-0.2, 11.8, 22.8), "wheel_rr": (16.2, 11.8, 22.8)},
+        "steering_m": (4.6, 18.6, 2.2), "seats_m": [(4.6, 14.4, 5.0), (11.4, 14.4, 5.0)],
+        "body": _build_tow_truck,
     },
     {
         "id": "cv_box_truck", "name": "Commercial Box Truck", "cat": "car", "price": 64000.0,
         "speed": 84.0, "accel": 48.0, "tank": 115.0, "usage": 3.6, "trunk": 54,
-        "primary": (62, 118, 176), "secondary": (232, 234, 238), "bed": (132, 136, 142),
-        "hb": (5.3, 3.0, 2.6), "wheel_r": 3.8, "wheel_w": 3.2,
-        "wheels": {"wheel_fl": (-15.8, 7.6, -17.5), "wheel_fr": (15.8, 7.6, -17.5), "wheel_rl": (-15.8, 7.6, 29.0), "wheel_rr": (15.8, 7.6, 29.0)},
-        "steering": (-5.5, 20.5, -16.5), "seats": [(-5.5, 14.5, -9.0), (5.5, 14.5, -9.0)],
-        "body": _box_truck_body,
+        "primary": (52, 108, 178), "secondary": (236, 238, 242), "interior": (52, 56, 62), "bed": (168, 174, 182),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.4, 3.0, 2.65), "wheel_r": 3.8, "wheel_w": 3.2,
+        "wheels_m": {"wheel_fl": (0.0, 11.8, -6.8), "wheel_fr": (16.0, 11.8, -6.8), "wheel_rl": (0.0, 11.8, 22.8), "wheel_rr": (16.0, 11.8, 22.8)},
+        "steering_m": (4.6, 18.6, -8.8), "seats_m": [(4.6, 14.6, -4.2), (11.4, 14.6, -4.2)],
+        "body": _build_box_truck,
     },
     {
         "id": "cv_limousine", "name": "Stretch VIP Limousine", "cat": "car", "price": 125000.0,
         "speed": 108.0, "accel": 60.0, "tank": 85.0, "usage": 3.3, "trunk": 27,
-        "primary": (26, 28, 34), "secondary": (200, 206, 214), "bed": (48, 50, 56),
-        "hb": (5.8, 2.05, 2.2), "wheel_r": 3.2, "wheel_w": 2.8,
-        "wheels": {"wheel_fl": (-14.8, 6.4, -22.5), "wheel_fr": (14.8, 6.4, -22.5), "wheel_rl": (-14.8, 6.4, 34.0), "wheel_rr": (14.8, 6.4, 34.0)},
-        "steering": (-5.0, 18.0, -14.5),
-        "seats": [(-5.0, 12.5, -6.5), (5.0, 12.5, -6.5), (-5.0, 12.5, 12.0), (5.0, 12.5, 12.0), (-5.0, 12.5, 26.0), (5.0, 12.5, 26.0)],
-        "body": _limo_body,
+        "primary": (40, 44, 54), "secondary": (208, 214, 224), "interior": (164, 138, 112),
+        "caliper": (200, 206, 216), "rim_style": "chrome", "grille_style": "vertical_chrome",
+        "hb": (5.8, 2.05, 2.3), "wheel_r": 3.3, "wheel_w": 2.8,
+        "wheels_m": {"wheel_fl": (0.1, 11.3, -7.8), "wheel_fr": (15.9, 11.3, -7.8), "wheel_rl": (0.1, 11.3, 24.4), "wheel_rr": (15.9, 11.3, 24.4)},
+        "steering_m": (4.8, 16.4, -0.6),
+        "seats_m": [(4.8, 12.6, 2.6), (11.2, 12.6, 2.6), (4.8, 12.6, 11.4), (11.2, 12.6, 11.4), (4.8, 12.6, 19.6), (11.2, 12.6, 19.6)],
+        "body": _build_limousine,
     },
     {
         "id": "cv_sportbike", "name": "Apex Street Sportbike", "cat": "bike", "price": 34000.0,
         "speed": 148.0, "accel": 96.0, "tank": 26.0, "usage": 2.1, "trunk": 9,
-        "primary": (228, 46, 52), "secondary": (32, 34, 40), "bed": (48, 50, 54),
-        "hb": (2.9, 1.85, 1.15), "wheel_r": 3.2, "wheel_w": 2.1,
-        "wheels": {"wheel_f": (0.0, 6.4, -18.0), "wheel_r": (0.0, 6.4, 18.5)},
-        "steering": (0.0, 22.0, -12.0), "seats": [(0.0, 17.0, 4.0), (0.0, 17.5, 16.0)],
-        "body": _sportbike_body,
+        "primary": (224, 34, 36), "secondary": (28, 30, 36), "interior": (38, 38, 42),
+        "caliper": (236, 192, 46), "rim_style": "gold", "grille_style": "honeycomb",
+        "hb": (3.2, 1.95, 1.25), "wheel_r": 3.4, "wheel_w": 2.0,
+        "wheels_m": {"wheel_f": (8.0, 11.4, -5.8), "wheel_r": (8.0, 11.4, 18.2)},
+        "steering_m": (8.0, 19.6, -1.6), "seats_m": [(8.0, 16.4, 10.6), (8.0, 17.6, 16.4)],
+        "body": _build_sportbike,
     },
     {
         "id": "cv_garbage_truck", "name": "City Garbage Compactor", "cat": "car", "price": 72000.0,
         "speed": 78.0, "accel": 44.0, "tank": 125.0, "usage": 3.8, "trunk": 54,
-        "primary": (54, 134, 72), "secondary": (212, 164, 34), "bed": (64, 70, 72),
-        "hb": (5.4, 2.95, 2.6), "wheel_r": 3.8, "wheel_w": 3.2, "beacon": (0.0, 27.6, -5.0),
-        "wheels": {"wheel_fl": (-15.8, 7.6, -17.0), "wheel_fr": (15.8, 7.6, -17.0), "wheel_ml": (-15.8, 7.6, 17.5), "wheel_mr": (15.8, 7.6, 17.5), "wheel_rl": (-15.8, 7.6, 31.5), "wheel_rr": (15.8, 7.6, 31.5)},
-        "steering": (-5.5, 21.0, -16.0), "seats": [(-5.5, 15.0, -8.5), (5.5, 15.0, -8.5)],
-        "body": _garbage_truck_body,
+        "primary": (46, 134, 72), "secondary": (238, 188, 28), "interior": (52, 54, 58), "bed": (64, 70, 72),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
+        "hb": (5.5, 2.95, 2.6), "wheel_r": 3.9, "wheel_w": 3.2, "beacon_m": (8.0, 27.6, -5.0),
+        "wheels_m": {"wheel_fl": (-0.2, 11.9, -6.8), "wheel_fr": (16.2, 11.9, -6.8), "wheel_ml": (-0.2, 11.9, 16.5), "wheel_mr": (16.2, 11.9, 16.5), "wheel_rl": (-0.2, 11.9, 24.5), "wheel_rr": (16.2, 11.9, 24.5)},
+        "steering_m": (4.6, 19.0, -8.8), "seats_m": [(4.6, 15.0, -4.2), (11.4, 15.0, -4.2)],
+        "body": _build_garbage_truck,
     },
     {
         "id": "cv_dump_truck", "name": "Heavy 6x6 Dump Truck", "cat": "car", "price": 78000.0,
         "speed": 76.0, "accel": 42.0, "tank": 135.0, "usage": 4.0, "trunk": 54,
-        "primary": (222, 146, 26), "secondary": (54, 58, 64), "bed": (84, 88, 92),
-        "hb": (5.3, 2.85, 2.6), "wheel_r": 4.0, "wheel_w": 3.3,
-        "wheels": {"wheel_fl": (-15.8, 8.0, -17.0), "wheel_fr": (15.8, 8.0, -17.0), "wheel_ml": (-15.8, 8.0, 17.5), "wheel_mr": (15.8, 8.0, 17.5), "wheel_rl": (-15.8, 8.0, 31.5), "wheel_rr": (15.8, 8.0, 31.5)},
-        "steering": (-5.5, 21.0, -16.0), "seats": [(-5.5, 15.0, -8.5), (5.5, 15.0, -8.5)],
-        "body": _dump_truck_body,
+        "primary": (224, 148, 24), "secondary": (52, 56, 62), "interior": (56, 50, 46), "bed": (78, 82, 88),
+        "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "vertical_chrome",
+        "hb": (5.6, 2.9, 2.6), "wheel_r": 4.0, "wheel_w": 3.3,
+        "wheels_m": {"wheel_fl": (-0.2, 12.0, -8.8), "wheel_fr": (16.2, 12.0, -8.8), "wheel_ml": (-0.2, 12.0, 17.5), "wheel_mr": (16.2, 12.0, 17.5), "wheel_rl": (-0.2, 12.0, 25.5), "wheel_rr": (16.2, 12.0, 25.5)},
+        "steering_m": (4.6, 19.6, -1.0), "seats_m": [(4.6, 15.4, 1.8), (11.4, 15.4, 1.8)],
+        "body": _build_dump_truck,
     },
     {
         "id": "cv_speedboat", "name": "VIP Offshore Speedboat", "cat": "boat", "price": 68000.0,
         "speed": 88.0, "accel": 76.0, "tank": 95.0, "usage": 2.6, "trunk": 27,
-        "primary": (238, 240, 244), "secondary": (28, 96, 172), "bed": (156, 114, 72),
-        "hb": (5.4, 1.9, 2.3), "wheels": {}, "propeller": (0.0, 5.2, 41.0),
-        "steering": (-5.5, 17.0, 2.0), "seats": [(-5.5, 13.5, 9.0), (5.5, 13.5, 9.0), (-5.5, 13.5, 26.0), (5.5, 13.5, 26.0)],
-        "body": _speedboat_body,
+        "primary": (240, 242, 246), "secondary": (24, 88, 168), "interior": (224, 212, 192), "bed": (156, 92, 44),
+        "caliper": (24, 88, 168), "rim_style": "chrome", "grille_style": "slat",
+        "hb": (5.0, 1.85, 2.35), "wheels_m": {}, "propeller_m": (8.0, 6.8, 28.6),
+        "steering_m": (4.6, 16.0, 5.0), "seats_m": [(4.6, 13.4, 9.6), (11.4, 13.4, 9.6), (4.6, 13.4, 19.6), (11.4, 13.4, 19.6)],
+        "body": _build_speedboat,
     },
 ]
 
 
 def _compute_eye_safe_seat_y(raw_sy_px: float, hb_h_blocks: float) -> float:
-    """Places sitting eye height (seatY + 1.22) cleanly in the windshield sightline (68%-72% of roof height)."""
-    base_y = raw_sy_px / 16.0 - 0.10
+    """Places sitting eye height (seatY + 1.22) cleanly in the windshield sightline (68%-76% of roof height)."""
+    base_y = (raw_sy_px - 8.0) / 8.0 - 0.12
     target_min = hb_h_blocks * 0.68 - 1.22
     target_max = hb_h_blocks * 0.76 - 1.22
     return round(max(0.28, min(max(target_min, target_max), max(base_y, target_min))), 3)
 
 
 def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> list[str]:
-    """Generates all 15 custom Arkham/City-style vehicles into zip_entries + fleet_hjson_dir."""
+    """Generates all 15 iconic custom vehicles into zip_entries + fleet_hjson_dir."""
     generated: list[str] = []
     ns = "cityvehicles"
 
@@ -723,16 +2177,14 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
         tex_ref = f"{ns}:item/{mid}"
         tint_tex_ref = f"{ns}:item/{mid}_tint"
 
-        # 1. Textures (factory + neutral luminance tint + 16x16 & 32x32 keys)
-        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = make_128_atlas(
-            spec["primary"], spec["secondary"], spec["bed"], tint_neutral=False)
-        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = make_128_atlas(
-            spec["primary"], spec["secondary"], spec["bed"], tint_neutral=True)
+        # 1. Custom 128x128 Atlases (factory + neutral tint) + smart key fob icons
+        zip_entries[f"assets/{ns}/textures/item/{mid}.png"] = make_128_atlas(spec, tint_neutral=False)
+        zip_entries[f"assets/{ns}/textures/item/{mid}_tint.png"] = make_128_atlas(spec, tint_neutral=True)
         key16, key32 = make_key_textures(spec["primary"])
         zip_entries[f"assets/{ns}/textures/item/pixel/{mid}_key.png"] = key16
         zip_entries[f"assets/{ns}/textures/item/{mid}_key.png"] = key32
 
-        # 2. Body models (factory + tintable)
+        # 2. Sculpted Body models (factory + tintable)
         body_factory = {"textures": {"0": tex_ref, "particle": tex_ref}, "elements": spec["body"](False)}
         body_tint = {"textures": {"0": tint_tex_ref, "particle": tint_tex_ref}, "elements": spec["body"](True)}
         zip_entries[f"assets/{ns}/models/item/{mid}/body.json"] = json.dumps(body_factory, separators=(",", ":")).encode("utf-8")
@@ -744,13 +2196,13 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
                       "tints": [{"type": "minecraft:dye", "default": -1}]}
         }, separators=(",", ":")).encode("utf-8")
 
-        # 3. Keys
+        # 3. Dual 16x16 GUI + 32x32 3D Keys
         k_item, k_gui, k_world = make_key_models(ns, mid)
         zip_entries[f"assets/{ns}/items/{mid}_key.json"] = json.dumps(k_item, separators=(",", ":")).encode("utf-8")
         zip_entries[f"assets/{ns}/models/item/pixel/{mid}_key.json"] = json.dumps(k_gui, separators=(",", ":")).encode("utf-8")
         zip_entries[f"assets/{ns}/models/item/{mid}_key.json"] = json.dumps(k_world, separators=(",", ":")).encode("utf-8")
 
-        # 4. Parts list (scale = 2.0, rotationOffset = 0.0 matching original Arkham/City DisplaySkin)
+        # 4. Parts list with exact rig_off() alignment
         parts_lines = [
             f'      {{ id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/body", '
             f'tintableItemModel: "{ns}:{mid}/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, '
@@ -758,61 +2210,67 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
         ]
 
         # Wheels
-        for wname, (wx, wy, wz) in spec["wheels"].items():
-            wjson = make_wheel_json(tex_ref, spec["wheel_r"], spec["wheel_w"])
+        for wname, (mx, my, mz) in spec["wheels_m"].items():
+            wjson = add_standard_wheel_json(tex_ref, spec["wheel_r"], spec["wheel_w"])
             zip_entries[f"assets/{ns}/models/item/{mid}/{wname}.json"] = json.dumps(wjson, separators=(",", ":")).encode("utf-8")
             zip_entries[f"assets/{ns}/items/{mid}/{wname}.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/{wname}"}}, separators=(",", ":")).encode("utf-8")
             wrole = "FRONT_WHEEL" if wname.startswith("wheel_f") else "REAR_WHEEL"
+            ox, oy, oz = rig_off(mx, my, mz)
             parts_lines.append(
                 f'      {{ id: "{wname}", role: {wrole}, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/{wname}", '
-                f'xoffset: {round(-wx / 16.0, 4)}, yoffset: {round(wy / 16.0, 4)}, zoffset: {round(-wz / 16.0, 4)}, '
+                f'xoffset: {ox}, yoffset: {oy}, zoffset: {oz}, '
                 f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
             )
 
         # Steering wheel
-        stx, sty, stz = spec["steering"]
+        smx, smy, smz = spec["steering_m"]
+        sox, soy, soz = rig_off(smx, smy, smz)
         zip_entries[f"assets/{ns}/models/item/{mid}/steering.json"] = json.dumps(make_steering_json(tex_ref), separators=(",", ":")).encode("utf-8")
         zip_entries[f"assets/{ns}/items/{mid}/steering.json"] = json.dumps(
             {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/steering"}}, separators=(",", ":")).encode("utf-8")
         parts_lines.append(
             f'      {{ id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/steering", '
-            f'xoffset: {round(-stx / 16.0, 4)}, yoffset: {round(sty / 16.0, 4)}, zoffset: {round(-stz / 16.0, 4)}, '
+            f'xoffset: {sox}, yoffset: {soy}, zoffset: {soz}, '
             f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
         )
 
         # Optional boat propeller
-        if "propeller" in spec:
-            px, py, pz = spec["propeller"]
+        if "propeller_m" in spec:
+            pmx, pmy, pmz = spec["propeller_m"]
+            pox, poy, poz = rig_off(pmx, pmy, pmz)
             zip_entries[f"assets/{ns}/models/item/{mid}/propeller.json"] = json.dumps(make_propeller_json(tex_ref), separators=(",", ":")).encode("utf-8")
             zip_entries[f"assets/{ns}/items/{mid}/propeller.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/propeller"}}, separators=(",", ":")).encode("utf-8")
             parts_lines.append(
                 f'      {{ id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/propeller", '
-                f'xoffset: {round(-px / 16.0, 4)}, yoffset: {round(py / 16.0, 4)}, zoffset: {round(-pz / 16.0, 4)}, '
+                f'xoffset: {pox}, yoffset: {poy}, zoffset: {poz}, '
                 f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
             )
 
         # Optional amber warning beacon
-        if "beacon" in spec:
-            bx, by, bz = spec["beacon"]
+        if "beacon_m" in spec:
+            bmx, bmy, bmz = spec["beacon_m"]
+            box_x, boy, boz = rig_off(bmx, bmy, bmz)
             zip_entries[f"assets/{ns}/models/item/{mid}/beacon.json"] = json.dumps(make_beacon_json(tex_ref), separators=(",", ":")).encode("utf-8")
             zip_entries[f"assets/{ns}/items/{mid}/beacon.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"{ns}:item/{mid}/beacon"}}, separators=(",", ":")).encode("utf-8")
             parts_lines.append(
                 f'      {{ id: "beacon", role: SIREN_LIGHT, material: LEATHER_BOOTS, itemModel: "{ns}:{mid}/beacon", '
-                f'xoffset: {round(-bx / 16.0, 4)}, yoffset: {round(by / 16.0, 4)}, zoffset: {round(-bz / 16.0, 4)}, '
+                f'xoffset: {box_x}, yoffset: {boy}, zoffset: {boz}, '
                 f'rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }}'
             )
 
-        # 5. Seats with elevated F1 windshield sightlines
+        # 5. Seats aligned with model-space seats_m & F1 windshield eye clearance
         hb_l, hb_h, hb_w = spec["hb"]
         seat_lines = []
-        for idx, (sx, sy, sz) in enumerate(spec["seats"]):
+        for idx, (mx, my, mz) in enumerate(spec["seats_m"]):
             is_driver = "true" if idx == 0 else "false"
-            seat_y = _compute_eye_safe_seat_y(sy, hb_h)
+            seat_x = round((8.0 - mz) / 8.0, 3)
+            seat_z = round((8.0 - mx) / 8.0, 3)
+            seat_y = _compute_eye_safe_seat_y(my, hb_h)
             seat_lines.append(
-                f'    {{ type: seat, steer: {is_driver}, xoffset: {round(-sz / 16.0, 3)}, yoffset: {seat_y}, zoffset: {round(-sx / 16.0, 3)} }}'
+                f'    {{ type: seat, steer: {is_driver}, xoffset: {seat_x}, yoffset: {seat_y}, zoffset: {seat_z} }}'
             )
 
         fuel_type = "DIESEL" if spec["id"] in ("cv_tow_truck", "cv_box_truck", "cv_garbage_truck", "cv_dump_truck", "cv_delivery_van") else "GASOLINE"

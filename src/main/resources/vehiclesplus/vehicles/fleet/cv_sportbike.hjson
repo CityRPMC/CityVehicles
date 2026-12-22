@@ -10,20 +10,20 @@
   fuelTank: { base: 26.0, max: 36.4, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 2.1, typeId: "GASOLINE" }
-  hitbox: { length: 2.9, width: 1.15, height: 1.85 }
+  hitbox: { length: 3.2, width: 1.25, height: 1.95 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: -0.25, yoffset: 0.28, zoffset: -0.0 }
-    { type: seat, steer: false, xoffset: -1.0, yoffset: 0.28, zoffset: -0.0 }
+    { type: seat, steer: true, xoffset: -0.325, yoffset: 0.28, zoffset: 0.0 }
+    { type: seat, steer: false, xoffset: -1.05, yoffset: 0.28, zoffset: 0.0 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.0
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/body", tintableItemModel: "cityvehicles:cv_sportbike/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_f", xoffset: -0.0, yoffset: 0.4, zoffset: 1.125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_r", xoffset: -0.0, yoffset: 0.4, zoffset: -1.1562, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/steering", xoffset: -0.0, yoffset: 1.375, zoffset: 0.75, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_f", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_f", xoffset: 0.0, yoffset: 0.425, zoffset: 1.725, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_r", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/wheel_r", xoffset: 0.0, yoffset: 0.425, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_sportbike/steering", xoffset: 0.0, yoffset: 1.45, zoffset: 1.2, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }
 }
