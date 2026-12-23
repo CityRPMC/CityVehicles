@@ -74,6 +74,28 @@ public class VehicleManager implements VehiclesAPI {
     private final Map<UUID, ActiveVehicle> activeByEntityUuid = new ConcurrentHashMap<>();
     private final Map<UUID, ActiveVehicle> activeByPlayerUuid = new ConcurrentHashMap<>();
 
+    // v1.19: Disconnect grace-period auto-store tracking
+    private final Map<UUID, Long> ownerDisconnectedAtMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> autoStoredCountsByOwner = new ConcurrentHashMap<>();
+
+    public void recordOwnerDisconnected(UUID ownerUuid, long nowMs) {
+        if (ownerUuid != null) {
+            ownerDisconnectedAtMs.put(ownerUuid, nowMs);
+        }
+    }
+
+    public void recordOwnerConnected(UUID ownerUuid) {
+        if (ownerUuid != null) {
+            ownerDisconnectedAtMs.remove(ownerUuid);
+        }
+    }
+
+    public int consumeAutoStoredCount(UUID ownerUuid) {
+        if (ownerUuid == null) return 0;
+        Integer count = autoStoredCountsByOwner.remove(ownerUuid);
+        return count != null ? count : 0;
+    }
+
     public VehicleManager(DatabaseManager database, VehicleRenderer renderer) {
         this.database = database;
         this.renderer = renderer;
@@ -788,6 +810,73 @@ public class VehicleManager implements VehiclesAPI {
             despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
         }
         return toDespawn.size();
+    }
+
+    /** Pure testable selector for parked player vehicles whose owner stayed offline past {@code graceMs}. */
+    public static List<UUID> findDisconnectExpiredVehicleUuids(
+            Collection<ActiveVehicle> active,
+            Map<UUID, Long> disconnectedAt,
+            long graceMs,
+            long nowMs
+    ) {
+        if (active == null || active.isEmpty() || disconnectedAt == null || disconnectedAt.isEmpty() || graceMs <= 0L) {
+            return List.of();
+        }
+        List<UUID> expired = new ArrayList<>();
+        for (ActiveVehicle av : active) {
+            if (av == null || av.isShowroomDisplay() || av.isAutonomousTransit() || av.isAmbientTraffic() || av.isTestDrive()) {
+                continue;
+            }
+            if (av.getTowingVehicleUuid() != null || !av.getSeatedPlayers().isEmpty()) {
+                continue;
+            }
+            UUID ownerId = av.getOwnedVehicle().getOwnerUuid();
+            if (ownerId == null) continue;
+            Long offAt = disconnectedAt.get(ownerId);
+            if (offAt != null && (nowMs - offAt) >= graceMs) {
+                expired.add(av.getVehicleUuid());
+            }
+        }
+        return expired;
+    }
+
+    /** Stores empty personal vehicles belonging to owners who have been offline past {@code graceMs}. */
+    public int cleanupDisconnectedOwnerVehicles(long graceMs) {
+        if (graceMs <= 0L || ownerDisconnectedAtMs.isEmpty()) return 0;
+        long now = System.currentTimeMillis();
+        List<UUID> expired = findDisconnectExpiredVehicleUuids(activeByVehicleUuid.values(), ownerDisconnectedAtMs, graceMs, now);
+        for (UUID id : expired) {
+            ActiveVehicle av = activeByVehicleUuid.get(id);
+            UUID ownerId = av != null ? av.getOwnedVehicle().getOwnerUuid() : null;
+            if (despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true) && ownerId != null) {
+                autoStoredCountsByOwner.merge(ownerId, 1, Integer::sum);
+            }
+        }
+        return expired.size();
+    }
+
+    /** Pure testable selector for active vehicles residing in {@code worldName}. */
+    public static List<UUID> findVehicleUuidsInWorld(Collection<ActiveVehicle> active, String worldName) {
+        if (active == null || active.isEmpty() || worldName == null || worldName.isBlank()) {
+            return List.of();
+        }
+        List<UUID> out = new ArrayList<>();
+        for (ActiveVehicle av : active) {
+            if (av == null || av.getLocation() == null || av.getLocation().getWorld() == null) continue;
+            if (worldName.equalsIgnoreCase(av.getLocation().getWorld().getName())) {
+                out.add(av.getVehicleUuid());
+            }
+        }
+        return out;
+    }
+
+    /** Cleanly despawns all active vehicles in an unloading world while preserving persistent parked flags. */
+    public int despawnVehiclesInWorld(String worldName) {
+        List<UUID> ids = findVehicleUuidsInWorld(activeByVehicleUuid.values(), worldName);
+        for (UUID id : ids) {
+            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false);
+        }
+        return ids.size();
     }
 
     @Override

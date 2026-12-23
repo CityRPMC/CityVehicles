@@ -6,6 +6,7 @@ import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.permission.CityPermissions;
+import com.cityvehicles.prefs.PlayerPrefsManager;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -23,11 +24,16 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
     private final String pluginVersion;
     private com.cityvehicles.enforcement.TicketManager ticketManager;
     private com.cityvehicles.agreement.AgreementManager agreementManager;
+    private PlayerPrefsManager prefsManager;
     private int defaultGarageLimit = 10;
 
     public void setManagers(com.cityvehicles.enforcement.TicketManager ticketManager, com.cityvehicles.agreement.AgreementManager agreementManager) {
         this.ticketManager = ticketManager;
         this.agreementManager = agreementManager;
+    }
+
+    public void setPrefsManager(PlayerPrefsManager prefsManager) {
+        this.prefsManager = prefsManager;
     }
 
     public void setDefaultGarageLimit(int defaultGarageLimit) {
@@ -88,6 +94,12 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
             }
             return String.valueOf(defaultGarageLimit);
         }
+        PlayerPrefsManager.PlayerPrefs prefs = prefsManager != null
+                ? prefsManager.get(offlinePlayer.getUniqueId())
+                : PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        if ("speed_unit".equals(key)) {
+            return PlayerPrefsManager.unitLabel(prefs.speedUnit());
+        }
         if (!(offlinePlayer instanceof Player player) || !player.isOnline()) {
             return "";
         }
@@ -95,16 +107,30 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
         if ("riding".equals(key)) {
             return active != null ? "true" : "false";
         }
-        return resolveVehiclePlaceholder(active, key);
+        return resolveVehiclePlaceholder(active, key, prefs);
+    }
+
+    /** Backward-compatible overload defaulting to {@code KM/H} preferences. */
+    public static @Nullable String resolveVehiclePlaceholder(@Nullable ActiveVehicle active, @NotNull String rawKey) {
+        return resolveVehiclePlaceholder(active, rawKey, PlayerPrefsManager.PlayerPrefs.DEFAULT);
     }
 
     /** Pure testable placeholder resolver for the vehicle a player is currently riding (or {@code null}). */
-    public static @Nullable String resolveVehiclePlaceholder(@Nullable ActiveVehicle active, @NotNull String rawKey) {
+    public static @Nullable String resolveVehiclePlaceholder(
+            @Nullable ActiveVehicle active,
+            @NotNull String rawKey,
+            @Nullable PlayerPrefsManager.PlayerPrefs prefs
+    ) {
         String key = rawKey.toLowerCase(Locale.ROOT);
+        PlayerPrefsManager.PlayerPrefs safePrefs = prefs != null ? prefs : PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        if ("speed_unit".equals(key)) {
+            return PlayerPrefsManager.unitLabel(safePrefs.speedUnit());
+        }
         if (active == null) {
             return switch (key) {
-                case "speed", "fuel_pct", "fuel_max", "health", "health_max", "health_pct",
+                case "speed", "speed_preferred", "fuel_pct", "fuel_max", "health", "health_max", "health_pct",
                      "engine_health", "body_health", "tire_health", "battery_health", "cruise_speed" -> "0";
+                case "odometer", "odometer_mi" -> "0.0";
                 case "vipfx" -> "None";
                 case "locked" -> "false";
                 case "gear", "name", "plate", "fuel", "template", "template_id" -> "-";
@@ -118,6 +144,10 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
 
         return switch (key) {
             case "speed" -> String.valueOf(Math.round(Math.abs(active.getCurrentSpeedKmh())));
+            case "speed_preferred" -> String.valueOf(Math.round(
+                    PlayerPrefsManager.convertToDisplaySpeed(Math.abs(active.getCurrentSpeedKmh()), safePrefs.speedUnit())));
+            case "odometer" -> String.format(Locale.US, "%.1f", ov.getOdometerKm());
+            case "odometer_mi" -> String.format(Locale.US, "%.1f", ov.getOdometerKm() * PlayerPrefsManager.KMH_TO_MPH);
             case "gear" -> active.getGearDisplay();
             case "fuel" -> String.format(Locale.US, "%.1f", ov.getCurrentFuel());
             case "fuel_max" -> String.format(Locale.US, "%.1f", ov.getEffectiveFuelTankLiters(tpl));

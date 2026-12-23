@@ -123,6 +123,31 @@ public class MessageService {
         return LEGACY.deserialize(full);
     }
 
+    public boolean hasKey(String key) {
+        FileConfiguration cfg = this.config;
+        return cfg != null && cfg.contains("messages." + key);
+    }
+
+    /** Renders a messages.yml key if present and wired, otherwise renders {@code fallbackMini} with placeholder substitution. */
+    public static Component renderOrFallback(MessageService ms, String key, Map<String, ?> placeholders, String fallbackMini) {
+        if (ms != null && ms.hasKey(key)) {
+            return ms.render(key, placeholders);
+        }
+        String text = fallbackMini != null ? fallbackMini : key;
+        if (placeholders != null && !placeholders.isEmpty()) {
+            for (Map.Entry<String, ?> entry : placeholders.entrySet()) {
+                text = text.replace("%" + entry.getKey() + "%", String.valueOf(entry.getValue()));
+            }
+        }
+        return ms != null ? ms.parseRaw(text) : MM.deserialize(text);
+    }
+
+    /** Null-safe sender wrapper around {@link #renderOrFallback(MessageService, String, Map, String)}. */
+    public static void sendOrFallback(MessageService ms, CommandSender sender, String key, Map<String, ?> placeholders, String fallbackMini) {
+        if (sender == null) return;
+        sender.sendMessage(renderOrFallback(ms, key, placeholders, fallbackMini));
+    }
+
     /** Formats a clickable MiniMessage button that executes a command on click and shows a hover tooltip. */
     public static String clickableButton(String labelMini, String runCommand, String hoverMini) {
         String safeLabel = labelMini != null ? labelMini : "[Click]";

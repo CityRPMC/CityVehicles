@@ -66,8 +66,7 @@ import java.util.function.Supplier;
 public class GuiManager implements Listener {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
-    private static final int GARAGE_PAGE_SIZE = 45;
-    private static final int DEALERSHIP_PAGE_SIZE = 36;
+    private static final int GARAGE_PAGE_SIZE = 36;
 
     public enum MenuType {
         GARAGE_LIST,
@@ -79,7 +78,11 @@ public class GuiManager implements Listener {
         SHARED_DRIVERS,
         ADD_SHARED_DRIVER,
         MECHANIC_WORKSHOP,
-        VIP_FX_PICKER
+        VIP_FX_PICKER,
+        TICKETS,
+        CONTRACTS,
+        RADIO_PICKER,
+        PREFS
     }
 
     public record CityMenuHolder(
@@ -102,12 +105,17 @@ public class GuiManager implements Listener {
     private final RadioManager radioManager;
     private final EconomyBridge economy;
     private final Supplier<FileConfiguration> configSupplier;
+    private final EcosystemGuiMenus ecosystemMenus;
+    private final ShopAndGuideMenus shopAndGuideMenus;
     private CityTaxesBridge taxesBridge;
     private AgreementManager agreementManager;
     private TicketManager ticketManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
     private EnforcementManager enforcementManager;
+    private com.cityvehicles.message.MessageService messageService;
+    private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
+    private com.cityvehicles.integration.CityMarriageBridge marriageBridge;
 
     public GuiManager(
             VehicleManager vehicleManager,
@@ -121,6 +129,8 @@ public class GuiManager implements Listener {
         this.radioManager = radioManager;
         this.economy = economy;
         this.configSupplier = configSupplier;
+        this.ecosystemMenus = new EcosystemGuiMenus(this, vehicleManager, itemManager, radioManager, economy);
+        this.shopAndGuideMenus = new ShopAndGuideMenus(this, vehicleManager, itemManager, economy, configSupplier);
     }
 
     public void setIntegrations(
@@ -138,6 +148,40 @@ public class GuiManager implements Listener {
         this.auditLog = auditLog;
         this.enforcementManager = enforcementManager;
     }
+
+    public void setMessageService(com.cityvehicles.message.MessageService messageService) {
+        this.messageService = messageService;
+    }
+
+    public void setPrefsManager(com.cityvehicles.prefs.PlayerPrefsManager prefsManager) {
+        this.prefsManager = prefsManager;
+    }
+
+    public void setMarriageBridge(com.cityvehicles.integration.CityMarriageBridge marriageBridge) {
+        this.marriageBridge = marriageBridge;
+    }
+
+    public void cleanupPlayer(UUID playerUuid) {
+        if (mechanicInvoiceManager != null) {
+            mechanicInvoiceManager.cleanupPlayer(playerUuid);
+        }
+    }
+
+    CityTaxesBridge getTaxesBridge() { return taxesBridge; }
+    AgreementManager getAgreementManager() { return agreementManager; }
+    TicketManager getTicketManager() { return ticketManager; }
+    MechanicInvoiceManager getMechanicInvoiceManager() { return mechanicInvoiceManager; }
+    AuditLog getAuditLog() { return auditLog; }
+    com.cityvehicles.message.MessageService getMessageService() { return messageService; }
+    com.cityvehicles.prefs.PlayerPrefsManager getPrefsManager() { return prefsManager; }
+    com.cityvehicles.integration.CityMarriageBridge getMarriageBridge() { return marriageBridge; }
+
+    public void openTicketsMenu(Player player) { ecosystemMenus.openTicketsMenu(player, 0); }
+    public void openTicketsMenu(Player player, int page) { ecosystemMenus.openTicketsMenu(player, page); }
+    public void openContractsMenu(Player player) { ecosystemMenus.openContractsMenu(player, 0); }
+    public void openContractsMenu(Player player, int page) { ecosystemMenus.openContractsMenu(player, page); }
+    public void openRadioPickerMenu(Player player, ActiveVehicle active) { ecosystemMenus.openRadioPickerMenu(player, active); }
+    public void openPrefsMenu(Player player) { ecosystemMenus.openPrefsMenu(player); }
 
     // =========================================================================
     // 1. PAGINATED 3D GARAGE MENU
@@ -209,7 +253,12 @@ public class GuiManager implements Listener {
             } else {
                 lore.add(noItalic("<gray>Paint: <white>Factory Original"));
             }
-            lore.add(noItalic(String.format("<gray>Fuel: <gold>%.1fL <dark_gray>| <gray>HP: <red>%.0f", ov.getCurrentFuel(), ov.getCurrentHealth())));
+            var pPrefs = prefsManager != null
+                    ? prefsManager.get(player.getUniqueId())
+                    : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
+            lore.add(noItalic(String.format("<gray>Fuel: <gold>%.1fL <dark_gray>| <gray>HP: <red>%.0f <dark_gray>| <gray>Odo: <aqua>%s",
+                    ov.getCurrentFuel(), ov.getCurrentHealth(),
+                    com.cityvehicles.prefs.PlayerPrefsManager.formatDistance(ov.getOdometerKm(), pPrefs.speedUnit()))));
             lore.add(noItalic(String.format("<gray>Eng <white>%.0f%% <dark_gray>| <gray>Body <white>%.0f%% <dark_gray>| <gray>Tire <white>%.0f%% <dark_gray>| <gray>Bat <white>%.0f%%",
                     ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth())));
             if (ov.getInsuredUntilMs() > 0L) {
@@ -265,7 +314,26 @@ public class GuiManager implements Listener {
             inv.setItem(slot++, icon);
         }
 
-        fillRange(inv, 45, 53);
+        // Row 4 (36..44): Fixed quick-access menu bar
+        fillRange(inv, 36, 53);
+        int openTickets = ticketManager != null ? ticketManager.outstandingCount(player.getUniqueId()) : 0;
+        inv.setItem(38, makeButton(Material.PAPER,
+                openTickets > 0 ? "<red>💳 Tickets (" + openTickets + ")" : "<green>💳 Tickets & Fines",
+                List.of(openTickets > 0 ? "<gray>Unpaid tickets: <red>" + openTickets : "<gray>No unpaid tickets!", "<yellow>Click <gray>to open Tickets GUI")));
+        int activeContracts = agreementManager != null ? agreementManager.getAgreementsForPlayer(player.getUniqueId()).size() : 0;
+        inv.setItem(39, makeButton(Material.WRITABLE_BOOK, "<aqua>📄 Contracts (" + activeContracts + ")",
+                List.of("<gray>Rent, Lease & Finance offers", "<yellow>Click <gray>to open Contracts GUI")));
+        if (player.hasPermission(CityPermissions.DEALERSHIP)) {
+            inv.setItem(40, makeButton(Material.EMERALD, "<green>🛒 Vehicle Dealership", List.of("<gray>Browse & test-drive 3D vehicles")));
+        }
+        if (player.hasPermission(CityPermissions.FUEL)) {
+            inv.setItem(41, makeButton(Material.BLAZE_POWDER, "<gold>⛽ Fuel & Utility Shop", List.of("<gray>Buy Jerrycans, Spray Guns & Repair Kits")));
+        }
+        inv.setItem(42, makeButton(Material.KNOWLEDGE_BOOK, "<aqua>📘 CityVehicles Handbook", List.of("<gray>Controls, repairs, wraps, contracts & garages")));
+        inv.setItem(43, makeButton(Material.CLOCK, "<light_purple>⚙ Driver Preferences",
+                List.of("<gray>Units (km/h ↔ mph), HUD mode & radio mute", "<yellow>Click <gray>to customize")));
+
+        // Row 5 (45..53): Pagination, Filter, Sort, Switch Garage, Store All
         if (safePage > 0) {
             inv.setItem(45, makeButton(Material.ARROW, "<yellow>⬅ Previous Page", List.of("<gray>Go to page " + safePage)));
         }
@@ -277,20 +345,13 @@ public class GuiManager implements Listener {
             inv.setItem(47, makeButton(Material.ENDER_CHEST, "<aqua>🏘 Switch Garage (" + accessible.size() + ")",
                     List.of("<gray>Current: <white>" + cleanGarageName, "<yellow>Click <gray>to cycle accessible garages")));
         }
-        if (player.hasPermission(CityPermissions.DEALERSHIP)) {
-            inv.setItem(48, makeButton(Material.EMERALD, "<green>🛒 Vehicle Dealership", List.of("<gray>Browse & test-drive 3D vehicles")));
-        }
-        inv.setItem(49, makeButton(Material.KNOWLEDGE_BOOK, "<aqua>📘 CityVehicles Handbook", List.of("<gray>Controls, repairs, wraps, contracts & garages")));
-        if (player.hasPermission(CityPermissions.FUEL)) {
-            inv.setItem(50, makeButton(Material.BLAZE_POWDER, "<gold>⛽ Fuel & Utility Shop", List.of("<gray>Buy Jerrycans, Spray Guns & Repair Kits")));
+        if (activeCountInGarage > 0) {
+            inv.setItem(49, makeButton(Material.CHEST_MINECART, "<yellow>⬇ Store All Active (" + activeCountInGarage + ")",
+                    List.of("<gray>Returns all accessible active vehicles", "<gray>in this garage back into storage.")));
         }
         inv.setItem(51, makeButton(Material.COMPARATOR, "<gold>⇅ Sort: <white>" + sort, List.of(
                 "<gray>Modes: NAME · SPEED · PLATE · HEALTH",
                 "<yellow>Click <gray>to cycle sort order")));
-        if (activeCountInGarage > 0) {
-            inv.setItem(52, makeButton(Material.CHEST_MINECART, "<yellow>⬇ Store All Active (" + activeCountInGarage + ")",
-                    List.of("<gray>Returns all accessible active vehicles", "<gray>in this garage back into storage.")));
-        }
         if (safePage + 1 < totalPages) {
             inv.setItem(53, makeButton(Material.ARROW, "<yellow>➡ Next Page", List.of("<gray>Go to page " + (safePage + 2))));
         }
@@ -380,115 +441,15 @@ public class GuiManager implements Listener {
     // =========================================================================
 
     public void openDealershipShop(Player player) {
-        openDealershipShop(player, "ALL", "NAME", "", 0);
+        shopAndGuideMenus.openDealershipShop(player, "ALL", "NAME", "", 0);
     }
 
     public void openDealershipShop(Player player, String categoryFilter, int page) {
-        openDealershipShop(player, categoryFilter, "NAME", "", page);
+        shopAndGuideMenus.openDealershipShop(player, categoryFilter, "NAME", "", page);
     }
 
     public void openDealershipShop(Player player, String categoryFilter, String sortMode, String searchQuery, int page) {
-        if (!player.hasPermission(CityPermissions.DEALERSHIP) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>You do not have permission to open the Dealership."));
-            return;
-        }
-        String filter = (categoryFilter == null || categoryFilter.isBlank()) ? "ALL" : categoryFilter.toUpperCase(Locale.ROOT);
-        String sort = normalizeDealershipSort(sortMode);
-        String query = searchQuery != null ? searchQuery.trim() : "";
-
-        List<VehicleTemplate> filtered = filterAndSortTemplates(
-                vehicleManager.getAllTemplates(), filter, sort, query, CityPermissions.isAdmin(player));
-
-        int totalPages = Math.max(1, (int) Math.ceil((double) filtered.size() / DEALERSHIP_PAGE_SIZE));
-        int safePage = Math.max(0, Math.min(page, totalPages - 1));
-        int fromIdx = safePage * DEALERSHIP_PAGE_SIZE;
-        int toIdx = Math.min(filtered.size(), fromIdx + DEALERSHIP_PAGE_SIZE);
-        List<VehicleTemplate> pageItems = filtered.subList(fromIdx, toIdx);
-        List<String> slotTemplates = pageItems.stream().map(VehicleTemplate::id).toList();
-
-        CityMenuHolder holder = new CityMenuHolder(
-                MenuType.DEALERSHIP_SHOP, null, null, filter + "|" + sort + "|" + query, safePage, List.of(), slotTemplates
-        );
-        boolean guiBuyEnabled = configSupplier.get().getBoolean("dealership.gui-buying-enabled", false);
-        String searchBadge = query.isEmpty() ? "" : " <yellow>[" + query + "]";
-        Inventory inv = Bukkit.createInventory(holder, 54, noItalic(
-                (guiBuyEnabled ? "<dark_gray>🛒 Dealership: <aqua>" : "<dark_gray>📘 Vehicle Catalog: <aqua>")
-                        + filter + searchBadge + " <gray>(" + (safePage + 1) + "/" + totalPages + ")"
-        ));
-
-        // Top row: Category filter tabs (0..6) + filler (7) + Player Balance / Minetorio (8)
-        inv.setItem(0, makeTabButton(Material.NETHER_STAR, "ALL", "All Vehicles", filter));
-        inv.setItem(1, makeTabButton(Material.MINECART, "CAR", "Cars & Trucks", filter));
-        inv.setItem(2, makeTabButton(Material.SADDLE, "BIKE", "Motorcycles & Bikes", filter));
-        inv.setItem(3, makeTabButton(Material.FEATHER, "PLANE", "Airplanes", filter));
-        inv.setItem(4, makeTabButton(Material.PHANTOM_MEMBRANE, "HELICOPTER", "Helicopters", filter));
-        inv.setItem(5, makeTabButton(Material.OAK_BOAT, "WATER", "Boats & Submarines", filter));
-        inv.setItem(6, makeTabButton(Material.IRON_BLOCK, "HEAVY", "Tanks & Heavy Equipment", filter));
-        inv.setItem(7, makeFiller());
-        inv.setItem(8, makeButton(guiBuyEnabled ? Material.GOLD_INGOT : Material.CRAFTING_TABLE,
-                guiBuyEnabled ? "<gold>💰 Your Balance: <green>" + economy.format(economy.getBalance(player))
-                        : "<gold>⚙ Crafted via Minetorio",
-                List.of(guiBuyEnabled ? "<gray>Click any unlocked vehicle below to purchase"
-                        : "<gray>Right-Click any model for a free 60s Test Drive!")));
-
-        // Slots 9..44: 36 3D vehicle models per page
-        int slot = 9;
-        for (VehicleTemplate tpl : pageItems) {
-            boolean canBuyPerm = CityPermissions.canBuyVehicle(player, tpl);
-
-            List<Component> lore = new ArrayList<>();
-            lore.add(noItalic("<gray>Category: <aqua>" + tpl.category().name()));
-            lore.add(noItalic(String.format("<gray>Top Speed: <white>%.0f km/h <dark_gray>| <gray>Seats: <white>%d",
-                    tpl.stats().baseMaxSpeedKmh(), tpl.seats().size())));
-            lore.add(noItalic(String.format("<gray>Fuel Tank: <white>%.0fL (%s) <dark_gray>| <gray>Trunk: <white>%d slots",
-                    tpl.stats().baseFuelTankLiters(), tpl.stats().fuelTypeId(), tpl.trunkSlots())));
-            if (guiBuyEnabled) {
-                lore.add(noItalic("<gray>Price: <green>" + economy.format(tpl.buyPrice())));
-                if (!canBuyPerm) {
-                    String needed = tpl.requiredRoleGroup() != null
-                            ? CityPermissions.roleNodeFor("buy", tpl.requiredRoleGroup())
-                            : CityPermissions.nodeFor("buy", tpl.id());
-                    lore.add(noItalic("<red>🔒 Requires permission: <gray>" + needed));
-                } else {
-                    lore.add(noItalic("<yellow>Left-Click <gray>to buy into your Personal Garage!"));
-                    lore.add(noItalic("<light_purple>Right-Click <gray>for a free 60s Test Drive!"));
-                }
-            } else {
-                lore.add(noItalic("<aqua>⚙ Obtained by crafting via <yellow>Minetorio"));
-                lore.add(noItalic("<light_purple>Right-Click <gray>for a free 60s Test Drive!"));
-            }
-
-            inv.setItem(slot++, itemManager.createVehicleDisplayIcon(
-                    tpl,
-                    -1,
-                    "<gold><name>",
-                    Placeholder.unparsed("name", tpl.displayName()),
-                    lore
-            ));
-        }
-
-        fillRange(inv, 45, 53);
-        if (safePage > 0) {
-            inv.setItem(45, makeButton(Material.ARROW, "<yellow>⬅ Previous Page", List.of("<gray>Page " + safePage)));
-        }
-        inv.setItem(47, makeButton(Material.COMPARATOR, "<gold>⇅ Sort: <white>" + sort, List.of(
-                "<gray>Modes: NAME · SPEED · PRICE · SEATS",
-                "<yellow>Click <gray>to cycle sort order")));
-        inv.setItem(49, makeButton(Material.ENDER_CHEST, "<aqua>🚘 Back to My Garage", List.of("<gray>Return to your Personal Garage")));
-        if (!query.isEmpty()) {
-            inv.setItem(51, makeButton(Material.SPYGLASS, "<yellow>🔍 Search: <white>" + query, List.of(
-                    "<gray>Matches: <white>" + filtered.size(),
-                    "<red>Click <gray>to clear search")));
-        } else {
-            inv.setItem(51, makeButton(Material.SPYGLASS, "<aqua>🔍 Search Vehicles", List.of(
-                    "<gray>Use <yellow>/v shop <name></yellow> to search",
-                    "<gray>by name, id, or category!")));
-        }
-        if (safePage + 1 < totalPages) {
-            inv.setItem(53, makeButton(Material.ARROW, "<yellow>➡ Next Page", List.of("<gray>Page " + (safePage + 2))));
-        }
-
-        player.openInventory(inv);
+        shopAndGuideMenus.openDealershipShop(player, categoryFilter, sortMode, searchQuery, page);
     }
 
     /** Pure testable filter, search & sort helper for Dealership / Catalog templates. */
@@ -499,66 +460,7 @@ public class GuiManager implements Listener {
             String searchQuery,
             boolean isAdmin
     ) {
-        if (templates == null || templates.isEmpty()) return List.of();
-        String safeTab = (tab == null || tab.isBlank()) ? "ALL" : tab.trim().toUpperCase(Locale.ROOT);
-        String sort = normalizeDealershipSort(sortMode);
-        String q = searchQuery != null ? searchQuery.trim().toLowerCase(Locale.ROOT) : "";
-
-        Comparator<VehicleTemplate> comp = switch (sort) {
-            case "SPEED" -> Comparator.<VehicleTemplate>comparingDouble(t -> t.stats().baseMaxSpeedKmh()).reversed()
-                    .thenComparing(VehicleTemplate::displayName, String.CASE_INSENSITIVE_ORDER);
-            case "PRICE" -> Comparator.comparingDouble(VehicleTemplate::buyPrice)
-                    .thenComparing(VehicleTemplate::displayName, String.CASE_INSENSITIVE_ORDER);
-            case "SEATS" -> Comparator.<VehicleTemplate>comparingInt(t -> t.seats().size()).reversed()
-                    .thenComparing(VehicleTemplate::displayName, String.CASE_INSENSITIVE_ORDER);
-            default -> Comparator.comparing(VehicleTemplate::displayName, String.CASE_INSENSITIVE_ORDER);
-        };
-
-        return templates.stream()
-                .filter(tpl -> tpl.buyPrice() > 0.0 || isAdmin)
-                .filter(tpl -> matchesDealershipTab(tpl.category(), safeTab))
-                .filter(tpl -> q.isEmpty()
-                        || (tpl.displayName() != null && tpl.displayName().toLowerCase(Locale.ROOT).contains(q))
-                        || (tpl.id() != null && tpl.id().toLowerCase(Locale.ROOT).contains(q))
-                        || (tpl.category() != null && tpl.category().name().toLowerCase(Locale.ROOT).contains(q)))
-                .sorted(comp)
-                .toList();
-    }
-
-    private static String normalizeDealershipSort(String raw) {
-        if (raw == null) return "NAME";
-        String up = raw.trim().toUpperCase(Locale.ROOT);
-        return switch (up) {
-            case "SPEED", "PRICE", "SEATS" -> up;
-            default -> "NAME";
-        };
-    }
-
-    private static String nextDealershipSort(String current) {
-        return switch (normalizeDealershipSort(current)) {
-            case "NAME" -> "SPEED";
-            case "SPEED" -> "PRICE";
-            case "PRICE" -> "SEATS";
-            default -> "NAME";
-        };
-    }
-
-    private static boolean matchesDealershipTab(VehicleCategory cat, String tab) {
-        return switch (tab) {
-            case "CAR" -> cat == VehicleCategory.CAR;
-            case "BIKE" -> cat == VehicleCategory.BIKE;
-            case "PLANE" -> cat == VehicleCategory.PLANE;
-            case "HELICOPTER" -> cat == VehicleCategory.HELICOPTER;
-            case "WATER" -> cat == VehicleCategory.BOAT || cat == VehicleCategory.SUBMARINE || cat == VehicleCategory.HOVERCRAFT;
-            case "HEAVY" -> cat == VehicleCategory.TANK || cat == VehicleCategory.DRILL || cat == VehicleCategory.FORKLIFT;
-            default -> true;
-        };
-    }
-
-    private static ItemStack makeTabButton(Material mat, String key, String label, String activeTab) {
-        boolean selected = key.equalsIgnoreCase(activeTab);
-        String prefix = selected ? "<green>✔ " : "<gray>";
-        return makeButton(mat, prefix + label, List.of(selected ? "<green>Currently viewing" : "<yellow>Click to filter"));
+        return ShopAndGuideMenus.filterAndSortTemplates(templates, tab, sortMode, searchQuery, isAdmin);
     }
 
     // =========================================================================
@@ -589,14 +491,18 @@ public class GuiManager implements Listener {
 
         // Slot 8: Diagnostics & status card
         long nowMs = System.currentTimeMillis();
+        var dPrefs = prefsManager != null
+                ? prefsManager.get(player.getUniqueId())
+                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
         List<String> diagLore = new ArrayList<>();
         diagLore.add("<gray>Plate: <yellow>" + (ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A"));
+        diagLore.add("<gray>Odometer: <aqua>" + com.cityvehicles.prefs.PlayerPrefsManager.formatDistance(ov.getOdometerKm(), dPrefs.speedUnit()));
         diagLore.add(com.cityvehicles.repair.RepairManager.formatDiagnostics(ov));
         diagLore.add(String.format("<gray>HP: <white>%.0f/%.0f <dark_gray>| <gray>Fuel: <gold>%.1f/%.1fL (%s)",
                 ov.getCurrentHealth(), tpl.stats().maxHealth(),
                 ov.getCurrentFuel(), ov.getEffectiveFuelTankLiters(tpl), tpl.stats().fuelTypeId()));
         diagLore.add(active.isCruiseActive()
-                ? String.format("<aqua>⏱ Cruise: <white>%.0f km/h", active.getCruiseSpeedKmh())
+                ? "<aqua>⏱ Cruise: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(active.getCruiseSpeedKmh(), dPrefs.speedUnit())
                 : "<gray>⏱ Cruise: OFF");
         if (ov.getInsuredUntilMs() > 0L) {
             diagLore.add(ov.isInsured(nowMs)
@@ -611,6 +517,10 @@ public class GuiManager implements Listener {
         inv.setItem(8, makeButton(Material.SPYGLASS, "<aqua>📊 Vehicle Diagnostics", diagLore));
 
         fillRange(inv, 9, 17);
+        inv.setItem(13, makeButton(Material.COMPARATOR, "<light_purple>⚙ Driver Preferences",
+                List.of("<gray>Units: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(dPrefs.speedUnit())
+                        + " <dark_gray>| <gray>HUD: <white>" + dPrefs.hudMode().name(),
+                        "<yellow>Click <gray>to open Preferences GUI")));
 
         if (tpl.hasTrunk()) {
             inv.setItem(18, makeButton(Material.CHEST, "<gold>📦 Open Trunk Storage", List.of("<gray>Access the vehicle's rear cargo bay")));
@@ -623,7 +533,7 @@ public class GuiManager implements Listener {
                 List.of("<yellow>Click <gray>to toggle headlights")));
         inv.setItem(21, makeButton(Material.JUKEBOX,
                 "<light_purple>📻 Car Radio: <white>" + (ov.getActiveRadioStation() != null ? ov.getActiveRadioStation() : "OFF"),
-                List.of("<yellow>Click <gray>to cycle FM stations")));
+                List.of("<yellow>Click <gray>to open Radio Station Picker")));
         inv.setItem(22, makeButton(Material.ANVIL, "<green>🔧 Upgrades, Rims & Paint",
                 List.of("<gray>Upgrade engine, swap wheel rims & repaint")));
         String role = tpl.requiredRoleGroup();
@@ -643,8 +553,8 @@ public class GuiManager implements Listener {
         inv.setItem(27, makeButton(Material.IRON_TRAPDOOR,
                 active.isHoodOpen() ? "<yellow>🔧 Engine Hood: OPEN" : "<gray>🔧 Engine Hood: CLOSED",
                 List.of("<gray>Required open to perform engine repairs", "<yellow>Click <gray>to toggle hood")));
-        inv.setItem(28, makeButton(Material.PLAYER_HEAD, "<light_purple>👥 Shared Drivers (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
-                List.of("<gray>Only the owner & shared drivers can drive", "<yellow>Click <gray>to add/remove allowed drivers")));
+        inv.setItem(28, makeButton(Material.PLAYER_HEAD, "<light_purple>🔑 Access & Keys (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
+                List.of("<gray>Shared drivers, spouse access & re-key", "<yellow>Click <gray>to manage access")));
         if (CityPermissions.isTowAuthorized(player, CityPermissions.TOW_FLATBED) || player.hasPermission(CityPermissions.TOW)) {
             boolean isTowing = active.getTowedVehicleUuid() != null;
             boolean isFlatbed = tpl.isFlatbedCarrier();
@@ -670,12 +580,12 @@ public class GuiManager implements Listener {
                 List.of("<yellow>Click <gray>to toggle ignition")));
         inv.setItem(33, makeButton(Material.CLOCK,
                 active.isCruiseActive()
-                        ? String.format("<aqua>⏱ Cruise Control: <white>%.0f km/h", active.getCruiseSpeedKmh())
+                        ? "<aqua>⏱ Cruise Control: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(active.getCruiseSpeedKmh(), dPrefs.speedUnit())
                         : "<gray>⏱ Cruise Control: OFF",
                 List.of(active.isCruiseActive()
                         ? "<yellow>Click <gray>to turn cruise control off"
-                        : "<yellow>Click <gray>while driving >=10 km/h to lock speed",
-                        "<gray>Or run <white>/v cruise <kmh|off>")));
+                        : "<yellow>Click <gray>while driving to lock speed",
+                        "<gray>Or run <white>/v cruise <speed|off>")));
         if (hasDumpBedPart(tpl)) {
             inv.setItem(34, makeButton(Material.PISTON,
                     active.isDumpBedRaised() ? "<gold>▲ Dump Bed: RAISED" : "<gray>▼ Dump Bed: LOWERED",
@@ -886,91 +796,11 @@ public class GuiManager implements Listener {
     // =========================================================================
 
     public void openFuelAndUtilityShop(Player player) {
-        if (!player.hasPermission(CityPermissions.FUEL) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>You do not have permission to open the Fuel Shop."));
-            return;
-        }
-        FileConfiguration cfg = configSupplier.get();
-        CityMenuHolder holder = new CityMenuHolder(MenuType.FUEL_SHOP, null, null, null, 0, List.of(), List.of());
-        Inventory inv = Bukkit.createInventory(holder, 27, noItalic("<dark_gray>⛽ Fuel & Automotive Utility Shop"));
-
-        double gasPrice = cfg.getDouble("economy.jerrycan-gasoline-price", 90.0);
-        double dieselPrice = cfg.getDouble("economy.jerrycan-diesel-price", 85.0);
-        double jetPrice = cfg.getDouble("economy.jerrycan-jet-price", 150.0);
-        double sprayPrice = cfg.getDouble("economy.spray-gun-price", 350.0);
-        double bucketPrice = cfg.getDouble("economy.paint-bucket-price", 200.0);
-        double repairPrice = cfg.getDouble("economy.repair-kit-price", 250.0);
-        double extPrice = cfg.getDouble("economy.extinguisher-price", 120.0);
-
-        inv.setItem(10, makeButton(Material.BLAZE_POWDER, "<gold>⛽ 25L Unleaded Gasoline Jerrycan",
-                List.of("<gray>Full 25.0L portable gasoline can", "<gray>Price: <green>" + economy.format(gasPrice), "<yellow>Click to buy")));
-        inv.setItem(11, makeButton(Material.BLAZE_POWDER, "<yellow>⛽ 25L Heavy-Duty Diesel Jerrycan",
-                List.of("<gray>Full 25.0L diesel can for trucks & tanks", "<gray>Price: <green>" + economy.format(dieselPrice), "<yellow>Click to buy")));
-        inv.setItem(12, makeButton(Material.BLAZE_POWDER, "<aqua>⛽ 25L Aviation Jet-A1 Jerrycan",
-                List.of("<gray>Full 25.0L aviation fuel for planes & helis", "<gray>Price: <green>" + economy.format(jetPrice), "<yellow>Click to buy")));
-        inv.setItem(13, makeButton(Material.LEATHER_HORSE_ARMOR, "<aqua>🎨 Automotive Paint Spray Gun",
-                List.of("<gray>Spray-paint owned vehicles in real time", "<gray>Price: <green>" + economy.format(sprayPrice), "<yellow>Click to buy")));
-        inv.setItem(14, makeButton(Material.LEATHER_CHESTPLATE, "<gold>🪣 Automotive Paint Bucket",
-                List.of("<gray>Instant full-body color coat", "<gray>Price: <green>" + economy.format(bucketPrice), "<yellow>Click to buy")));
-        inv.setItem(15, makeButton(Material.IRON_INGOT, "<green>🔧 Mechanic's Engine Repair Kit",
-                List.of("<gray>Repairs engine HP & water stalls", "<gray>Price: <green>" + economy.format(repairPrice), "<yellow>Click to buy")));
-        inv.setItem(16, makeButton(Material.RED_CANDLE, "<red>🧯 CO2 Fire Extinguisher",
-                List.of("<gray>Extinguishes critical engine fires", "<gray>Price: <green>" + economy.format(extPrice), "<yellow>Click to buy")));
-
-        if (CityPermissions.isPolice(player)) {
-            inv.setItem(17, makeButton(Material.HEAVY_WEIGHTED_PRESSURE_PLATE, "<gold>🚓 Police Wheel Clamp",
-                    List.of("<gray>Immobilizes illegally parked vehicles", "<yellow>Click to claim (Police Only)")));
-        }
-
-        player.openInventory(inv);
+        shopAndGuideMenus.openFuelAndUtilityShop(player);
     }
 
-    // =========================================================================
-    // 6. INTERACTIVE HANDBOOK
-    // =========================================================================
-
     public void openGuideMenu(Player player) {
-        CityMenuHolder holder = new CityMenuHolder(MenuType.VEHICLE_GUIDE, null, null, null, 0, List.of(), List.of());
-        Inventory inv = Bukkit.createInventory(holder, 36, noItalic("<dark_gray>📘 CityVehicles — Handbook"));
-
-        inv.setItem(10, makeButton(Material.MINECART, "<aqua>1. Driving, Cruise Control & Drift", List.of(
-                "<gray>• <yellow>W / S</yellow>: Accelerate & Brake / Reverse",
-                "<gray>• <yellow>A / D</yellow>: Steer (Bikes, boats & planes bank!)",
-                "<gray>• <yellow>/v cruise [kmh|off]</yellow>: Cruise / speed limiter",
-                "<gray>• <yellow>Sprint (Ctrl)</yellow> or <yellow>/v horn</yellow>: Horn",
-                "<gray>• <yellow>Spacebar</yellow>: Handbrake Drift / Heli & Plane Climb",
-                "<gray>• <yellow>/v signal <left|right|hazard|off></yellow>"
-        )));
-
-        inv.setItem(12, makeButton(Material.IRON_DOOR, "<gold>2. Hood, Repairs, Trunk & Dashboard", List.of(
-                "<gray>• <yellow>Right-Click Hood</yellow> / <yellow>/v hood</yellow>: Open engine bay",
-                "<gray>• <yellow>/v diagnose</yellow>: 4-part health (Engine/Body/Tires/Battery)",
-                "<gray>• <yellow>Right-Click Rear Trunk</yellow>: Cargo storage",
-                "<gray>• <yellow>Shift + Right-Click</yellow>: Vehicle Dashboard",
-                "<gray>• <yellow>Shift + Right-Click Jerrycan</yellow>: Fill tank completely"
-        )));
-
-        inv.setItem(14, makeButton(Material.CHEST, "<green>3. Garages, Sharing & P2P Contracts", List.of(
-                "<gray>• <yellow>/garage</yellow>: Filter, sort, locate & store all cars",
-                "<gray>• <yellow>/v share <player></yellow> / <yellow>/v unshare <player></yellow>",
-                "<gray>• <yellow>/v contract <rent|lease|finance|list></yellow>",
-                "<gray>• <yellow>/v sell <player> <price></yellow> | <yellow>/v accept</yellow> | <yellow>/v decline</yellow>",
-                "<gray>• <yellow>/v tickets</yellow> | <yellow>/v insurance</yellow> | <yellow>/v find</yellow>"
-        )));
-
-        inv.setItem(16, makeButton(Material.NETHER_STAR, "<light_purple>4. Paint, 11 VIP FX Wraps & Towing", List.of(
-                "<gray>• <yellow>/v paint <#RRGGBB|reset></yellow>: Custom RGB paintjob",
-                "<gray>• <yellow>/v fx [wrap|none]</yellow>: Open Wrap Picker (11 animated FX)",
-                "<gray>• <yellow>/v shop [search]</yellow>: Catalog & 60s test drives",
-                "<gray>• <yellow>/v recover</yellow>: Roadside tow recovery",
-                "<gray>• <yellow>/v load</yellow> / <yellow>/v unload</yellow> (<yellow>hitch</yellow>/<yellow>unhitch</yellow>)"
-        )));
-
-        inv.setItem(29, makeButton(Material.ENDER_CHEST, "<green>🚘 Open My Garage (/garage)", List.of("<yellow>Click to open your Personal Garage")));
-        inv.setItem(31, makeButton(Material.EMERALD, "<gold>🛒 Open Dealership (/v shop)", List.of("<yellow>Click to browse 3D vehicles")));
-        inv.setItem(33, makeButton(Material.BLAZE_POWDER, "<aqua>⛽ Open Fuel & Tool Shop (/fuel)", List.of("<yellow>Click to buy Jerrycans, Spray Guns & Kits")));
-
-        player.openInventory(inv);
+        shopAndGuideMenus.openGuideMenu(player);
     }
 
     // =========================================================================
@@ -991,13 +821,17 @@ public class GuiManager implements Listener {
             case GARAGE_LIST -> handleGarageClick(player, holder, slot, event.getClick());
             case VEHICLE_DASHBOARD -> handleDashboardClick(player, holder, slot);
             case UPGRADE_TUNING -> handleUpgradeClick(player, holder, slot, event.getClick());
-            case DEALERSHIP_SHOP -> handleDealershipClick(player, holder, slot, event.isRightClick());
-            case FUEL_SHOP -> handleFuelShopClick(player, slot);
-            case VEHICLE_GUIDE -> handleGuideClick(player, slot);
-            case SHARED_DRIVERS -> handleSharedDriversClick(player, holder, slot);
-            case ADD_SHARED_DRIVER -> handleAddSharedDriverClick(player, holder, slot);
-            case MECHANIC_WORKSHOP -> handleMechanicClick(player, holder, slot);
+            case DEALERSHIP_SHOP -> shopAndGuideMenus.handleDealershipClick(player, holder, slot, event.isRightClick());
+            case FUEL_SHOP -> shopAndGuideMenus.handleFuelShopClick(player, slot);
+            case VEHICLE_GUIDE -> shopAndGuideMenus.handleGuideClick(player, slot);
+            case SHARED_DRIVERS -> ecosystemMenus.handleSharedDriversClick(player, holder, slot);
+            case ADD_SHARED_DRIVER -> ecosystemMenus.handleAddSharedDriverClick(player, holder, slot);
+            case MECHANIC_WORKSHOP -> shopAndGuideMenus.handleMechanicClick(player, holder, slot);
             case VIP_FX_PICKER -> handleVipFxClick(player, holder, slot);
+            case TICKETS -> ecosystemMenus.handleTicketsClick(player, holder, slot, event.getClick());
+            case CONTRACTS -> ecosystemMenus.handleContractsClick(player, holder, slot, event.getClick());
+            case RADIO_PICKER -> ecosystemMenus.handleRadioPickerClick(player, holder, slot);
+            case PREFS -> ecosystemMenus.handlePrefsClick(player, slot);
         }
     }
 
@@ -1015,23 +849,19 @@ public class GuiManager implements Listener {
         }
     }
 
-    private void handleGuideClick(Player player, int slot) {
-        if (slot == 29) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
-            openGarageMenu(player, g);
-        } else if (slot == 31) {
-            openDealershipShop(player);
-        } else if (slot == 33) {
-            openFuelAndUtilityShop(player);
-        }
-    }
-
     private void handleGarageClick(Player player, CityMenuHolder holder, int slot, ClickType clickType) {
         Garage g = vehicleManager.getGarage(holder.garageName())
                 .orElseGet(() -> vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString()));
         String[] state = (holder.filterKey() != null ? holder.filterKey() : "ALL:NAME").split(":", 2);
         String filter = state.length > 0 ? normalizeGarageFilter(state[0]) : "ALL";
         String sort = state.length > 1 ? normalizeGarageSort(state[1]) : "NAME";
+
+        if (slot == 38) { openTicketsMenu(player); return; }
+        if (slot == 39) { openContractsMenu(player); return; }
+        if (slot == 40) { openDealershipShop(player); return; }
+        if (slot == 41) { openFuelAndUtilityShop(player); return; }
+        if (slot == 42) { openGuideMenu(player); return; }
+        if (slot == 43) { openPrefsMenu(player); return; }
 
         if (slot == 45 && holder.page() > 0) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.1f);
@@ -1041,35 +871,6 @@ public class GuiManager implements Listener {
         if (slot == 46) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
             openGarageMenu(player, g, 0, nextGarageFilter(filter), sort);
-            return;
-        }
-        if (slot == 51) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
-            openGarageMenu(player, g, 0, filter, nextGarageSort(sort));
-            return;
-        }
-        if (slot == 52) {
-            int stored = 0;
-            for (UUID vUuid : new ArrayList<>(g.getVehicleUuids())) {
-                OwnedVehicle ov = vehicleManager.getOwnedVehicle(vUuid).orElse(null);
-                if (ov == null || vehicleManager.getActiveVehicle(vUuid).isEmpty()) continue;
-                if (CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REMOVE)
-                        || CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.SPAWN)) {
-                    if (vehicleManager.despawnVehicle(vUuid)) {
-                        stored++;
-                    }
-                }
-            }
-            if (stored > 0) {
-                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.1f);
-                player.sendMessage(MM.deserialize("<green>✔ Stored <gold>" + stored + "</gold> active vehicle(s) back into your garage."));
-            }
-            openGarageMenu(player, g, holder.page(), filter, sort);
-            return;
-        }
-        if (slot == 53) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.1f);
-            openGarageMenu(player, g, holder.page() + 1, filter, sort);
             return;
         }
         if (slot == 47) {
@@ -1088,20 +889,37 @@ public class GuiManager implements Listener {
             }
             return;
         }
-        if (slot == 48) {
-            openDealershipShop(player);
-            return;
-        }
         if (slot == 49) {
-            openGuideMenu(player);
+            int stored = 0;
+            for (UUID vUuid : new ArrayList<>(g.getVehicleUuids())) {
+                OwnedVehicle ov = vehicleManager.getOwnedVehicle(vUuid).orElse(null);
+                if (ov == null || vehicleManager.getActiveVehicle(vUuid).isEmpty()) continue;
+                if (CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REMOVE)
+                        || CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.SPAWN)) {
+                    if (vehicleManager.despawnVehicle(vUuid)) {
+                        stored++;
+                    }
+                }
+            }
+            if (stored > 0) {
+                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.1f);
+                player.sendMessage(MM.deserialize("<green>✔ Stored <gold>" + stored + "</gold> active vehicle(s) back into your garage."));
+            }
+            openGarageMenu(player, g, holder.page(), filter, sort);
             return;
         }
-        if (slot == 50) {
-            openFuelAndUtilityShop(player);
+        if (slot == 51) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
+            openGarageMenu(player, g, 0, filter, nextGarageSort(sort));
+            return;
+        }
+        if (slot == 53) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.1f);
+            openGarageMenu(player, g, holder.page() + 1, filter, sort);
             return;
         }
 
-        if (slot >= holder.slotVehicles().size()) return;
+        if (slot >= GARAGE_PAGE_SIZE || slot >= holder.slotVehicles().size()) return;
         UUID vUuid = holder.slotVehicles().get(slot);
         OwnedVehicle ov = vehicleManager.getOwnedVehicle(vUuid).orElse(null);
         if (ov == null) return;
@@ -1223,6 +1041,7 @@ public class GuiManager implements Listener {
             return;
         }
         switch (slot) {
+            case 13 -> openPrefsMenu(player);
             case 18 -> {
                 if (!active.getTemplate().hasTrunk() || active.getTrunkInventory() == null) return;
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.OPEN_TRUNK) && ov.isLocked()) {
@@ -1248,12 +1067,7 @@ public class GuiManager implements Listener {
                 vehicleManager.getRenderer().updateTransforms(active, 0.05);
                 openVehicleDashboard(player, active);
             }
-            case 21 -> {
-                String nextStation = radioManager.cycleNextStation(active);
-                vehicleManager.saveOwnedVehicle(ov);
-                player.sendMessage(MM.deserialize("<light_purple>📻 Radio tuned to: <white><st>", Placeholder.unparsed("st", nextStation)));
-                openVehicleDashboard(player, active);
-            }
+            case 21 -> openRadioPickerMenu(player, active);
             case 22 -> {
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                     player.sendMessage(MM.deserialize("<red>You do not have permission to tune this vehicle."));
@@ -1621,175 +1435,19 @@ public class GuiManager implements Listener {
         openVipFxMenu(player, ov);
     }
 
-    private void handleDealershipClick(Player player, CityMenuHolder holder, int slot, boolean isRightClick) {
-        String[] parts = (holder.filterKey() != null ? holder.filterKey() : "ALL|NAME|").split("\\|", 3);
-        String tab = parts.length > 0 && !parts[0].isEmpty() ? parts[0] : "ALL";
-        String sort = parts.length > 1 ? normalizeDealershipSort(parts[1]) : "NAME";
-        String query = parts.length > 2 ? parts[2] : "";
-
-        // Filter tabs (0..6)
-        String nextFilter = switch (slot) {
-            case 0 -> "ALL";
-            case 1 -> "CAR";
-            case 2 -> "BIKE";
-            case 3 -> "PLANE";
-            case 4 -> "HELICOPTER";
-            case 5 -> "WATER";
-            case 6 -> "HEAVY";
-            default -> null;
-        };
-        if (nextFilter != null) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.15f);
-            openDealershipShop(player, nextFilter, sort, query, 0);
-            return;
-        }
-        if (slot == 45 && holder.page() > 0) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.1f);
-            openDealershipShop(player, tab, sort, query, holder.page() - 1);
-            return;
-        }
-        if (slot == 47) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
-            openDealershipShop(player, tab, nextDealershipSort(sort), query, 0);
-            return;
-        }
-        if (slot == 51) {
-            if (!query.isEmpty()) {
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 0.9f);
-                openDealershipShop(player, tab, sort, "", 0);
-            } else {
-                player.sendMessage(MM.deserialize("<aqua>🔍 Search vehicles anytime with <yellow>/v shop <name></yellow>."));
-            }
-            return;
-        }
-        if (slot == 53) {
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.1f);
-            openDealershipShop(player, tab, sort, query, holder.page() + 1);
-            return;
-        }
-        if (slot == 49) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
-            openGarageMenu(player, g);
-            return;
-        }
-
-        int listIdx = slot - 9;
-        if (listIdx < 0 || listIdx >= holder.slotTemplates().size()) return;
-        String tplId = holder.slotTemplates().get(listIdx);
-        VehicleTemplate tpl = vehicleManager.getTemplate(tplId).orElse(null);
-        if (tpl == null) return;
-
-        if (!CityPermissions.canBuyVehicle(player, tpl)) {
-            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
-            player.sendMessage(MM.deserialize("<red>🔒 You do not have permission (<gray>"
-                    + CityPermissions.nodeFor("buy", tpl.id()) + "<red>) to buy this vehicle."));
-            return;
-        }
-
-        if (isRightClick) {
-            // Free 60-second transient Test Drive (never persisted to DB)
-            for (ActiveVehicle existing : vehicleManager.getActiveVehicles()) {
-                if (existing.isTestDrive() && player.getUniqueId().equals(existing.getTestDriveOwnerUuid())) {
-                    vehicleManager.despawnVehicle(existing.getVehicleUuid());
-                }
-            }
-            OwnedVehicle demo = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
-            demo.setCustomName("Test Drive " + tpl.displayName());
-            demo.setCurrentFuel(tpl.stats().baseFuelTankLiters());
-            demo.setCurrentHealth(tpl.stats().maxHealth());
-            ActiveVehicle spawned = vehicleManager.spawnTransientVehicle(demo, tpl, player.getLocation());
-            spawned.configureTestDrive(player.getUniqueId(), 60_000L);
-            spawned.setTestDriveOrigin(player.getLocation());
-            vehicleManager.seatPassenger(spawned, player, 0, false);
-            player.closeInventory();
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.25f);
-            player.sendMessage(MM.deserialize("<light_purple>🏁 Started a <white>60s test drive</white> of <gold><name></gold>! Exit or wait to return.",
-                    Placeholder.unparsed("name", tpl.displayName())));
-            return;
-        }
-
-        if (!configSupplier.get().getBoolean("dealership.gui-buying-enabled", false)) {
-            player.sendMessage(MM.deserialize("<aqua>⚙ Vehicles are crafted via <yellow>Minetorio</yellow>! Right-Click for a free 60s test drive, or buy from another player with <yellow>/v sell</yellow> / <yellow>/v contract</yellow>."));
-            return;
-        }
-        int garageLimit = CityPermissions.resolveGarageVehicleLimit(player, configSupplier.get().getInt("limits.default-garage-vehicles", 10));
-        long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
-        if (ownedCount >= garageLimit) {
-            player.sendMessage(MM.deserialize("<red>Garage full (<yellow>" + ownedCount + "/" + garageLimit + "</yellow>). Sell a vehicle or expand your garage limit."));
-            return;
-        }
-
-        double taxRate = configSupplier.get().getDouble("integrations.citytaxes.sales-tax-percent", 0.0);
-        double tax = CityTaxesBridge.calculateSalesTax(tpl.buyPrice(), taxRate);
-        double totalPrice = tpl.buyPrice() + tax;
-        if (!chargeOrWarn(player, totalPrice)) {
-            return;
-        }
-        if (tax > 0.0 && taxesBridge != null) {
-            taxesBridge.depositToTreasury(player, tax, "Sales tax: " + tpl.id());
-        }
-
-        OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
-        ov.setCustomName(tpl.displayName());
-        ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
-        ov.setCurrentHealth(tpl.stats().maxHealth());
-        vehicleManager.registerOwnedVehicle(ov);
-
-        player.closeInventory();
-        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-        String taxNote = tax > 0.0 ? " (incl. " + economy.format(tax) + " sales tax)" : "";
-        player.sendMessage(MM.deserialize("<green>✔ Purchased <gold><name></gold> for <green>"
-                        + economy.format(totalPrice) + "</green>" + taxNote + "! Open <yellow>/garage</yellow> to spawn it.",
-                Placeholder.unparsed("name", tpl.displayName())));
+    public void openSharedDriversMenu(Player player, OwnedVehicle ov) {
+        ecosystemMenus.openSharedDriversMenu(player, ov);
     }
 
-    private void handleFuelShopClick(Player player, int slot) {
-        FileConfiguration cfg = configSupplier.get();
-        double price = switch (slot) {
-            case 10 -> cfg.getDouble("economy.jerrycan-gasoline-price", 90.0);
-            case 11 -> cfg.getDouble("economy.jerrycan-diesel-price", 85.0);
-            case 12 -> cfg.getDouble("economy.jerrycan-jet-price", 150.0);
-            case 13 -> cfg.getDouble("economy.spray-gun-price", 350.0);
-            case 14 -> cfg.getDouble("economy.paint-bucket-price", 200.0);
-            case 15 -> cfg.getDouble("economy.repair-kit-price", 250.0);
-            case 16 -> cfg.getDouble("economy.extinguisher-price", 120.0);
-            case 17 -> 0.0;
-            default -> -1.0;
-        };
-        if (price < 0.0) return;
-
-        if ((slot == 13 || slot == 14) && !player.hasPermission(CityPermissions.PAINT) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>You lack permission (<gray>" + CityPermissions.PAINT + "<red>) to purchase paint tools."));
-            return;
-        }
-        if (slot == 17 && !CityPermissions.isPolice(player)) {
-            return;
-        }
-        if (!chargeOrWarn(player, price)) {
-            return;
-        }
-
-        ItemStack reward = switch (slot) {
-            case 10 -> itemManager.createJerrycan("GASOLINE", 25.0, 25.0);
-            case 11 -> itemManager.createJerrycan("DIESEL", 25.0, 25.0);
-            case 12 -> itemManager.createJerrycan("AVIATION_JET", 25.0, 25.0);
-            case 13 -> itemManager.createPaintSprayGun(0xD32F2F);
-            case 14 -> itemManager.createPaintBucket(0x1976D2);
-            case 15 -> itemManager.createRepairKit();
-            case 16 -> itemManager.createFireExtinguisher();
-            case 17 -> itemManager.createWheelClamp();
-            default -> null;
-        };
-        if (reward != null) {
-            VehicleItemManager.giveItemOrDrop(player, reward);
-            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.2f);
-            if (price > 0.0) {
-                player.sendMessage(MM.deserialize("<green>✔ Purchased item for <gold>" + economy.format(price) + "</gold>."));
-            }
-        }
+    public void openAddSharedDriverMenu(Player player, OwnedVehicle ov) {
+        ecosystemMenus.openAddSharedDriverMenu(player, ov);
     }
 
-    private boolean chargeOrWarn(Player player, double amount) {
+    public void openMechanicWorkshop(Player player, ActiveVehicle nearby) {
+        shopAndGuideMenus.openMechanicWorkshop(player, nearby);
+    }
+
+    boolean chargeOrWarn(Player player, double amount) {
         if (amount <= 0.0) return true;
         if (!economy.isAvailable()) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
@@ -1805,221 +1463,6 @@ public class GuiManager implements Listener {
         return true;
     }
 
-    // =========================================================================
-    // 7. SHARED DRIVERS, MECHANIC WORKSHOP & RENTAL SHOP GUIs
-    // =========================================================================
-
-    public void openSharedDriversMenu(Player player, OwnedVehicle ov) {
-        List<UUID> drivers = new ArrayList<>(ov.getSharedDrivers());
-        CityMenuHolder holder = new CityMenuHolder(
-                MenuType.SHARED_DRIVERS, ov.getVehicleUuid(), ov.getGarageName(), null, 0, drivers, List.of()
-        );
-        Inventory inv = Bukkit.createInventory(holder, 54, noItalic(
-                "<dark_gray>👥 Shared Drivers: <gold><vname>",
-                Placeholder.unparsed("vname", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId())
-        ));
-        int slot = 0;
-        for (UUID uid : drivers) {
-            if (slot >= 45) break;
-            var off = Bukkit.getOfflinePlayer(uid);
-            String name = off.getName() != null ? off.getName() : uid.toString().substring(0, 8);
-            inv.setItem(slot++, makePlayerHead(uid, "<green>" + name, List.of(
-                    "<gray>Allowed to drive & lock this vehicle",
-                    "<red>Click <gray>to remove driver access"
-            )));
-        }
-        inv.setItem(45, makeButton(Material.ARROW, "<yellow>⬅ Back", List.of("<gray>Return to Tuning Menu")));
-        inv.setItem(49, makeButton(Material.EMERALD, "<green>➕ Add Online Player", List.of("<gray>Pick an online player to share this vehicle with")));
-        player.openInventory(inv);
-    }
-
-    public void openAddSharedDriverMenu(Player player, OwnedVehicle ov) {
-        List<UUID> candidates = new ArrayList<>();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.getUniqueId().equals(ov.getOwnerUuid())) continue;
-            if (ov.isSharedDriver(online.getUniqueId())) continue;
-            candidates.add(online.getUniqueId());
-        }
-        CityMenuHolder holder = new CityMenuHolder(
-                MenuType.ADD_SHARED_DRIVER, ov.getVehicleUuid(), ov.getGarageName(), null, 0, candidates, List.of()
-        );
-        Inventory inv = Bukkit.createInventory(holder, 54, noItalic("<dark_gray>➕ Add Shared Driver"));
-        int slot = 0;
-        for (UUID uid : candidates) {
-            if (slot >= 45) break;
-            Player online = Bukkit.getPlayer(uid);
-            String name = online != null ? online.getName() : uid.toString().substring(0, 8);
-            inv.setItem(slot++, makePlayerHead(uid, "<aqua>" + name, List.of("<yellow>Click <gray>to allow driving this vehicle")));
-        }
-        inv.setItem(45, makeButton(Material.ARROW, "<yellow>⬅ Back to Shared Drivers", List.of("<gray>Return")));
-        player.openInventory(inv);
-    }
-
-    private void handleSharedDriversClick(Player player, CityMenuHolder holder, int slot) {
-        OwnedVehicle ov = vehicleManager.getOwnedVehicle(holder.targetVehicleUuid()).orElse(null);
-        if (ov == null) {
-            player.closeInventory();
-            return;
-        }
-        if (slot == 45) {
-            openUpgradeTuningMenu(player, ov);
-            return;
-        }
-        if (slot == 49) {
-            openAddSharedDriverMenu(player, ov);
-            return;
-        }
-        if (slot < holder.slotVehicles().size()) {
-            UUID targetUid = holder.slotVehicles().get(slot);
-            if (ov.removeSharedDriver(targetUid)) {
-                vehicleManager.saveOwnedVehicle(ov);
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 0.8f);
-                var off = Bukkit.getOfflinePlayer(targetUid);
-                player.sendMessage(MM.deserialize("<yellow>Removed <white>" + (off.getName() != null ? off.getName() : targetUid) + "</white> from shared drivers."));
-            }
-            openSharedDriversMenu(player, ov);
-        }
-    }
-
-    private void handleAddSharedDriverClick(Player player, CityMenuHolder holder, int slot) {
-        OwnedVehicle ov = vehicleManager.getOwnedVehicle(holder.targetVehicleUuid()).orElse(null);
-        if (ov == null) {
-            player.closeInventory();
-            return;
-        }
-        if (slot == 45) {
-            openSharedDriversMenu(player, ov);
-            return;
-        }
-        if (slot < holder.slotVehicles().size()) {
-            UUID targetUid = holder.slotVehicles().get(slot);
-            if (ov.addSharedDriver(targetUid)) {
-                vehicleManager.saveOwnedVehicle(ov);
-                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.3f);
-                var target = Bukkit.getPlayer(targetUid);
-                String name = target != null ? target.getName() : targetUid.toString().substring(0, 8);
-                player.sendMessage(MM.deserialize("<green>✔ Added <gold>" + name + "</gold> as a shared driver on <white>" + ov.getLicensePlate() + "</white>!"));
-                if (target != null) {
-                    target.sendMessage(MM.deserialize("<green>🔑 <gold>" + player.getName() + "</gold> shared their vehicle (<white>" + ov.getLicensePlate() + "</white>) with you!"));
-                }
-            }
-            openSharedDriversMenu(player, ov);
-        }
-    }
-
-    public void openMechanicWorkshop(Player player, ActiveVehicle nearby) {
-        FileConfiguration cfg = configSupplier.get();
-        UUID targetUuid = nearby != null ? nearby.getVehicleUuid() : null;
-        CityMenuHolder holder = new CityMenuHolder(
-                MenuType.MECHANIC_WORKSHOP, targetUuid, null, null, 0, List.of(), List.of()
-        );
-        Inventory inv = Bukkit.createInventory(holder, 36, noItalic("<dark_gray>🔧 Mechanic Workshop"));
-
-        boolean guiCraft = cfg.getBoolean("mechanic.allow-gui-crafting", false);
-        double craftRepairCost = cfg.getDouble("mechanic.craft-repair-kit-cost", 120.0);
-        double craftSprayCost = cfg.getDouble("mechanic.craft-spray-gun-cost", 180.0);
-        double serviceCost = cfg.getDouble("mechanic.service-cost", 150.0);
-        double upgradeDiscount = cfg.getDouble("mechanic.upgrade-cost-multiplier", 0.85);
-
-        if (guiCraft) {
-            inv.setItem(0, makeButton(Material.ANVIL,
-                    "<green>🛠 Craft Repair Kit", List.of("<gray>Cost: <gold>" + economy.format(craftRepairCost), "<yellow>Click to craft")));
-            inv.setItem(1, makeButton(Material.BRUSH,
-                    "<aqua>🎨 Craft Paint Spray Gun", List.of("<gray>Cost: <gold>" + economy.format(craftSprayCost), "<yellow>Click to craft")));
-        } else {
-            inv.setItem(0, makeButton(Material.CRAFTING_TABLE,
-                    "<gold>⚙ Minetorio Crafting",
-                    List.of("<gray>Repair Kits, Tire Kits, Jump-Starters,", "<gray>Body Panels & Engine Parts are crafted", "<gray>in <yellow>Minetorio</yellow> assemblers!")));
-        }
-
-        if (nearby != null) {
-            OwnedVehicle ov = nearby.getOwnedVehicle();
-            VehicleTemplate tpl = nearby.getTemplate();
-            VehicleStatSpec s = tpl.stats();
-            inv.setItem(4, makeButton(Material.SPYGLASS,
-                    "<aqua>Diagnostics: <white>" + ov.getLicensePlate(),
-                    List.of(com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
-                            "<gray>Overall HP: <white>" + Math.round(ov.getCurrentHealth()) + "/" + Math.round(s.maxHealth()))));
-            inv.setItem(10, makeButton(Material.PISTON,
-                    String.format("<gold>⚙ Repair Engine (%.0f%%)", ov.getEngineHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.40), "<yellow>Click to send invoice")));
-            inv.setItem(11, makeButton(Material.IRON_INGOT,
-                    String.format("<aqua>🔩 Repair Body (%.0f%%)", ov.getBodyHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.35), "<yellow>Click to send invoice")));
-            inv.setItem(12, makeButton(Material.BLACK_CONCRETE,
-                    String.format("<white>🛞 Replace Tires (%.0f%%)", ov.getTireHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.25), "<yellow>Click to send invoice")));
-            inv.setItem(13, makeButton(Material.COPPER_INGOT,
-                    String.format("<yellow>⚡ Charge Battery (%.0f%%)", ov.getBatteryHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.20), "<yellow>Click to send invoice")));
-            inv.setItem(14, makeButton(Material.GOLDEN_APPLE,
-                    "<green>❤ Full Overhaul (<white>" + ov.getLicensePlate() + "<green>)",
-                    List.of("<gray>Restores all 4 subsystems to 100%", "<gray>Quote: <gold>" + economy.format(serviceCost))));
-            inv.setItem(20, makeButton(Material.PISTON,
-                    "<aqua>⚡ Install Engine Upgrade",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.maxSpeedUpgradeCost() * upgradeDiscount))));
-            inv.setItem(21, makeButton(Material.BLAST_FURNACE,
-                    "<gold>🔥 Install Turbo / Accel",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.accelerationUpgradeCost() * upgradeDiscount))));
-            inv.setItem(22, makeButton(Material.COMPASS,
-                    "<green>🛞 Install Brakes / Steering",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.turningUpgradeCost() * upgradeDiscount))));
-        } else {
-            inv.setItem(13, makeButton(Material.BARRIER, "<red>No Nearby Vehicle",
-                    List.of("<gray>Stand within 6 blocks of a customer vehicle to diagnose/service it.")));
-        }
-        player.openInventory(inv);
-    }
-
-    private void handleMechanicClick(Player player, CityMenuHolder holder, int slot) {
-        if (!CityPermissions.isMechanic(player)) return;
-        FileConfiguration cfg = configSupplier.get();
-        boolean guiCraft = cfg.getBoolean("mechanic.allow-gui-crafting", false);
-        double discount = cfg.getDouble("mechanic.upgrade-cost-multiplier", 0.85);
-        double serviceCost = cfg.getDouble("mechanic.service-cost", 150.0);
-        if (guiCraft && slot == 0) {
-            if (!chargeOrWarn(player, cfg.getDouble("mechanic.craft-repair-kit-cost", 120.0))) return;
-            VehicleItemManager.giveItemOrDrop(player, itemManager.createRepairKit());
-            player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-            player.sendMessage(MM.deserialize("<green>✔ Crafted a Repair Kit!"));
-            return;
-        }
-        if (guiCraft && slot == 1) {
-            if (!chargeOrWarn(player, cfg.getDouble("mechanic.craft-spray-gun-cost", 180.0))) return;
-            VehicleItemManager.giveItemOrDrop(player, itemManager.createPaintSprayGun(0xD32F2F));
-            player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.8f, 1.3f);
-            player.sendMessage(MM.deserialize("<green>✔ Crafted a Paint Spray Gun!"));
-            return;
-        }
-        if (holder.targetVehicleUuid() == null || mechanicInvoiceManager == null) return;
-        ActiveVehicle target = vehicleManager.getActiveVehicle(holder.targetVehicleUuid()).orElse(null);
-        if (target == null) return;
-        VehicleStatSpec s = target.getTemplate().stats();
-        MechanicInvoiceManager.ServiceType svc = switch (slot) {
-            case 10 -> MechanicInvoiceManager.ServiceType.REPAIR_ENGINE;
-            case 11 -> MechanicInvoiceManager.ServiceType.REPAIR_BODY;
-            case 12 -> MechanicInvoiceManager.ServiceType.REPAIR_TIRES;
-            case 13 -> MechanicInvoiceManager.ServiceType.REPAIR_BATTERY;
-            case 14 -> MechanicInvoiceManager.ServiceType.REPAIR;
-            case 20 -> MechanicInvoiceManager.ServiceType.SPEED;
-            case 21 -> MechanicInvoiceManager.ServiceType.ACCELERATION;
-            case 22 -> MechanicInvoiceManager.ServiceType.HANDLING;
-            default -> null;
-        };
-        if (svc == null) return;
-        double price = switch (svc) {
-            case REPAIR_ENGINE -> serviceCost * 0.40;
-            case REPAIR_BODY -> serviceCost * 0.35;
-            case REPAIR_TIRES -> serviceCost * 0.25;
-            case REPAIR_BATTERY -> serviceCost * 0.20;
-            case REPAIR -> serviceCost;
-            case SPEED -> s.maxSpeedUpgradeCost() * discount;
-            case ACCELERATION -> s.accelerationUpgradeCost() * discount;
-            case HANDLING -> s.turningUpgradeCost() * discount;
-        };
-        mechanicInvoiceManager.sendQuote(player, target, svc, Math.round(price * 100.0) / 100.0);
-    }
-
     /** Pure testable condition-based sell-back refund: base*ratio*(0.4 + 0.6*hpRatio) + upgradeValue*0.4. */
     public static double computeConditionSellRefund(double basePrice, double refundRatio, double currentHp, double maxHp, double upgradeBonusValue) {
         double hpRatio = maxHp > 0.0 ? Math.max(0.0, Math.min(1.0, currentHp / maxHp)) : 1.0;
@@ -2029,18 +1472,18 @@ public class GuiManager implements Listener {
         return Math.round(raw * 100.0) / 100.0;
     }
 
-    private static ItemStack makeFiller() {
+    static ItemStack makeFiller() {
         return makeButton(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
     }
 
-    private static void fillRange(Inventory inv, int fromInclusive, int toInclusive) {
+    static void fillRange(Inventory inv, int fromInclusive, int toInclusive) {
         ItemStack pane = makeFiller();
         for (int i = fromInclusive; i <= toInclusive; i++) {
             inv.setItem(i, pane);
         }
     }
 
-    private static ItemStack makePlayerHead(UUID ownerUuid, String nameMini, List<String> loreMini) {
+    static ItemStack makePlayerHead(UUID ownerUuid, String nameMini, List<String> loreMini) {
         ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta meta = (SkullMeta) skull.getItemMeta();
         if (meta != null) {
@@ -2052,7 +1495,7 @@ public class GuiManager implements Listener {
         return skull;
     }
 
-    private static ItemStack makeButton(Material material, String nameMini, List<String> loreMini) {
+    static ItemStack makeButton(Material material, String nameMini, List<String> loreMini) {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
@@ -2063,11 +1506,19 @@ public class GuiManager implements Listener {
         return stack;
     }
 
-    private static Component noItalic(String mini) {
+    static Component mm(String mini) {
+        return MM.deserialize(mini);
+    }
+
+    static Component mm(String mini, TagResolver resolver) {
+        return MM.deserialize(mini, resolver);
+    }
+
+    static Component noItalic(String mini) {
         return MM.deserialize(mini).decoration(TextDecoration.ITALIC, false);
     }
 
-    private static Component noItalic(String mini, TagResolver resolver) {
+    static Component noItalic(String mini, TagResolver resolver) {
         return MM.deserialize(mini, resolver).decoration(TextDecoration.ITALIC, false);
     }
 }

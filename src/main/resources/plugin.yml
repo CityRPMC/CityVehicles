@@ -21,9 +21,9 @@ libraries:
 
 commands:
   cv:
-    description: Core CityVehicles command, garage, dealership, fuel shop, painting, FX wraps, cruise control, locks, sharing, P2P contracts, tickets, and towing
+    description: Core CityVehicles command, garage, dealership, fuel shop, painting, FX wraps, cruise control, prefs, radio, locks, sharing, P2P contracts, tickets, and towing
     aliases: [cityvehicles, v, vehicle, vehicles]
-    usage: /cv <guide|garage|bay|shop|fuel|paint|fx|cruise|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
+    usage: /cv <guide|garage|bay|shop|fuel|paint|fx|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
   cvgarage:
     description: Open personal or shared garages and manage roles and members
     aliases: [cvg, garage, garages]
@@ -33,9 +33,9 @@ commands:
     aliases: [cvgas, fuel, gas]
     usage: /cvfuel [shop|fill]
   cvadmin:
-    description: CityVehicles administration, spawning, showroom placement, enforcement zones, VehiclesPlus migration, and reload
+    description: CityVehicles administration, spawning, showroom placement, enforcement zones, diagnostics, backups, migration, and reload
     aliases: [cva, vadmin, vehicleadmin, vehiclesadmin]
-    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats>
+    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats|doctor|backup>
 
 permissions:
   cityvehicles.admin:

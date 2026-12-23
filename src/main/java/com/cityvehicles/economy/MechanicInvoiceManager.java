@@ -43,6 +43,7 @@ public class MechanicInvoiceManager {
     private final AuditLog auditLog;
     private final Supplier<FileConfiguration> configSupplier;
     private final Map<UUID, PendingInvoice> pendingByCustomer = new ConcurrentHashMap<>();
+    private com.cityvehicles.message.MessageService messageService;
 
     public MechanicInvoiceManager(
             VehicleManager vehicleManager,
@@ -56,6 +57,16 @@ public class MechanicInvoiceManager {
         this.corpBridge = corpBridge;
         this.auditLog = auditLog;
         this.configSupplier = configSupplier;
+    }
+
+    public void setMessageService(com.cityvehicles.message.MessageService messageService) {
+        this.messageService = messageService;
+    }
+
+    public void cleanupPlayer(UUID playerUuid) {
+        if (playerUuid == null) return;
+        pendingByCustomer.remove(playerUuid);
+        pendingByCustomer.entrySet().removeIf(e -> playerUuid.equals(e.getValue().mechanicUuid()));
     }
 
     public boolean sendQuote(Player mechanic, ActiveVehicle target, ServiceType service, double price) {
@@ -100,7 +111,8 @@ public class MechanicInvoiceManager {
         if (inv == null || System.currentTimeMillis() > inv.expiresAtMs()) {
             return false;
         }
-        customer.sendMessage(MM.deserialize("<yellow>✖ Declined mechanic quote."));
+        com.cityvehicles.message.MessageService.sendOrFallback(messageService, customer, "mechanic-quote-declined",
+                Map.of(), "<yellow>✖ Declined mechanic quote.");
         Player mech = Bukkit.getPlayer(inv.mechanicUuid());
         if (mech != null) {
             mech.sendMessage(MM.deserialize("<yellow>" + customer.getName() + " declined your " + inv.service().name() + " quote."));

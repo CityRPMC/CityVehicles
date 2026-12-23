@@ -73,6 +73,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private final PhysicsEngine physicsEngine;
     private final EconomyBridge economy;
     private final Path dataFolder;
+    private final AdminOpsCommands adminOps;
     private record PendingSale(UUID sellerUuid, UUID buyerUuid, UUID vehicleUuid, double price, long expiresAtMs) {}
 
     private final Map<UUID, Long> recoverCooldowns = new ConcurrentHashMap<>();
@@ -87,15 +88,20 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
     private CityTaxesBridge taxesBridge;
+    private MessageService messageService;
+    private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
+    private com.cityvehicles.interaction.RadioManager radioManager;
 
     public void setTransitAndTraffic(TransitRouteManager transitRouteManager, AmbientTrafficManager trafficManager) {
         this.transitRouteManager = transitRouteManager;
         this.trafficManager = trafficManager;
+        this.adminOps.setTransitAndTraffic(transitRouteManager, trafficManager);
     }
 
     public void setExtras(GarageBayManager garageBayManager, FuelPumpManager fuelPumpManager) {
         this.garageBayManager = garageBayManager;
         this.fuelPumpManager = fuelPumpManager;
+        this.adminOps.setExtras(garageBayManager, fuelPumpManager);
     }
 
     public void setEcosystem(
@@ -112,6 +118,34 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.mechanicInvoiceManager = mechanicInvoiceManager;
         this.auditLog = auditLog;
         this.taxesBridge = taxesBridge;
+        this.adminOps.setEcosystem(enforcementManager, agreementManager, ticketManager, auditLog, taxesBridge);
+    }
+
+    public void setMessageService(MessageService messageService) {
+        this.messageService = messageService;
+        this.adminOps.setMessageService(messageService);
+    }
+
+    public void setPrefsAndRadio(com.cityvehicles.prefs.PlayerPrefsManager prefsManager, com.cityvehicles.interaction.RadioManager radioManager) {
+        this.prefsManager = prefsManager;
+        this.radioManager = radioManager;
+    }
+
+    public void setOpsBridges(
+            com.cityvehicles.integration.WorldGuardBridge wg,
+            com.cityvehicles.integration.CityPoliceBridge police,
+            com.cityvehicles.integration.CityCorpBridge corp,
+            com.cityvehicles.integration.CityMarriageBridge marriage,
+            com.cityvehicles.integration.CityHealthBridge health
+    ) {
+        this.adminOps.setOpsBridges(wg, police, corp, marriage, health);
+    }
+
+    public void cleanupPlayer(UUID playerUuid) {
+        if (playerUuid == null) return;
+        recoverCooldowns.remove(playerUuid);
+        pendingSales.remove(playerUuid);
+        pendingSales.entrySet().removeIf(e -> playerUuid.equals(e.getValue().sellerUuid()));
     }
 
     public CityCommands(
@@ -132,6 +166,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.physicsEngine = physicsEngine;
         this.economy = economy;
         this.dataFolder = dataFolder;
+        this.adminOps = new AdminOpsCommands(this, plugin, vehicleManager, databaseManager, itemManager, physicsEngine, economy, dataFolder);
     }
 
     @Override
@@ -140,7 +175,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         return switch (cmd) {
             case "garage", "garages", "cvgarage", "cvg" -> handleGarage(sender, args);
             case "fuel", "gas", "cvfuel", "cvgas" -> handleFuel(sender, args);
-            case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> handleAdmin(sender, args);
+            case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> adminOps.handleAdmin(sender, args);
             default -> handleVehicle(sender, args);
         };
     }
@@ -171,16 +206,16 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(MM.deserialize("""
                         <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>
                         <aqua><bold>📘 CityVehicles — Quick Reference (v1.18)</bold></aqua>
-                        <gray>• <yellow>/vehicles</yellow> (<yellow>/cv</yellow>, <yellow>/v</yellow>, <yellow>/garage</yellow>) — Open Garage (Filter/Sort/Store All)
+                        <gray>• <yellow>/vehicles</yellow> (<yellow>/cv</yellow>, <yellow>/v</yellow>, <yellow>/garage</yellow>) — Open Garage (Filter/Sort/Tickets/Contracts/Prefs)
                         <gray>• <yellow>/v shop [search]</yellow> — Catalog, search & free 60s test drives
                         <gray>• <yellow>/v fuel</yellow> or <yellow>/fuel</yellow> — Jerrycans, Spray Guns & Repair Kits
                         <gray>• <yellow>/v paint <#RRGGBB|reset></yellow> | <yellow>/v fx [wrap|none]</yellow> — Paint & 11 Animated FX
-                        <gray>• <yellow>/v cruise [kmh|off]</yellow> — Cruise control / speed camera limiter
+                        <gray>• <yellow>/v cruise [speed|off]</yellow> | <yellow>/v prefs</yellow> | <yellow>/v radio [station|off|mute]</yellow>
                         <gray>• <yellow>/v horn</yellow>, <yellow>/v lock</yellow>, <yellow>/v lights</yellow>, <yellow>/v doors</yellow>, <yellow>/v signal <left|right|hazard|off></yellow>
                         <gray>• <yellow>/v hood</yellow>, <yellow>/v diagnose</yellow>, <yellow>/v engine</yellow>, <yellow>/v dump</yellow>, <yellow>/v camera</yellow>
                         <gray>• <yellow>/v rename <name></yellow> | <yellow>/v find [plate]</yellow> | <yellow>/v recover</yellow>
                         <gray>• <yellow>/v load</yellow> / <yellow>/v unload</yellow> (<yellow>hitch</yellow>/<yellow>unhitch</yellow>) — Flatbed winch & towing
-                        <gray>• <yellow>/v share</yellow> / <yellow>/v unshare</yellow> | <yellow>/v contract <rent|lease|finance|list></yellow>
+                        <gray>• <yellow>/v share</yellow> / <yellow>/v unshare</yellow> | <yellow>/v shared gui</yellow> | <yellow>/v contract</yellow>
                         <gray>• <yellow>/v sell <player> <price></yellow> | <yellow>/v accept</yellow> | <yellow>/v decline</yellow>
                         <gray>• <yellow>/v tickets</yellow> | <yellow>/v insurance</yellow> | <yellow>/v register</yellow> | <yellow>/v rekey</yellow>
                         <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"""));
@@ -200,6 +235,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "fuel", "tools" -> guiManager.openFuelAndUtilityShop(player);
             case "cruise", "limiter" -> handleCruiseCommand(player, args);
             case "decline" -> handleDeclineCommand(player);
+            case "prefs", "preferences", "settings" -> handlePrefsCommand(player, args);
+            case "radio" -> handleRadioCommand(player, args);
             case "horn" -> {
                 ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (active == null || !player.getUniqueId().equals(active.getDriverUuid())) {
@@ -1084,513 +1121,13 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     // /cvadmin (/vadmin, /cva, /vehicleadmin)
     // =========================================================================
 
-    private boolean handleAdmin(CommandSender sender, String[] args) {
-        if (!CityPermissions.isAdmin(sender)) {
-            sender.sendMessage(MM.deserialize("<red>You do not have permission (" + CityPermissions.ADMIN + ")."));
-            return true;
-        }
-        if (args.length == 0) {
-            sender.sendMessage(MM.deserialize(
-                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats>"));
-            return true;
-        }
-
-        String sub = args[0].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "spawn" -> {
-                if (args.length < 2) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin spawn <templateId> [player]"));
-                    return true;
-                }
-                VehicleTemplate tpl = vehicleManager.getTemplate(args[1]).orElse(null);
-                if (tpl == null) {
-                    sender.sendMessage(MM.deserialize("<red>Unknown template: <id>", Placeholder.unparsed("id", args[1])));
-                    return true;
-                }
-                Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : (sender instanceof Player p ? p : null);
-                if (target == null) {
-                    sender.sendMessage(MM.deserialize("<red>Specify an online target player."));
-                    return true;
-                }
-                OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), target.getUniqueId());
-                ov.setCustomName(tpl.displayName());
-                ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
-                ov.setCurrentHealth(tpl.stats().maxHealth());
-                vehicleManager.registerOwnedVehicle(ov);
-                vehicleManager.spawnVehicle(ov, target.getLocation(), target);
-                sender.sendMessage(MM.deserialize("<green>✔ Spawned <gold><name></gold> for <aqua><p></aqua>!",
-                        Placeholder.unparsed("name", tpl.displayName()), Placeholder.unparsed("p", target.getName())));
-            }
-            case "showroom" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage("In-game only.");
-                    return true;
-                }
-                if (args.length < 2) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin showroom <templateId> [price] [#RRGGBB]"));
-                    return true;
-                }
-                VehicleTemplate tpl = vehicleManager.getTemplate(args[1]).orElse(null);
-                if (tpl == null) {
-                    player.sendMessage(MM.deserialize("<red>Unknown template: <id>", Placeholder.unparsed("id", args[1])));
-                    return true;
-                }
-                double price = args.length >= 3 ? parseDouble(args[2], tpl.buyPrice()) : tpl.buyPrice();
-                int paintRgb = -1;
-                if (args.length >= 4) {
-                    try {
-                        String hex = args[3].startsWith("#") ? args[3].substring(1) : args[3];
-                        paintRgb = Integer.parseInt(hex, 16) & 0xFFFFFF;
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-                var spawned = vehicleManager.spawnShowroomVehicle(tpl.id(), player.getLocation(), paintRgb, price);
-                if (spawned.isPresent()) {
-                    player.sendMessage(MM.deserialize("<green>✔ Placed Showroom <gold><name></gold> (" + economy.format(price) + ")!",
-                            Placeholder.unparsed("name", tpl.displayName())));
-                }
-            }
-            case "removeshowroom" -> {
-                if (!(sender instanceof Player player)) return true;
-                ActiveVehicle nearest = null;
-                double bestSq = 36.0;
-                for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
-                    if (av.isShowroomDisplay() && av.getLocation().getWorld() == player.getWorld()) {
-                        double d = av.getLocation().distanceSquared(player.getLocation());
-                        if (d < bestSq) {
-                            bestSq = d;
-                            nearest = av;
-                        }
-                    }
-                }
-                if (nearest == null) {
-                    player.sendMessage(MM.deserialize("<yellow>No showroom vehicle within 6 blocks."));
-                    return true;
-                }
-                vehicleManager.despawnVehicle(nearest.getVehicleUuid());
-                player.sendMessage(MM.deserialize("<green>✔ Removed showroom display vehicle."));
-            }
-            case "givevoucher" -> {
-                if (args.length < 3) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin givevoucher <player> <templateId>"));
-                    return true;
-                }
-                Player target = Bukkit.getPlayerExact(args[1]);
-                VehicleTemplate tpl = vehicleManager.getTemplate(args[2]).orElse(null);
-                if (target == null || tpl == null) {
-                    sender.sendMessage(MM.deserialize("<red>Invalid online player or unknown templateId."));
-                    return true;
-                }
-                VehicleItemManager.giveItemOrDrop(target, itemManager.createVoucher(tpl.id(), tpl.displayName()));
-                sender.sendMessage(MM.deserialize("<green>✔ Given voucher for <gold><name></gold> to <aqua><p></aqua>.",
-                        Placeholder.unparsed("name", tpl.displayName()), Placeholder.unparsed("p", target.getName())));
-            }
-            case "migrate" -> {
-                Path vpDir = args.length > 1 ? Path.of(args[1]) : dataFolder.resolve("../VehiclesPlus").normalize();
-                Path vpDb = args.length > 2 ? Path.of(args[2]) : vpDir.resolve("data.db");
-                sender.sendMessage(MM.deserialize("<gray>Starting VehiclesPlus migration..."));
-                try {
-                    VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
-                    var report = migrator.migrateAll(vpDir, vpDb, databaseManager, vehicleManager.getTemplateRegistryMap());
-                    migrator.loadRims(plugin.getClass().getClassLoader(), dataFolder, vpDir, vehicleManager.getRimRegistryMap());
-                    vehicleManager.loadFromDatabase();
-                    sender.sendMessage(MM.deserialize(String.format(
-                            "<green>✔ Migration Complete in %dms: <gold>%d</gold> Templates, <gold>%d</gold> Owned Vehicles, <gold>%d</gold> Active Garages (<gray>%d empty skipped</gray>)!",
-                            report.durationMs(), report.templatesImported(), report.vehiclesMigrated(),
-                            report.garagesMigrated(), report.emptyGaragesSkipped()
-                    )));
-                } catch (Exception e) {
-                    sender.sendMessage(MM.deserialize("<red>Migration error: <err>",
-                            Placeholder.unparsed("err", String.valueOf(e.getMessage()))));
-                }
-            }
-            case "reload" -> {
-                int count = plugin.reloadAllConfigurations();
-                sender.sendMessage(MM.deserialize("<green>✔ Reloaded config.yml, calibration, rims, and <gold>" + count + "</gold> vehicle templates!"));
-            }
-            case "calibrate" -> handleCalibrate(sender, args);
-            case "generatepack" -> {
-                Path nexoPack = args.length > 1
-                        ? Path.of(args[1])
-                        : dataFolder.resolve("../Nexo/pack/pack.zip").normalize();
-                Path outZip = dataFolder.resolve("pack/CityVehicles-TintablePack.zip");
-                try {
-                    var report = new TintablePackGenerator().generateFromNexoPack(nexoPack, outZip, null);
-                    Path nexoExternal = dataFolder.resolve("../Nexo/pack/external_packs/CityVehicles-TintablePack.zip").normalize();
-                    if (Files.isDirectory(nexoExternal.getParent())) {
-                        Files.copy(outZip, nexoExternal, StandardCopyOption.REPLACE_EXISTING);
-                    }
-                    sender.sendMessage(MM.deserialize(String.format(
-                            "<green>✔ Generated Tintable Pack (<gold>%d</gold> models, <gold>%d</gold> body faces, <gold>%d</gold> textures)! Run <gold>/nexo reload pack</gold>.",
-                            report.modelsProcessed(), report.tintableFacesMarked(), report.texturesGenerated()
-                    )));
-                } catch (Exception e) {
-                    sender.sendMessage(MM.deserialize("<red>Failed to generate tintable pack: <err>",
-                            Placeholder.unparsed("err", String.valueOf(e.getMessage()))));
-                }
-            }
-            case "impound" -> {
-                if (!(sender instanceof Player player)) return true;
-                ActiveVehicle target = findNearestAnyVehicle(player, 8.0);
-                if (target == null) {
-                    player.sendMessage(MM.deserialize("<yellow>Stand within 8 blocks of a vehicle to impound it."));
-                    return true;
-                }
-                String reason = args.length > 1 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length)) : "Admin Impound";
-                vehicleManager.impoundVehicle(target.getOwnedVehicle(), reason);
-                player.sendMessage(MM.deserialize("<green>✔ Impounded vehicle (<plate>).",
-                        Placeholder.unparsed("plate", String.valueOf(target.getOwnedVehicle().getLicensePlate()))));
-            }
-            case "release" -> {
-                if (args.length < 2) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin release <licensePlate|vehicleUuid>"));
-                    return true;
-                }
-                String query = args[1].trim();
-                for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
-                    if (ov.isImpounded() && (query.equalsIgnoreCase(ov.getLicensePlate())
-                            || ov.getVehicleUuid().toString().equalsIgnoreCase(query))) {
-                        vehicleManager.releaseFromImpound(ov);
-                        sender.sendMessage(MM.deserialize("<green>✔ Released <gold><name></gold> (<plate>) from impound!",
-                                Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId()),
-                                Placeholder.unparsed("plate", String.valueOf(ov.getLicensePlate()))));
-                        return true;
-                    }
-                }
-                sender.sendMessage(MM.deserialize("<red>No impounded vehicle matching '<q>' found.", Placeholder.unparsed("q", query)));
-            }
-            case "givekey" -> handleGiveKey(sender, args);
-            case "givefx" -> handleGiveFx(sender, args);
-            case "giveitem" -> handleGiveItem(sender, args);
-            case "bay" -> handleBayAdmin(sender, args);
-            case "pump" -> handlePumpAdmin(sender, args);
-            case "route" -> handleRouteAdmin(sender, args);
-            case "road" -> handleRoadAdmin(sender, args);
-            case "impoundzone" -> handleImpoundZoneAdmin(sender, args);
-            case "camera" -> handleCameraAdmin(sender, args);
-            case "audit" -> handleAuditAdmin(sender, args);
-            case "ticket" -> handleTicketAdmin(sender, args);
-            case "perf", "profiler" -> {
-                double mspt = 0.0;
-                try {
-                    mspt = Bukkit.getAverageTickTime();
-                } catch (Throwable ignored) {
-                }
-                sender.sendMessage(MM.deserialize(String.format(
-                        "<aqua>⚡ CityVehicles Perf: <gold>%.1f µs</gold> avg physics/tick | Ticking: <green>%d</green> | Sleeping: <gray>%d</gray> | Shuttles: <aqua>%d</aqua> | Traffic: <yellow>%d</yellow> | Server MSPT: <white>%.2f ms</white>",
-                        physicsEngine.getAvgTickMicros(),
-                        physicsEngine.getLastTickedVehicles(),
-                        physicsEngine.getLastSleepingVehicles(),
-                        transitRouteManager != null ? transitRouteManager.getActiveShuttles().size() : 0,
-                        trafficManager != null ? trafficManager.getActiveCount() : 0,
-                        mspt
-                )));
-            }
-            case "stats" -> sender.sendMessage(MM.deserialize(String.format(
-                    "<aqua>📊 CityVehicles Status: <gold>%d</gold> Templates | <gold>%d</gold> Rims | <gold>%d</gold> Owned | <gold>%d</gold> Active | <gold>%d</gold> Shuttles | <gold>%d</gold> Traffic | <gold>%d</gold> RoadNodes | Vault: <white>%s</white>",
-                    vehicleManager.getAllTemplates().size(),
-                    vehicleManager.getAllRimDesigns().size(),
-                    vehicleManager.getAllOwnedVehicles().size(),
-                    vehicleManager.getActiveVehicles().size(),
-                    transitRouteManager != null ? transitRouteManager.getActiveShuttles().size() : 0,
-                    trafficManager != null ? trafficManager.getActiveCount() : 0,
-                    trafficManager != null ? trafficManager.getRoadGraph().size() : 0,
-                    economy.isAvailable() ? "Hooked" : "Missing"
-            )));
-            default -> sender.sendMessage(MM.deserialize(
-                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats>"));
-        }
-        return true;
-    }
-
-    private void handleGiveKey(CommandSender sender, String[] args) {
-        if (args.length < 3) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin givekey <player> <templateId>"));
-            return;
-        }
-        Player target = Bukkit.getPlayer(args[1]);
-        if (target == null) {
-            sender.sendMessage(MM.deserialize("<red>Player not online: " + args[1]));
-            return;
-        }
-        VehicleTemplate tpl = vehicleManager.getTemplate(args[2]).orElse(null);
-        if (tpl == null) {
-            sender.sendMessage(MM.deserialize("<red>Unknown vehicle template: " + args[2]));
-            return;
-        }
-        ItemStack key = itemManager.createVehicleKey(tpl, null, tpl.displayName());
-        VehicleItemManager.giveItemOrDrop(target, key);
-        sender.sendMessage(MM.deserialize("<green>🔑 Gave unredeemed <gold><name></gold> key to <white>" + target.getName() + "</white>.",
-                Placeholder.unparsed("name", tpl.displayName())));
-    }
-
-    private void handleGiveFx(CommandSender sender, String[] args) {
-        if (args.length < 3) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin givefx <player> <" + String.join("|", VipFxWrap.allIds()) + ">"));
-            return;
-        }
-        Player target = Bukkit.getPlayer(args[1]);
-        if (target == null) {
-            sender.sendMessage(MM.deserialize("<red>Player not online: " + args[1]));
-            return;
-        }
-        VipFxWrap fx = VipFxWrap.fromId(args[2]).orElse(null);
-        if (fx == null) {
-            sender.sendMessage(MM.deserialize("<red>Unknown VIP FX wrap: " + args[2]));
-            return;
-        }
-        VehicleItemManager.giveItemOrDrop(target, itemManager.createVipFxToken(fx));
-        sender.sendMessage(MM.deserialize("<green>✨ Gave <color:" + fx.swatchHex() + ">" + fx.displayName() + "</color> FX token to <white>" + target.getName() + "</white>."));
-    }
-
-    private void handleBayAdmin(CommandSender sender, String[] args) {
-        if (garageBayManager == null || args.length < 2) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin bay <set|remove|list> [name]"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "set" -> {
-                if (!(sender instanceof Player p)) return;
-                String name = args.length >= 3 ? args[2] : "main";
-                var camLoc = p.getLocation();
-                var dir = camLoc.getDirection().normalize();
-                var carLoc = camLoc.clone().add(dir.getX() * 6.0, 0.0, dir.getZ() * 6.0);
-                carLoc.setY(camLoc.getY());
-                carLoc.setYaw(camLoc.getYaw() + 145f);
-                garageBayManager.setBay(name, carLoc, camLoc);
-                p.sendMessage(MM.deserialize("<green>✔ Saved 3D garage bay <gold>" + name + "</gold>! Players can enter with <yellow>/cv bay " + name + "</yellow>."));
-            }
-            case "remove" -> {
-                if (args.length < 3) return;
-                sender.sendMessage(MM.deserialize(garageBayManager.removeBay(args[2]) ? "<green>Removed bay " + args[2] : "<red>Bay not found."));
-            }
-            case "list" -> sender.sendMessage(MM.deserialize("<aqua>Bays: <white>" +
-                    (garageBayManager.getBays().isEmpty() ? "none" : String.join(", ", garageBayManager.getBays().stream().map(GarageBayManager.BayLocation::name).toList()))));
-        }
-    }
-
-    private void handlePumpAdmin(CommandSender sender, String[] args) {
-        if (fuelPumpManager == null || args.length < 2) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin pump <add|remove|list> [GASOLINE|DIESEL|AVIATION_JET] [corp:<name>]"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "add" -> {
-                if (!(sender instanceof Player p)) return;
-                var target = p.getTargetBlockExact(6);
-                if (target == null) {
-                    p.sendMessage(MM.deserialize("<red>Look at a block within 6 blocks to tag as a Fuel Pump."));
-                    return;
-                }
-                String grade = args.length >= 3 ? args[2].toUpperCase(Locale.ROOT) : "GASOLINE";
-                String corpName = null;
-                if (args.length >= 4) {
-                    String rawCorp = args[3].trim();
-                    corpName = rawCorp.toLowerCase(Locale.ROOT).startsWith("corp:") ? rawCorp.substring(5).trim() : rawCorp;
-                    if (corpName.isEmpty()) corpName = null;
-                }
-                fuelPumpManager.addPump(target.getWorld().getName(), target.getX(), target.getY(), target.getZ(), grade, corpName);
-                String corpNote = corpName != null ? " <aqua>(corp: " + corpName + ")</aqua>" : "";
-                p.sendMessage(MM.deserialize("<green>⛽ Tagged block as <gold>" + grade + "</gold> Fuel Pump" + corpNote + "!"));
-            }
-            case "remove" -> {
-                if (!(sender instanceof Player p)) return;
-                var target = p.getTargetBlockExact(6);
-                if (target == null) return;
-                boolean ok = fuelPumpManager.removePump(target.getWorld().getName(), target.getX(), target.getY(), target.getZ());
-                p.sendMessage(MM.deserialize(ok ? "<yellow>Removed Fuel Pump." : "<red>Target block is not a Fuel Pump."));
-            }
-            case "list" -> {
-                var all = fuelPumpManager.getAllPumps();
-                sender.sendMessage(MM.deserialize("<aqua>⛽ Active Fuel Pumps (<gold>" + all.size() + "</gold>):"));
-                for (var fp : all) {
-                    String owner = fp.corpName() != null ? " <light_purple>[corp:" + fp.corpName() + "]</light_purple>" : "";
-                    sender.sendMessage(MM.deserialize(String.format(
-                            " <gray>• <gold>%s</gold> — <white>%s %d, %d, %d</white>%s",
-                            fp.fuelType(), fp.worldName(), fp.x(), fp.y(), fp.z(), owner)));
-                }
-            }
-        }
-    }
-
-    private void handleRouteAdmin(CommandSender sender, String[] args) {
-        if (transitRouteManager == null) {
-            sender.sendMessage(MM.deserialize("<red>Transit route manager not initialized."));
-            return;
-        }
-        if (args.length < 2) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route <create|addpoint|addstation|list|spawn|stop|delete|save>"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "create" -> {
-                if (!(sender instanceof Player p) || args.length < 3) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage (in-game): /cvadmin route create <id> [speedKmh] [loop:true|false]"));
-                    return;
-                }
-                double speed = args.length >= 4 ? parseDouble(args[3], 36.0) : 36.0;
-                boolean loop = args.length < 5 || Boolean.parseBoolean(args[4]);
-                TransitRoute r = transitRouteManager.createRoute(args[2], p.getWorld().getName(), loop, speed);
-                sender.sendMessage(MM.deserialize("<green>🚊 Created transit route <gold>" + r.id() + "</gold> (speed=" + speed + ", loop=" + loop + ")."));
-            }
-            case "addpoint" -> {
-                if (!(sender instanceof Player p) || args.length < 3) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route addpoint <routeId>"));
-                    return;
-                }
-                var l = p.getLocation();
-                boolean ok = transitRouteManager.addWaypoint(args[2], new TransitRoute.Waypoint(l.getX(), l.getY(), l.getZ(), null, null, 0));
-                sender.sendMessage(MM.deserialize(ok ? "<green>✔ Added waypoint to <gold>" + args[2] : "<red>Route not found."));
-            }
-            case "addstation" -> {
-                if (!(sender instanceof Player p) || args.length < 4) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route addstation <routeId> <stationId> [dwellSeconds] [displayName...]"));
-                    return;
-                }
-                int dwell = args.length >= 5 ? (int) parseDouble(args[4], 6) : 6;
-                String sname = args.length >= 6 ? String.join(" ", Arrays.copyOfRange(args, 5, args.length)) : args[3];
-                var l = p.getLocation();
-                boolean ok = transitRouteManager.addWaypoint(args[2], new TransitRoute.Waypoint(l.getX(), l.getY(), l.getZ(), args[3], sname, dwell));
-                sender.sendMessage(MM.deserialize(ok ? "<green>🚉 Added station <gold>" + sname + "</gold> (dwell=" + dwell + "s)." : "<red>Route not found."));
-            }
-            case "list" -> {
-                for (TransitRoute r : transitRouteManager.getRoutes()) {
-                    sender.sendMessage(MM.deserialize("<aqua>" + r.id() + "</aqua> <gray>(" + r.worldName() + ", " + r.waypoints().size() + " pts, " + r.extractStations().size() + " stations, loop=" + r.loop() + ")"));
-                }
-                if (transitRouteManager.getRoutes().isEmpty()) {
-                    sender.sendMessage(MM.deserialize("<gray>No transit routes configured yet."));
-                }
-            }
-            case "spawn" -> {
-                if (args.length < 4) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route spawn <routeId> <templateId>"));
-                    return;
-                }
-                var shuttle = transitRouteManager.spawnAutonomousShuttle(args[2], args[3]);
-                sender.sendMessage(MM.deserialize(shuttle.isPresent()
-                        ? "<green>🚊 Spawned autonomous shuttle on route <gold>" + args[2] + "</gold>."
-                        : "<red>Failed (check route has >=2 points and valid template)."));
-            }
-            case "stop" -> {
-                transitRouteManager.despawnAll();
-                sender.sendMessage(MM.deserialize("<yellow>Stopped all active autonomous transit shuttles."));
-            }
-            case "delete" -> {
-                if (args.length < 3) return;
-                sender.sendMessage(MM.deserialize(transitRouteManager.deleteRoute(args[2])
-                        ? "<green>Deleted route " + args[2] : "<red>Route not found."));
-            }
-            case "save" -> {
-                transitRouteManager.save();
-                sender.sendMessage(MM.deserialize("<green>Saved routes.yml."));
-            }
-            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route <create|addpoint|addstation|list|spawn|stop|delete|save>"));
-        }
-    }
-
-    private void handleRoadAdmin(CommandSender sender, String[] args) {
-        if (trafficManager == null) {
-            sender.sendMessage(MM.deserialize("<red>Traffic manager not initialized."));
-            return;
-        }
-        RoadGraph graph = trafficManager.getRoadGraph();
-        if (args.length < 2) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road <wand|node|connect|stop|speed|list|clear|toggle|status>"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "wand" -> {
-                if (!(sender instanceof Player p)) return;
-                VehicleItemManager.giveItemOrDrop(p, itemManager.createRoadWand());
-                p.sendMessage(MM.deserialize("<gold>🛣 Given Road Wand! Left-Click to add & auto-connect nodes, Right-Click to select, Shift+Right-Click to toggle STOP."));
-            }
-            case "node" -> {
-                if (!(sender instanceof Player p)) return;
-                var l = p.getLocation();
-                String id = args.length >= 3 ? args[2] : graph.nextAutoId();
-                double speed = args.length >= 4 ? parseDouble(args[3], 38.0) : 38.0;
-                graph.putNode(new RoadNode(id, l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), speed, false, new ArrayList<>()));
-                trafficManager.save();
-                p.sendMessage(MM.deserialize("<green>Added road node <yellow>" + id + "</yellow> (speed=" + speed + ")."));
-            }
-            case "connect" -> {
-                if (args.length < 4) {
-                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road connect <fromId> <toId>"));
-                    return;
-                }
-                boolean ok = graph.connect(args[2], args[3]);
-                trafficManager.save();
-                sender.sendMessage(MM.deserialize(ok ? "<green>Connected " + args[2] + " -> " + args[3] : "<red>Invalid node IDs."));
-            }
-            case "stop" -> {
-                if (args.length < 3) return;
-                boolean isStop = graph.toggleStop(args[2]);
-                trafficManager.save();
-                sender.sendMessage(MM.deserialize("<gold>Node " + args[2] + " STOP = " + (isStop ? "<red>ON" : "<green>OFF")));
-            }
-            case "speed" -> {
-                if (args.length < 4) return;
-                boolean ok = graph.setSpeed(args[2], parseDouble(args[3], 38.0));
-                trafficManager.save();
-                sender.sendMessage(MM.deserialize(ok ? "<green>Updated speed limit on " + args[2] : "<red>Node not found."));
-            }
-            case "list", "status" -> sender.sendMessage(MM.deserialize(String.format(
-                    "<aqua>🛣 Traffic: <white>%s</white> | Active cars: <gold>%d</gold> | Road nodes: <gold>%d</gold>",
-                    trafficManager.isEnabled() ? "ON" : "OFF", trafficManager.getActiveCount(), graph.size()
-            )));
-            case "toggle" -> {
-                boolean next = !trafficManager.isEnabled();
-                trafficManager.setEnabled(next);
-                sender.sendMessage(MM.deserialize("<gold>🛣 Ambient NPC Traffic: " + (next ? "<green>ENABLED" : "<red>DISABLED")));
-            }
-            case "clear" -> {
-                trafficManager.despawnAll();
-                graph.clear();
-                trafficManager.save();
-                sender.sendMessage(MM.deserialize("<yellow>Cleared all road nodes and despawned ambient traffic."));
-            }
-            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road <wand|node|connect|stop|speed|list|clear|toggle|status>"));
-        }
-    }
-
-    private void handleCalibrate(CommandSender sender, String[] args) {
-        List<String> keys = List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height");
-        if (args.length < 3 || !keys.contains(args[1].toLowerCase(Locale.ROOT))) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin calibrate <" + String.join("|", keys) + "> <value>"));
-            for (String key : keys) {
-                sender.sendMessage(MM.deserialize("<gray>  " + key + " = <white>" + plugin.getConfig().getDouble("vehiclesplus." + key)));
-            }
-            return;
-        }
-        double value;
-        try {
-            value = Double.parseDouble(args[2]);
-        } catch (NumberFormatException e) {
-            sender.sendMessage(MM.deserialize("<red>Not a valid number."));
-            return;
-        }
-        String key = args[1].toLowerCase(Locale.ROOT);
-        plugin.getConfig().set("vehiclesplus." + key, value);
-        plugin.saveConfig();
-        plugin.applyVehiclesPlusCalibration();
-        for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
-            vehicleManager.getRenderer().invalidateTransforms(av);
-            vehicleManager.getRenderer().updateTransforms(av, 0.05);
-        }
-        sender.sendMessage(MM.deserialize("<green>✔ Set vehiclesplus." + key + " = " + value + " and applied live."));
-    }
-
     private ActiveVehicle findTargetVehicle(Player player, double maxRadius) {
         ActiveVehicle seated = vehicleManager.getVehicleForPassenger(player).orElse(null);
         if (seated != null) return seated;
         return findNearestAnyVehicle(player, maxRadius);
     }
 
-    private ActiveVehicle findNearestAnyVehicle(Player player, double maxRadius) {
+    ActiveVehicle findNearestAnyVehicle(Player player, double maxRadius) {
         ActiveVehicle best = null;
         double bestDistSq = maxRadius * maxRadius;
         for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
@@ -1615,9 +1152,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "cruise", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "paint", "fx", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -1652,6 +1189,15 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("cruise".equals(sub) || "limiter".equals(sub)) {
                 return filterPrefix(List.of("off", "30", "50", "60", "80", "100"), prefix);
             }
+            if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
+                return filterPrefix(List.of("unit", "hud", "radio"), prefix);
+            }
+            if ("radio".equals(sub)) {
+                return filterPrefix(List.of("synthwave_fm", "night_drive", "bass_arena", "retro_cruiser", "off", "mute"), prefix);
+            }
+            if ("shared".equals(sub)) {
+                return filterPrefix(List.of("gui"), prefix);
+            }
             if ("bay".equals(sub)) {
                 if (isAdminCmd(cmd)) {
                     return filterPrefix(List.of("set", "remove", "list"), prefix);
@@ -1679,10 +1225,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }
             if ("contract".equals(sub) || "contracts".equals(sub)) {
-                return filterPrefix(List.of("rent", "lease", "finance", "accept", "decline", "return", "cancel", "pay", "list"), prefix);
+                return filterPrefix(List.of("gui", "rent", "lease", "finance", "accept", "decline", "return", "cancel", "pay", "list"), prefix);
             }
             if ("tickets".equals(sub) || "ticket".equals(sub)) {
-                return filterPrefix(isAdminCmd(cmd) ? List.of("waive") : List.of("pay"), prefix);
+                return filterPrefix(isAdminCmd(cmd) ? List.of("waive") : List.of("gui", "list", "pay"), prefix);
             }
             if ("insurance".equals(sub)) {
                 return filterPrefix(List.of("buy", "claim"), prefix);
@@ -1704,6 +1250,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3) {
             String arg1 = args[1].toLowerCase(Locale.ROOT);
+            if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
+                if ("unit".equals(arg1)) return filterPrefix(List.of("kmh", "mph"), prefix);
+                if ("hud".equals(arg1)) return filterPrefix(List.of("full", "compact", "minimal"), prefix);
+                if ("radio".equals(arg1)) return filterPrefix(List.of("on", "off"), prefix);
+            }
             if ("givefx".equals(sub)) {
                 return filterPrefix(VipFxWrap.allIds(), prefix);
             }
@@ -1798,31 +1349,15 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return;
         }
         OwnedVehicle ov = target.getOwnedVehicle();
+        var prefs = prefsManager != null
+                ? prefsManager.get(player.getUniqueId())
+                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
         player.sendMessage(MM.deserialize("<aqua>═══ Diagnostics: <gold>" + ov.getLicensePlate() + "</gold> ═══\n"
                 + com.cityvehicles.repair.RepairManager.formatDiagnostics(ov)
-                + String.format("\n<gray>HP: <white>%.0f/%.0f</white> | Fuel: <gold>%.1f/%.1fL (%s)</gold>",
+                + String.format("\n<gray>HP: <white>%.0f/%.0f</white> | Fuel: <gold>%.1f/%.1fL (%s)</gold> | Odo: <aqua>%s</aqua>",
                 ov.getCurrentHealth(), target.getTemplate().stats().maxHealth(),
-                ov.getCurrentFuel(), ov.getEffectiveFuelTankLiters(target.getTemplate()), target.getTemplate().stats().fuelTypeId())));
-    }
-
-    private void handleGiveItem(CommandSender sender, String[] args) {
-        if (args.length < 3) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /vadmin giveitem <player> <" + String.join("|", VehicleItemManager.allToolItemIds()) + ">"));
-            return;
-        }
-        Player target = Bukkit.getPlayerExact(args[1]);
-        if (target == null) {
-            sender.sendMessage(MM.deserialize("<red>Player not found: " + args[1]));
-            return;
-        }
-        ItemStack stack = itemManager.createItemById(args[2]);
-        if (stack == null) {
-            sender.sendMessage(MM.deserialize("<red>Unknown item id: " + args[2]));
-            return;
-        }
-        target.getInventory().addItem(stack).values().forEach(left ->
-                target.getWorld().dropItemNaturally(target.getLocation(), left));
-        sender.sendMessage(MM.deserialize("<green>✔ Gave <gold>" + args[2] + "</gold> to <white>" + target.getName() + "</white> (ready for Minetorio recipes)."));
+                ov.getCurrentFuel(), ov.getEffectiveFuelTankLiters(target.getTemplate()), target.getTemplate().stats().fuelTypeId(),
+                com.cityvehicles.prefs.PlayerPrefsManager.formatDistance(ov.getOdometerKm(), prefs.speedUnit()))));
     }
 
     private ActiveVehicle findTargetOwnedOrSeatedVehicle(Player player) {
@@ -1844,7 +1379,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return;
         }
         OwnedVehicle ov = target.getOwnedVehicle();
-        if (args.length < 2 || "shared".equalsIgnoreCase(args[0])) {
+        if (args.length < 2 || "shared".equalsIgnoreCase(args[0]) || "gui".equalsIgnoreCase(args[1])) {
             guiManager.openSharedDriversMenu(player, ov);
             return;
         }
@@ -1966,10 +1501,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<red>Contracts are currently disabled."));
             return;
         }
+        if ((args.length < 2 || "gui".equalsIgnoreCase(args[1])) && guiManager != null) {
+            guiManager.openContractsMenu(player);
+            return;
+        }
         if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
             var list = agreementManager.getAgreementsForPlayer(player.getUniqueId());
             if (list.isEmpty()) {
-                player.sendMessage(MM.deserialize("<gray>No active contracts. Usage: <yellow>/cv contract <rent|lease|finance|accept|decline|return|cancel|pay|list>"));
+                player.sendMessage(MM.deserialize("<gray>No active contracts. Usage: <yellow>/cv contract <gui|rent|lease|finance|accept|decline|return|cancel|pay|list>"));
                 return;
             }
             long now = System.currentTimeMillis();
@@ -2058,24 +1597,37 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                                     "<green>Accept finance contract #" + a.shortId(), "<red>Decline finance offer")));
                         });
             }
-            default -> player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract <rent|lease|finance|accept|decline|return|cancel|pay|list>"));
+            default -> player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract <gui|rent|lease|finance|accept|decline|return|cancel|pay|list>"));
         }
     }
 
     private void handleTicketsCommand(Player player, String[] args) {
         if (ticketManager == null) return;
+        if ((args.length < 2 || "gui".equalsIgnoreCase(args[1])) && guiManager != null) {
+            guiManager.openTicketsMenu(player);
+            return;
+        }
         if (args.length >= 3 && "pay".equalsIgnoreCase(args[1])) {
             if ("all".equalsIgnoreCase(args[2])) {
                 int paidCount = 0;
+                double totalPaid = 0.0;
                 for (var t : ticketManager.outstandingForOwner(player.getUniqueId())) {
-                    if (ticketManager.pay(player, t.id(), economy, taxesBridge)) paidCount++;
+                    if (ticketManager.pay(player, t.id(), economy, taxesBridge)) {
+                        paidCount++;
+                        totalPaid += t.amount();
+                    }
                 }
-                player.sendMessage(MM.deserialize("<green>✔ Paid <gold>" + paidCount + "</gold> ticket(s)."));
+                MessageService.sendOrFallback(messageService, player, "tickets-paid-all",
+                        Map.of("count", paidCount, "amount", economy.format(totalPaid)),
+                        "<green>✔ Paid <gold>%count%</gold> ticket(s) totaling <yellow>%amount%</yellow>.");
                 return;
             }
             long id = (long) parseDouble(args[2], -1);
+            var tOpt = ticketManager.get(id);
             if (ticketManager.pay(player, id, economy, taxesBridge)) {
-                player.sendMessage(MM.deserialize("<green>✔ Paid ticket #" + id + "."));
+                MessageService.sendOrFallback(messageService, player, "ticket-paid",
+                        Map.of("id", id, "amount", tOpt.map(r -> economy.format(r.amount())).orElse("$0.00")),
+                        "<green>✔ Paid ticket <gold>#%id%</gold> (<yellow>%amount%</yellow>).");
             } else {
                 player.sendMessage(MM.deserialize("<red>Could not pay ticket #" + id + " (invalid, already paid, or insufficient funds)."));
             }
@@ -2178,20 +1730,28 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to use cruise control."));
             return;
         }
+        var prefs = prefsManager != null
+                ? prefsManager.get(player.getUniqueId())
+                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        var unit = prefs.speedUnit();
+        String unitLbl = com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(unit);
+
         if (args.length < 2) {
             if (current.isCruiseActive()) {
                 current.clearCruiseControl();
                 player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 0.85f);
-                player.sendMessage(MM.deserialize("<yellow>⏱ Cruise control turned OFF."));
+                MessageService.sendOrFallback(messageService, player, "cruise-disabled", Map.of(),
+                        "<yellow>⏱ Cruise control turned OFF.");
             } else if (Math.abs(current.getCurrentSpeedKmh()) >= 10.0) {
                 double maxAllowed = current.getOwnedVehicle().getEffectiveMaxSpeedKmh(current.getTemplate());
                 double target = Math.max(10.0, Math.min(maxAllowed, Math.abs(current.getCurrentSpeedKmh())));
                 current.setCruiseSpeedKmh(target);
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.35f);
-                player.sendMessage(MM.deserialize(String.format(
-                        "<aqua>⏱ Cruise control / limiter set to <gold>%.0f km/h</gold>. <gray>(Brake, Space, or /v cruise off to cancel)", target)));
+                MessageService.sendOrFallback(messageService, player, "cruise-enabled",
+                        Map.of("speed", com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(target, unit)),
+                        "<aqua>⏱ Cruise control / limiter set to <gold>%speed%</gold>. <gray>(Brake, Space, or /v cruise off to cancel)");
             } else {
-                player.sendMessage(MM.deserialize("<yellow>Usage: /v cruise <kmh|off> <gray>(or drive >= 10 km/h and run /v cruise)"));
+                player.sendMessage(MM.deserialize("<yellow>Usage: /v cruise <" + unitLbl + "|off> <gray>(or drive faster and run /v cruise)"));
             }
             return;
         }
@@ -2199,7 +1759,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         if ("off".equals(raw) || "clear".equals(raw) || "none".equals(raw) || "0".equals(raw)) {
             current.clearCruiseControl();
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 0.85f);
-            player.sendMessage(MM.deserialize("<yellow>⏱ Cruise control turned OFF."));
+            MessageService.sendOrFallback(messageService, player, "cruise-disabled", Map.of(),
+                    "<yellow>⏱ Cruise control turned OFF.");
             return;
         }
         double requested = parseDouble(raw, -1.0);
@@ -2207,12 +1768,84 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<red>Invalid speed. Example: <yellow>/v cruise 50</yellow> or <yellow>/v cruise off</yellow>."));
             return;
         }
+        double requestedKmh = com.cityvehicles.prefs.PlayerPrefsManager.convertUserSpeedToKmh(requested, unit);
         double maxAllowed = Math.max(10.0, current.getOwnedVehicle().getEffectiveMaxSpeedKmh(current.getTemplate()));
-        double clamped = Math.max(10.0, Math.min(maxAllowed, requested));
+        double clamped = Math.max(10.0, Math.min(maxAllowed, requestedKmh));
         current.setCruiseSpeedKmh(clamped);
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.35f);
-        player.sendMessage(MM.deserialize(String.format(
-                "<aqua>⏱ Cruise control / limiter set to <gold>%.0f km/h</gold>. <gray>(Brake, Space, or /v cruise off to cancel)", clamped)));
+        MessageService.sendOrFallback(messageService, player, "cruise-enabled",
+                Map.of("speed", com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(clamped, unit)),
+                "<aqua>⏱ Cruise control / limiter set to <gold>%speed%</gold>. <gray>(Brake, Space, or /v cruise off to cancel)");
+    }
+
+    private void handlePrefsCommand(Player player, String[] args) {
+        if (args.length < 2) {
+            if (guiManager != null) {
+                guiManager.openPrefsMenu(player);
+            }
+            return;
+        }
+        if (prefsManager == null) {
+            player.sendMessage(MM.deserialize("<red>Preferences are currently unavailable."));
+            return;
+        }
+        String key = args[1].toLowerCase(Locale.ROOT);
+        if ("unit".equals(key) && args.length >= 3) {
+            var next = com.cityvehicles.prefs.PlayerPrefsManager.SpeedUnit.fromString(args[2]);
+            prefsManager.setSpeedUnit(player.getUniqueId(), next);
+            MessageService.sendOrFallback(messageService, player, "prefs-updated",
+                    Map.of("summary", "Speed units → " + com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(next)),
+                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+        } else if ("hud".equals(key) && args.length >= 3) {
+            var next = com.cityvehicles.prefs.PlayerPrefsManager.HudMode.fromString(args[2]);
+            prefsManager.setHudMode(player.getUniqueId(), next);
+            MessageService.sendOrFallback(messageService, player, "prefs-updated",
+                    Map.of("summary", "HUD mode → " + next.name()),
+                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+        } else if ("radio".equals(key) && args.length >= 3) {
+            boolean mute = "off".equalsIgnoreCase(args[2]) || "mute".equalsIgnoreCase(args[2]) || "muted".equalsIgnoreCase(args[2]);
+            prefsManager.setRadioMuted(player.getUniqueId(), mute);
+            MessageService.sendOrFallback(messageService, player, mute ? "radio-muted" : "radio-unmuted", Map.of(),
+                    mute ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
+        } else {
+            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [unit <kmh|mph> | hud <full|compact|minimal> | radio <on|off>]"));
+        }
+    }
+
+    private void handleRadioCommand(Player player, String[] args) {
+        if (args.length >= 2 && "mute".equalsIgnoreCase(args[1])) {
+            if (prefsManager == null) return;
+            boolean muted = prefsManager.toggleRadioMuted(player.getUniqueId());
+            MessageService.sendOrFallback(messageService, player, muted ? "radio-muted" : "radio-unmuted", Map.of(),
+                    muted ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
+            return;
+        }
+        ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElseGet(() -> findTargetOwnedOrSeatedVehicle(player));
+        if (active == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand near your vehicle (or run <white>/v radio mute</white>)."));
+            return;
+        }
+        if (args.length < 2) {
+            if (guiManager != null) {
+                guiManager.openRadioPickerMenu(player, active);
+            }
+            return;
+        }
+        if (radioManager == null) return;
+        String stationArg = args[1].toLowerCase(Locale.ROOT);
+        if ("off".equals(stationArg) || "none".equals(stationArg)) {
+            radioManager.setStation(active, null);
+            vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
+            MessageService.sendOrFallback(messageService, player, "radio-turned-off", Map.of(), "<gray>♪ Radio turned OFF.");
+        } else if (radioManager.setStation(active, stationArg)) {
+            vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
+            var st = radioManager.getStation(stationArg);
+            MessageService.sendOrFallback(messageService, player, "radio-station-set",
+                    Map.of("station", st != null ? st.displayName() : stationArg),
+                    "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
+        } else {
+            player.sendMessage(MM.deserialize("<red>Unknown station. Options: <yellow>synthwave_fm, night_drive, bass_arena, retro_cruiser, off, mute</yellow>"));
+        }
     }
 
     private void handleDeclineCommand(Player player) {
@@ -2225,7 +1858,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
         PendingSale sale = pendingSales.remove(player.getUniqueId());
         if (sale != null && System.currentTimeMillis() <= sale.expiresAtMs()) {
-            player.sendMessage(MM.deserialize("<yellow>✖ Declined vehicle sale offer."));
+            MessageService.sendOrFallback(messageService, player, "offer-declined", Map.of(),
+                    "<yellow>✖ Declined offer.");
             Player seller = Bukkit.getPlayer(sale.sellerUuid());
             if (seller != null) {
                 seller.sendMessage(MM.deserialize("<yellow>" + player.getName() + " declined your vehicle sale offer."));
@@ -2247,7 +1881,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         vehicleManager.saveOwnedVehicle(ov);
         if (auditLog != null) auditLog.log(player, "REKEY", ov, "gen=" + newGen);
         VehicleItemManager.giveItemOrDrop(player, itemManager.createKeyfob(ov.getVehicleUuid(), ov.getCustomName(), newGen));
-        player.sendMessage(MM.deserialize("<green>🔑 Rekeyed <white>" + ov.getLicensePlate() + "</white>! All old keys invalidated; fresh keyfob added."));
+        MessageService.sendOrFallback(messageService, player, "vehicle-rekeyed",
+                Map.of("plate", ov.getLicensePlate() != null ? ov.getLicensePlate() : ov.getTemplateId()),
+                "<green>🔑 Re-keyed <white>%plate%</white>! All previous keys/keyfobs are now invalid.");
     }
 
     /** Pure testable distance + 8-point compass direction formatter (Minecraft: -Z=N, +X=E, +Z=S, -X=W). */
@@ -2318,37 +1954,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void handleAuditAdmin(CommandSender sender, String[] args) {
-        if (auditLog == null || args.length < 2) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin audit <plate|player|uuid>"));
-            return;
-        }
-        try {
-            var rows = auditLog.query(args[1], 15);
-            if (rows.isEmpty()) {
-                sender.sendMessage(MM.deserialize("<gray>No audit entries found for '" + args[1] + "'."));
-                return;
-            }
-            sender.sendMessage(MM.deserialize("<aqua>═══ Audit Log (" + args[1] + ") ═══"));
-            for (var r : rows) {
-                sender.sendMessage(MM.deserialize("<gray>[" + r.action() + "] <gold>" + r.plate() + "</gold> <white>" + r.actor() + " <gray>" + r.details()));
-            }
-        } catch (Exception e) {
-            sender.sendMessage(MM.deserialize("<red>Audit query failed: " + e.getMessage()));
-        }
-    }
-
-    private void handleTicketAdmin(CommandSender sender, String[] args) {
-        if (ticketManager == null || args.length < 3 || !"waive".equalsIgnoreCase(args[1])) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin ticket waive <id>"));
-            return;
-        }
-        long id = (long) parseDouble(args[2], -1);
-        sender.sendMessage(MM.deserialize(ticketManager.markPaid(id)
-                ? "<green>✔ Waived ticket #" + id + "."
-                : "<red>Ticket #" + id + " not found or already paid."));
-    }
-
     private static long parseDurationMs(String token) {
         if (token == null || token.isBlank()) return 0L;
         String s = token.trim().toLowerCase(Locale.ROOT);
@@ -2361,56 +1966,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         } catch (NumberFormatException e) {
             return 0L;
         }
-    }
-
-    private void handleImpoundZoneAdmin(CommandSender sender, String[] args) {
-        if (enforcementManager == null) return;
-        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
-            sender.sendMessage(MM.deserialize("<aqua>Impound Dropoff Zones (" + enforcementManager.getImpoundZones().size() + "):"));
-            for (var z : enforcementManager.getImpoundZones()) {
-                sender.sendMessage(MM.deserialize(String.format("<gray>• <gold>%s</gold> (%s %.0f, %.0f, %.0f r=%.0f)", z.id(), z.world(), z.x(), z.y(), z.z(), z.radius())));
-            }
-            return;
-        }
-        if ("create".equalsIgnoreCase(args[1]) && sender instanceof Player p && args.length >= 3) {
-            double r = args.length >= 4 ? Math.max(2.0, parseDouble(args[3], 12.0)) : 12.0;
-            var loc = p.getLocation();
-            enforcementManager.addImpoundZone(new EnforcementManager.ImpoundZone(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), r));
-            sender.sendMessage(MM.deserialize("<green>✔ Created impound dropoff zone <gold>" + args[2] + "</gold> (radius " + r + ")."));
-            return;
-        }
-        if ("remove".equalsIgnoreCase(args[1]) && args.length >= 3) {
-            boolean ok = enforcementManager.removeImpoundZone(args[2]);
-            sender.sendMessage(MM.deserialize(ok ? "<green>✔ Removed impound zone." : "<red>Zone not found."));
-            return;
-        }
-        sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin impoundzone <create <id> [radius]|remove <id>|list>"));
-    }
-
-    private void handleCameraAdmin(CommandSender sender, String[] args) {
-        if (enforcementManager == null) return;
-        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
-            sender.sendMessage(MM.deserialize("<aqua>Speed Cameras (" + enforcementManager.getSpeedCameras().size() + "):"));
-            for (var c : enforcementManager.getSpeedCameras()) {
-                sender.sendMessage(MM.deserialize(String.format("<gray>• <gold>%s</gold> limit=%.0f km/h fine=%.0f r=%.0f", c.id(), c.limitKmh(), c.fineAmount(), c.radius())));
-            }
-            return;
-        }
-        if ("create".equalsIgnoreCase(args[1]) && sender instanceof Player p && args.length >= 5) {
-            double limit = Math.max(10.0, parseDouble(args[3], 80.0));
-            double fine = Math.max(0.0, parseDouble(args[4], 250.0));
-            double r = args.length >= 6 ? Math.max(2.0, parseDouble(args[5], 12.0)) : 12.0;
-            var loc = p.getLocation();
-            enforcementManager.addSpeedCamera(new EnforcementManager.SpeedCamera(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), r, limit, fine));
-            sender.sendMessage(MM.deserialize("<green>✔ Placed speed camera <gold>" + args[2] + "</gold> (limit " + limit + " km/h, fine " + economy.format(fine) + ")."));
-            return;
-        }
-        if ("remove".equalsIgnoreCase(args[1]) && args.length >= 3) {
-            boolean ok = enforcementManager.removeSpeedCamera(args[2]);
-            sender.sendMessage(MM.deserialize(ok ? "<green>✔ Removed speed camera." : "<red>Camera not found."));
-            return;
-        }
-        sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin camera <create <id> <limitKmh> <fine> [radius]|remove <id>|list>"));
     }
 
     private static boolean isAdminCmd(String cmd) {
@@ -2428,7 +1983,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         return out;
     }
 
-    private static double parseDouble(String s, double fallback) {
+    static double parseDouble(String s, double fallback) {
         try {
             return Double.parseDouble(s);
         } catch (NumberFormatException e) {

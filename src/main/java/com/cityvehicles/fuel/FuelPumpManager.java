@@ -53,6 +53,7 @@ public class FuelPumpManager {
     private final Map<String, FuelPump> pumps = new ConcurrentHashMap<>();
     private CityTaxesBridge taxesBridge;
     private CityCorpBridge corpBridge;
+    private com.cityvehicles.message.MessageService messageService;
 
     public FuelPumpManager(Path dataFolder, Logger logger) {
         this.pumpsFile = dataFolder.resolve("pumps.yml");
@@ -62,6 +63,10 @@ public class FuelPumpManager {
     public void setEconomyBridges(CityTaxesBridge taxesBridge, CityCorpBridge corpBridge) {
         this.taxesBridge = taxesBridge;
         this.corpBridge = corpBridge;
+    }
+
+    public void setMessageService(com.cityvehicles.message.MessageService messageService) {
+        this.messageService = messageService;
     }
 
     public static boolean isFuelGradeCompatible(String requiredGrade, String suppliedGrade) {
@@ -180,8 +185,9 @@ public class FuelPumpManager {
             double max = itemManager.getJerrycanMaxLiters(held);
             String canGrade = itemManager.getJerrycanFuelType(held);
             if (cur > 0.05 && !isFuelGradeCompatible(canGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
-                player.sendMessage(MM.deserialize("<red>⛽ Cannot mix <gold>" + pump.fuelType()
-                        + "</gold> into a <yellow>" + canGrade + "</yellow> Jerrycan — empty it first!"));
+                com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "jerrycan-wrong-grade",
+                        Map.of("supplied", pump.fuelType(), "current", canGrade != null ? canGrade : "UNKNOWN"),
+                        "<red>⛽ Cannot mix <gold>%supplied%</gold> into a <yellow>%current%</yellow> Jerrycan — empty it first!");
                 return true;
             }
             double missing = Math.max(0.0, max - cur);
@@ -225,8 +231,9 @@ public class FuelPumpManager {
         VehicleTemplate tpl = target.getTemplate();
         String reqGrade = tpl.stats().fuelTypeId();
         if (!isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>⛽ Wrong fuel grade! Vehicle requires <yellow>" + reqGrade
-                    + "</yellow>, this pump dispenses <gold>" + pump.fuelType() + "</gold>."));
+            com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "fuel-wrong-grade",
+                    Map.of("required", reqGrade, "supplied", pump.fuelType()),
+                    "<red>⛽ Wrong fuel grade! Vehicle requires <yellow>%required%</yellow>, this pump dispenses <gold>%supplied%</gold>.");
             return true;
         }
         double maxTank = ov.getEffectiveFuelTankLiters(tpl);

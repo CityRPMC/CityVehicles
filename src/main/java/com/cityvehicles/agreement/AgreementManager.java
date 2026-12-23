@@ -3,7 +3,9 @@ package com.cityvehicles.agreement;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
@@ -50,6 +52,8 @@ public class AgreementManager implements VehicleAccessPolicy {
     private final AuditLog auditLog;
     private final Supplier<FileConfiguration> configSupplier;
     private final Logger logger;
+    private CityTaxesBridge taxesBridge;
+    private MessageService messageService;
 
     private final Map<String, VehicleAgreement> agreementsById = new ConcurrentHashMap<>();
     private final Map<UUID, VehicleAgreement> activeByVehicle = new ConcurrentHashMap<>();
@@ -71,6 +75,14 @@ public class AgreementManager implements VehicleAccessPolicy {
         this.auditLog = auditLog;
         this.configSupplier = configSupplier;
         this.logger = logger;
+    }
+
+    public void setTaxesBridge(CityTaxesBridge taxesBridge) {
+        this.taxesBridge = taxesBridge;
+    }
+
+    public void setMessageService(MessageService messageService) {
+        this.messageService = messageService;
     }
 
     public void load() {
@@ -340,8 +352,13 @@ public class AgreementManager implements VehicleAccessPolicy {
     }
 
     public boolean hasPendingOffer(UUID lessee) {
+        return getPendingOffer(lessee).isPresent();
+    }
+
+    public Optional<VehicleAgreement> getPendingOffer(UUID lessee) {
+        if (lessee == null) return Optional.empty();
         VehicleAgreement a = pendingByLessee.get(lessee);
-        return a != null && System.currentTimeMillis() <= a.offerExpiresAt;
+        return (a != null && System.currentTimeMillis() <= a.offerExpiresAt) ? Optional.of(a) : Optional.empty();
     }
 
     public boolean returnEarly(Player lessee, String plateOrId) {
@@ -587,10 +604,39 @@ public class AgreementManager implements VehicleAccessPolicy {
         vehicleManager.deliverItemsOrQueue(recipient, contents, reason);
     }
 
+    public enum PayoutTarget { CORP, TREASURY, PLAYER }
+
+    /** Pure testable routing decision: corp garage > CityTaxes treasury (when opted in) > player lessor. */
+    public static PayoutTarget resolvePayoutTarget(
+            String garageName,
+            boolean corpAvailable,
+            boolean routeRentalsToTreasury,
+            boolean taxesAvailable
+    ) {
+        if (garageName != null && garageName.toLowerCase(java.util.Locale.ROOT).startsWith("corp:") && corpAvailable) {
+            return PayoutTarget.CORP;
+        }
+        if (routeRentalsToTreasury && taxesAvailable) {
+            return PayoutTarget.TREASURY;
+        }
+        return PayoutTarget.PLAYER;
+    }
+
     private void creditLessor(OfflinePlayer lessor, OwnedVehicle ov, double amount, String reason) {
-        if (ov != null && ov.getGarageName() != null && ov.getGarageName().toLowerCase().startsWith("corp:") && corpBridge != null) {
-            String corp = ov.getGarageName().substring(5).trim();
+        FileConfiguration cfg = configSupplier != null ? configSupplier.get() : null;
+        boolean routeTreasury = cfg != null && cfg.getBoolean("integrations.citytaxes.route-rentals-to-treasury", false);
+        String gName = ov != null ? ov.getGarageName() : null;
+        PayoutTarget target = resolvePayoutTarget(
+                gName,
+                corpBridge != null,
+                routeTreasury,
+                taxesBridge != null && taxesBridge.isAvailable()
+        );
+        if (target == PayoutTarget.CORP && gName != null) {
+            String corp = gName.substring(5).trim();
             if (corpBridge.depositToCorporation(corp, lessor, amount, reason)) return;
+        } else if (target == PayoutTarget.TREASURY) {
+            if (taxesBridge.depositToTreasury(lessor, amount, reason)) return;
         }
         economy.deposit(lessor, amount);
     }

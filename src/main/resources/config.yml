@@ -57,6 +57,8 @@ limits:
   default-active-vehicles: 2
   # Auto-return abandoned empty vehicles to garage after this many idle minutes (0 = disabled)
   idle-despawn-minutes: 30
+  # Auto-return empty personal vehicles after their owner stays offline this many minutes (0 = disabled)
+  store-on-quit-minutes: 0
 
 # VehiclesPlus armor-stand layout calibration (live-tunable via /cvadmin calibrate <key> <value>)
 vehiclesplus:
@@ -214,6 +216,9 @@ integrations:
     route-fuel-to-treasury: false
     # Opt-in periodic vehicle luxury tax (disabled until enabled)
     vehicle-tax-enabled: false
+    vehicle-tax-interval-minutes: 60
+    vehicle-tax-rate-percent: 0.5
+    vehicle-tax-min-value: 50000.0
   cityhealth:
     # Opt-in high-speed crash trauma via CityHealth InjuryDisease
     crash-injuries-enabled: false

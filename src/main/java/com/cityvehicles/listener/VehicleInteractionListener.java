@@ -45,6 +45,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -78,6 +79,8 @@ public class VehicleInteractionListener implements Listener {
     private com.cityvehicles.repair.RepairManager repairManager;
     private TicketManager ticketManager;
     private AgreementManager agreementManager;
+    private MessageService messageService;
+    private java.util.function.Consumer<UUID> quitCleanupHook;
 
     public void setRepairManager(com.cityvehicles.repair.RepairManager repairManager) {
         this.repairManager = repairManager;
@@ -86,6 +89,14 @@ public class VehicleInteractionListener implements Listener {
     public void setEcosystem(TicketManager ticketManager, AgreementManager agreementManager) {
         this.ticketManager = ticketManager;
         this.agreementManager = agreementManager;
+    }
+
+    public void setMessageService(MessageService messageService) {
+        this.messageService = messageService;
+    }
+
+    public void setQuitCleanupHook(java.util.function.Consumer<UUID> quitCleanupHook) {
+        this.quitCleanupHook = quitCleanupHook;
     }
 
     public VehicleInteractionListener(
@@ -274,12 +285,14 @@ public class VehicleInteractionListener implements Listener {
             }
             if (spawned) {
                 player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
-                player.sendMessage(MM.deserialize("<green>🔑 Claimed & spawned <gold><name></gold>! Key is now bound.",
-                        Placeholder.unparsed("name", tpl.displayName())));
+                MessageService.sendOrFallback(messageService, player, "key-claimed-and-spawned",
+                        Map.of("name", tpl.displayName()),
+                        "<green>🔑 Claimed & spawned <gold>%name%</gold>! Key is now bound.");
             } else {
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.9f, 0.8f);
-                player.sendMessage(MM.deserialize("<yellow>🔑 Claimed <gold><name></gold> into your Garage, but could not spawn it right now (active limit or blocked region).",
-                        Placeholder.unparsed("name", tpl.displayName())));
+                MessageService.sendOrFallback(messageService, player, "key-spawn-failed",
+                        Map.of("name", tpl.displayName()),
+                        "<red>🔑 Claimed <gold>%name%</gold> into your Garage, but could not spawn it right now (active limit or blocked region).");
             }
             return;
         }
@@ -822,11 +835,19 @@ public class VehicleInteractionListener implements Listener {
     @EventHandler
     public void onPlayerJoin(org.bukkit.event.player.PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        vehicleManager.recordOwnerConnected(player.getUniqueId());
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             vehicleManager.deliverPendingItemsOnJoin(player);
             vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
-            if (player.isOnline() && plugin.getConfig().getBoolean("notifications.join-alerts-enabled", true)) {
-                UUID pid = player.getUniqueId();
+            if (!player.isOnline()) return;
+            UUID pid = player.getUniqueId();
+            int autoStored = vehicleManager.consumeAutoStoredCount(pid);
+            if (autoStored > 0) {
+                MessageService.sendOrFallback(messageService, player, "vehicle-auto-stored",
+                        Map.of("count", autoStored),
+                        "<yellow>🅿 <gold>%count%</gold> parked vehicle(s) were returned to your Garage while you were away.");
+            }
+            if (plugin.getConfig().getBoolean("notifications.join-alerts-enabled", true)) {
                 long now = System.currentTimeMillis();
                 int unpaidTickets = ticketManager != null ? ticketManager.outstandingCount(pid) : 0;
                 double unpaidTotal = ticketManager != null ? ticketManager.outstandingTotal(pid) : 0.0;
@@ -850,7 +871,14 @@ public class VehicleInteractionListener implements Listener {
                         unpaidTickets, unpaidTotal, economy.format(unpaidTotal),
                         impoundedCount, expiringSoon, urgentContracts);
                 if (alert != null) {
-                    player.sendMessage(MM.deserialize(alert));
+                    if (messageService != null && messageService.hasKey("join-alert-header")) {
+                        String hdr = messageService.render("join-alert-header", Map.of()).equals(MM.deserialize(""))
+                                ? "" : alert.replace("<gold>⚠ Vehicle Alerts:</gold> ", "");
+                        player.sendMessage(messageService.render("join-alert-header", Map.of())
+                                .append(messageService.parseRaw(hdr.isEmpty() ? alert : hdr)));
+                    } else {
+                        player.sendMessage(messageService != null ? messageService.parseRaw(alert) : MM.deserialize(alert));
+                    }
                 }
             }
         }, 10L);
@@ -859,17 +887,29 @@ public class VehicleInteractionListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
+        UUID pid = player.getUniqueId();
+        vehicleManager.recordOwnerDisconnected(pid, System.currentTimeMillis());
+        if (garageBayManager != null && garageBayManager.isInBay(pid)) {
             garageBayManager.exitBay(player);
         }
         vehicleManager.getVehicleForPassenger(player).ifPresent(v -> {
             Location origin = v.isTestDrive() ? v.getTestDriveOrigin() : null;
             vehicleManager.handlePassengerDismount(v, player);
-            if (v.isTestDrive() && player.getUniqueId().equals(v.getTestDriveOwnerUuid())) {
+            if (v.isTestDrive() && pid.equals(v.getTestDriveOwnerUuid())) {
                 if (origin != null) player.teleport(origin);
                 vehicleManager.despawnVehicle(v.getVehicleUuid());
             }
         });
+        if (quitCleanupHook != null) {
+            quitCleanupHook.accept(pid);
+        }
+    }
+
+    @EventHandler
+    public void onWorldUnload(WorldUnloadEvent event) {
+        if (event.getWorld() != null) {
+            vehicleManager.despawnVehiclesInWorld(event.getWorld().getName());
+        }
     }
 
     private static String identifyZone(ActiveVehicle vehicle, UUID clickedUuid) {

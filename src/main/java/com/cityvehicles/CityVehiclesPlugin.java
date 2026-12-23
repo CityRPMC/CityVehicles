@@ -22,7 +22,9 @@ import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.integration.CityVehiclesExpansion;
 import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.message.MessageService;
+import com.cityvehicles.ops.VehicleTaxService;
 import com.cityvehicles.permission.CityPermissions;
+import com.cityvehicles.prefs.PlayerPrefsManager;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.listener.VehicleInteractionListener;
@@ -77,6 +79,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private MechanicInvoiceManager mechanicInvoiceManager;
     private com.cityvehicles.repair.RepairManager repairManager;
     private MessageService messageService;
+    private PlayerPrefsManager prefsManager;
+    private VehicleTaxService vehicleTaxService;
+    private long lastTaxRunMs = 0L;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
     private final CityCorpBridge corpBridge = new CityCorpBridge();
@@ -167,9 +172,18 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.itemManager = new VehicleItemManager(this);
         this.itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
         this.vehicleManager.setItemManager(this.itemManager);
+        this.prefsManager = new PlayerPrefsManager(databaseManager);
+        this.prefsManager.load();
+
         this.radioManager = new RadioManager();
+        this.radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
+        this.radioManager.setPrefsManager(prefsManager);
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
+        this.guiManager.setMessageService(messageService);
+        this.guiManager.setPrefsManager(prefsManager);
+        this.guiManager.setMarriageBridge(marriageBridge);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
+        this.physicsEngine.setPrefsManager(prefsManager);
         this.headlightManager = new HeadlightManager(getConfig());
         this.vehicleManager.setHeadlightManager(headlightManager);
         this.worldGuardBridge.loadSpeedZones(getConfig());
@@ -199,6 +213,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
         this.fuelPumpManager.setEconomyBridges(taxesBridge, corpBridge);
+        this.fuelPumpManager.setMessageService(messageService);
         this.fuelPumpManager.load();
 
         this.auditLog = new AuditLog(databaseManager);
@@ -212,11 +227,18 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.agreementManager = new AgreementManager(
                 vehicleManager, databaseManager, economyBridge, corpBridge, auditLog, this::getConfig, getLogger());
+        this.agreementManager.setTaxesBridge(taxesBridge);
+        this.agreementManager.setMessageService(messageService);
         this.agreementManager.load();
         CityPermissions.setAccessPolicy(agreementManager);
 
         this.mechanicInvoiceManager = new MechanicInvoiceManager(
                 vehicleManager, economyBridge, corpBridge, auditLog, this::getConfig);
+        this.mechanicInvoiceManager.setMessageService(messageService);
+
+        this.vehicleTaxService = new VehicleTaxService(
+                vehicleManager, economyBridge, taxesBridge, auditLog, this::getConfig);
+        this.vehicleTaxService.setMessageService(messageService);
 
         this.repairManager = new com.cityvehicles.repair.RepairManager(
                 vehicleManager, itemManager, auditLog, this::getConfig);
@@ -234,6 +256,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
         interactionListener.setRepairManager(repairManager);
         interactionListener.setEcosystem(ticketManager, agreementManager);
+        interactionListener.setMessageService(messageService);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(interactionListener, this);
@@ -264,6 +287,23 @@ public class CityVehiclesPlugin extends JavaPlugin {
             Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.cleanupIdleVehicles(idleTimeoutMs), 1200L, 1200L);
         }
 
+        // Disconnect grace-period auto-store & periodic luxury tax checks (live-config gated every 60s)
+        this.lastTaxRunMs = System.currentTimeMillis();
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            long quitMins = getConfig().getLong("limits.store-on-quit-minutes", 0L);
+            if (quitMins > 0L) {
+                vehicleManager.cleanupDisconnectedOwnerVehicles(quitMins * 60_000L);
+            }
+            if (getConfig().getBoolean("integrations.citytaxes.vehicle-tax-enabled", false)) {
+                long intervalMs = Math.max(1L, getConfig().getLong("integrations.citytaxes.vehicle-tax-interval-minutes", 60L)) * 60_000L;
+                long now = System.currentTimeMillis();
+                if (now - lastTaxRunMs >= intervalMs) {
+                    lastTaxRunMs = now;
+                    vehicleTaxService.collectTaxesForOnlinePlayers();
+                }
+            }
+        }, 1200L, 1200L);
+
         Bukkit.getScheduler().runTaskLater(this, () -> {
             economyBridge.hookVault();
             int parked = vehicleManager.spawnPersistentVehiclesInLoadedChunks();
@@ -280,6 +320,14 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         commands.setExtras(garageBayManager, fuelPumpManager);
         commands.setEcosystem(enforcementManager, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, taxesBridge);
+        commands.setMessageService(messageService);
+        commands.setPrefsAndRadio(prefsManager, radioManager);
+        commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
+        interactionListener.setQuitCleanupHook(uid -> {
+            commands.cleanupPlayer(uid);
+            guiManager.cleanupPlayer(uid);
+            mechanicInvoiceManager.cleanupPlayer(uid);
+        });
         for (String cmdName : List.of("cv", "cvgarage", "cvfuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
             if (cmd != null) {
@@ -390,6 +438,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         if (physicsEngine != null) {
             physicsEngine.reloadConfig(getConfig());
         }
+        if (radioManager != null) {
+            radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
+        }
         if (vehicleRenderer != null) {
             vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));
         }
@@ -481,6 +532,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         try {
             CityVehiclesExpansion exp = new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion());
             exp.setManagers(ticketManager, agreementManager);
+            exp.setPrefsManager(prefsManager);
             exp.setDefaultGarageLimit(getConfig().getInt("limits.default-garage-vehicles", 10));
             exp.register();
             getLogger().info("Registered PlaceholderAPI expansion (%cityvehicles_*%).");

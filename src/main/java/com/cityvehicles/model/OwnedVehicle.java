@@ -31,6 +31,7 @@ public class OwnedVehicle {
     private double fuelTankBonus;
     private double accelerationBonus;
     private double turningBonus;
+    private double odometerKm = 0.0;
 
     private boolean locked;
     private boolean wheelClamped;
@@ -267,6 +268,25 @@ public class OwnedVehicle {
 
     public void setTurningBonus(double turningBonus) {
         this.turningBonus = Math.max(0.0, turningBonus);
+    }
+
+    public double getOdometerKm() {
+        return odometerKm;
+    }
+
+    public void setOdometerKm(double odometerKm) {
+        if (Double.isNaN(odometerKm) || Double.isInfinite(odometerKm)) {
+            this.odometerKm = 0.0;
+            return;
+        }
+        this.odometerKm = Math.max(0.0, odometerKm);
+    }
+
+    public void addOdometerKm(double deltaKm) {
+        if (Double.isNaN(deltaKm) || Double.isInfinite(deltaKm) || deltaKm <= 0.0) {
+            return;
+        }
+        this.odometerKm += deltaKm;
     }
 
     public boolean isLocked() {

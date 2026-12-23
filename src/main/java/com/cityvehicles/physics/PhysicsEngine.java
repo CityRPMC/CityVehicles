@@ -73,7 +73,12 @@ public class PhysicsEngine {
     private CityTaxesBridge taxesBridge;
     private CityPoliceBridge policeBridge;
     private CityHealthBridge healthBridge;
+    private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private java.util.function.Consumer<ActiveVehicle> testDriveExpireHandler;
+
+    public void setPrefsManager(com.cityvehicles.prefs.PlayerPrefsManager prefsManager) {
+        this.prefsManager = prefsManager;
+    }
 
     // Cached config values (fixes B3 reload bug & eliminates repeated YAML lookups in 20Hz loop)
     private boolean cfgStallInWater;
@@ -626,6 +631,8 @@ public class PhysicsEngine {
         }
 
         // 5. Advance Forward Vector & Bounding-Box Ground Snapping / Step-Up / Slope Pitching
+        double beforeX = loc.getX();
+        double beforeZ = loc.getZ();
         double blocksPerTick = speed * KMH_TO_BLOCKS_PER_TICK;
         vehicle.setWheelSpinAngleDeg(vehicle.getWheelSpinAngleDeg() + (float) (blocksPerTick * 48.0));
 
@@ -689,6 +696,16 @@ public class PhysicsEngine {
             }
         } else {
             moveLandVehicle(vehicle, loc, world, dx, dz, speed, stats);
+        }
+
+        // Accumulate odometer mileage for real player-owned vehicles
+        if (!vehicle.isShowroomDisplay() && !vehicle.isAutonomousTransit()
+                && !vehicle.isAmbientTraffic() && !vehicle.isTestDrive()) {
+            Location afterMove = vehicle.getLocation();
+            double movedBlocks = Math.hypot(afterMove.getX() - beforeX, afterMove.getZ() - beforeZ);
+            if (movedBlocks > 0.0001) {
+                owned.addOdometerKm(computeOdometerDeltaKm(movedBlocks));
+            }
         }
 
         // Keep persistent parking coordinates synced
@@ -1313,17 +1330,73 @@ public class PhysicsEngine {
         }
     }
 
+    /** Converts horizontal distance in blocks (1 block = 1 m) to kilometers for vehicle odometer tracking. */
+    public static double computeOdometerDeltaKm(double horizontalBlocksMoved) {
+        if (Double.isNaN(horizontalBlocksMoved) || Double.isInfinite(horizontalBlocksMoved) || horizontalBlocksMoved <= 0.0) {
+            return 0.0;
+        }
+        return horizontalBlocksMoved / 1000.0;
+    }
+
+    /**
+     * Pure testable ActionBar HUD formatter respecting per-player speed units ({@code km/h} / {@code mph})
+     * and verbosity ({@code FULL} / {@code COMPACT} / {@code MINIMAL}).
+     */
+    public static String formatDriverHud(
+            double speedKmh,
+            String gear,
+            int fuelPct,
+            int hpInt,
+            String statusBadge,
+            boolean cruiseActive,
+            double cruiseSpeedKmh,
+            Double speedZoneLimitKmh,
+            com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs prefs
+    ) {
+        var safePrefs = prefs != null ? prefs : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        var unit = safePrefs.speedUnit();
+        var mode = safePrefs.hudMode();
+        double absSpeedKmh = Math.abs(speedKmh);
+        int displaySpeed = (int) Math.round(com.cityvehicles.prefs.PlayerPrefsManager.convertToDisplaySpeed(absSpeedKmh, unit));
+        String unitLbl = com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(unit);
+        String fuelColor = fuelPct > 35 ? "<green>" : (fuelPct > 15 ? "<yellow>" : "<red>");
+        String fuelClose = "</" + fuelColor.substring(1);
+
+        String extra = statusBadge != null ? statusBadge : "";
+        if (cruiseActive) {
+            long displayCruise = Math.round(com.cityvehicles.prefs.PlayerPrefsManager.convertToDisplaySpeed(cruiseSpeedKmh, unit));
+            extra += " <aqua>[CRUISE " + displayCruise + "]</aqua>";
+        }
+        if (speedZoneLimitKmh != null && absSpeedKmh > speedZoneLimitKmh) {
+            long displayLimit = Math.round(com.cityvehicles.prefs.PlayerPrefsManager.convertToDisplaySpeed(speedZoneLimitKmh, unit));
+            extra += " <red>[CAMERA " + displayLimit + "]</red>";
+        }
+
+        return switch (mode) {
+            case MINIMAL -> String.format(
+                    "<aqua>⚡ %d %s</aqua> <dark_gray>|</dark_gray> %s⛽ %d%%%s%s",
+                    displaySpeed, unitLbl, fuelColor, fuelPct, fuelClose, extra
+            );
+            case COMPACT -> String.format(
+                    "<aqua>⚡ %d %s</aqua> <dark_gray>|</dark_gray> <gold>[%s]</gold> <dark_gray>|</dark_gray> %s⛽ %d%%%s%s",
+                    displaySpeed, unitLbl, gear, fuelColor, fuelPct, fuelClose, extra
+            );
+            case FULL -> String.format(
+                    "<aqua>⚡ %d %s</aqua> <dark_gray>|</dark_gray> <gold>⚙ [%s]</gold> <dark_gray>|</dark_gray> %s⛽ %d%%%s <dark_gray>|</dark_gray> <red>❤ %d</red>%s",
+                    displaySpeed, unitLbl, gear, fuelColor, fuelPct, fuelClose, hpInt, extra
+            );
+        };
+    }
+
     private void sendDriverHud(Player driver, ActiveVehicle vehicle) {
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         VehicleTemplate template = vehicle.getTemplate();
 
-        int speedInt = (int) Math.round(Math.abs(vehicle.getCurrentSpeedKmh()));
         String gear = vehicle.getGearDisplay();
         double maxFuel = Math.max(1.0, owned.getEffectiveFuelTankLiters(template));
         int fuelPct = (int) Math.round((owned.getCurrentFuel() / maxFuel) * 100.0);
         int hpInt = (int) Math.round(owned.getCurrentHealth());
 
-        String fuelColor = fuelPct > 35 ? "<green>" : (fuelPct > 15 ? "<yellow>" : "<red>");
         String statusBadge = owned.isWheelClamped() ? " <red>[CLAMPED]"
                 : (vehicle.isWaterStalled() ? " <red>[STALLED]"
                 : (vehicle.isHandbrakeActive() ? " <gold>[DRIFT]"
@@ -1357,30 +1430,25 @@ public class PhysicsEngine {
         if (owned.getBatteryHealth() < 20.0) {
             statusBadge += " <yellow>[LOW BATTERY]</yellow>";
         }
-        if (vehicle.isCruiseActive()) {
-            statusBadge += String.format(" <aqua>[CRUISE %.0f]</aqua>", vehicle.getCruiseSpeedKmh());
-        }
 
+        Double speedLimit = null;
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
             var zoneOpt = worldGuardBridge.findSpeedZone(
                     vehicle.getLocation().getWorld().getName(),
                     vehicle.getLocation().getX(),
                     vehicle.getLocation().getZ()
             );
-            if (zoneOpt.isPresent() && speedInt > zoneOpt.get().limitKmh()) {
-                statusBadge += String.format(" <red>[CAMERA %.0f]", zoneOpt.get().limitKmh());
+            if (zoneOpt.isPresent()) {
+                speedLimit = zoneOpt.get().limitKmh();
             }
         }
 
-        String hud = String.format(
-                "<aqua>⚡ %d km/h</aqua> <dark_gray>|</dark_gray> <gold>⚙ [%s]</gold> <dark_gray>|</dark_gray> %s⛽ %d%%</%s> <dark_gray>|</dark_gray> <red>❤ %d</red>%s",
-                speedInt,
-                gear,
-                fuelColor,
-                fuelPct,
-                fuelColor.substring(1, fuelColor.length() - 1),
-                hpInt,
-                statusBadge
+        var prefs = prefsManager != null
+                ? prefsManager.get(driver.getUniqueId())
+                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        String hud = formatDriverHud(
+                vehicle.getCurrentSpeedKmh(), gear, fuelPct, hpInt, statusBadge,
+                vehicle.isCruiseActive(), vehicle.getCruiseSpeedKmh(), speedLimit, prefs
         );
         driver.sendActionBar(MM.deserialize(hud));
     }

@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -42,6 +43,7 @@ public class DatabaseManager {
     private static final Type MEMBERS_TYPE = new TypeToken<Map<String, String>>() {}.getType();
     private static final Type VEHICLES_LIST_TYPE = new TypeToken<List<String>>() {}.getType();
 
+    private final Path sqliteFile;
     private final String jdbcUrl;
     private final Logger logger;
     private final ExecutorService asyncWriter;
@@ -52,13 +54,26 @@ public class DatabaseManager {
     private final Set<String> pendingGarageDeletes = ConcurrentHashMap.newKeySet();
 
     public DatabaseManager(Path sqliteFile, Logger logger) {
-        this.jdbcUrl = "jdbc:sqlite:" + sqliteFile.toAbsolutePath();
+        this.sqliteFile = sqliteFile.toAbsolutePath();
+        this.jdbcUrl = "jdbc:sqlite:" + this.sqliteFile;
         this.logger = logger;
         this.asyncWriter = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "CityVehicles-SQLite-Writer");
             t.setDaemon(true);
             return t;
         });
+    }
+
+    public Path getSqliteFile() {
+        return sqliteFile;
+    }
+
+    public long getDatabaseFileSizeBytes() {
+        try {
+            return java.nio.file.Files.exists(sqliteFile) ? java.nio.file.Files.size(sqliteFile) : 0L;
+        } catch (Exception ignored) {
+            return 0L;
+        }
     }
 
     public DatabaseManager(Path sqliteFile) {
@@ -110,7 +125,8 @@ public class DatabaseManager {
                     persistent_x REAL DEFAULT 0.0,
                     persistent_y REAL DEFAULT 0.0,
                     persistent_z REAL DEFAULT 0.0,
-                    persistent_yaw REAL DEFAULT 0.0
+                    persistent_yaw REAL DEFAULT 0.0,
+                    odometer_km REAL NOT NULL DEFAULT 0.0
                 );
             """);
 
@@ -131,7 +147,8 @@ public class DatabaseManager {
                     "ALTER TABLE cv_vehicles ADD COLUMN engine_health REAL NOT NULL DEFAULT 100.0;",
                     "ALTER TABLE cv_vehicles ADD COLUMN body_health REAL NOT NULL DEFAULT 100.0;",
                     "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;"
+                    "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;",
+                    "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"
             };
             for (String ddl : migrations) {
                 try {
@@ -197,6 +214,16 @@ public class DatabaseManager {
                     owner_uuid VARCHAR(36) NOT NULL,
                     items_base64 TEXT NOT NULL,
                     reason TEXT
+                );
+            """);
+
+            // v1.19: Per-player driver preferences
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_player_prefs (
+                    player_uuid VARCHAR(36) PRIMARY KEY,
+                    speed_unit VARCHAR(8) NOT NULL DEFAULT 'KMH',
+                    hud_mode VARCHAR(12) NOT NULL DEFAULT 'FULL',
+                    radio_muted INTEGER NOT NULL DEFAULT 0
                 );
             """);
         }
@@ -335,8 +362,8 @@ public class DatabaseManager {
                 persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
                 shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
                 registration_expires, insured_until, insurance_claim_used,
-                engine_health, body_health, tire_health, battery_health
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                engine_health, body_health, tire_health, battery_health, odometer_km
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -386,6 +413,7 @@ public class DatabaseManager {
                 ps.setDouble(41, v.getBodyHealth());
                 ps.setDouble(42, v.getTireHealth());
                 ps.setDouble(43, v.getBatteryHealth());
+                ps.setDouble(44, v.getOdometerKm());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -463,6 +491,7 @@ public class DatabaseManager {
                     v.setBodyHealth(rs.getDouble("body_health"));
                     v.setTireHealth(rs.getDouble("tire_health"));
                     v.setBatteryHealth(rs.getDouble("battery_health"));
+                    v.setOdometerKm(rs.getDouble("odometer_km"));
                 } catch (SQLException ignored) {
                 }
                 result.add(v);
@@ -795,5 +824,83 @@ public class DatabaseManager {
             }
             return new ItemStack[27];
         }
+    }
+
+    // =========================================================================
+    // v1.19: Player preferences & online hot SQLite backup
+    // =========================================================================
+
+    public record PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted) {}
+
+    public List<PlayerPrefsRow> loadAllPlayerPrefs() throws SQLException {
+        List<PlayerPrefsRow> rows = new ArrayList<>();
+        String sql = "SELECT player_uuid, speed_unit, hud_mode, radio_muted FROM cv_player_prefs";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                try {
+                    UUID uid = UUID.fromString(rs.getString("player_uuid"));
+                    rows.add(new PlayerPrefsRow(
+                            uid,
+                            rs.getString("speed_unit"),
+                            rs.getString("hud_mode"),
+                            rs.getInt("radio_muted") != 0
+                    ));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        return rows;
+    }
+
+    public void upsertPlayerPrefsAsync(PlayerPrefsRow row) {
+        if (row == null || row.playerUuid() == null) return;
+        asyncWriter.execute(() -> {
+            String sql = """
+                INSERT OR REPLACE INTO cv_player_prefs (player_uuid, speed_unit, hud_mode, radio_muted)
+                VALUES (?, ?, ?, ?)
+            """;
+            try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, row.playerUuid().toString());
+                ps.setString(2, row.speedUnit() != null ? row.speedUnit() : "KMH");
+                ps.setString(3, row.hudMode() != null ? row.hudMode() : "FULL");
+                ps.setInt(4, row.radioMuted() ? 1 : 0);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to save player preferences: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Creates an online consistent SQLite snapshot using {@code VACUUM INTO}. */
+    public Path backupTo(Path targetFile) throws SQLException {
+        flushDirtyBatchInternal();
+        Path absTarget = targetFile.toAbsolutePath();
+        try {
+            if (absTarget.getParent() != null) {
+                java.nio.file.Files.createDirectories(absTarget.getParent());
+            }
+            java.nio.file.Files.deleteIfExists(absTarget);
+        } catch (java.io.IOException e) {
+            throw new SQLException("Could not prepare backup destination " + absTarget + ": " + e.getMessage(), e);
+        }
+        String escaped = absTarget.toString().replace("'", "''");
+        try (Connection conn = getConnection(); Statement st = conn.createStatement()) {
+            st.execute("VACUUM INTO '" + escaped + "'");
+        }
+        return absTarget;
+    }
+
+    /** Runs {@link #backupTo(Path)} on the background writer thread. */
+    public void backupAsync(Path targetFile, Consumer<Path> onSuccess, Consumer<Throwable> onError) {
+        asyncWriter.execute(() -> {
+            try {
+                Path saved = backupTo(targetFile);
+                if (onSuccess != null) onSuccess.accept(saved);
+            } catch (Throwable t) {
+                if (onError != null) onError.accept(t);
+            }
+        });
     }
 }
