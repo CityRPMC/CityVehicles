@@ -11,6 +11,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -365,6 +366,7 @@ public class VehicleItemManager {
         meta.lore(List.of(
                 noItalic("<gray>Fuel Grade: <white><grade>", Placeholder.unparsed("grade", fuelType != null ? fuelType : "GASOLINE")),
                 noItalic("<yellow>Right-Click Vehicle <gray>to refuel tank"),
+                noItalic("<aqua>Shift + Right-Click <gray>to fill tank"),
                 noItalic("<yellow>Use /fuel fill <gray>to refill can")
         ));
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
@@ -550,6 +552,15 @@ public class VehicleItemManager {
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.WHEEL_CLAMP.name());
         item.setItemMeta(meta);
         return item;
+    }
+
+    /** Adds an item to the player's inventory and drops any overflow at their feet. */
+    public static void giveItemOrDrop(Player player, ItemStack item) {
+        if (player == null || item == null || item.getType().isAir()) return;
+        var overflow = player.getInventory().addItem(item);
+        if (!overflow.isEmpty() && player.getWorld() != null) {
+            overflow.values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+        }
     }
 
     private static Component noItalic(String miniMessage) {

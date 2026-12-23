@@ -345,13 +345,27 @@ public class PhysicsEngine {
         double speed = prevSpeed;
         vehicle.setPrevSpeedKmh(prevSpeed);
 
+        boolean canDrift = (category == VehicleCategory.CAR || category == VehicleCategory.BIKE || category == VehicleCategory.HOVERCRAFT)
+                && stats.handbrakeDriftEnabled() && owned.isDrifted();
         boolean brakingNow = !immobilized && driver != null && (
                 (forward && prevSpeed < -1.0)
                         || (backward && prevSpeed > 1.0)
         );
-        // 1. Throttle, Braking & 5-Speed Gearbox
+        // 1. Throttle, Braking, Cruise Control / Speed Limiter & 5-Speed Gearbox
         if (!immobilized && driver != null) {
-            if (forward) {
+            if (vehicle.isCruiseActive()) {
+                boolean handbrakePressed = jump && canDrift;
+                CruiseStepResult cruiseStep = stepSpeedWithCruise(
+                        speed, vehicle.getCruiseSpeedKmh(), maxSpeedKmh, accelRate, brakeRate,
+                        forward, backward, handbrakePressed
+                );
+                speed = cruiseStep.nextSpeedKmh();
+                if (!cruiseStep.keepCruiseActive()) {
+                    vehicle.clearCruiseControl();
+                } else if (speed > 0.5 && vehicle.getCurrentGear() <= 0) {
+                    vehicle.setCurrentGear(1);
+                }
+            } else if (forward) {
                 if (speed < -1.0) {
                     speed = Math.min(0.0, speed + brakeRate * 1.5);
                 } else {
@@ -381,6 +395,7 @@ public class PhysicsEngine {
                 }
             }
         } else {
+            vehicle.clearCruiseControl();
             speed = applyRollingResistance(applyRollingResistance(speed));
         }
 
@@ -417,8 +432,6 @@ public class PhysicsEngine {
         }
         vehicle.setSteeringAngleDeg(currentSteer);
 
-        boolean canDrift = (category == VehicleCategory.CAR || category == VehicleCategory.BIKE || category == VehicleCategory.HOVERCRAFT)
-                && stats.handbrakeDriftEnabled() && owned.isDrifted();
         boolean drifting = canDrift && jump && Math.abs(speed) > 22.0 && Math.abs(steerInput) > 0.1f;
         vehicle.setHandbrakeActive(drifting);
         vehicle.setBraking(brakingNow || drifting || (jump && canDrift && Math.abs(prevSpeed) > 1.0));
@@ -1344,6 +1357,9 @@ public class PhysicsEngine {
         if (owned.getBatteryHealth() < 20.0) {
             statusBadge += " <yellow>[LOW BATTERY]</yellow>";
         }
+        if (vehicle.isCruiseActive()) {
+            statusBadge += String.format(" <aqua>[CRUISE %.0f]</aqua>", vehicle.getCruiseSpeedKmh());
+        }
 
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
             var zoneOpt = worldGuardBridge.findSpeedZone(
@@ -1367,6 +1383,64 @@ public class PhysicsEngine {
                 statusBadge
         );
         driver.sendActionBar(MM.deserialize(hud));
+    }
+
+    /** Result of a single cruise-control / speed-limiter tick step. */
+    public record CruiseStepResult(double nextSpeedKmh, boolean keepCruiseActive) {}
+
+    /**
+     * Pure testable cruise-control / speed-limiter step:
+     * <ul>
+     *   <li>Backward or handbrake input cancels cruise immediately.</li>
+     *   <li>Forward input acts as a speed limiter capped at {@code min(maxSpeedKmh, cruiseTargetKmh)}.</li>
+     *   <li>Coasting smoothly holds {@code min(maxSpeedKmh, cruiseTargetKmh)}.</li>
+     * </ul>
+     */
+    public static CruiseStepResult stepSpeedWithCruise(
+            double currentSpeed,
+            double cruiseTargetKmh,
+            double maxSpeedKmh,
+            double accelRate,
+            double brakeRate,
+            boolean forward,
+            boolean backward,
+            boolean handbrake
+    ) {
+        if (cruiseTargetKmh <= 0.0 || !Double.isFinite(cruiseTargetKmh)) {
+            return new CruiseStepResult(currentSpeed, false);
+        }
+        if (backward || handbrake) {
+            double next = currentSpeed;
+            if (backward) {
+                if (currentSpeed > 1.0) {
+                    next = Math.max(0.0, currentSpeed - brakeRate * 1.5);
+                } else {
+                    double maxReverse = -Math.min(38.0, maxSpeedKmh * 0.35);
+                    next = Math.max(maxReverse, currentSpeed - accelRate * 0.85);
+                }
+            } else {
+                double hb = brakeRate * 1.4;
+                next = Math.abs(currentSpeed) <= hb ? 0.0 : currentSpeed - Math.signum(currentSpeed) * hb;
+            }
+            return new CruiseStepResult(next, false);
+        }
+        double effectiveTarget = Math.min(maxSpeedKmh, cruiseTargetKmh);
+        if (forward) {
+            if (currentSpeed < -1.0) {
+                return new CruiseStepResult(Math.min(0.0, currentSpeed + brakeRate * 1.5), true);
+            }
+            if (currentSpeed > effectiveTarget) {
+                return new CruiseStepResult(Math.max(effectiveTarget, currentSpeed - brakeRate * 0.5), true);
+            }
+            return new CruiseStepResult(stepForwardSpeed(currentSpeed, effectiveTarget, accelRate, brakeRate), true);
+        }
+        if (currentSpeed < effectiveTarget - 0.25) {
+            return new CruiseStepResult(Math.min(effectiveTarget, currentSpeed + accelRate * 0.75), true);
+        }
+        if (currentSpeed > effectiveTarget + 0.25) {
+            return new CruiseStepResult(Math.max(effectiveTarget, applyRollingResistance(currentSpeed)), true);
+        }
+        return new CruiseStepResult(effectiveTarget, true);
     }
 
     /** Pure testable bounding-circle check for car-vs-car collisions. */

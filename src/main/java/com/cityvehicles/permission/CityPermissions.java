@@ -1,6 +1,7 @@
 package com.cityvehicles.permission;
 
 import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.integration.CityMarriageBridge;
 import com.cityvehicles.integration.CityPoliceBridge;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
@@ -62,7 +63,9 @@ public final class CityPermissions {
 
     private static volatile CityPoliceBridge policeBridge;
     private static volatile CityCorpBridge corpBridge;
+    private static volatile CityMarriageBridge marriageBridge;
     private static volatile boolean requirePoliceOnDuty = false;
+    private static volatile boolean shareWithSpouse = false;
     private static volatile VehicleAccessPolicy accessPolicy;
     private static volatile boolean keysGrantDriving = false;
 
@@ -72,6 +75,22 @@ public final class CityPermissions {
         policeBridge = police;
         corpBridge = corp;
         requirePoliceOnDuty = requireOnDuty;
+    }
+
+    public static void configureMarriageBridge(CityMarriageBridge bridge, boolean enabled) {
+        marriageBridge = bridge;
+        shareWithSpouse = enabled;
+    }
+
+    public static boolean isShareWithSpouse() {
+        return shareWithSpouse;
+    }
+
+    public static boolean isSpouseOfOwner(Player player, OwnedVehicle vehicle) {
+        if (!shareWithSpouse || marriageBridge == null || player == null || vehicle == null || vehicle.getOwnerUuid() == null) {
+            return false;
+        }
+        return marriageBridge.areSpouses(player.getUniqueId(), vehicle.getOwnerUuid());
     }
 
     public static void setAccessPolicy(VehicleAccessPolicy policy) {
@@ -221,6 +240,7 @@ public final class CityPermissions {
         }
         if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
         if (vehicle.isSharedDriver(player.getUniqueId())) return true;
+        if (isSpouseOfOwner(player, vehicle)) return true;
         if (garage != null && garage.hasPermission(player.getUniqueId(), GaragePermission.RIDE)) return true;
         return isCorporateGarageMember(player, vehicle.getGarageName());
     }
@@ -259,7 +279,8 @@ public final class CityPermissions {
             if (override != null) return override;
         }
         if (player.getUniqueId().equals(vehicle.getOwnerUuid())) return true;
-        if (vehicle.isSharedDriver(player.getUniqueId()) && (perm == GaragePermission.RIDE || perm == GaragePermission.LOCK || perm == GaragePermission.SPAWN)) {
+        if ((vehicle.isSharedDriver(player.getUniqueId()) || isSpouseOfOwner(player, vehicle))
+                && (perm == GaragePermission.RIDE || perm == GaragePermission.LOCK || perm == GaragePermission.SPAWN)) {
             return true;
         }
         if (garage != null && garage.hasPermission(player.getUniqueId(), perm)) return true;

@@ -1,14 +1,18 @@
 package com.cityvehicles.listener;
 
+import com.cityvehicles.agreement.AgreementManager;
 import com.cityvehicles.api.event.VehicleLeaveEvent;
 import com.cityvehicles.api.event.VehicleLockStateChangeEvent;
 import com.cityvehicles.api.transit.TransitBoardEvent;
+import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.integration.WorldGuardBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
@@ -45,7 +49,9 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -70,9 +76,16 @@ public class VehicleInteractionListener implements Listener {
     private FuelPumpManager fuelPumpManager;
     private WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.repair.RepairManager repairManager;
+    private TicketManager ticketManager;
+    private AgreementManager agreementManager;
 
     public void setRepairManager(com.cityvehicles.repair.RepairManager repairManager) {
         this.repairManager = repairManager;
+    }
+
+    public void setEcosystem(TicketManager ticketManager, AgreementManager agreementManager) {
+        this.ticketManager = ticketManager;
+        this.agreementManager = agreementManager;
     }
 
     public VehicleInteractionListener(
@@ -250,18 +263,24 @@ public class VehicleInteractionListener implements Listener {
             vehicleManager.registerOwnedVehicle(ov);
 
             spawnLoc.setYaw(player.getLocation().getYaw());
-            vehicleManager.spawnVehicle(ov, spawnLoc, player);
+            boolean spawned = vehicleManager.spawnVehicle(ov, spawnLoc, player).isPresent();
 
             if (held.getAmount() > 1) {
                 held.setAmount(held.getAmount() - 1);
                 ItemStack boundKey = itemManager.createVehicleKey(tpl, ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration());
-                player.getInventory().addItem(boundKey).values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+                VehicleItemManager.giveItemOrDrop(player, boundKey);
             } else {
                 itemManager.bindVehicleKey(held, tpl.id(), ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration());
             }
-            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
-            player.sendMessage(MM.deserialize("<green>🔑 Claimed & spawned <gold><name></gold>! Key is now bound.",
-                    Placeholder.unparsed("name", tpl.displayName())));
+            if (spawned) {
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
+                player.sendMessage(MM.deserialize("<green>🔑 Claimed & spawned <gold><name></gold>! Key is now bound.",
+                        Placeholder.unparsed("name", tpl.displayName())));
+            } else {
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.9f, 0.8f);
+                player.sendMessage(MM.deserialize("<yellow>🔑 Claimed <gold><name></gold> into your Garage, but could not spawn it right now (active limit or blocked region).",
+                        Placeholder.unparsed("name", tpl.displayName())));
+            }
             return;
         }
 
@@ -296,8 +315,21 @@ public class VehicleInteractionListener implements Listener {
             }
             return;
         }
-        if (active.getLocation().getWorld() != player.getWorld() || active.getLocation().distanceSquared(player.getLocation()) > 16.0 * 16.0) {
-            player.sendMessage(MM.deserialize("<yellow>Move within 16 blocks of your vehicle to lock/unlock it."));
+        if (active.getLocation().getWorld() != player.getWorld()) {
+            Location vl = active.getLocation();
+            String worldName = vl.getWorld() != null ? vl.getWorld().getName() : "unknown";
+            player.sendMessage(MM.deserialize(String.format(
+                    "<yellow>Your vehicle is in another world: <white>%s (%.0f, %.0f, %.0f)</white>.",
+                    worldName, vl.getX(), vl.getY(), vl.getZ())));
+            return;
+        }
+        if (active.getLocation().distanceSquared(player.getLocation()) > 16.0 * 16.0) {
+            Location vl = active.getLocation();
+            Location pl = player.getLocation();
+            String dirDist = CityCommands.formatDirectionAndDistance(pl.getX(), pl.getZ(), vl.getX(), vl.getZ());
+            player.sendMessage(MM.deserialize(String.format(
+                    "<yellow>Move within 16 blocks to lock/unlock (<aqua>%s</aqua> at <white>%.0f, %.0f, %.0f</white>).",
+                    dirDist, vl.getX(), vl.getY(), vl.getZ())));
             return;
         }
         boolean nextLocked = !ov.isLocked();
@@ -589,7 +621,7 @@ public class VehicleInteractionListener implements Listener {
                     player.sendMessage(MM.deserialize("<green>⛽ Vehicle fuel tank is already 100% full!"));
                     return true;
                 }
-                double poured = Math.min(canLiters, Math.min(10.0, needed));
+                double poured = player.isSneaking() ? Math.min(canLiters, needed) : Math.min(canLiters, Math.min(10.0, needed));
                 owned.setCurrentFuel(owned.getCurrentFuel() + poured);
                 vehicleManager.saveOwnedVehicle(owned);
                 itemManager.updateJerrycanMeta(held, canGrade, canLiters - poured, itemManager.getJerrycanMaxLiters(held));
@@ -755,13 +787,73 @@ public class VehicleInteractionListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> vehicleManager.spawnPersistentVehiclesInChunk(chunk));
     }
 
+    /** Pure testable builder for concise one-line join alerts. Returns {@code null} when nothing needs attention. */
+    public static String buildJoinAlertSummary(
+            int unpaidTickets,
+            double unpaidTicketsTotal,
+            String formattedTicketsTotal,
+            int impoundedCount,
+            int expiringSoonCount,
+            int urgentContractsCount
+    ) {
+        List<String> parts = new ArrayList<>();
+        if (unpaidTickets > 0) {
+            String totalStr = formattedTicketsTotal != null ? formattedTicketsTotal : String.format("$%.2f", unpaidTicketsTotal);
+            parts.add("<yellow>" + unpaidTickets + " unpaid ticket" + (unpaidTickets == 1 ? "" : "s") + " (" + totalStr + ")</yellow> "
+                    + MessageService.clickableButton("<gold>[💳 Tickets]</gold>", "/cv tickets", "<yellow>View & pay your tickets"));
+        }
+        if (impoundedCount > 0) {
+            parts.add("<red>" + impoundedCount + " impounded</red> "
+                    + MessageService.clickableButton("<aqua>[🚗 Garage]</aqua>", "/cv garage", "<aqua>Open your garage"));
+        }
+        if (expiringSoonCount > 0) {
+            parts.add("<gold>" + expiringSoonCount + " expiring reg/insurance (<24h)</gold>");
+        }
+        if (urgentContractsCount > 0) {
+            parts.add("<light_purple>" + urgentContractsCount + " urgent contract" + (urgentContractsCount == 1 ? "" : "s") + "</light_purple> "
+                    + MessageService.clickableButton("<light_purple>[📄 Contracts]</light_purple>", "/cv contract list", "<light_purple>View active contracts"));
+        }
+        if (parts.isEmpty()) {
+            return null;
+        }
+        return "<gold>⚠ Vehicle Alerts:</gold> " + String.join(" <dark_gray>|</dark_gray> ", parts);
+    }
+
     @EventHandler
     public void onPlayerJoin(org.bukkit.event.player.PlayerJoinEvent event) {
         Player player = event.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             vehicleManager.deliverPendingItemsOnJoin(player);
             vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
-        }, 5L);
+            if (player.isOnline() && plugin.getConfig().getBoolean("notifications.join-alerts-enabled", true)) {
+                UUID pid = player.getUniqueId();
+                long now = System.currentTimeMillis();
+                int unpaidTickets = ticketManager != null ? ticketManager.outstandingCount(pid) : 0;
+                double unpaidTotal = ticketManager != null ? ticketManager.outstandingTotal(pid) : 0.0;
+                int impoundedCount = (int) vehicleManager.countImpoundedVehicles(pid);
+                int expiringSoon = 0;
+                for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
+                    if (!pid.equals(ov.getOwnerUuid())) continue;
+                    boolean regSoon = ov.getRegistrationExpiresMs() > now && ov.getRegistrationExpiresMs() - now <= 86_400_000L;
+                    boolean insSoon = ov.getInsuredUntilMs() > now && ov.getInsuredUntilMs() - now <= 86_400_000L;
+                    if (regSoon || insSoon) expiringSoon++;
+                }
+                int urgentContracts = 0;
+                if (agreementManager != null) {
+                    for (var ag : agreementManager.getAgreementsForPlayer(pid)) {
+                        if (ag.missedPayments > 0 || (ag.endsAt > now && ag.endsAt - now <= 7_200_000L)) {
+                            urgentContracts++;
+                        }
+                    }
+                }
+                String alert = buildJoinAlertSummary(
+                        unpaidTickets, unpaidTotal, economy.format(unpaidTotal),
+                        impoundedCount, expiringSoon, urgentContracts);
+                if (alert != null) {
+                    player.sendMessage(MM.deserialize(alert));
+                }
+            }
+        }, 10L);
     }
 
     @EventHandler

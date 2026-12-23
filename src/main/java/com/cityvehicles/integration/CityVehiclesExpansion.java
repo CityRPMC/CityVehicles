@@ -4,6 +4,8 @@ import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
+import com.cityvehicles.model.VipFxWrap;
+import com.cityvehicles.permission.CityPermissions;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -21,10 +23,15 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
     private final String pluginVersion;
     private com.cityvehicles.enforcement.TicketManager ticketManager;
     private com.cityvehicles.agreement.AgreementManager agreementManager;
+    private int defaultGarageLimit = 10;
 
     public void setManagers(com.cityvehicles.enforcement.TicketManager ticketManager, com.cityvehicles.agreement.AgreementManager agreementManager) {
         this.ticketManager = ticketManager;
         this.agreementManager = agreementManager;
+    }
+
+    public void setDefaultGarageLimit(int defaultGarageLimit) {
+        this.defaultGarageLimit = Math.max(1, defaultGarageLimit);
     }
 
     public CityVehiclesExpansion(VehicleManager vehicleManager, String pluginVersion) {
@@ -68,6 +75,19 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
         if ("owned_count".equals(key)) {
             return String.valueOf(vehicleManager.countOwnedVehicles(offlinePlayer.getUniqueId()));
         }
+        if ("active_count".equals(key)) {
+            return String.valueOf(vehicleManager.countActiveOwnedVehicles(offlinePlayer.getUniqueId()));
+        }
+        if ("impounded_count".equals(key)) {
+            return String.valueOf(vehicleManager.countImpoundedVehicles(offlinePlayer.getUniqueId()));
+        }
+        if ("garage_limit".equals(key)) {
+            if (offlinePlayer instanceof Player online && online.isOnline()) {
+                int lim = CityPermissions.resolveGarageVehicleLimit(online, defaultGarageLimit);
+                return lim == Integer.MAX_VALUE ? "Unlimited" : String.valueOf(lim);
+            }
+            return String.valueOf(defaultGarageLimit);
+        }
         if (!(offlinePlayer instanceof Player player) || !player.isOnline()) {
             return "";
         }
@@ -75,23 +95,46 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
         if ("riding".equals(key)) {
             return active != null ? "true" : "false";
         }
+        return resolveVehiclePlaceholder(active, key);
+    }
+
+    /** Pure testable placeholder resolver for the vehicle a player is currently riding (or {@code null}). */
+    public static @Nullable String resolveVehiclePlaceholder(@Nullable ActiveVehicle active, @NotNull String rawKey) {
+        String key = rawKey.toLowerCase(Locale.ROOT);
         if (active == null) {
             return switch (key) {
-                case "speed", "fuel_pct", "health" -> "0";
-                case "gear", "name", "plate", "fuel" -> "-";
+                case "speed", "fuel_pct", "fuel_max", "health", "health_max", "health_pct",
+                     "engine_health", "body_health", "tire_health", "battery_health", "cruise_speed" -> "0";
+                case "vipfx" -> "None";
+                case "locked" -> "false";
+                case "gear", "name", "plate", "fuel", "template", "template_id" -> "-";
                 default -> "";
             };
         }
         OwnedVehicle ov = active.getOwnedVehicle();
         VehicleTemplate tpl = active.getTemplate();
         double maxFuel = Math.max(1.0, ov.getEffectiveFuelTankLiters(tpl));
+        double maxHealth = Math.max(1.0, tpl.stats().maxHealth());
 
         return switch (key) {
             case "speed" -> String.valueOf(Math.round(Math.abs(active.getCurrentSpeedKmh())));
             case "gear" -> active.getGearDisplay();
             case "fuel" -> String.format(Locale.US, "%.1f", ov.getCurrentFuel());
+            case "fuel_max" -> String.format(Locale.US, "%.1f", ov.getEffectiveFuelTankLiters(tpl));
             case "fuel_pct" -> String.valueOf(Math.round((ov.getCurrentFuel() / maxFuel) * 100.0));
             case "health" -> String.valueOf(Math.round(ov.getCurrentHealth()));
+            case "health_max" -> String.valueOf(Math.round(tpl.stats().maxHealth()));
+            case "health_pct" -> String.valueOf(Math.round((ov.getCurrentHealth() / maxHealth) * 100.0));
+            case "engine_health" -> String.valueOf(Math.round(ov.getEngineHealth()));
+            case "body_health" -> String.valueOf(Math.round(ov.getBodyHealth()));
+            case "tire_health" -> String.valueOf(Math.round(ov.getTireHealth()));
+            case "battery_health" -> String.valueOf(Math.round(ov.getBatteryHealth()));
+            case "vipfx" -> ov.getVipFxId() == null ? "None"
+                    : VipFxWrap.fromId(ov.getVipFxId()).map(VipFxWrap::displayName).orElse(ov.getVipFxId());
+            case "template" -> tpl.displayName();
+            case "template_id" -> tpl.id();
+            case "locked" -> ov.isLocked() ? "true" : "false";
+            case "cruise_speed" -> active.isCruiseActive() ? String.valueOf(Math.round(active.getCruiseSpeedKmh())) : "0";
             case "name" -> ov.getCustomName() != null ? ov.getCustomName() : tpl.displayName();
             case "plate" -> ov.getLicensePlate() != null ? ov.getLicensePlate() : "";
             default -> null;

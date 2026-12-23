@@ -84,7 +84,27 @@ public class MechanicInvoiceManager {
                 + "</gold>) to <white>" + customer.getName() + "</white> (60s)."));
         customer.sendMessage(MM.deserialize("<aqua>🔧 Mechanic <white>" + mechanic.getName() + "</white> quoted <gold>"
                 + economy.format(price) + "</gold> for <yellow>" + service.name() + "</yellow> on <white>"
-                + ov.getLicensePlate() + "</white>. Run <yellow>/cv accept</yellow> within 60s to pay."));
+                + ov.getLicensePlate() + "</white>. "
+                + com.cityvehicles.message.MessageService.clickableButton(
+                        "<green><bold>[✔ Pay & Approve]</bold></green>", "/cv accept", "<green>Accept and pay mechanic invoice")
+                + " "
+                + com.cityvehicles.message.MessageService.clickableButton(
+                        "<red><bold>[✖ Decline]</bold></red>", "/cv decline", "<red>Decline mechanic invoice")
+                + " <gray>(60s)"));
+        return true;
+    }
+
+    public boolean declineInvoice(Player customer) {
+        if (customer == null) return false;
+        PendingInvoice inv = pendingByCustomer.remove(customer.getUniqueId());
+        if (inv == null || System.currentTimeMillis() > inv.expiresAtMs()) {
+            return false;
+        }
+        customer.sendMessage(MM.deserialize("<yellow>✖ Declined mechanic quote."));
+        Player mech = Bukkit.getPlayer(inv.mechanicUuid());
+        if (mech != null) {
+            mech.sendMessage(MM.deserialize("<yellow>" + customer.getName() + " declined your " + inv.service().name() + " quote."));
+        }
         return true;
     }
 

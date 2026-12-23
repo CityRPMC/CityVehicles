@@ -1,0 +1,17 @@
+# ==============================================================================
+# CityVehicles — Configurable Messages (MiniMessage or legacy & codes)
+# Set prefix to e.g. "<dark_gray>[<aqua>CityVehicles</aqua>]</dark_gray> " if desired.
+# ==============================================================================
+
+prefix: ""
+enable-minimessage: true
+
+messages:
+  cruise-enabled: "<aqua>⏱ Cruise control / limiter set to <gold>%speed% km/h</gold>. <gray>(Brake, Space, or /v cruise off to cancel)"
+  cruise-disabled: "<yellow>⏱ Cruise control turned OFF."
+  fuel-wrong-grade: "<red>⛽ Wrong fuel grade! Vehicle requires <yellow>%required%</yellow>, this pump dispenses <gold>%supplied%</gold>."
+  jerrycan-wrong-grade: "<red>⛽ Cannot mix <gold>%supplied%</gold> into a <yellow>%current%</yellow> Jerrycan — empty it first!"
+  offer-declined: "<yellow>✖ Declined offer."
+  key-spawn-failed: "<red>🔑 Claimed <gold>%name%</gold> into your Garage, but could not spawn it right now (active limit or blocked region)."
+  key-claimed-and-spawned: "<green>🔑 Claimed & spawned <gold>%name%</gold>! Key is now bound."
+  join-alert-header: "<gold>⚠ Vehicle Alerts:</gold> "

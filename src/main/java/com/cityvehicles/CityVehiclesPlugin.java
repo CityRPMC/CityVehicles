@@ -16,10 +16,12 @@ import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
 import com.cityvehicles.integration.CityCorpBridge;
 import com.cityvehicles.integration.CityHealthBridge;
+import com.cityvehicles.integration.CityMarriageBridge;
 import com.cityvehicles.integration.CityPoliceBridge;
 import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.integration.CityVehiclesExpansion;
 import com.cityvehicles.integration.WorldGuardBridge;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
@@ -74,11 +76,17 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private AgreementManager agreementManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private com.cityvehicles.repair.RepairManager repairManager;
+    private MessageService messageService;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
     private final CityCorpBridge corpBridge = new CityCorpBridge();
+    private final CityMarriageBridge marriageBridge = new CityMarriageBridge();
     private final CityTaxesBridge taxesBridge = new CityTaxesBridge();
     private final CityHealthBridge healthBridge = new CityHealthBridge();
+
+    public MessageService getMessageService() {
+        return messageService;
+    }
 
     public static VehiclesAPI getAPI() {
         return apiInstance;
@@ -92,6 +100,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        this.messageService = new MessageService(this);
 
         Path dataDir = getDataFolder().toPath();
         boolean freshDatabase;
@@ -132,6 +141,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.vehicleRenderer.setPlugin(this);
         this.vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));
         CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
+        CityPermissions.configureMarriageBridge(marriageBridge, getConfig().getBoolean("ownership.share-with-spouse", false));
         CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
@@ -188,6 +198,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.garageBayManager.load();
 
         this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
+        this.fuelPumpManager.setEconomyBridges(taxesBridge, corpBridge);
         this.fuelPumpManager.load();
 
         this.auditLog = new AuditLog(databaseManager);
@@ -222,6 +233,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         interactionListener.setTransitAndTraffic(transitRouteManager, trafficManager);
         interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
         interactionListener.setRepairManager(repairManager);
+        interactionListener.setEcosystem(ticketManager, agreementManager);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(interactionListener, this);
@@ -351,6 +363,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
     /** Hot-reloads config.yml, calibration, rims, and all .hjson templates without restarting the server. */
     public int reloadAllConfigurations() {
         reloadConfig();
+        if (messageService != null) {
+            messageService.reload();
+        }
         applyVehiclesPlusCalibration();
         if (itemManager != null) {
             itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
@@ -382,6 +397,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
             vehicleManager.setActiveVehicleLimit(getConfig().getInt("limits.default-active-vehicles", 2));
         }
         CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
+        CityPermissions.configureMarriageBridge(marriageBridge, getConfig().getBoolean("ownership.share-with-spouse", false));
         CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
         worldGuardBridge.loadSpeedZones(getConfig());
 
@@ -465,6 +481,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         try {
             CityVehiclesExpansion exp = new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion());
             exp.setManagers(ticketManager, agreementManager);
+            exp.setDefaultGarageLimit(getConfig().getInt("limits.default-garage-vehicles", 10));
             exp.register();
             getLogger().info("Registered PlaceholderAPI expansion (%cityvehicles_*%).");
         } catch (Throwable t) {

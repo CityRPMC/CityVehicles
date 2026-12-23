@@ -17,7 +17,7 @@ import pathlib
 import struct
 import zlib
 
-ROOT = pathlib.Path("/Users/sharansawlani/.gemini/antigravity/scratch/CityVehicles")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets_bbmodel" / "cv_sport_coupe"
 DST = ROOT / "assets_bbmodel" / "cv_kitty_coupe"
 

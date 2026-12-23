@@ -164,6 +164,12 @@ plates:
 ownership:
   # When true, holding a valid bound key/keyfob (matching keyGeneration) also allows driving
   keys-grant-driving: false
+  # When true and CityMarriage (MarriagePaper) is installed, spouses can drive/lock/spawn each other's vehicles
+  share-with-spouse: false
+
+notifications:
+  # Send a concise one-line alert on join if tickets, impounds, expiring docs, or urgent contracts exist
+  join-alerts-enabled: true
 
 security:
   car-alarm-enabled: true
@@ -204,6 +210,8 @@ integrations:
     sales-tax-percent: 0.0
     # Route rental revenues to CityTaxes when not owned by a CityCorp corporation
     route-rentals-to-treasury: false
+    # Route non-corporate fuel pump sales to the CityTaxes treasury
+    route-fuel-to-treasury: false
     # Opt-in periodic vehicle luxury tax (disabled until enabled)
     vehicle-tax-enabled: false
   cityhealth:

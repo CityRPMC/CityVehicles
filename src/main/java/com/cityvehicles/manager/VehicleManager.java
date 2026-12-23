@@ -193,6 +193,21 @@ public class VehicleManager implements VehiclesAPI {
                 .count();
     }
 
+    public long countActiveOwnedVehicles(UUID ownerUuid) {
+        if (ownerUuid == null) return 0L;
+        return activeByVehicleUuid.values().stream()
+                .filter(av -> !av.isShowroomDisplay() && !av.isAutonomousTransit() && !av.isAmbientTraffic() && !av.isTestDrive())
+                .filter(av -> ownerUuid.equals(av.getOwnedVehicle().getOwnerUuid()))
+                .count();
+    }
+
+    public long countImpoundedVehicles(UUID ownerUuid) {
+        if (ownerUuid == null) return 0L;
+        return ownedVehicles.values().stream()
+                .filter(v -> ownerUuid.equals(v.getOwnerUuid()) && v.isImpounded())
+                .count();
+    }
+
     /** Adds items directly to an online player's inventory (dropping overflow), or persists them for offline delivery. */
     public void deliverItemsOrQueue(UUID ownerUuid, org.bukkit.inventory.ItemStack[] rawItems, String reason) {
         if (ownerUuid == null || rawItems == null) return;
@@ -749,6 +764,7 @@ public class VehicleManager implements VehiclesAPI {
         vehicle.touchOccupied();
         if (vehicle.getDriverUuid() == null) {
             vehicle.setBraking(false);
+            vehicle.clearCruiseControl();
         }
         renderer.playDoorAnimation(vehicle, false);
     }

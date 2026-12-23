@@ -36,6 +36,7 @@ public class ActiveVehicle {
     private float bodyRollDeg;
     private float bodyPitchDeg;
     private float slipAngleDeg;
+    private double cruiseSpeedKmh;
     private boolean handbrakeActive;
     private boolean waterStalled;
     private boolean engineOnFire;
@@ -248,6 +249,22 @@ public class ActiveVehicle {
 
     public void setSlipAngleDeg(float slipAngleDeg) {
         this.slipAngleDeg = slipAngleDeg;
+    }
+
+    public double getCruiseSpeedKmh() {
+        return cruiseSpeedKmh;
+    }
+
+    public void setCruiseSpeedKmh(double cruiseSpeedKmh) {
+        this.cruiseSpeedKmh = (Double.isFinite(cruiseSpeedKmh) && cruiseSpeedKmh > 0.0) ? cruiseSpeedKmh : 0.0;
+    }
+
+    public boolean isCruiseActive() {
+        return cruiseSpeedKmh > 0.0;
+    }
+
+    public void clearCruiseControl() {
+        this.cruiseSpeedKmh = 0.0;
     }
 
     public boolean isHandbrakeActive() {

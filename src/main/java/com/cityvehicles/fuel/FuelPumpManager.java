@@ -1,6 +1,8 @@
 package com.cityvehicles.fuel;
 
 import com.cityvehicles.economy.EconomyBridge;
+import com.cityvehicles.integration.CityCorpBridge;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.model.ActiveVehicle;
@@ -36,7 +38,11 @@ public class FuelPumpManager {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
-    public record FuelPump(String worldName, int x, int y, int z, String fuelType) {
+    public record FuelPump(String worldName, int x, int y, int z, String fuelType, String corpName) {
+        public FuelPump(String worldName, int x, int y, int z, String fuelType) {
+            this(worldName, x, y, z, fuelType, null);
+        }
+
         public String key() {
             return worldName + ":" + x + ":" + y + ":" + z;
         }
@@ -45,10 +51,24 @@ public class FuelPumpManager {
     private final Path pumpsFile;
     private final Logger logger;
     private final Map<String, FuelPump> pumps = new ConcurrentHashMap<>();
+    private CityTaxesBridge taxesBridge;
+    private CityCorpBridge corpBridge;
 
     public FuelPumpManager(Path dataFolder, Logger logger) {
         this.pumpsFile = dataFolder.resolve("pumps.yml");
         this.logger = logger;
+    }
+
+    public void setEconomyBridges(CityTaxesBridge taxesBridge, CityCorpBridge corpBridge) {
+        this.taxesBridge = taxesBridge;
+        this.corpBridge = corpBridge;
+    }
+
+    public static boolean isFuelGradeCompatible(String requiredGrade, String suppliedGrade) {
+        if (requiredGrade == null || requiredGrade.isBlank() || suppliedGrade == null || suppliedGrade.isBlank()) {
+            return true;
+        }
+        return requiredGrade.trim().equalsIgnoreCase(suppliedGrade.trim());
     }
 
     public void load() {
@@ -61,10 +81,13 @@ public class FuelPumpManager {
             for (String k : root.getKeys(false)) {
                 ConfigurationSection s = root.getConfigurationSection(k);
                 if (s == null) continue;
+                String corp = s.getString("corp", null);
+                if (corp != null && corp.isBlank()) corp = null;
                 FuelPump pump = new FuelPump(
                         s.getString("world", "world"),
                         s.getInt("x"), s.getInt("y"), s.getInt("z"),
-                        s.getString("fuel-type", "GASOLINE").toUpperCase(Locale.ROOT)
+                        s.getString("fuel-type", "GASOLINE").toUpperCase(Locale.ROOT),
+                        corp
                 );
                 pumps.put(pump.key(), pump);
             }
@@ -88,6 +111,9 @@ public class FuelPumpManager {
                 yaml.set(base + ".y", p.y());
                 yaml.set(base + ".z", p.z());
                 yaml.set(base + ".fuel-type", p.fuelType());
+                if (p.corpName() != null && !p.corpName().isBlank()) {
+                    yaml.set(base + ".corp", p.corpName());
+                }
             }
             yaml.save(pumpsFile.toFile());
         } catch (Exception e) {
@@ -96,8 +122,13 @@ public class FuelPumpManager {
     }
 
     public FuelPump addPump(String worldName, int x, int y, int z, String fuelType) {
+        return addPump(worldName, x, y, z, fuelType, null);
+    }
+
+    public FuelPump addPump(String worldName, int x, int y, int z, String fuelType, String corpName) {
         String grade = (fuelType == null || fuelType.isBlank()) ? "GASOLINE" : fuelType.trim().toUpperCase(Locale.ROOT);
-        FuelPump pump = new FuelPump(worldName, x, y, z, grade);
+        String cleanCorp = (corpName == null || corpName.isBlank()) ? null : corpName.trim();
+        FuelPump pump = new FuelPump(worldName, x, y, z, grade, cleanCorp);
         pumps.put(pump.key(), pump);
         save();
         return pump;
@@ -122,6 +153,16 @@ public class FuelPumpManager {
         return Collections.unmodifiableCollection(pumps.values());
     }
 
+    private void routeRevenue(Player player, FuelPump pump, double cost, FileConfiguration config) {
+        if (cost <= 0.0) return;
+        String reason = "Fuel pump (" + pump.fuelType() + ")";
+        if (pump.corpName() != null && !pump.corpName().isBlank() && corpBridge != null) {
+            corpBridge.depositToCorporation(pump.corpName(), player, cost, reason);
+        } else if (taxesBridge != null && config.getBoolean("integrations.citytaxes.route-fuel-to-treasury", false)) {
+            taxesBridge.depositToTreasury(player, cost, reason);
+        }
+    }
+
     public boolean handlePumpInteract(
             Player player, Block block, VehicleManager vehicleManager,
             VehicleItemManager itemManager, EconomyBridge economy, FileConfiguration config
@@ -137,6 +178,12 @@ public class FuelPumpManager {
         if (itemManager.getItemKind(held) == VehicleItemManager.ItemKind.JERRYCAN) {
             double cur = itemManager.getJerrycanLiters(held);
             double max = itemManager.getJerrycanMaxLiters(held);
+            String canGrade = itemManager.getJerrycanFuelType(held);
+            if (cur > 0.05 && !isFuelGradeCompatible(canGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
+                player.sendMessage(MM.deserialize("<red>⛽ Cannot mix <gold>" + pump.fuelType()
+                        + "</gold> into a <yellow>" + canGrade + "</yellow> Jerrycan — empty it first!"));
+                return true;
+            }
             double missing = Math.max(0.0, max - cur);
             if (missing < 0.1) {
                 player.sendMessage(MM.deserialize("<green>⛽ Your Jerrycan is already full!"));
@@ -147,6 +194,7 @@ public class FuelPumpManager {
                 player.sendMessage(MM.deserialize("<red>Insufficient funds! Need <gold>" + economy.format(cost) + "</gold>."));
                 return true;
             }
+            routeRevenue(player, pump, cost, config);
             itemManager.updateJerrycanMeta(held, pump.fuelType(), max, max);
             player.getWorld().playSound(block.getLocation(), Sound.ITEM_BUCKET_FILL, 1.0f, 1.0f);
             player.sendMessage(MM.deserialize("<green>⛽ Filled Jerrycan (<gold>" + pump.fuelType() + "</gold>) for <green>" + economy.format(cost) + "</green>!"));
@@ -175,6 +223,12 @@ public class FuelPumpManager {
 
         OwnedVehicle ov = target.getOwnedVehicle();
         VehicleTemplate tpl = target.getTemplate();
+        String reqGrade = tpl.stats().fuelTypeId();
+        if (!isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
+            player.sendMessage(MM.deserialize("<red>⛽ Wrong fuel grade! Vehicle requires <yellow>" + reqGrade
+                    + "</yellow>, this pump dispenses <gold>" + pump.fuelType() + "</gold>."));
+            return true;
+        }
         double maxTank = ov.getEffectiveFuelTankLiters(tpl);
         double needed = Math.max(0.0, maxTank - ov.getCurrentFuel());
         if (needed < 0.1) {
@@ -187,6 +241,7 @@ public class FuelPumpManager {
             player.sendMessage(MM.deserialize("<red>Insufficient funds! Need <gold>" + economy.format(cost) + "</gold>."));
             return true;
         }
+        routeRevenue(player, pump, cost, config);
         ov.setCurrentFuel(ov.getCurrentFuel() + liters);
         vehicleManager.saveOwnedVehicle(ov);
         int pct = (int) Math.round((ov.getCurrentFuel() / Math.max(1.0, maxTank)) * 100.0);

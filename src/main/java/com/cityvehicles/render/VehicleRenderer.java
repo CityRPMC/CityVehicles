@@ -88,7 +88,7 @@ public class VehicleRenderer {
     }
 
     private static ModelEngineBridge createModelEngineBridge(Logger logger, int renderRadius) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("ModelEngine")) {
+        if (Bukkit.getServer() == null || !Bukkit.getPluginManager().isPluginEnabled("ModelEngine")) {
             return null;
         }
         try {
