@@ -145,33 +145,64 @@ radio:
       name: "88.5 OVO & Hip-Hop FM"
       type: NBS
       tracks:
+        - fair_trade
         - hotline_bling
-        - gods_plan
-        - one_dance
-        - passionfruit
+        - all_of_the_lights
+        - runaway
+        - day_n_nite
         - highest_in_the_room
         - lucid_dreams
         - industry_baby
         - whats_poppin
         - rockstar
+        - rapstar
+        - godzilla
         - redbone
+        - this_is_america
         - ransom
+        - ridin_dirty
+        - see_you_again
+        - work_hard_play_hard
     city_pop:
-      name: "94.1 City Pop & Hits"
+      name: "94.1 City Pop & Anthems"
       type: NBS
       tracks:
         - blinding_lights
+        - mr_brightside
+        - we_are_young
+        - viva_la_vida
+        - sweater_weather
         - billie_jean
+        - uptown_funk
         - get_lucky
         - take_on_me
         - wake_me_up
-        - uptown_funk
+        - levels
+        - bohemian_rhapsody
+        - september
+        - counting_stars
+        - believer
+        - party_rock_anthem
+        - somebody_that_i_used_to_know
+        - i_gotta_feeling
     arcade_nbs:
-      name: "101.9 Noteblock Arcade"
+      name: "101.9 Rock, Throwbacks & Arcade"
       type: NBS
       tracks:
+        - feel_good_inc
+        - smells_like_teen_spirit
+        - hotel_california
+        - numb
+        - africa
+        - faded
+        - deja_vu
+        - sandstorm
+        - mr_blue_sky
+        - seven_nation_army
+        - boulevard_of_broken_dreams
         - vice_city
-        - pigstep_nbs
+        - revenge
+        - megalovania
     minecraft_fm:
       name: "106.3 Minecraft Discs FM"
       type: DISC
@@ -184,6 +215,8 @@ radio:
         - "minecraft:music_disc.chirp"
         - "minecraft:music_disc.stal"
         - "minecraft:music_disc.wait"
+        - "minecraft:music_disc.mellohi"
+        - "minecraft:music_disc.mall"
     chill_lofi:
       name: "109.7 Night Drive Lo-Fi"
       type: SYNTH

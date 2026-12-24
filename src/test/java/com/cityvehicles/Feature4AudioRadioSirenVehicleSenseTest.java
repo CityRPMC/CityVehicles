@@ -47,7 +47,7 @@ class Feature4AudioRadioSirenVehicleSenseTest {
             assertNotNull(in, "radio/manifest.json must exist");
             manifest = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
         }
-        assertTrue(manifest.size() >= 19, "Expected at least 19 bundled NBS tracks, got " + manifest.size());
+        assertEquals(50, manifest.size(), "Expected exactly 50 verified real NBS tracks, got " + manifest.size());
 
         for (JsonElement el : manifest) {
             String file = el.getAsString();
@@ -56,7 +56,10 @@ class Feature4AudioRadioSirenVehicleSenseTest {
                 NbsSong song = NbsParser.parse(songIn, file.replace(".nbs", ""));
                 assertFalse(song.getTitle().isBlank(), "Empty title for " + file);
                 assertTrue(song.getTicksPerSecond() >= 2.0, "Invalid TPS for " + file);
-                assertTrue(song.getNoteCount() > 20, "Too few notes parsed in " + file + ": " + song.getNoteCount());
+                assertTrue(song.getNoteCount() > 100, "Too few notes parsed in " + file + ": " + song.getNoteCount());
+                double durSec = song.getLengthTicks() / song.getTicksPerSecond();
+                assertTrue(durSec >= 15.0 && durSec <= 600.0,
+                        "Unrealistic duration for " + file + ": " + durSec + "s");
             }
         }
 
@@ -76,7 +79,7 @@ class Feature4AudioRadioSirenVehicleSenseTest {
         // Copy one bundled NBS file into temp radio/ as a custom server track
         Path customDir = tempDir.resolve("radio");
         Files.createDirectories(customDir);
-        try (InputStream in = getClass().getClassLoader().getResourceAsStream("radio/nbs/gods_plan.nbs")) {
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("radio/nbs/fair_trade.nbs")) {
             assertNotNull(in);
             Files.write(customDir.resolve("custom_city_anthem.nbs"), in.readAllBytes());
         }
@@ -84,12 +87,12 @@ class Feature4AudioRadioSirenVehicleSenseTest {
         RadioManager radio = new RadioManager();
         radio.loadLibraryAndStations(getClass().getClassLoader(), tempDir, null, null);
 
-        assertTrue(radio.getLoadedNbsCount() >= 20, "Expected 19 bundled + 1 custom NBS track");
-        assertNotNull(radio.getNbsSong("hotline_bling"));
-        assertNotNull(radio.getNbsSong("gods_plan"));
-        assertNotNull(radio.getNbsSong("one_dance"));
-        assertNotNull(radio.getNbsSong("passionfruit"));
-        assertNotNull(radio.getNbsSong("custom_city_anthem"));
+        assertEquals(51, radio.getLoadedNbsCount(), "Expected 50 bundled + 1 custom NBS track");
+        for (String req : List.of("fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
+                "day_n_nite", "viva_la_vida", "mr_brightside", "we_are_young", "custom_city_anthem")) {
+            assertNotNull(radio.getNbsSong(req), "Missing required track: " + req);
+        }
+        assertEquals("Drake & Travis Scott - Fair Trade", radio.getNowPlaying("ovo_hiphop"));
 
         for (String stId : List.of("ovo_hiphop", "city_pop", "arcade_nbs", "minecraft_fm", "chill_lofi")) {
             assertNotNull(radio.getStation(stId), "Missing default station: " + stId);

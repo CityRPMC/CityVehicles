@@ -117,29 +117,96 @@ public class RadioManager {
         registerDefaultStations(List.of());
     }
 
+    private static final Map<String, String> CURATED_TRACK_TITLES = Map.ofEntries(
+            // 88.5 OVO & Hip-Hop FM
+            Map.entry("fair_trade", "Drake & Travis Scott - Fair Trade"),
+            Map.entry("hotline_bling", "Drake - Hotline Bling"),
+            Map.entry("all_of_the_lights", "Kanye West - All of the Lights"),
+            Map.entry("runaway", "Kanye West - Runaway"),
+            Map.entry("day_n_nite", "Kid Cudi - Day 'N' Nite"),
+            Map.entry("highest_in_the_room", "Travis Scott - HIGHEST IN THE ROOM"),
+            Map.entry("lucid_dreams", "Juice WRLD - Lucid Dreams"),
+            Map.entry("industry_baby", "Lil Nas X & Jack Harlow - INDUSTRY BABY"),
+            Map.entry("whats_poppin", "Jack Harlow - WHATS POPPIN"),
+            Map.entry("rockstar", "Post Malone - rockstar"),
+            Map.entry("rapstar", "Polo G - RAPSTAR"),
+            Map.entry("godzilla", "Eminem - Godzilla"),
+            Map.entry("redbone", "Childish Gambino - Redbone"),
+            Map.entry("this_is_america", "Childish Gambino - This Is America"),
+            Map.entry("ransom", "Lil Tecca - Ransom"),
+            Map.entry("ridin_dirty", "Chamillionaire - Ridin'"),
+            Map.entry("see_you_again", "Wiz Khalifa - See You Again"),
+            Map.entry("work_hard_play_hard", "Wiz Khalifa - Work Hard, Play Hard"),
+            // 94.1 City Pop & Anthems
+            Map.entry("blinding_lights", "The Weeknd - Blinding Lights"),
+            Map.entry("mr_brightside", "The Killers - Mr. Brightside"),
+            Map.entry("we_are_young", "fun. - We Are Young"),
+            Map.entry("viva_la_vida", "Coldplay - Viva La Vida"),
+            Map.entry("sweater_weather", "The Neighbourhood - Sweater Weather"),
+            Map.entry("billie_jean", "Michael Jackson - Billie Jean"),
+            Map.entry("uptown_funk", "Bruno Mars - Uptown Funk"),
+            Map.entry("get_lucky", "Daft Punk - Get Lucky"),
+            Map.entry("take_on_me", "a-ha - Take On Me"),
+            Map.entry("wake_me_up", "Avicii - Wake Me Up"),
+            Map.entry("levels", "Avicii - Levels"),
+            Map.entry("bohemian_rhapsody", "Queen - Bohemian Rhapsody"),
+            Map.entry("september", "Earth, Wind & Fire - September"),
+            Map.entry("counting_stars", "OneRepublic - Counting Stars"),
+            Map.entry("believer", "Imagine Dragons - Believer"),
+            Map.entry("party_rock_anthem", "LMFAO - Party Rock Anthem"),
+            Map.entry("somebody_that_i_used_to_know", "Gotye - Somebody That I Used to Know"),
+            Map.entry("i_gotta_feeling", "Black Eyed Peas - I Gotta Feeling"),
+            // 101.9 Throwbacks, Rock & Arcade
+            Map.entry("feel_good_inc", "Gorillaz - Feel Good Inc."),
+            Map.entry("smells_like_teen_spirit", "Nirvana - Smells Like Teen Spirit"),
+            Map.entry("hotel_california", "Eagles - Hotel California"),
+            Map.entry("numb", "Linkin Park - Numb"),
+            Map.entry("africa", "Toto - Africa"),
+            Map.entry("faded", "Alan Walker - Faded"),
+            Map.entry("deja_vu", "Initial D - Deja Vu"),
+            Map.entry("sandstorm", "Darude - Sandstorm"),
+            Map.entry("mr_blue_sky", "Electric Light Orchestra - Mr. Blue Sky"),
+            Map.entry("seven_nation_army", "The White Stripes - Seven Nation Army"),
+            Map.entry("boulevard_of_broken_dreams", "Green Day - Boulevard of Broken Dreams"),
+            Map.entry("vice_city", "GTA Vice City Theme"),
+            Map.entry("revenge", "CaptainSparklez - Revenge"),
+            Map.entry("megalovania", "Undertale - Megalovania")
+    );
+
     private void registerDefaultStations(List<String> customNbsIds) {
         stations.clear();
         playback.clear();
 
-        List<String> arcade = new ArrayList<>(List.of("vice_city", "pigstep_nbs"));
+        List<String> arcade = new ArrayList<>(List.of(
+                "feel_good_inc", "smells_like_teen_spirit", "hotel_california", "numb",
+                "africa", "faded", "deja_vu", "sandstorm", "mr_blue_sky",
+                "seven_nation_army", "boulevard_of_broken_dreams", "vice_city",
+                "revenge", "megalovania"
+        ));
         for (String cid : customNbsIds) {
             if (!arcade.contains(cid)) arcade.add(cid);
         }
 
         registerStation(new RadioStation(
                 "ovo_hiphop", "88.5 OVO & Hip-Hop FM", StationType.NBS,
-                List.of("hotline_bling", "gods_plan", "one_dance", "passionfruit",
-                        "highest_in_the_room", "lucid_dreams", "industry_baby",
-                        "whats_poppin", "rockstar", "redbone", "ransom"),
+                List.of("fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
+                        "day_n_nite", "highest_in_the_room", "lucid_dreams", "industry_baby",
+                        "whats_poppin", "rockstar", "rapstar", "godzilla",
+                        "redbone", "this_is_america", "ransom", "ridin_dirty",
+                        "see_you_again", "work_hard_play_hard"),
                 new float[]{0.60f, 0.75f, 0.90f, 1.0f}
         ));
         registerStation(new RadioStation(
-                "city_pop", "94.1 City Pop & Hits", StationType.NBS,
-                List.of("blinding_lights", "billie_jean", "get_lucky", "take_on_me", "wake_me_up", "uptown_funk"),
+                "city_pop", "94.1 City Pop & Anthems", StationType.NBS,
+                List.of("blinding_lights", "mr_brightside", "we_are_young", "viva_la_vida",
+                        "sweater_weather", "billie_jean", "uptown_funk", "get_lucky",
+                        "take_on_me", "wake_me_up", "levels", "bohemian_rhapsody",
+                        "september", "counting_stars", "believer", "party_rock_anthem",
+                        "somebody_that_i_used_to_know", "i_gotta_feeling"),
                 new float[]{0.75f, 0.90f, 1.0f, 1.12f}
         ));
         registerStation(new RadioStation(
-                "arcade_nbs", "101.9 Noteblock Arcade", StationType.NBS,
+                "arcade_nbs", "101.9 Rock, Throwbacks & Arcade", StationType.NBS,
                 arcade,
                 new float[]{0.67f, 0.84f, 1.0f, 1.33f}
         ));
@@ -148,7 +215,8 @@ public class RadioManager {
                 List.of("minecraft:music_disc.pigstep", "minecraft:music_disc.otherside",
                         "minecraft:music_disc.relic", "minecraft:music_disc.creator",
                         "minecraft:music_disc.cat", "minecraft:music_disc.chirp",
-                        "minecraft:music_disc.stal", "minecraft:music_disc.wait"),
+                        "minecraft:music_disc.stal", "minecraft:music_disc.wait",
+                        "minecraft:music_disc.mellohi", "minecraft:music_disc.mall"),
                 new float[]{1.0f}
         ));
         registerStation(new RadioStation(
@@ -331,6 +399,10 @@ public class RadioManager {
         String trackId = st.tracks().get(idx);
         if (st.type() == StationType.DISC) {
             return DISC_DISPLAY_NAMES.getOrDefault(trackId, trackId.replace("minecraft:music_disc.", ""));
+        }
+        String curated = CURATED_TRACK_TITLES.get(trackId);
+        if (curated != null) {
+            return curated;
         }
         NbsSong song = nbsLibrary.get(trackId);
         return song != null ? song.getDisplayLabel() : NbsSong.prettifyId(trackId);
