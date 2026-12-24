@@ -122,6 +122,7 @@ public class GuiManager implements Listener {
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
     private EnforcementManager enforcementManager;
+    private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.message.MessageService messageService;
     private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private com.cityvehicles.integration.CityMarriageBridge marriageBridge;
@@ -172,6 +173,10 @@ public class GuiManager implements Listener {
 
     public void setShowroomListingManager(ShowroomListingManager showroomListingManager) {
         this.showroomListingManager = showroomListingManager;
+    }
+
+    public void setWorldGuardBridge(com.cityvehicles.integration.WorldGuardBridge worldGuardBridge) {
+        this.worldGuardBridge = worldGuardBridge;
     }
 
     public void setMessageService(com.cityvehicles.message.MessageService messageService) {
@@ -1058,9 +1063,14 @@ public class GuiManager implements Listener {
         }
         if (slot == 49) {
             int stored = 0;
+            int clampedSkipped = 0;
             for (UUID vUuid : new ArrayList<>(g.getVehicleUuids())) {
                 OwnedVehicle ov = vehicleManager.getOwnedVehicle(vUuid).orElse(null);
                 if (ov == null || vehicleManager.getActiveVehicle(vUuid).isEmpty()) continue;
+                if (ov.isWheelClamped() && !CityPermissions.isAdmin(player)) {
+                    clampedSkipped++;
+                    continue;
+                }
                 if (CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REMOVE)
                         || CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.SPAWN)) {
                     if (vehicleManager.despawnVehicle(vUuid)) {
@@ -1071,6 +1081,9 @@ public class GuiManager implements Listener {
             if (stored > 0) {
                 player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.1f);
                 player.sendMessage(MM.deserialize("<green>✔ Stored <gold>" + stored + "</gold> active vehicle(s) back into your garage."));
+            }
+            if (clampedSkipped > 0) {
+                player.sendMessage(MM.deserialize("<red>🔒 Skipped <gold>" + clampedSkipped + "</gold> wheel-clamped vehicle(s) — contact police or an authorized tow truck."));
             }
             openGarageMenu(player, g, holder.page(), filter, sort);
             return;
@@ -1141,6 +1154,10 @@ public class GuiManager implements Listener {
                 player.sendMessage(MM.deserialize("<red>You do not have permission to store vehicles in this garage."));
                 return;
             }
+            if (ov.isWheelClamped() && !CityPermissions.isAdmin(player)) {
+                player.sendMessage(MM.deserialize("<red>🔒 This vehicle is wheel-clamped and cannot be stored. Contact police or an authorized tow truck."));
+                return;
+            }
             vehicleManager.despawnVehicle(vUuid);
             player.sendMessage(MM.deserialize("<yellow>Stored <gold><name></gold> back in garage.",
                     Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId())));
@@ -1169,26 +1186,34 @@ public class GuiManager implements Listener {
                     return;
                 }
                 boolean requireLot = cfg.getBoolean("impound.require-lot-pickup", true);
-                if (requireLot && enforcementManager != null && !enforcementManager.getImpoundZones().isEmpty()
-                        && enforcementManager.findImpoundZone(player.getLocation()).isEmpty()
+                if (requireLot && enforcementManager != null
+                        && enforcementManager.hasAnyImpoundRegionConfigured(worldGuardBridge, cfg)
+                        && !enforcementManager.isInAnyImpoundRegion(player.getLocation(), worldGuardBridge, cfg)
                         && !CityPermissions.isAdmin(player)) {
-                    player.sendMessage(MM.deserialize("<yellow>Visit an Impound Lot zone to pick up and pay for this vehicle."));
+                    player.sendMessage(MM.deserialize("<yellow>Visit an Impound Lot region to pick up and pay for this vehicle."));
                     return;
                 }
                 double fee = VehicleManager.computeImpoundReleaseFee(
                         ov, cfg.getDouble("impound.release-fee", 500.0),
                         cfg.getDouble("impound.daily-storage-fee", 100.0), nowMs);
                 if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
-                    if (chargeOrWarn(player, fee)) {
-                        if (taxesBridge != null) {
-                            taxesBridge.depositToTreasury(player, fee, "Impound release: " + ov.getLicensePlate());
-                        }
+                    com.cityvehicles.economy.Payments.TransferResult res =
+                            com.cityvehicles.economy.Payments.transferToTreasury(
+                                    economy, taxesBridge, player, fee,
+                                    "Impound release: " + ov.getLicensePlate(),
+                                    auditLog, "IMPOUND_BUYOUT", ov,
+                                    org.bukkit.Bukkit.getLogger());
+                    if (res.success()) {
                         vehicleManager.releaseFromImpound(ov);
-                        if (auditLog != null) auditLog.log(player, "IMPOUND_BUYOUT", ov, String.format("fee=%.2f", fee));
                         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.25f);
                         player.sendMessage(MM.deserialize("<green>✔ Paid <gold>" + economy.format(fee)
                                 + "</gold> impound release fee for <white>" + ov.getLicensePlate() + "</white>!"));
                         openGarageMenu(player, g, holder.page(), filter, sort);
+                    } else if ("deposit_failed".equals(res.failureReason())) {
+                        player.sendMessage(MM.deserialize("<red>Impound buyout failed: treasury deposit rejected"
+                                + (res.refunded() ? " and your payment was refunded." : " — contact an admin.")));
+                    } else {
+                        player.sendMessage(MM.deserialize("<red>Insufficient funds! Impound release costs <gold>" + economy.format(fee) + "</gold>."));
                     }
                     return;
                 }
@@ -1321,6 +1346,10 @@ public class GuiManager implements Listener {
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REMOVE)
                         && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.SPAWN)) {
                     player.sendMessage(MM.deserialize("<red>You do not have permission to store this vehicle."));
+                    return;
+                }
+                if (ov.isWheelClamped() && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>🔒 This vehicle is wheel-clamped and cannot be stored. Contact police or an authorized tow truck."));
                     return;
                 }
                 player.closeInventory();

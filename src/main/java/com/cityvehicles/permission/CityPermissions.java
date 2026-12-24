@@ -36,6 +36,8 @@ public final class CityPermissions {
     public static final String POLICE_CLAMP = "cityvehicles.police.clamp";
     public static final String POLICE_PLATE = "cityvehicles.police.plate";
     public static final String POLICE_SIREN = "cityvehicles.police.siren";
+    public static final String POLICE_TICKET = "cityvehicles.police.ticket";
+    public static final String POLICE_RADAR = "cityvehicles.police.radar";
 
     public static final String USE = "cityvehicles.use";
     public static final String DEALERSHIP = "cityvehicles.dealership";

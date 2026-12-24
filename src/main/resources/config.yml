@@ -266,8 +266,31 @@ impound:
   daily-storage-fee: 100.0
   # When true and impound zones exist, players must be inside an impound zone to pay & release
   require-lot-pickup: true
-  # Payout to tow drivers who unload a vehicle inside an impound dropoff zone
+  # Payout to tow drivers who unload a clamped vehicle inside an impound region (police can update via /v impound reward)
   tow-dropoff-payout: 250.0
+  # Maximum tow-dropoff reward police officers can configure
+  max-tow-reward: 2500.0
+  # Optional WorldGuard region IDs recognized as impound lots (in addition to /cvadmin impoundzone)
+  worldguard-regions:
+    - "impound"
+    - "impound_lot"
+
+enforcement:
+  wheel-clamp:
+    # Physical Nexo item ID required to clamp vehicles (see docs/nexo_wheel_clamp.yml)
+    nexo-item-id: "wheel_clamp"
+    require-physical-item: true
+    return-item-on-unclamp: true
+    show-floating-badge: true
+  tickets:
+    # Maximum fine an officer can issue in a single manual citation (/v ticket)
+    max-fine: 5000.0
+  speed-cameras:
+    # Disabled by default; keep configured cameras dormant until enabled here
+    enabled: false
+  radar:
+    range-blocks: 45.0
+    half-angle-degrees: 28.0
 
 plates:
   # Fee for /cv plate set <NEWPLATE> (requires cityvehicles.plate.custom)
@@ -344,8 +367,11 @@ wraps:
 
 integrations:
   citypolice:
-    # When CityPolice is installed, require officers to be on-duty for police commands & fleet vehicles
+    # No on-duty status required by default (CityPolice has no on-duty toggle)
     require-on-duty: false
+    # Log manual vehicle citations (/v ticket) into CityPolice's crime/citation ledger
+    log-citations: true
+    citation-status: "citation"
   citytaxes:
     # Sales tax % added to dealership purchases and deposited into the CityTaxes treasury
     sales-tax-percent: 0.0

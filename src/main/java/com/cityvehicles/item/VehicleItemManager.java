@@ -61,6 +61,7 @@ public class VehicleItemManager {
     private static final NamespacedKey MINETORIO_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_spare_parts");
     private static final NamespacedKey MINETORIO_ADV_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_advanced_spare_parts");
     private static final NamespacedKey MINETORIO_ITEM_KEY = NamespacedKey.fromString("minetorio:mt_is_minetorio_item");
+    private static final NamespacedKey NEXO_ID_KEY = NamespacedKey.fromString("nexo:id");
     private static final java.util.regex.Pattern GAS_AMOUNT_PATTERN =
             java.util.regex.Pattern.compile("(?i)amount\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*l?");
 
@@ -834,14 +835,61 @@ public class VehicleItemManager {
         return item;
     }
 
+    /** Reads {@code nexo:id} from an item's PersistentDataContainer (zero-dependency, same key used by CityPolice). */
+    public static String getNexoId(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR || NEXO_ID_KEY == null) return null;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+        String id = meta.getPersistentDataContainer().get(NEXO_ID_KEY, PersistentDataType.STRING);
+        return (id == null || id.isBlank()) ? null : id;
+    }
+
+    /** True when {@code item} is a CityVehicles Wheel Clamp or matches the configured Nexo clamp item ID. */
+    public boolean isWheelClampItem(ItemStack item, String configuredNexoId) {
+        if (item == null || item.getType() == Material.AIR) return false;
+        if (getItemKind(item) == ItemKind.WHEEL_CLAMP) return true;
+        if (configuredNexoId != null && !configuredNexoId.isBlank()) {
+            String nexoId = getNexoId(item);
+            return nexoId != null && configuredNexoId.trim().equalsIgnoreCase(nexoId.trim());
+        }
+        return false;
+    }
+
+    /** Consumes 1 physical Wheel Clamp from main hand (preferred) or offhand, returning a 1-item copy or {@code null}. */
+    public ItemStack findAndConsumeWheelClamp(Player player, String configuredNexoId) {
+        if (player == null) return null;
+        ItemStack main = player.getInventory().getItemInMainHand();
+        if (isWheelClampItem(main, configuredNexoId)) {
+            ItemStack copy = main.clone();
+            copy.setAmount(1);
+            main.setAmount(main.getAmount() - 1);
+            player.getInventory().setItemInMainHand(main.getAmount() <= 0 ? null : main);
+            return copy;
+        }
+        ItemStack off = player.getInventory().getItemInOffHand();
+        if (isWheelClampItem(off, configuredNexoId)) {
+            ItemStack copy = off.clone();
+            copy.setAmount(1);
+            off.setAmount(off.getAmount() - 1);
+            player.getInventory().setItemInOffHand(off.getAmount() <= 0 ? null : off);
+            return copy;
+        }
+        return null;
+    }
+
     public ItemStack createWheelClamp() {
         ItemStack item = new ItemStack(Material.HEAVY_WEIGHTED_PRESSURE_PLATE);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(noItalic("<gold>🚓 Police Wheel Clamp (Boot)"));
+        meta.displayName(noItalic("<gold>Police Wheel Clamp (Boot)"));
         meta.lore(List.of(
+                noItalic("<gray>Physical police enforcement boot"),
                 noItalic("<gray>Immobilizes target vehicle until removed"),
-                noItalic("<yellow>Right-Click Vehicle <gray>to toggle wheel clamp")
+                noItalic("<gray>or towed to an impound lot."),
+                noItalic("<yellow>Right-Click Vehicle <gray>or <white>/v clamp")
         ));
+        CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
+        cmd.setFloats(List.of(9105f));
+        meta.setCustomModelDataComponent(cmd);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.WHEEL_CLAMP.name());
         item.setItemMeta(meta);
         return item;

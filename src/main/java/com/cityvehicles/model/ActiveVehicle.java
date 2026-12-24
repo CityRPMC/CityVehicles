@@ -82,6 +82,7 @@ public class ActiveVehicle {
     private UUID modelCarrierUuid;
     private UUID bedrockFallbackUuid;
     private UUID plateDisplayUuid;
+    private UUID clampDisplayUuid;
     private Object externalModelHandle;
     private final Map<String, UUID> partDisplayUuids = new ConcurrentHashMap<>();
     private final Map<String, Transformation> lastPartTransformations = new ConcurrentHashMap<>();
@@ -89,12 +90,14 @@ public class ActiveVehicle {
     private final Map<Integer, UUID> seatedPlayers = new ConcurrentHashMap<>();
     private final Map<String, UUID> zoneHitboxUuids = new ConcurrentHashMap<>();
     private final Set<Integer> lockedSeats = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<UUID>> escortedPrisoners = new ConcurrentHashMap<>();
 
     // Hot-path cached Entity references (eliminates per-tick Bukkit.getEntity(UUID) global lookups)
     private Entity cachedRootInteraction;
     private Entity cachedModelCarrier;
     private Entity cachedBedrockFallback;
     private Entity cachedPlateDisplay;
+    private Entity cachedClampDisplay;
     private final Map<String, Entity> cachedPartDisplays = new ConcurrentHashMap<>();
     private final Map<Integer, Entity> cachedSeatMounts = new ConcurrentHashMap<>();
     private final Map<UUID, Entity> cachedBodyHitboxes = new ConcurrentHashMap<>();
@@ -967,6 +970,47 @@ public class ActiveVehicle {
         this.cachedPlateDisplay = cachedPlateDisplay;
     }
 
+    public UUID getClampDisplayUuid() {
+        return clampDisplayUuid;
+    }
+
+    public void setClampDisplayUuid(UUID clampDisplayUuid) {
+        this.clampDisplayUuid = clampDisplayUuid;
+    }
+
+    public Entity getCachedClampDisplay() {
+        return cachedClampDisplay;
+    }
+
+    public void setCachedClampDisplay(Entity cachedClampDisplay) {
+        this.cachedClampDisplay = cachedClampDisplay;
+    }
+
+    public void trackEscortedPrisoner(UUID officerUuid, UUID prisonerUuid) {
+        if (officerUuid == null || prisonerUuid == null) return;
+        escortedPrisoners.computeIfAbsent(officerUuid, k -> ConcurrentHashMap.newKeySet()).add(prisonerUuid);
+    }
+
+    public Set<UUID> popEscortedPrisoners(UUID officerUuid) {
+        if (officerUuid == null) return Set.of();
+        Set<UUID> removed = escortedPrisoners.remove(officerUuid);
+        return removed != null ? removed : Set.of();
+    }
+
+    public Map<UUID, Set<UUID>> popAllEscortedPrisoners() {
+        Map<UUID, Set<UUID>> copy = new java.util.HashMap<>(escortedPrisoners);
+        escortedPrisoners.clear();
+        return copy;
+    }
+
+    public void removeEscortedPrisoner(UUID prisonerUuid) {
+        if (prisonerUuid == null) return;
+        escortedPrisoners.values().removeIf(set -> {
+            set.remove(prisonerUuid);
+            return set.isEmpty();
+        });
+    }
+
     public float getTowedYaw() {
         return hasTowedYaw ? towedYaw : (location != null ? location.getYaw() : 0f);
     }
@@ -1074,6 +1118,7 @@ public class ActiveVehicle {
         if (modelCarrierUuid != null) all.add(modelCarrierUuid);
         if (bedrockFallbackUuid != null) all.add(bedrockFallbackUuid);
         if (plateDisplayUuid != null) all.add(plateDisplayUuid);
+        if (clampDisplayUuid != null) all.add(clampDisplayUuid);
         all.addAll(partDisplayUuids.values());
         all.addAll(seatMountUuids.values());
         all.addAll(zoneHitboxUuids.values());
@@ -1099,6 +1144,9 @@ public class ActiveVehicle {
         lastBedrockFallbackTransform = null;
         plateDisplayUuid = null;
         cachedPlateDisplay = null;
+        clampDisplayUuid = null;
+        cachedClampDisplay = null;
+        escortedPrisoners.clear();
         rootInteractionUuid = null;
         cachedRootInteraction = null;
         externalModelHandle = null;

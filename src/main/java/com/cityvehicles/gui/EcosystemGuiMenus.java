@@ -108,6 +108,14 @@ final class EcosystemGuiMenus {
         if (safePage > 0) {
             inv.setItem(46, GuiManager.makeButton(Material.SPECTRAL_ARROW, "<yellow>⬅ Previous Page", List.of("<gray>Page " + safePage)));
         }
+        inv.setItem(47, GuiManager.makeButton(Material.BOOK,
+                "<aqua>ℹ Ticket Policy",
+                List.of(
+                        "<gray>Unpaid tickets stay with whoever",
+                        "<gray>owned the vehicle when issued.",
+                        "<gray>Pay tickets here to unlock impound",
+                        "<gray>release & vanity plates."
+                )));
         if (!open.isEmpty()) {
             double total = ticketManager.outstandingTotal(player.getUniqueId());
             inv.setItem(49, GuiManager.makeButton(Material.GOLD_INGOT,

@@ -80,6 +80,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private final Path dataFolder;
     private final AdminOpsCommands adminOps;
     private final GarageCommands garageCommands;
+    private final PoliceCommands policeCommands;
     private final Map<UUID, Long> recoverCooldowns = new ConcurrentHashMap<>();
     private TransitRouteManager transitRouteManager;
     private AmbientTrafficManager trafficManager;
@@ -91,6 +92,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private TransferManager transferManager;
     private ShowroomListingManager showroomListingManager;
     private CityRealtyBridge realtyBridge;
+    private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private TicketManager ticketManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
@@ -139,18 +141,21 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.auditLog = auditLog;
         this.taxesBridge = taxesBridge;
         this.adminOps.setEcosystem(enforcementManager, transferManager, ticketManager, auditLog, taxesBridge);
+        this.policeCommands.setServices(enforcementManager, ticketManager, auditLog, transferManager, showroomListingManager, messageService);
     }
 
     public void setShowroomTools(ShowroomListingManager showroomListingManager, CityRealtyBridge realtyBridge) {
         this.showroomListingManager = showroomListingManager;
         this.realtyBridge = realtyBridge;
         this.adminOps.setShowroomTools(showroomListingManager, realtyBridge);
+        this.policeCommands.setServices(enforcementManager, ticketManager, auditLog, transferManager, showroomListingManager, messageService);
     }
 
     public void setMessageService(MessageService messageService) {
         this.messageService = messageService;
         this.adminOps.setMessageService(messageService);
         this.garageCommands.setMessageService(messageService);
+        this.policeCommands.setServices(enforcementManager, ticketManager, auditLog, transferManager, showroomListingManager, messageService);
     }
 
     public void setPrefsAndRadio(com.cityvehicles.prefs.PlayerPrefsManager prefsManager, com.cityvehicles.interaction.RadioManager radioManager) {
@@ -165,6 +170,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             com.cityvehicles.integration.CityMarriageBridge marriage,
             com.cityvehicles.integration.CityHealthBridge health
     ) {
+        this.worldGuardBridge = wg;
         this.adminOps.setOpsBridges(wg, police, corp, marriage, health);
     }
 
@@ -172,6 +178,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         if (playerUuid == null) return;
         recoverCooldowns.remove(playerUuid);
         if (transferManager != null) transferManager.cleanupPlayer(playerUuid);
+        if (enforcementManager != null) enforcementManager.cleanupPlayer(playerUuid);
     }
 
     public CityCommands(
@@ -194,6 +201,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.dataFolder = dataFolder;
         this.adminOps = new AdminOpsCommands(this, plugin, vehicleManager, databaseManager, itemManager, physicsEngine, economy, dataFolder);
         this.garageCommands = new GarageCommands(vehicleManager, guiManager);
+        this.policeCommands = new PoliceCommands(this, plugin, vehicleManager, itemManager, economy);
     }
 
     @Override
@@ -516,6 +524,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<yellow>No active owned vehicle found in this world to recover."));
                     return true;
                 }
+                if (target.getOwnedVehicle().isWheelClamped() && !CityPermissions.isAdmin(player)) {
+                    MessageService.sendOrFallback(messageService, player, "clamp-blocked-action", Map.of(),
+                            "<red>🔒 This vehicle is wheel-clamped and cannot be stored or recovered. Contact police or an authorized tow truck.");
+                    return true;
+                }
                 double towCost = plugin.getConfig().getDouble("physics.water.roadside-tow-cost", 250.0);
                 if (towCost > 0.0 && !economy.withdraw(player, towCost)) {
                     player.sendMessage(MM.deserialize("<red>Roadside Tow costs <gold>" + economy.format(towCost) + "</gold>."));
@@ -568,10 +581,24 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         }
                         OwnedVehicle otherOv = other.getOwnedVehicle();
                         Garage otherG = vehicleManager.getGarage(otherOv.getGarageName()).orElse(null);
-                        if (otherOv.isLocked()
-                                && !CityPermissions.hasVehicleAccess(player, otherOv, otherG, GaragePermission.RIDE)
-                                && !CityPermissions.isPolice(player)) {
-                            player.sendMessage(MM.deserialize("<red>Cannot hitch a locked vehicle you do not own."));
+                        boolean isPoliceOrAdmin = CityPermissions.isPolice(player) || CityPermissions.isAdmin(player);
+                        boolean hasOwnAccess = CityPermissions.hasVehicleAccess(player, otherOv, otherG, GaragePermission.RIDE);
+                        if (otherOv.isWheelClamped()) {
+                            if (!isPoliceOrAdmin && !CityPermissions.isTowAuthorized(player, CityPermissions.TOW_IMPOUND_DROPOFF)) {
+                                player.sendMessage(MM.deserialize("<red>Only police or authorized tow trucks can tow a wheel-clamped vehicle."));
+                                return true;
+                            }
+                            if (player.getUniqueId().equals(otherOv.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                                player.sendMessage(MM.deserialize("<red>You cannot tow your own wheel-clamped vehicle."));
+                                return true;
+                            }
+                        } else if (!hasOwnAccess && !isPoliceOrAdmin) {
+                            Player ownerOnline = otherOv.getOwnerUuid() != null ? Bukkit.getPlayer(otherOv.getOwnerUuid()) : null;
+                            if (ownerOnline != null && ownerOnline.isOnline() && enforcementManager != null) {
+                                enforcementManager.createTowRequest(player, ownerOnline, other, current);
+                            } else {
+                                player.sendMessage(MM.deserialize("<red>🔒 This vehicle is not wheel-clamped and its owner is offline. Police must clamp it before it can be towed."));
+                            }
                             return true;
                         }
                         vehicleManager.clearTowLinks(current);
@@ -597,18 +624,29 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 ActiveVehicle current = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (current != null && current.getTowedVehicleUuid() != null) {
                     ActiveVehicle towed = vehicleManager.getActiveVehicle(current.getTowedVehicleUuid()).orElse(null);
-                    boolean inImpoundZone = enforcementManager != null && enforcementManager.findImpoundZone(current.getLocation()).isPresent();
+                    boolean inImpoundZone = enforcementManager != null
+                            && enforcementManager.isInAnyImpoundRegion(current.getLocation(), worldGuardBridge, plugin.getConfig());
                     if (inImpoundZone && towed != null && CityPermissions.isTowAuthorized(player, CityPermissions.TOW_IMPOUND_DROPOFF)) {
                         OwnedVehicle towedOv = towed.getOwnedVehicle();
-                        var zone = enforcementManager.findImpoundZone(current.getLocation()).orElse(null);
-                        vehicleManager.clearTowLinks(current);
-                        double payout = plugin.getConfig().getDouble("impound.tow-dropoff-payout", 250.0);
-                        vehicleManager.impoundVehicle(towedOv, "Towed to Impound Lot by " + player.getName(), 0L, zone != null ? zone.id() : null);
-                        if (payout > 0.0) economy.deposit(player, payout);
-                        if (auditLog != null) auditLog.log(player, "TOW_IMPOUND_DROPOFF", towedOv, String.format("payout=%.2f", payout));
-                        player.sendMessage(MM.deserialize("<gold>🪝 Impounded <white>" + towedOv.getLicensePlate()
-                                + "</white> at the Impound Lot! Tow payout: <green>" + economy.format(payout) + "</green>."));
-                        player.playSound(current.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.1f);
+                        boolean clamped = towedOv.isWheelClamped();
+                        boolean isPoliceOrAdmin = CityPermissions.isPolice(player) || CityPermissions.isAdmin(player);
+                        if (!clamped && !isPoliceOrAdmin) {
+                            vehicleManager.clearTowLinks(current);
+                            player.sendMessage(MM.deserialize("<yellow>Unloaded <white>" + towedOv.getLicensePlate()
+                                    + "</white> (not wheel-clamped by police — no impound or tow reward issued)."));
+                        } else {
+                            var zone = enforcementManager.findImpoundZone(current.getLocation()).orElse(null);
+                            vehicleManager.clearTowLinks(current);
+                            boolean isSelf = player.getUniqueId().equals(towedOv.getOwnerUuid());
+                            double payout = isSelf ? 0.0 : enforcementManager.getTowDropoffReward(plugin.getConfig());
+                            vehicleManager.impoundVehicle(towedOv, "Towed to Impound Lot by " + player.getName(), 0L, zone != null ? zone.id() : null);
+                            if (payout > 0.0) economy.deposit(player, payout);
+                            if (auditLog != null) auditLog.log(player, "TOW_IMPOUND_DROPOFF", towedOv, String.format("payout=%.2f self=%s", payout, isSelf));
+                            player.sendMessage(MM.deserialize("<gold>🪝 Impounded <white>" + towedOv.getLicensePlate()
+                                    + "</white> at the Impound Lot!"
+                                    + (payout > 0.0 ? " Tow payout: <green>" + economy.format(payout) + "</green>." : " <gray>(No payout for own vehicle)")));
+                            player.playSound(current.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.1f);
+                        }
                     } else if (current.getTemplate().isFlatbedCarrier()) {
                         current.setTowUnloading(true);
                         player.playSound(current.getLocation(), org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 0.75f, 0.8f);
@@ -807,6 +845,36 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 showroomListingManager.listForSale(player, target, price, corpName, plugin.getConfig());
             }
             case "accept" -> {
+                if (enforcementManager != null && enforcementManager.hasPendingTowRequest(player.getUniqueId())) {
+                    var reqOpt = enforcementManager.consumePendingTowRequest(player.getUniqueId());
+                    if (reqOpt.isPresent()) {
+                        var req = reqOpt.get();
+                        ActiveVehicle target = vehicleManager.getActiveVehicle(req.vehicleUuid()).orElse(null);
+                        ActiveVehicle towTruck = vehicleManager.getActiveVehicle(req.towVehicleUuid()).orElse(null);
+                        Player towDriver = Bukkit.getPlayer(req.towDriverUuid());
+                        if (target == null || towTruck == null || target.getLocation().getWorld() != towTruck.getLocation().getWorld()
+                                || target.getLocation().distanceSquared(towTruck.getLocation()) > 256.0) {
+                            player.sendMessage(MM.deserialize("<red>Tow request expired — vehicles moved too far apart."));
+                            return true;
+                        }
+                        vehicleManager.clearTowLinks(towTruck);
+                        vehicleManager.clearTowLinks(target);
+                        towTruck.setTowedVehicleUuid(target.getVehicleUuid());
+                        target.setTowingVehicleUuid(towTruck.getVehicleUuid());
+                        if (towTruck.getTemplate().isFlatbedCarrier()) {
+                            towTruck.setTowLoadProgress(0f);
+                            towTruck.setTowUnloading(false);
+                        }
+                        MessageService.sendOrFallback(messageService, player, "tow-consent-accepted",
+                                Map.of("plate", req.plate()),
+                                "<green>✔ Tow permission granted for <gold>%plate%</gold>!");
+                        if (towDriver != null && towDriver.isOnline()) {
+                            towDriver.sendMessage(MM.deserialize("<green>✔ <white>" + MessageService.escape(player.getName())
+                                    + "</white> approved towing <gold>" + MessageService.escape(req.plate()) + "</gold>!"));
+                        }
+                    }
+                    return true;
+                }
                 if (transferManager != null && transferManager.hasPendingOffer(player.getUniqueId())) {
                     transferManager.acceptPendingOffer(player);
                     return true;
@@ -814,7 +882,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 if (mechanicInvoiceManager != null && mechanicInvoiceManager.acceptInvoice(player)) {
                     return true;
                 }
-                player.sendMessage(MM.deserialize("<gray>No active transfer offer or invoice to accept."));
+                player.sendMessage(MM.deserialize("<gray>No active transfer offer, tow request, or invoice to accept."));
             }
             case "paint", "color", "tint" -> {
                 if (!CityPermissions.canPaintVehicle(player)) {
@@ -870,96 +938,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                             Placeholder.unparsed("name", safeName)));
                 }
             }
-            case "clamp" -> {
-                if (!CityPermissions.isPolice(player)) {
-                    player.sendMessage(MM.deserialize("<red>Only police officers can use /cv clamp."));
-                    return true;
-                }
-                ActiveVehicle target = findNearestAnyVehicle(player, 6.0);
-                if (target == null) {
-                    player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a vehicle to toggle its wheel clamp."));
-                    return true;
-                }
-                boolean next = !target.getOwnedVehicle().isWheelClamped();
-                vehicleManager.setWheelClamped(target.getOwnedVehicle(), next);
-                player.sendMessage(MM.deserialize(next ? "<gold>🚓 Wheel clamp APPLIED." : "<green>🚓 Wheel clamp REMOVED."));
-            }
-            case "impound" -> {
-                if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_IMPOUND)) {
-                    player.sendMessage(MM.deserialize("<red>Only police officers can use /cv impound."));
-                    return true;
-                }
-                ActiveVehicle target = findNearestAnyVehicle(player, 6.0);
-                if (target == null) {
-                    player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a vehicle to impound it."));
-                    return true;
-                }
-                long holdUntil = 0L;
-                int reasonIdx = 1;
-                if (args.length > 1) {
-                    long parsed = parseDurationMs(args[1]);
-                    if (parsed > 0L) {
-                        holdUntil = System.currentTimeMillis() + parsed;
-                        reasonIdx = 2;
-                    }
-                }
-                String reason = args.length > reasonIdx ? String.join(" ", Arrays.copyOfRange(args, reasonIdx, args.length)) : "Impounded by Police";
-                vehicleManager.impoundVehicle(target.getOwnedVehicle(), reason, holdUntil, null);
-                if (auditLog != null) auditLog.log(player, "IMPOUND", target.getOwnedVehicle(), reason);
-                player.sendMessage(MM.deserialize("<gold>🚓 Impounded vehicle (<reason>)"
-                        + (holdUntil > 0L ? " <gray>(hold: " + args[1] + ")" : "") + ".", Placeholder.unparsed("reason", reason)));
-            }
-            case "loadprisoner" -> {
-                if (!CityPermissions.isPolice(player)) {
-                    player.sendMessage(MM.deserialize("<red>Only police officers can load prisoners."));
-                    return true;
-                }
-                ActiveVehicle cruiser = findNearestAnyVehicle(player, 6.0);
-                if (cruiser == null || !"police".equalsIgnoreCase(cruiser.getTemplate().requiredRoleGroup())) {
-                    player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a police vehicle."));
-                    return true;
-                }
-                var pb = CityPermissions.getPoliceBridge();
-                if (pb == null) {
-                    player.sendMessage(MM.deserialize("<red>CityPolice is not hooked."));
-                    return true;
-                }
-                for (Player nearby : player.getWorld().getPlayers()) {
-                    if (nearby.equals(player)) continue;
-                    if (nearby.getLocation().distanceSquared(player.getLocation()) <= 25.0
-                            && pb.isCuffed(nearby.getUniqueId())
-                            && vehicleManager.getVehicleForPassenger(nearby).isEmpty()) {
-                        if (vehicleManager.seatPrisonerInRear(cruiser, nearby)) {
-                            player.sendMessage(MM.deserialize("<gold>🚓 Loaded handcuffed suspect <white>" + nearby.getName() + "</white> into the rear seat."));
-                            nearby.sendMessage(MM.deserialize("<red>🔒 You were placed in the locked back seat of a police vehicle."));
-                            return true;
-                        }
-                    }
-                }
-                player.sendMessage(MM.deserialize("<yellow>No handcuffed suspect within 5 blocks."));
-            }
-            case "release" -> {
-                if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_RELEASE)) {
-                    player.sendMessage(MM.deserialize("<red>Only police officers can use /cv release."));
-                    return true;
-                }
-                if (args.length < 2) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv release <licensePlate|vehicleUuid>"));
-                    return true;
-                }
-                String query = args[1].trim();
-                for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
-                    if (ov.isImpounded() && (query.equalsIgnoreCase(ov.getLicensePlate())
-                            || ov.getVehicleUuid().toString().equalsIgnoreCase(query))) {
-                        vehicleManager.releaseFromImpound(ov);
-                        player.sendMessage(MM.deserialize("<green>✔ Released <gold><name></gold> (<plate>) from impound!",
-                                Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId()),
-                                Placeholder.unparsed("plate", String.valueOf(ov.getLicensePlate()))));
-                        return true;
-                    }
-                }
-                player.sendMessage(MM.deserialize("<red>No impounded vehicle matching '<q>' found.", Placeholder.unparsed("q", query)));
-            }
+            case "clamp" -> policeCommands.handleClamp(player);
+            case "impound" -> policeCommands.handleImpound(player, args);
+            case "impoundreward" -> policeCommands.handleImpoundReward(player, args, 1);
+            case "radar" -> policeCommands.handleRadar(player);
+            case "loadprisoner" -> policeCommands.handleLoadPrisoner(player);
+            case "unloadprisoner" -> policeCommands.handleUnloadPrisoner(player);
+            case "release" -> policeCommands.handleRelease(player, args);
+            case "cite" -> policeCommands.handleCite(player, args, 1);
             case "share", "shared" -> handleShareCommand(player, args);
             case "unshare" -> handleUnshareCommand(player, args);
             case "plate" -> handlePlateCommand(player, args);
@@ -1196,9 +1182,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     }
                     if (CityPermissions.isPolice(sender)) {
                         vSubs.add("clamp");
+                        vSubs.add("ticket");
+                        vSubs.add("cite");
+                        vSubs.add("radar");
                         vSubs.add("impound");
+                        vSubs.add("impoundreward");
                         vSubs.add("release");
                         vSubs.add("loadprisoner");
+                        vSubs.add("unloadprisoner");
                     }
                     yield vSubs;
                 }
@@ -1302,7 +1293,21 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }
             if ("tickets".equals(sub) || "ticket".equals(sub)) {
-                return filterPrefix(isAdminCmd(cmd) ? List.of("waive") : List.of("gui", "list", "pay"), prefix);
+                if (isAdminCmd(cmd)) {
+                    return filterPrefix(List.of("waive"), prefix);
+                }
+                if ("ticket".equals(sub) && CityPermissions.hasPoliceAction(sender, CityPermissions.POLICE_TICKET)) {
+                    List<String> opts = new ArrayList<>();
+                    opts.add("nearby");
+                    for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
+                        if (ov.getLicensePlate() != null) opts.add(ov.getLicensePlate());
+                    }
+                    return filterPrefix(opts, prefix);
+                }
+                return filterPrefix(List.of("gui", "list", "pay"), prefix);
+            }
+            if ("impound".equals(sub) && !isAdminCmd(cmd) && CityPermissions.hasPoliceAction(sender, CityPermissions.POLICE_IMPOUND)) {
+                return filterPrefix(List.of("reward", "1h", "6h", "24h", "7d"), prefix);
             }
             if ("insurance".equals(sub)) {
                 return filterPrefix(List.of("buy", "claim"), prefix);
@@ -1382,6 +1387,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
         if (args.length == 4) {
             String arg1 = args[1].toLowerCase(Locale.ROOT);
+            if ("ticket".equals(sub) || "cite".equals(sub)) {
+                return filterPrefix(PoliceCommands.PRESET_REASONS, prefix);
+            }
             if ("pump".equals(sub) && "add".equals(arg1)) {
                 return filterPrefix(List.of("corp:"), prefix);
             }
@@ -1569,33 +1577,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     "<green>🪪 License plate style set to <gold>%style%</gold>.");
             return;
         }
-        if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_PLATE)) {
-            player.sendMessage(MM.deserialize("<red>Only police officers can run plate lookups."));
-            return;
-        }
         if (args.length < 2) {
-            player.sendMessage(MM.deserialize("<yellow>Usage: /cv plate <ABC-123>  |  /cv plate set <NEWPLATE>"));
+            player.sendMessage(MM.deserialize("<yellow>Usage: /cv plate <ABC-1234>  |  /cv plate set <NEWPLATE>"));
             return;
         }
-        String query = args[1].trim();
-        OwnedVehicle ov = vehicleManager.findVehicleByPlate(query).orElse(null);
-        if (ov == null) {
-            player.sendMessage(MM.deserialize("<red>No registered vehicle found with plate <white>" + query + "</white>."));
-            return;
-        }
-        String ownerName = ov.getOwnerUuid() != null ? String.valueOf(Bukkit.getOfflinePlayer(ov.getOwnerUuid()).getName()) : "Server/City";
-        ActiveVehicle live = vehicleManager.getActiveVehicle(ov.getVehicleUuid()).orElse(null);
-        String locStr = live != null && live.getLocation().getWorld() != null
-                ? String.format("%s (%.0f, %.0f, %.0f)", live.getLocation().getWorld().getName(), live.getLocation().getX(), live.getLocation().getY(), live.getLocation().getZ())
-                : "Stored in garage";
-        player.sendMessage(MM.deserialize(
-                "<aqua>═══ DMV Plate Lookup: <gold>" + ov.getLicensePlate() + "</gold> ═══\n"
-                        + "<gray>Model: <white>" + ov.getTemplateId() + " <dark_gray>| <gray>Owner: <white>" + ownerName + "\n"
-                        + "<gray>Status: " + (ov.isImpounded() ? "<red>IMPOUNDED" : (CityPermissions.isTitleLocked(ov) ? "<aqua>UNDER CONTRACT" : "<green>ACTIVE"))
-                        + " <dark_gray>| <gray>Lock: " + (ov.isLocked() ? "<red>LOCKED" : "<green>OPEN")
-                        + " <dark_gray>| <gray>Tickets: <yellow>" + (ticketManager != null ? ticketManager.forPlate(ov.getLicensePlate()).stream().filter(t -> !t.isPaid()).count() : 0) + "\n"
-                        + "<gray>Location: <white>" + locStr
-        ));
+        policeCommands.handlePlateLookup(player, args[1].trim());
     }
 
     private void handleRimsCommand(Player player, String[] args) {
@@ -1686,6 +1672,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     }
 
     private void handleTicketsCommand(Player player, String[] args) {
+        if ("ticket".equalsIgnoreCase(args[0]) && args.length >= 4 && !("pay".equalsIgnoreCase(args[1]) || "list".equalsIgnoreCase(args[1]) || "gui".equalsIgnoreCase(args[1]))) {
+            policeCommands.handleCite(player, args, 1);
+            return;
+        }
+        if (args.length >= 2 && "issue".equalsIgnoreCase(args[1])) {
+            policeCommands.handleCite(player, args, 2);
+            return;
+        }
         if (ticketManager == null) return;
         if ((args.length < 2 || "gui".equalsIgnoreCase(args[1])) && guiManager != null) {
             guiManager.openTicketsMenu(player);
@@ -1734,7 +1728,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         String payAllBtn = MessageService.clickableButton(
                 "<gold><bold>[💳 Pay All — " + economy.format(total) + "]</bold></gold>",
                 "/cv tickets pay all", "<green>Pay all unpaid tickets at once");
-        player.sendMessage(MM.deserialize("<gray>Pay individually or " + payAllBtn));
+        player.sendMessage(MM.deserialize("<gray>Pay individually or " + payAllBtn + "\n<dark_gray>Note: Unpaid tickets stay with whoever owned the vehicle when issued."));
     }
 
     private void handleInsuranceCommand(Player player, String[] args) {
@@ -1966,6 +1960,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     }
 
     private void handleDeclineCommand(Player player) {
+        if (enforcementManager != null && enforcementManager.declinePendingTowRequest(player)) {
+            return;
+        }
         if (transferManager != null && transferManager.hasPendingOffer(player.getUniqueId())) {
             transferManager.declinePendingOffer(player);
             return;
@@ -2154,7 +2151,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
     }
 
-    private static long parseDurationMs(String token) {
+    static long parseDurationMs(String token) {
         if (token == null || token.isBlank()) return 0L;
         String s = token.trim().toLowerCase(Locale.ROOT);
         try {

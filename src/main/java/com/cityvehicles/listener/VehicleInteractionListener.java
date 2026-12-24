@@ -88,6 +88,8 @@ public class VehicleInteractionListener implements Listener {
     private TicketManager ticketManager;
     private TransferManager transferManager;
     private ShowroomListingManager showroomListingManager;
+    private com.cityvehicles.enforcement.EnforcementManager enforcementManager;
+    private com.cityvehicles.audit.AuditLog auditLog;
     private MessageService messageService;
     private java.util.function.Consumer<UUID> quitCleanupHook;
 
@@ -98,6 +100,11 @@ public class VehicleInteractionListener implements Listener {
     public void setEcosystem(TicketManager ticketManager, TransferManager transferManager) {
         this.ticketManager = ticketManager;
         this.transferManager = transferManager;
+    }
+
+    public void setEnforcement(com.cityvehicles.enforcement.EnforcementManager enforcementManager, com.cityvehicles.audit.AuditLog auditLog) {
+        this.enforcementManager = enforcementManager;
+        this.auditLog = auditLog;
     }
 
     public void setShowroomListingManager(ShowroomListingManager showroomListingManager) {
@@ -600,6 +607,11 @@ public class VehicleInteractionListener implements Listener {
 
         // 2. Specialized automotive tools & Minetorio Spare Parts (with ownership & permission checks FIRST)
         ItemStack held = player.getInventory().getItemInMainHand();
+        String clampNexoId = plugin != null ? plugin.getConfig().getString("enforcement.wheel-clamp.nexo-item-id", "wheel_clamp") : "wheel_clamp";
+        if (itemManager.isWheelClampItem(held, clampNexoId)) {
+            handleWheelClampUse(player, vehicle, clampNexoId);
+            return;
+        }
         VehicleItemManager.ItemKind kind = itemManager.getItemKind(held);
         if (kind != null && handleToolOnVehicle(player, vehicle, garage, held, kind)) {
             return;
@@ -777,6 +789,10 @@ public class VehicleInteractionListener implements Listener {
                 if (player.isSneaking() && boundUuid != null && boundUuid.equals(owned.getVehicleUuid())
                         && itemManager.getKeyGeneration(held) == owned.getKeyGeneration()
                         && CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.RIDE)) {
+                    if (owned.isWheelClamped() && !CityPermissions.isAdmin(player)) {
+                        player.sendMessage(MM.deserialize("<red>🔒 This vehicle is wheel-clamped and cannot be recalled. Contact police or an authorized tow truck."));
+                        return true;
+                    }
                     vehicleManager.despawnVehicle(owned.getVehicleUuid());
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 0.8f);
                     player.sendMessage(MM.deserialize("<aqua>🔑 Recalled <gold><name></gold> into your Garage.",
@@ -873,20 +889,57 @@ public class VehicleInteractionListener implements Listener {
                 return true;
             }
             case WHEEL_CLAMP -> {
-                if (!CityPermissions.isPolice(player)) {
-                    player.sendMessage(MM.deserialize("<red>Only police officers can apply or remove wheel clamps."));
-                    return true;
-                }
-                boolean nextClamp = !owned.isWheelClamped();
-                vehicleManager.setWheelClamped(owned, nextClamp);
-                player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1.0f, 0.7f);
-                player.sendMessage(MM.deserialize(nextClamp
-                        ? "<gold>🚓 Applied Police Wheel Clamp to vehicle!"
-                        : "<green>🚓 Removed Police Wheel Clamp from vehicle."));
+                String clampNexoId = plugin != null ? plugin.getConfig().getString("enforcement.wheel-clamp.nexo-item-id", "wheel_clamp") : "wheel_clamp";
+                handleWheelClampUse(player, vehicle, clampNexoId);
                 return true;
             }
         }
         return false;
+    }
+
+    private void handleWheelClampUse(Player player, ActiveVehicle vehicle, String clampNexoId) {
+        if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_CLAMP)) {
+            player.sendMessage(MM.deserialize("<red>Only police officers can apply or remove wheel clamps."));
+            return;
+        }
+        OwnedVehicle owned = vehicle.getOwnedVehicle();
+        boolean returnOnUnclamp = plugin == null || plugin.getConfig().getBoolean("enforcement.wheel-clamp.return-item-on-unclamp", true);
+        boolean requireItem = plugin == null || plugin.getConfig().getBoolean("enforcement.wheel-clamp.require-physical-item", true);
+        String plate = owned.getLicensePlate() != null ? owned.getLicensePlate() : owned.getTemplateId();
+
+        if (!owned.isWheelClamped()) {
+            if (requireItem && !CityPermissions.isAdmin(player)) {
+                ItemStack consumed = itemManager.findAndConsumeWheelClamp(player, clampNexoId);
+                if (consumed == null) {
+                    MessageService.sendOrFallback(messageService, player, "clamp-item-required",
+                            Map.of("id", clampNexoId),
+                            "<red>🔒 Hold a crafted <gold>Wheel Clamp</gold> (<gray>nexo:%id%</gray>) to clamp a vehicle.");
+                    return;
+                }
+            }
+            vehicleManager.setWheelClamped(owned, true);
+            if (auditLog != null) auditLog.log(player, "WHEEL_CLAMP_APPLY", owned, "Applied physical wheel clamp");
+            player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1.0f, 0.7f);
+            MessageService.sendOrFallback(messageService, player, "clamp-applied",
+                    Map.of("plate", plate),
+                    "<gold>🚓 Applied Wheel Clamp to <white>%plate%</white>!");
+            if (owned.getOwnerUuid() != null) {
+                Player owner = Bukkit.getPlayer(owned.getOwnerUuid());
+                if (owner != null && owner.isOnline() && !owner.equals(player)) {
+                    owner.sendMessage(MM.deserialize("<red>🔒 Your vehicle (<white>" + MessageService.escape(plate) + "</white>) was wheel-clamped by Police!"));
+                }
+            }
+        } else {
+            vehicleManager.setWheelClamped(owned, false);
+            if (returnOnUnclamp && !CityPermissions.isAdmin(player)) {
+                VehicleItemManager.giveItemOrDrop(player, itemManager.createWheelClamp());
+            }
+            if (auditLog != null) auditLog.log(player, "WHEEL_CLAMP_REMOVE", owned, "Removed wheel clamp");
+            player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 1.0f, 1.2f);
+            MessageService.sendOrFallback(messageService, player, "clamp-removed",
+                    Map.of("plate", plate),
+                    "<green>🚓 Removed Wheel Clamp from <white>%plate%</white>.");
+        }
     }
 
     @EventHandler
@@ -943,6 +996,34 @@ public class VehicleInteractionListener implements Listener {
         }
 
         vehicleManager.handlePassengerDismount(vehicle, player);
+        vehicle.removeEscortedPrisoner(player.getUniqueId());
+        // Auto-unload & re-cuff any escorted suspects when their police officer exits the cruiser
+        Set<UUID> escorted = vehicle.popEscortedPrisoners(player.getUniqueId());
+        if (!escorted.isEmpty() && pbDismount != null) {
+            for (UUID prisonerUuid : escorted) {
+                Player suspect = Bukkit.getPlayer(prisonerUuid);
+                if (suspect == null || !suspect.isOnline()) continue;
+                int suspectSeat = -1;
+                for (Map.Entry<Integer, UUID> entry : vehicle.getSeatedPlayers().entrySet()) {
+                    if (entry.getValue().equals(prisonerUuid)) {
+                        suspectSeat = entry.getKey();
+                        break;
+                    }
+                }
+                if (suspectSeat >= 0) vehicle.setSeatLocked(suspectSeat, false);
+                suspect.leaveVehicle();
+                vehicleManager.handlePassengerDismount(vehicle, suspect);
+                final Player officerFinal = player;
+                final Player suspectFinal = suspect;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (officerFinal.isOnline() && suspectFinal.isOnline()) {
+                        suspectFinal.teleport(officerFinal.getLocation());
+                        pbDismount.recuffSuspect(officerFinal, suspectFinal);
+                        officerFinal.sendMessage(MM.deserialize("<gold>🚓 Unloaded & re-cuffed suspect <white>" + MessageService.escape(suspectFinal.getName()) + "</white>."));
+                    }
+                }, 2L);
+            }
+        }
         if (vehicle.isTestDrive() && player.getUniqueId().equals(vehicle.getTestDriveOwnerUuid())) {
             player.sendMessage(MM.deserialize("<light_purple>⏱ Test drive ended — returned to dealership."));
             Location origin = vehicle.getTestDriveOrigin();
@@ -1187,6 +1268,9 @@ public class VehicleInteractionListener implements Listener {
                 vehicleManager.despawnVehicle(v.getVehicleUuid());
             }
         });
+        if (enforcementManager != null) {
+            enforcementManager.cleanupPlayer(pid);
+        }
         if (quitCleanupHook != null) {
             quitCleanupHook.accept(pid);
         }

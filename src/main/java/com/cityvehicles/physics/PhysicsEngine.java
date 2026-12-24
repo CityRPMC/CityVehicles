@@ -127,6 +127,9 @@ public class PhysicsEngine {
     private double cfgTraumaThreshold;
     private double cfgTraumaChance;
     private boolean cfgAmbStabilize;
+    private boolean cfgSpeedCamerasEnabled = false;
+    private double cfgRadarRange = 45.0;
+    private double cfgRadarHalfAngle = 28.0;
     private boolean cfgExhaustParticles;
     private boolean cfgKnockbackDecel;
     private boolean cfgVisualSparks;
@@ -189,6 +192,9 @@ public class PhysicsEngine {
         this.cfgTraumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 75.0);
         this.cfgTraumaChance = config.getDouble("integrations.cityhealth.crash-injury-chance", 0.45);
         this.cfgAmbStabilize = config.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", true);
+        this.cfgSpeedCamerasEnabled = config.getBoolean("enforcement.speed-cameras.enabled", false);
+        this.cfgRadarRange = Math.max(5.0, config.getDouble("enforcement.radar.range-blocks", 45.0));
+        this.cfgRadarHalfAngle = Math.max(5.0, Math.min(80.0, config.getDouble("enforcement.radar.half-angle-degrees", 28.0)));
         this.cfgExhaustParticles = config.getBoolean("rendering.enable-exhaust-particles", true);
         this.cfgKnockbackDecel = config.getBoolean("physics.collisions.knockback-deceleration", true);
         this.cfgVisualSparks = config.getBoolean("physics.collisions.visual-sparks-and-sound", true);
@@ -896,9 +902,9 @@ public class PhysicsEngine {
                 byUuid, renderer, messageService,
                 (x, z) -> findSupportTopY(world, x, z, vehicle.getLocation().getY(), cfgStepHeight));
 
-        // 8b. Speed cameras (every 2 ticks so fast cars at 200+ km/h cannot skip camera zones — fixes B9)
-        if (enforcementManager != null && tick % 2L == 0L && Math.abs(speed) > 25.0) {
-            enforcementManager.checkSpeedCameras(vehicle, economyBridge, taxesBridge, policeBridge);
+        // 8b. Speed cameras (disabled by default via enforcement.speed-cameras.enabled)
+        if (enforcementManager != null && cfgSpeedCamerasEnabled && tick % 2L == 0L && Math.abs(speed) > 25.0) {
+            enforcementManager.checkSpeedCameras(vehicle, economyBridge, taxesBridge, policeBridge, true);
         }
 
         // 8c. CityHealth EMS Ambulance passenger stabilization
@@ -932,7 +938,7 @@ public class PhysicsEngine {
         }
 
         if (driver != null) {
-            sendDriverHud(driver, vehicle);
+            sendDriverHud(driver, vehicle, byUuid != null ? byUuid.values() : java.util.List.of());
         }
     }
 
@@ -1497,7 +1503,7 @@ public class PhysicsEngine {
                 cruiseActive, cruiseSpeedKmh, speedZoneLimitKmh, prefs);
     }
 
-    private void sendDriverHud(Player driver, ActiveVehicle vehicle) {
+    private void sendDriverHud(Player driver, ActiveVehicle vehicle, java.util.Collection<ActiveVehicle> activeVehicles) {
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         VehicleTemplate template = vehicle.getTemplate();
 
@@ -1575,6 +1581,20 @@ public class PhysicsEngine {
                 template.stats().liftoffSpeedKmh(), onSolidGround,
                 template.isHumanPowered(), template.isElectric()
         );
+        if (enforcementManager != null && enforcementManager.isRadarEnabled(driver.getUniqueId())
+                && "police".equalsIgnoreCase(template.requiredRoleGroup())) {
+            var radarOpt = EnforcementManager.scanAheadForRadar(
+                    vehicle, activeVehicles, cfgRadarRange, cfgRadarHalfAngle);
+            if (radarOpt.isPresent()) {
+                var r = radarOpt.get();
+                String rSpd = com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(r.speedKmh(), prefs.speedUnit());
+                String color = (speedLimit != null && r.speedKmh() > speedLimit) ? "<red>" : "<green>";
+                hud += " <dark_gray>|</dark_gray> <aqua>📡 <white>" + com.cityvehicles.message.MessageService.escape(r.plate())
+                        + "</white> " + color + rSpd + "</aqua>";
+            } else {
+                hud += " <dark_gray>|</dark_gray> <gray>📡 CLEAR</gray>";
+            }
+        }
         driver.sendActionBar(MM.deserialize(hud));
     }
 

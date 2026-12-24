@@ -25,7 +25,7 @@ commands:
   cv:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, FX wraps, cruise control, prefs, radio, locks, sharing, transfers, temp rentals, for-sale showrooms, tickets, and towing
     aliases: [cityvehicles, v, vehicle, vehicles]
-    usage: /cv <guide|garage|bay|shop|fuel|pump|charger|spawn|key|paint|fx|repair|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|transfer|temptransfer|recall|return|transfers|forsale|accept|decline|tickets|insurance|register|engine|rekey|find|mechanic|release|impound|loadprisoner>
+    usage: /cv <guide|garage|bay|shop|fuel|pump|charger|spawn|key|paint|fx|repair|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|transfer|temptransfer|recall|return|transfers|forsale|accept|decline|tickets|ticket|radar|insurance|register|engine|rekey|find|mechanic|clamp|impound|impoundreward|release|loadprisoner|unloadprisoner>
   cvgarage:
     description: Open personal or shared garages and manage roles and members
     aliases: [cvg, garage, garages]
@@ -160,6 +160,12 @@ permissions:
   cityvehicles.police.siren:
     description: Police operate emergency sirens
     default: op
+  cityvehicles.police.ticket:
+    description: Police issue manual vehicle citations with /cv ticket
+    default: false
+  cityvehicles.police.radar:
+    description: Police toggle cruiser speed radar with /cv radar
+    default: false
   cityvehicles.tow.flatbed:
     description: Operate flatbed winch loading/unloading
     default: true

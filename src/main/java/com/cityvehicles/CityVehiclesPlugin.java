@@ -273,6 +273,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.guiManager.setRepairManager(this.repairManager);
         this.guiManager.setShowroomListingManager(this.showroomListingManager);
+        this.guiManager.setWorldGuardBridge(this.worldGuardBridge);
         this.guiManager.setIntegrations(taxesBridge, transferManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
         this.physicsEngine.setTransferManager(transferManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
@@ -287,6 +288,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         interactionListener.setFuelInfrastructure(evChargerManager, minetorioBridge);
         interactionListener.setRepairManager(repairManager);
         interactionListener.setEcosystem(ticketManager, transferManager);
+        interactionListener.setEnforcement(enforcementManager, auditLog);
         interactionListener.setShowroomListingManager(showroomListingManager);
         interactionListener.setMessageService(messageService);
 

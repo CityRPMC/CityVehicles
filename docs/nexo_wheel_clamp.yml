@@ -1,0 +1,35 @@
+# Ready-to-drop Nexo item & crafting recipe definition for the CityVehicles Wheel Clamp (Boot).
+# Place this in your Nexo items/ and recipes/ folders (adjust material/model as desired).
+# CityVehicles detects the item automatically via PersistentDataContainer key `nexo:id = wheel_clamp`.
+
+wheel_clamp:
+  itemname: "<gold>Police Wheel Clamp (Boot)"
+  material: HEAVY_WEIGHTED_PRESSURE_PLATE
+  lore:
+    - "<gray>Physical police enforcement boot."
+    - "<gray>Immobilizes a vehicle until removed by police"
+    - "<gray>or towed to an impound lot."
+    - ""
+    - "<yellow>Right-Click Vehicle <gray>or run <white>/v clamp"
+  Pack:
+    custom_model_data: 9105
+  Mechanics:
+    stackable: false
+  # Example shaped crafting recipe (plugins/Nexo/recipes/shaped/wheel_clamp.yml):
+  # wheel_clamp_recipe:
+  #   result:
+  #     nexo_item: wheel_clamp
+  #     amount: 1
+  #   shape:
+  #     - "IBI"
+  #     - "YPY"
+  #     - "III"
+  #   ingredients:
+  #     I:
+  #       minecraft_type: IRON_INGOT
+  #     B:
+  #       minecraft_type: IRON_BARS
+  #     Y:
+  #       minecraft_type: YELLOW_DYE
+  #     P:
+  #       minecraft_type: HEAVY_WEIGHTED_PRESSURE_PLATE

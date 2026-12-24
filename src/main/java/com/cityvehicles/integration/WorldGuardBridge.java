@@ -5,7 +5,9 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
@@ -111,6 +113,41 @@ public class WorldGuardBridge {
 
     public boolean isVehicleAllowed(Location loc) {
         return isDriveAllowed(loc);
+    }
+
+    /** Returns true when {@code loc} falls inside any named WorldGuard region (case-insensitive). */
+    public boolean isInAnyRegion(Location loc, Collection<String> regionIds) {
+        if (!wgHooked || loc == null || loc.getWorld() == null || regionIds == null || regionIds.isEmpty()) {
+            return false;
+        }
+        try {
+            Class<?> wgClass = Class.forName("com.sk89q.worldguard.WorldGuard");
+            Class<?> adapterClass = Class.forName("com.sk89q.worldedit.bukkit.BukkitAdapter");
+            Object wg = wgClass.getMethod("getInstance").invoke(null);
+            Object platform = wg.getClass().getMethod("getPlatform").invoke(wg);
+            Object container = platform.getClass().getMethod("getRegionContainer").invoke(platform);
+            Object query = container.getClass().getMethod("createQuery").invoke(container);
+            Object weLoc = adapterClass.getMethod("adapt", Location.class).invoke(null, loc);
+            Object applicable = query.getClass().getMethod("getApplicableRegions", Class.forName("com.sk89q.worldedit.util.Location")).invoke(query, weLoc);
+            if (applicable == null) return false;
+            Object regionsObj = applicable.getClass().getMethod("getRegions").invoke(applicable);
+            if (!(regionsObj instanceof Collection<?> regions)) return false;
+            for (Object region : regions) {
+                if (region == null) continue;
+                Object idObj = region.getClass().getMethod("getId").invoke(region);
+                if (idObj == null) continue;
+                String id = String.valueOf(idObj).toLowerCase(Locale.ROOT);
+                for (String wanted : regionIds) {
+                    if (wanted != null && id.equals(wanted.trim().toLowerCase(Locale.ROOT))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("WorldGuard", "isInAnyRegion", t);
+            return false;
+        }
     }
 
     private boolean testStateFlag(Location loc, Object flag) {

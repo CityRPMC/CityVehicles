@@ -775,6 +775,25 @@ public class VehicleManager implements VehiclesAPI {
             ov.rememberParkedAt(active.getLocation());
         }
 
+        // Safely unload & re-cuff any escorted prisoners before removing vehicle seat entities
+        var prisonerGroups = active.popAllEscortedPrisoners();
+        var policeBridge = CityPermissions.getPoliceBridge();
+        if (!prisonerGroups.isEmpty() && policeBridge != null) {
+            for (var entry : prisonerGroups.entrySet()) {
+                Player officer = Bukkit.getPlayer(entry.getKey());
+                for (UUID prisonerUuid : entry.getValue()) {
+                    Player prisoner = Bukkit.getPlayer(prisonerUuid);
+                    if (prisoner != null && prisoner.isOnline()) {
+                        prisoner.leaveVehicle();
+                        if (officer != null && officer.isOnline()) {
+                            prisoner.teleport(officer.getLocation());
+                            policeBridge.recuffSuspect(officer, prisoner);
+                        }
+                    }
+                }
+            }
+        }
+
         for (UUID playerUuid : active.getSeatedPlayers().values()) {
             activeByPlayerUuid.remove(playerUuid);
         }
@@ -931,6 +950,25 @@ public class VehicleManager implements VehiclesAPI {
         activeByPlayerUuid.put(passenger.getUniqueId(), vehicle);
         if (targetSeat != null && targetSeat.driver()) {
             sendDriverControlHint(passenger, vehicle.getTemplate().category());
+        }
+        // Auto-load any cuffed suspect escorted by this police officer into an open locked rear seat
+        if (!lockSeat && CityPermissions.isPolice(passenger)) {
+            var pb = CityPermissions.getPoliceBridge();
+            if (pb != null && pb.isAvailable()) {
+                pb.getEscortedSuspect(passenger).ifPresent(suspect -> {
+                    if (!suspect.equals(passenger) && !activeByPlayerUuid.containsKey(suspect.getUniqueId())) {
+                        pb.detachCuffedForVehicle(suspect);
+                        if (seatPrisonerInRear(vehicle, suspect)) {
+                            vehicle.trackEscortedPrisoner(passenger.getUniqueId(), suspect.getUniqueId());
+                            passenger.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<gold>🚓 Auto-loaded handcuffed suspect <white>" + suspect.getName() + "</white> into the locked rear seat."));
+                            suspect.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<red>🔒 You were placed in the locked back seat of the police vehicle."));
+                        } else {
+                            pb.recuffSuspect(passenger, suspect);
+                            passenger.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<yellow>No open rear seat for handcuffed suspect <white>" + suspect.getName() + "</white>."));
+                        }
+                    }
+                });
+            }
         }
         return true;
     }
@@ -1119,6 +1157,9 @@ public class VehicleManager implements VehiclesAPI {
     public void setWheelClamped(OwnedVehicle vehicle, boolean clamped) {
         vehicle.setWheelClamped(clamped);
         database.queueSaveVehicle(vehicle);
+        if (renderer != null) {
+            getActiveVehicle(vehicle.getVehicleUuid()).ifPresent(av -> renderer.syncClampBadge(av, true));
+        }
     }
 
     @Override

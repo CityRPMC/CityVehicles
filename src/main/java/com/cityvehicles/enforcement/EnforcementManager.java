@@ -3,6 +3,8 @@ package com.cityvehicles.enforcement;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.integration.CityPoliceBridge;
 import com.cityvehicles.integration.CityTaxesBridge;
+import com.cityvehicles.integration.WorldGuardBridge;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.OwnedVehicle;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -11,6 +13,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
@@ -18,22 +21,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
- * Manages persisted Impound Dropoff Zones ({@code impound_zones.yml}) and Speed Cameras
- * ({@code speed_cameras.yml}) with siren exemption, cooldowns, CityTaxes treasury routing,
- * and CityPolice masked-identity awareness.
+ * Manages persisted Impound Dropoff Zones ({@code impound_zones.yml}), configurable tow-dropoff
+ * reward, WorldGuard impound region checks, Speed Cameras ({@code speed_cameras.yml}, disabled
+ * by default), Police Speed Radar toggles/scanning, and unclamped Tow Consent requests.
  */
 public class EnforcementManager {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     public static final long CAMERA_COOLDOWN_MS = 30_000L;
+    public static final long TOW_CONSENT_TTL_MS = 45_000L;
 
     public record ImpoundZone(String id, String world, double x, double y, double z, double radius) {
         public boolean contains(Location loc) {
@@ -57,6 +63,17 @@ public class EnforcementManager {
         }
     }
 
+    public record RadarReading(String plate, double speedKmh, double distanceBlocks) {}
+
+    public record PendingTowRequest(
+            UUID towDriverUuid,
+            UUID ownerUuid,
+            UUID vehicleUuid,
+            UUID towVehicleUuid,
+            String plate,
+            long expiresAtMs
+    ) {}
+
     private final Path impoundFile;
     private final Path cameraFile;
     private final Logger logger;
@@ -64,6 +81,9 @@ public class EnforcementManager {
     private final Map<String, ImpoundZone> impoundZones = new ConcurrentHashMap<>();
     private final Map<String, SpeedCamera> speedCameras = new ConcurrentHashMap<>();
     private final Map<String, Long> cameraCooldowns = new ConcurrentHashMap<>();
+    private final Set<UUID> radarEnabledOfficers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, PendingTowRequest> pendingTowByOwner = new ConcurrentHashMap<>();
+    private volatile Double towDropoffRewardOverride;
     private TicketManager ticketManager;
 
     public void setTicketManager(TicketManager ticketManager) {
@@ -79,9 +99,13 @@ public class EnforcementManager {
     public void load() {
         impoundZones.clear();
         speedCameras.clear();
+        towDropoffRewardOverride = null;
         try {
             if (Files.exists(impoundFile)) {
                 YamlConfiguration yml = YamlConfiguration.loadConfiguration(impoundFile.toFile());
+                if (yml.contains("settings.tow-dropoff-payout")) {
+                    towDropoffRewardOverride = Math.max(0.0, yml.getDouble("settings.tow-dropoff-payout"));
+                }
                 ConfigurationSection sec = yml.getConfigurationSection("zones");
                 if (sec != null) {
                     for (String id : sec.getKeys(false)) {
@@ -126,6 +150,9 @@ public class EnforcementManager {
     public void save() {
         try {
             YamlConfiguration imp = new YamlConfiguration();
+            if (towDropoffRewardOverride != null) {
+                imp.set("settings.tow-dropoff-payout", towDropoffRewardOverride);
+            }
             for (ImpoundZone z : impoundZones.values()) {
                 String p = "zones." + z.id();
                 imp.set(p + ".world", z.world());
@@ -153,6 +180,18 @@ public class EnforcementManager {
         }
     }
 
+    public double getTowDropoffReward(FileConfiguration cfg) {
+        if (towDropoffRewardOverride != null) {
+            return Math.max(0.0, towDropoffRewardOverride);
+        }
+        return cfg != null ? Math.max(0.0, cfg.getDouble("impound.tow-dropoff-payout", 250.0)) : 250.0;
+    }
+
+    public void setTowDropoffReward(double reward) {
+        this.towDropoffRewardOverride = Math.max(0.0, Math.round(reward * 100.0) / 100.0);
+        save();
+    }
+
     public void addImpoundZone(ImpoundZone zone) {
         impoundZones.put(zone.id().toLowerCase(Locale.ROOT), zone);
         save();
@@ -169,6 +208,24 @@ public class EnforcementManager {
             if (z.contains(loc)) return Optional.of(z);
         }
         return Optional.empty();
+    }
+
+    public boolean hasAnyImpoundRegionConfigured(WorldGuardBridge wgBridge, FileConfiguration cfg) {
+        if (!impoundZones.isEmpty()) return true;
+        if (wgBridge != null && wgBridge.isWorldGuardHooked() && cfg != null) {
+            List<String> regions = cfg.getStringList("impound.worldguard-regions");
+            return regions != null && !regions.isEmpty();
+        }
+        return false;
+    }
+
+    public boolean isInAnyImpoundRegion(Location loc, WorldGuardBridge wgBridge, FileConfiguration cfg) {
+        if (findImpoundZone(loc).isPresent()) return true;
+        if (wgBridge != null && cfg != null) {
+            List<String> regions = cfg.getStringList("impound.worldguard-regions");
+            return wgBridge.isInAnyRegion(loc, regions);
+        }
+        return false;
     }
 
     public Collection<ImpoundZone> getImpoundZones() {
@@ -190,6 +247,139 @@ public class EnforcementManager {
         return Collections.unmodifiableCollection(speedCameras.values());
     }
 
+    // -------------------------------------------------------------------------
+    // Police Speed Radar
+    // -------------------------------------------------------------------------
+
+    public boolean toggleRadar(UUID officerUuid) {
+        if (officerUuid == null) return false;
+        if (radarEnabledOfficers.remove(officerUuid)) {
+            return false;
+        }
+        radarEnabledOfficers.add(officerUuid);
+        return true;
+    }
+
+    public boolean isRadarEnabled(UUID officerUuid) {
+        return officerUuid != null && radarEnabledOfficers.contains(officerUuid);
+    }
+
+    public void clearRadar(UUID officerUuid) {
+        if (officerUuid != null) radarEnabledOfficers.remove(officerUuid);
+    }
+
+    /**
+     * Pure testable forward-cone patrol radar scanner returning the closest moving vehicle ahead of {@code cruiser}.
+     */
+    public static Optional<RadarReading> scanAheadForRadar(
+            ActiveVehicle cruiser,
+            Collection<ActiveVehicle> activeVehicles,
+            double maxRangeBlocks,
+            double halfAngleDeg
+    ) {
+        if (cruiser == null || activeVehicles == null || activeVehicles.isEmpty() || maxRangeBlocks <= 0.0) {
+            return Optional.empty();
+        }
+        Location cLoc = cruiser.getLocation();
+        if (cLoc == null) return Optional.empty();
+        double yawRad = Math.toRadians(cLoc.getYaw());
+        double fwdX = -Math.sin(yawRad);
+        double fwdZ = Math.cos(yawRad);
+        double minCos = Math.cos(Math.toRadians(Math.max(1.0, Math.min(89.0, halfAngleDeg))));
+        double maxDistSq = maxRangeBlocks * maxRangeBlocks;
+
+        RadarReading best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (ActiveVehicle other : activeVehicles) {
+            if (other == null || other.getVehicleUuid().equals(cruiser.getVehicleUuid())) continue;
+            if (other.isShowroomDisplay() || other.isTestDrive()) continue;
+            double speed = Math.abs(other.getCurrentSpeedKmh());
+            if (speed < 5.0) continue;
+            Location oLoc = other.getLocation();
+            if (oLoc == null || oLoc.getWorld() != cLoc.getWorld()) continue;
+            double dx = oLoc.getX() - cLoc.getX();
+            double dz = oLoc.getZ() - cLoc.getZ();
+            double distSq = dx * dx + dz * dz;
+            if (distSq < 1.0 || distSq > maxDistSq || distSq >= bestDistSq) continue;
+            double dist = Math.sqrt(distSq);
+            double dot = (dx * fwdX + dz * fwdZ) / dist;
+            if (dot < minCos) continue;
+            bestDistSq = distSq;
+            String plate = other.getOwnedVehicle() != null && other.getOwnedVehicle().getLicensePlate() != null
+                    ? other.getOwnedVehicle().getLicensePlate()
+                    : "UNKNOWN";
+            best = new RadarReading(plate, speed, dist);
+        }
+        return Optional.ofNullable(best);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tow Consent Requests (unclamped vehicles)
+    // -------------------------------------------------------------------------
+
+    public void createTowRequest(Player towDriver, Player owner, ActiveVehicle target, ActiveVehicle towTruck) {
+        if (towDriver == null || owner == null || target == null || towTruck == null) return;
+        String plate = target.getOwnedVehicle().getLicensePlate() != null
+                ? target.getOwnedVehicle().getLicensePlate()
+                : target.getTemplate().displayName();
+        pendingTowByOwner.put(owner.getUniqueId(), new PendingTowRequest(
+                towDriver.getUniqueId(), owner.getUniqueId(),
+                target.getVehicleUuid(), towTruck.getVehicleUuid(),
+                plate, System.currentTimeMillis() + TOW_CONSENT_TTL_MS
+        ));
+        owner.sendMessage(MM.deserialize("<aqua>🪝 <white>" + MessageService.escape(towDriver.getName())
+                + "</white> asked permission to tow your unclamped vehicle <gold>" + MessageService.escape(plate) + "</gold>! "
+                + MessageService.acceptDeclineButtons("/cv accept", "/cv decline",
+                "<green>Allow towing " + plate, "<red>Decline tow request")
+                + " <gray>(45s)"));
+        towDriver.sendMessage(MM.deserialize("<yellow>📨 Sent tow consent request to <white>" + MessageService.escape(owner.getName())
+                + "</white> for <gold>" + MessageService.escape(plate) + "</gold> (45s)."));
+    }
+
+    public boolean hasPendingTowRequest(UUID ownerUuid) {
+        if (ownerUuid == null) return false;
+        PendingTowRequest req = pendingTowByOwner.get(ownerUuid);
+        if (req == null) return false;
+        if (System.currentTimeMillis() > req.expiresAtMs()) {
+            pendingTowByOwner.remove(ownerUuid);
+            return false;
+        }
+        return true;
+    }
+
+    public Optional<PendingTowRequest> consumePendingTowRequest(UUID ownerUuid) {
+        if (ownerUuid == null) return Optional.empty();
+        PendingTowRequest req = pendingTowByOwner.remove(ownerUuid);
+        if (req == null || System.currentTimeMillis() > req.expiresAtMs()) {
+            return Optional.empty();
+        }
+        return Optional.of(req);
+    }
+
+    public boolean declinePendingTowRequest(Player owner) {
+        if (owner == null) return false;
+        PendingTowRequest req = consumePendingTowRequest(owner.getUniqueId()).orElse(null);
+        if (req == null) return false;
+        owner.sendMessage(MM.deserialize("<yellow>✖ Declined tow request for <gold>" + MessageService.escape(req.plate()) + "</gold>."));
+        Player driver = Bukkit.getPlayer(req.towDriverUuid());
+        if (driver != null && driver.isOnline()) {
+            driver.sendMessage(MM.deserialize("<yellow>" + MessageService.escape(owner.getName())
+                    + " declined your tow request for <gold>" + MessageService.escape(req.plate()) + "</gold>."));
+        }
+        return true;
+    }
+
+    public void cleanupPlayer(UUID playerUuid) {
+        if (playerUuid == null) return;
+        radarEnabledOfficers.remove(playerUuid);
+        pendingTowByOwner.remove(playerUuid);
+        pendingTowByOwner.entrySet().removeIf(e -> playerUuid.equals(e.getValue().towDriverUuid()));
+    }
+
+    // -------------------------------------------------------------------------
+    // Speed Cameras (disabled by default via enforcement.speed-cameras.enabled)
+    // -------------------------------------------------------------------------
+
     /**
      * Pure testable check deciding whether a speed camera triggers for the given state.
      */
@@ -200,7 +390,6 @@ public class EnforcementManager {
         String key = cam.id().toLowerCase(Locale.ROOT) + ":" + vehicleUuid;
         long last = cameraCooldowns.getOrDefault(key, 0L);
         if (nowMs - last < CAMERA_COOLDOWN_MS) return false;
-        // Opportunistically prune expired cooldowns so the map stays bounded
         if (cameraCooldowns.size() > 64) {
             cameraCooldowns.entrySet().removeIf(e -> nowMs - e.getValue() >= CAMERA_COOLDOWN_MS);
         }
@@ -210,7 +399,13 @@ public class EnforcementManager {
 
     public void checkSpeedCameras(ActiveVehicle vehicle, EconomyBridge economy,
                                   CityTaxesBridge taxesBridge, CityPoliceBridge policeBridge) {
-        if (speedCameras.isEmpty() || vehicle == null || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) return;
+        checkSpeedCameras(vehicle, economy, taxesBridge, policeBridge, true);
+    }
+
+    public void checkSpeedCameras(ActiveVehicle vehicle, EconomyBridge economy,
+                                  CityTaxesBridge taxesBridge, CityPoliceBridge policeBridge,
+                                  boolean camerasEnabled) {
+        if (!camerasEnabled || speedCameras.isEmpty() || vehicle == null || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) return;
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         if (owned.isSirensEnabled()) return;
         Location loc = vehicle.getLocation();
@@ -230,7 +425,6 @@ public class EnforcementManager {
 
             double fine = cam.fineAmount();
             boolean paid = false;
-            // Obscured drivers are never billed directly — issue an unpaid ticket to the registered owner/plate.
             if (!obscured && driver != null && fine > 0.0 && economy != null) {
                 com.cityvehicles.economy.Payments.TransferResult res = com.cityvehicles.economy.Payments.transferToTreasury(
                         economy, taxesBridge, driver, fine, "Speed camera " + cam.id(), null, null, owned, logger);
@@ -242,9 +436,8 @@ public class EnforcementManager {
             }
             if (driver != null) {
                 driver.playSound(driver.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 0.55f);
-                String plate = com.cityvehicles.message.MessageService.escape(
-                        owned.getLicensePlate() != null ? owned.getLicensePlate() : "UNKNOWN");
-                String camId = com.cityvehicles.message.MessageService.escape(cam.id());
+                String plate = MessageService.escape(owned.getLicensePlate() != null ? owned.getLicensePlate() : "UNKNOWN");
+                String camId = MessageService.escape(cam.id());
                 if (obscured) {
                     driver.sendMessage(MM.deserialize(String.format(
                             "<gold>📸 Speed Camera [%s]: <yellow>Plate <white>%s</white> clocked at <red>%.0f km/h</red> (limit %.0f). <gray>(Driver identity obscured — unpaid ticket mailed to owner)",

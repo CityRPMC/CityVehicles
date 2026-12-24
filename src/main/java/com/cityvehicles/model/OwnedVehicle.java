@@ -81,7 +81,7 @@ public class OwnedVehicle {
         this.customName = templateId;
         this.paintRgb = -1;
         this.rimDesignId = "default";
-        this.licensePlate = generatePlate(vehicleUuid);
+        this.licensePlate = generateRealisticPlate(vehicleUuid, templateId);
         this.currentFuel = 65.0;
         this.currentHealth = 200.0;
         this.locked = true;
@@ -91,9 +91,45 @@ public class OwnedVehicle {
         this.trunkContents = new ItemStack[27];
     }
 
+    private static final char[] PLATE_LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ".toCharArray();
+
     private static String generatePlate(UUID uuid) {
-        String hex = uuid.toString().replace("-", "").toUpperCase();
-        return hex.substring(0, 3) + "-" + hex.substring(3, 6);
+        return generateRealisticPlate(uuid, null);
+    }
+
+    /**
+     * Generates a deterministic, realistic license plate:
+     * <ul>
+     *   <li>Police fleet ({@code cv_patrol}, {@code cv_interceptor}, {@code cv_police_*}, {@code cv_swat_truck}) → {@code PD-####}</li>
+     *   <li>EMS ({@code cv_ambulance}) → {@code EMS-###}</li>
+     *   <li>Fire ({@code cv_fire_truck}) → {@code FD-###}</li>
+     *   <li>Civilian vehicles → {@code LLL-####} (omitting ambiguous {@code I}, {@code O}, {@code Q})</li>
+     * </ul>
+     */
+    public static String generateRealisticPlate(UUID uuid, String templateId) {
+        long msb = uuid != null ? uuid.getMostSignificantBits() : 0L;
+        long lsb = uuid != null ? uuid.getLeastSignificantBits() : 0L;
+        long hash = Math.abs(msb ^ Long.rotateLeft(lsb, 17));
+        String id = templateId != null ? templateId.trim().toLowerCase(java.util.Locale.ROOT) : "";
+        if (id.equals("cv_patrol") || id.equals("cv_interceptor") || id.startsWith("cv_police_") || id.equals("cv_swat_truck")) {
+            int num = (int) (hash % 10000L);
+            return String.format("PD-%04d", num);
+        }
+        if (id.equals("cv_ambulance")) {
+            int num = (int) (hash % 1000L);
+            return String.format("EMS-%03d", num);
+        }
+        if (id.equals("cv_fire_truck")) {
+            int num = (int) (hash % 1000L);
+            return String.format("FD-%03d", num);
+        }
+        char l1 = PLATE_LETTERS[(int) (hash % PLATE_LETTERS.length)];
+        hash /= PLATE_LETTERS.length;
+        char l2 = PLATE_LETTERS[(int) (hash % PLATE_LETTERS.length)];
+        hash /= PLATE_LETTERS.length;
+        char l3 = PLATE_LETTERS[(int) (hash % PLATE_LETTERS.length)];
+        long digits = Math.abs(Long.rotateLeft(msb, 13) ^ lsb) % 10000L;
+        return String.format("%c%c%c-%04d", l1, l2, l3, digits);
     }
 
     public UUID getVehicleUuid() {

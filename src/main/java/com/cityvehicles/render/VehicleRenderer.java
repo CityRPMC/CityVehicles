@@ -217,7 +217,57 @@ public class VehicleRenderer {
         }
 
         positionHitboxes(vehicle, baseLoc);
+        if (vehicle.getOwnedVehicle().isWheelClamped()) {
+            syncClampBadge(vehicle, true);
+        }
         vehicle.snapshotRenderedState(baseLoc);
+    }
+
+    private Location computeClampBadgeLocation(ActiveVehicle vehicle, Location loc) {
+        double h = Math.max(1.2, vehicle.getTemplate().stats().hitboxHeight());
+        return loc.clone().add(0.0, h + 0.55, 0.0);
+    }
+
+    /** Shows or hides the floating {@code CLAMPED} indicator above a wheel-clamped vehicle. */
+    public void syncClampBadge(ActiveVehicle vehicle, boolean showBadge) {
+        if (vehicle == null) return;
+        boolean shouldShow = showBadge && vehicle.getOwnedVehicle().isWheelClamped();
+        Entity existing = resolveEntity(vehicle.getClampDisplayUuid(), vehicle.getCachedClampDisplay());
+        if (!shouldShow) {
+            if (existing != null) existing.remove();
+            vehicle.setClampDisplayUuid(null);
+            vehicle.setCachedClampDisplay(null);
+            return;
+        }
+        Location loc = vehicle.getLocation();
+        if (loc == null || loc.getWorld() == null) return;
+        Location badgeLoc = computeClampBadgeLocation(vehicle, loc);
+        if (existing instanceof TextDisplay td && td.isValid()) {
+            vehicle.setCachedClampDisplay(td);
+            teleportIfMoved(td, badgeLoc);
+            return;
+        }
+        TextDisplay badge = loc.getWorld().spawn(badgeLoc, TextDisplay.class, disp -> {
+            disp.setPersistent(false);
+            disp.text(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                    .deserialize("<red><bold>🔒 CLAMPED</bold></red>\n<yellow>Police Wheel Boot · Authorized Tow Only</yellow>"));
+            disp.setBillboard(Display.Billboard.CENTER);
+            disp.setBackgroundColor(Color.fromARGB(200, 48, 12, 12));
+            disp.setShadowed(true);
+            disp.setSeeThrough(false);
+            disp.setViewRange(Math.min(0.4f, viewRange));
+            disp.setTeleportDuration(teleportDurationTicks);
+            disp.setTransformation(new Transformation(
+                    new Vector3f(0f, 0f, 0f),
+                    new Quaternionf(),
+                    new Vector3f(0.55f, 0.55f, 0.55f),
+                    new Quaternionf()
+            ));
+            disp.setInvulnerable(true);
+            disp.setSilent(true);
+        });
+        vehicle.setClampDisplayUuid(badge.getUniqueId());
+        vehicle.setCachedClampDisplay(badge);
     }
 
     private Location computePlateLocation(ActiveVehicle vehicle, Location loc) {
@@ -343,6 +393,14 @@ public class VehicleRenderer {
             if (plate != null) {
                 vehicle.setCachedPlateDisplay(plate);
                 teleportIfMoved(plate, computePlateLocation(vehicle, loc));
+            }
+        }
+        UUID clampId = vehicle.getClampDisplayUuid();
+        if (clampId != null) {
+            Entity clamp = resolveEntity(clampId, vehicle.getCachedClampDisplay());
+            if (clamp != null) {
+                vehicle.setCachedClampDisplay(clamp);
+                teleportIfMoved(clamp, computeClampBadgeLocation(vehicle, loc));
             }
         }
     }
