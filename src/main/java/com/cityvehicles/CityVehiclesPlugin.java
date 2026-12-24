@@ -89,6 +89,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private final CityMarriageBridge marriageBridge = new CityMarriageBridge();
     private final CityTaxesBridge taxesBridge = new CityTaxesBridge();
     private final CityHealthBridge healthBridge = new CityHealthBridge();
+    private final com.cityvehicles.integration.MinetorioBridge minetorioBridge = new com.cityvehicles.integration.MinetorioBridge();
 
     public MessageService getMessageService() {
         return messageService;
@@ -227,6 +228,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.evChargerManager = new com.cityvehicles.fuel.EvChargerManager(dataDir, getLogger());
         this.evChargerManager.setMessageService(messageService);
+        this.evChargerManager.setMinetorioBridge(minetorioBridge);
+        this.evChargerManager.setEconomyBridges(economyBridge, corpBridge, taxesBridge);
         this.evChargerManager.load();
 
         this.auditLog = new AuditLog(databaseManager);
@@ -269,6 +272,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 this, vehicleManager, itemManager, guiManager, economyBridge);
         interactionListener.setTransitAndTraffic(transitRouteManager, trafficManager);
         interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
+        interactionListener.setFuelInfrastructure(evChargerManager, minetorioBridge);
         interactionListener.setRepairManager(repairManager);
         interactionListener.setEcosystem(ticketManager, agreementManager);
         interactionListener.setMessageService(messageService);
@@ -345,6 +349,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setMessageService(messageService);
         commands.setPrefsAndRadio(prefsManager, radioManager);
         commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
+        commands.setMinetorioBridge(minetorioBridge);
         interactionListener.setQuitCleanupHook(uid -> {
             commands.cleanupPlayer(uid);
             guiManager.cleanupPlayer(uid);

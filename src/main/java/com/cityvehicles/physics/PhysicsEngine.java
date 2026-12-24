@@ -478,6 +478,24 @@ public class PhysicsEngine {
                 } else if (cfgIgnitionEnabled && vehicle.isEngineOn()) {
                     owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - cfgIdleFuelRate * cfgFuelMult));
                 }
+                int fuelPctNow = (int) Math.round((owned.getCurrentFuel() / Math.max(1.0, owned.getEffectiveFuelTankLiters(template))) * 100.0);
+                int nextTier = evaluateLowFuelWarningTier(fuelPctNow, vehicle.getLastLowFuelWarningTier());
+                if (nextTier == 0) {
+                    vehicle.setLastLowFuelWarningTier(0);
+                } else if (nextTier == 20 || nextTier == 10) {
+                    vehicle.setLastLowFuelWarningTier(nextTier);
+                    boolean ev = template.isElectric();
+                    String key = nextTier == 10
+                            ? (ev ? "battery-critical-warning" : "fuel-critical-warning")
+                            : (ev ? "battery-low-warning" : "fuel-low-warning");
+                    String fallback = nextTier == 10
+                            ? (ev ? "<red>🔋 CRITICAL battery: <gold>%pct%%</gold> remaining! Find an EV charger!"
+                                  : "<red>⛽ CRITICAL fuel: <gold>%pct%%</gold> remaining! Refuel now!")
+                            : (ev ? "<yellow>🔋 Low battery: <gold>%pct%%</gold> remaining!"
+                                  : "<yellow>⛽ Low fuel: <gold>%pct%%</gold> remaining!");
+                    driver.playSound(driver.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.MASTER, 0.8f, nextTier == 10 ? 0.65f : 1.0f);
+                    com.cityvehicles.message.MessageService.sendOrFallback(messageService, driver, key, Map.of("pct", fuelPctNow), fallback);
+                }
             }
         } else {
             vehicle.clearCruiseControl();
@@ -1558,6 +1576,24 @@ public class PhysicsEngine {
                 template.isHumanPowered(), template.isElectric()
         );
         driver.sendActionBar(MM.deserialize(hud));
+    }
+
+    /**
+     * Pure testable one-shot low-fuel/low-battery warning tier state machine.
+     * Returns {@code 0} to reset above 22%, {@code 20} for low warning, {@code 10} for critical warning,
+     * or {@code -1} when no state transition should fire.
+     */
+    public static int evaluateLowFuelWarningTier(int fuelPct, int previousTier) {
+        if (fuelPct > 22) {
+            return previousTier != 0 ? 0 : -1;
+        }
+        if (fuelPct <= 10 && previousTier != 10) {
+            return 10;
+        }
+        if (fuelPct <= 20 && previousTier == 0) {
+            return 20;
+        }
+        return -1;
     }
 
     /** Result of a single cruise-control / speed-limiter tick step. */

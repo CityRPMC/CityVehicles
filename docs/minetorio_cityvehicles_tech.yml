@@ -29,6 +29,18 @@ cv_ev_charging:
     - "cityvehicles.ev.charge"
   Command Rewards: []
 
+cv_fuel_infrastructure:
+  Required Permission: ""
+  Perm Text: "Requires Vehicle Maintenance"
+  Required Tech: "cv_vehicle_maintenance"
+  Tech Cost: 5500.0
+  Tech Items:
+    - "SPARE_PARTS:6"
+    - "ADVANCED_SPARE_PARTS:1"
+  Permission Rewards:
+    - "cityvehicles.fuel.station"
+  Command Rewards: []
+
 cv_wrap_magma:
   Required Permission: ""
   Perm Text: "Requires Vehicle Maintenance"

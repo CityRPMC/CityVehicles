@@ -47,8 +47,16 @@ public class VehicleItemManager {
         FIRE_EXTINGUISHER,
         WHEEL_CLAMP,
         ROAD_WAND,
-        VIP_FX_TOKEN
+        VIP_FX_TOKEN,
+        GAS_PUMP,
+        EV_CHARGER
     }
+
+    // Verified Minetorio machine head textures (live plugins/Minetorio/items.yml)
+    public static final String GAS_PUMP_TEXTURE =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTQyM2FmOWY3NTNkMjQ0NGUwODdkZDE3YzYzMjUzMWRkMmRlNzE3NzQzZmFhMzUzZmZmNjI5ZGEyNTJiZSJ9fX0=";
+    public static final String EV_CHARGER_TEXTURE =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMGQ2MWFiMDEzNmM2OWQ3Y2FkZGQ1NjZkMmU5YmNiMzVmZGM1ZjllM2NhMzUxZTI3MzYyYWJmMTM3NGM0ZTU4In19fQ==";
 
     private static final NamespacedKey MINETORIO_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_spare_parts");
     private static final NamespacedKey MINETORIO_ADV_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_advanced_spare_parts");
@@ -495,6 +503,122 @@ public class VehicleItemManager {
         return 50.0;
     }
 
+    /** Pure testable lore updater replacing {@code Amount: <N>L} cleanly while preserving all other lines. */
+    public static List<String> replaceGasolineLitersInLore(List<String> loreLines, double remainingLiters) {
+        String formatted = String.format(java.util.Locale.ROOT, "Amount: %.1fL", Math.max(0.0, remainingLiters));
+        List<String> out = new java.util.ArrayList<>();
+        boolean replaced = false;
+        if (loreLines != null) {
+            for (String raw : loreLines) {
+                if (!replaced && raw != null && GAS_AMOUNT_PATTERN.matcher(raw).find()) {
+                    out.add(formatted);
+                    replaced = true;
+                } else {
+                    out.add(raw);
+                }
+            }
+        }
+        if (!replaced) {
+            out.add(formatted);
+        }
+        return out;
+    }
+
+    /** Updates a Minetorio Gasoline canister's {@code Amount: <N>L} lore line in-place without stripping dye/CMD/PDC. */
+    public void updateMinetorioGasolineLiters(ItemStack stack, double remainingLiters) {
+        if (stack == null || !stack.hasItemMeta()) return;
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return;
+        List<String> existing = new java.util.ArrayList<>();
+        if (meta.lore() != null) {
+            for (Component c : meta.lore()) {
+                existing.add(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c));
+            }
+        }
+        List<String> updated = replaceGasolineLitersInLore(existing, remainingLiters);
+        List<Component> newLore = new java.util.ArrayList<>(updated.size());
+        for (String line : updated) {
+            if (line != null && GAS_AMOUNT_PATTERN.matcher(line).find()) {
+                newLore.add(noItalic("<gray>" + line));
+            } else {
+                newLore.add(noItalic("<gray>" + (line != null ? line : "")));
+            }
+        }
+        meta.lore(newLore);
+        stack.setItemMeta(meta);
+    }
+
+    /**
+     * Partially consumes {@code usedLiters} from a Minetorio Gasoline canister stack.
+     * Leftover fuel stays on the canister (splits off a 1-count partial canister when stack size &gt; 1).
+     */
+    public void consumePartialMinetorioGasoline(Player player, ItemStack held, double usedLiters) {
+        if (held == null || held.getType().isAir()) return;
+        double current = parseMinetorioGasolineLiters(held);
+        double remaining = Math.max(0.0, current - Math.max(0.0, usedLiters));
+        if (remaining <= 0.05) {
+            held.setAmount(held.getAmount() - 1);
+            return;
+        }
+        if (held.getAmount() > 1) {
+            ItemStack partial = held.clone();
+            partial.setAmount(1);
+            updateMinetorioGasolineLiters(partial, remaining);
+            held.setAmount(held.getAmount() - 1);
+            giveItemOrDrop(player, partial);
+        } else {
+            updateMinetorioGasolineLiters(held, remaining);
+        }
+    }
+
+    public ItemStack createGasPumpItem() {
+        return createTexturedHead(
+                GAS_PUMP_TEXTURE,
+                "<gold>⛽ Minetorio-Style Gas Pump",
+                List.of(
+                        "<gray>Place to deploy a stocked fuel station",
+                        "<gray>Restock with <yellow>Minetorio Gasoline</yellow> canisters",
+                        "<gray>Configure price, corp & trust with <white>/v pump</white>"
+                ),
+                ItemKind.GAS_PUMP
+        );
+    }
+
+    public ItemStack createEvChargerItem() {
+        return createTexturedHead(
+                EV_CHARGER_TEXTURE,
+                "<aqua>⚡ EV Charging Station",
+                List.of(
+                        "<gray>Place directly on top of a <yellow>Minetorio Battery</yellow>",
+                        "<gray>Draws real power from the battery / grid below",
+                        "<gray>Configure fee & free friends with <white>/v charger</white>"
+                ),
+                ItemKind.EV_CHARGER
+        );
+    }
+
+    private ItemStack createTexturedHead(String base64, String displayMini, List<String> loreMini, ItemKind kind) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        ItemMeta meta = head.getItemMeta();
+        if (meta != null) {
+            if (meta instanceof org.bukkit.inventory.meta.SkullMeta skull && org.bukkit.Bukkit.getServer() != null) {
+                try {
+                    UUID stable = UUID.nameUUIDFromBytes(("cityvehicles:" + kind.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    com.destroystokyo.paper.profile.PlayerProfile profile = org.bukkit.Bukkit.createProfile(stable);
+                    profile.setProperty(new com.destroystokyo.paper.profile.ProfileProperty("textures", base64));
+                    skull.setPlayerProfile(profile);
+                } catch (Throwable ignored) {
+                }
+            }
+            meta.displayName(noItalic(displayMini));
+            meta.lore(loreMini.stream().map(VehicleItemManager::noItalic).toList());
+            meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind.name());
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            head.setItemMeta(meta);
+        }
+        return head;
+    }
+
     public static int countMatchingItems(Player player, java.util.function.Predicate<ItemStack> predicate) {
         if (player == null || predicate == null) return 0;
         int total = 0;
@@ -575,6 +699,8 @@ public class VehicleItemManager {
             case "engine_part" -> createEnginePartKit();
             case "spare_parts" -> createMinetorioCompatibleSpareParts(false);
             case "advanced_spare_parts" -> createMinetorioCompatibleSpareParts(true);
+            case "gas_pump" -> createGasPumpItem();
+            case "ev_charger" -> createEvChargerItem();
             case "extinguisher" -> createFireExtinguisher();
             case "spray_gun" -> createPaintSprayGun(0xD32F2F);
             case "paint_bucket" -> createPaintBucket(0x1976D2);
@@ -587,7 +713,7 @@ public class VehicleItemManager {
 
     public static java.util.List<String> allToolItemIds() {
         return List.of("repair_kit", "tire_kit", "jump_starter", "body_panel", "engine_part",
-                "spare_parts", "advanced_spare_parts",
+                "spare_parts", "advanced_spare_parts", "gas_pump", "ev_charger",
                 "extinguisher", "spray_gun", "paint_bucket", "jerrycan_gas", "jerrycan_diesel", "jerrycan_jet");
     }
 

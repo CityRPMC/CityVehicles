@@ -8,7 +8,7 @@
   trunkSize: 27
   maxSpeed: { base: 134.0, max: 168.0, step: 5.0, upgradeCost: 1500.0 }
   acceleration: { base: 88.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
-  fuelTank: { base: 180.0, max: 240.0, step: 5.0, upgradeCost: 1000.0 }
+  fuelTank: { base: 340.0, max: 450.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 3.4, typeId: "GASOLINE" }
   exhaust: { enabled: true }

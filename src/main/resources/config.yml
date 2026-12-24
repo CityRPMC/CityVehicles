@@ -120,6 +120,9 @@ fuel:
   consumption-multiplier: 1.0
   require-minetorio-gasoline: true
   price-per-liter: 3.50
+  pump:
+    vehicle-radius: 5.0
+    max-stock-liters: 2000.0
   types:
     GASOLINE:
       display-name: "<gold>Unleaded Gasoline"
@@ -327,6 +330,9 @@ ev-charger:
   default-radius: 5.0
   charge-liters-per-second: 4.0
   detect-minetorio-batteries: true
+  default-price-per-unit: 0.0
+  power-per-second: 50
+  require-minetorio-battery-below: true
 
 wraps:
   require-consumable-item: true

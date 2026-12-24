@@ -75,7 +75,14 @@ public class VehicleInteractionListener implements Listener {
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
     private FuelPumpManager fuelPumpManager;
+    private com.cityvehicles.fuel.EvChargerManager evChargerManager;
+    private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
     private WorldGuardBridge worldGuardBridge;
+
+    public void setFuelInfrastructure(com.cityvehicles.fuel.EvChargerManager evChargerManager, com.cityvehicles.integration.MinetorioBridge minetorioBridge) {
+        this.evChargerManager = evChargerManager;
+        this.minetorioBridge = minetorioBridge;
+    }
     private com.cityvehicles.repair.RepairManager repairManager;
     private TicketManager ticketManager;
     private AgreementManager agreementManager;
@@ -129,9 +136,13 @@ public class VehicleInteractionListener implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Player player = event.getPlayer();
 
-        // Physical gas station fuel pump interaction (0 tick cost, event-driven)
-        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null && fuelPumpManager != null) {
-            if (fuelPumpManager.handlePumpInteract(player, event.getClickedBlock(), vehicleManager, itemManager, economy, plugin.getConfig())) {
+        // Physical gas station fuel pump & EV charger head interaction (0 tick cost, event-driven)
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
+            if (fuelPumpManager != null && fuelPumpManager.handlePumpInteract(player, event.getClickedBlock(), vehicleManager, itemManager, economy, plugin.getConfig())) {
+                event.setCancelled(true);
+                return;
+            }
+            if (evChargerManager != null && evChargerManager.handleChargerInteract(player, event.getClickedBlock(), plugin.getConfig())) {
                 event.setCancelled(true);
                 return;
             }
@@ -595,7 +606,7 @@ public class VehicleInteractionListener implements Listener {
                 return;
             }
             double liters = Math.min(needed, itemManager.parseMinetorioGasolineLiters(held));
-            held.setAmount(held.getAmount() - 1);
+            itemManager.consumePartialMinetorioGasoline(player, held, liters);
             owned.setCurrentFuel(Math.min(maxTank, owned.getCurrentFuel() + liters));
             vehicleManager.saveOwnedVehicle(owned);
             player.getWorld().playSound(vehicle.getLocation(), Sound.ITEM_BUCKET_EMPTY, 1.0f, 1.1f);
@@ -746,13 +757,18 @@ public class VehicleInteractionListener implements Listener {
                             Map.of(), "<green>🚲 This bicycle is pedal-powered and does not take fuel!");
                     return true;
                 }
+                if (tpl.isElectric()) {
+                    MessageService.sendOrFallback(messageService, player, "ev-charger-use",
+                            Map.of(), "<aqua>⚡ This is an Electric Vehicle — park near an <gold>EV Charging Station</gold> to recharge!");
+                    return true;
+                }
                 if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.REPAIR)) {
                     player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first before refueling."));
                     return true;
                 }
                 String canGrade = itemManager.getJerrycanFuelType(held);
                 String reqGrade = tpl.stats().fuelTypeId();
-                if (!tpl.isElectric() && !reqGrade.equalsIgnoreCase(canGrade) && !CityPermissions.isAdmin(player)) {
+                if (!reqGrade.equalsIgnoreCase(canGrade) && !CityPermissions.isAdmin(player)) {
                     player.sendMessage(MM.deserialize("<red>⛽ Wrong fuel grade! Vehicle requires <yellow>" + reqGrade
                             + "</yellow>, Jerrycan contains <gold>" + canGrade + "</gold>."));
                     return true;
@@ -1022,6 +1038,82 @@ public class VehicleInteractionListener implements Listener {
             vehicleManager.getHeadlightManager().clearForPlayer(player.getUniqueId());
         }
         vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+        ItemStack placedItem = event.getItemInHand();
+        VehicleItemManager.ItemKind kind = itemManager.getItemKind(placedItem);
+        if (kind == null) return;
+        Player player = event.getPlayer();
+        var block = event.getBlockPlaced();
+        if (kind == VehicleItemManager.ItemKind.GAS_PUMP && fuelPumpManager != null) {
+            double maxStock = plugin.getConfig().getDouble("fuel.pump.max-stock-liters", FuelPumpManager.DEFAULT_MAX_STOCK);
+            double defaultPrice = plugin.getConfig().getDouble("fuel.types.GASOLINE.price-per-liter",
+                    plugin.getConfig().getDouble("fuel.price-per-liter", 3.50));
+            fuelPumpManager.addPlayerPump(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
+                    player.getUniqueId(), defaultPrice, maxStock);
+            player.playSound(block.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.8f, 1.1f);
+            MessageService.sendOrFallback(messageService, player, "pump-placed",
+                    Map.of(), "<green>⛽ Placed your Gas Pump! Right-click with <yellow>Minetorio Gasoline</yellow> to stock it, or use <white>/v pump</white>.");
+        } else if (kind == VehicleItemManager.ItemKind.EV_CHARGER && evChargerManager != null) {
+            double radius = plugin.getConfig().getDouble("ev-charger.default-radius", 5.0);
+            double defaultPrice = plugin.getConfig().getDouble("ev-charger.default-price-per-unit", 0.0);
+            boolean requireBattery = plugin.getConfig().getBoolean("ev-charger.require-minetorio-battery-below", true);
+            evChargerManager.addPlayerCharger(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
+                    radius, player.getUniqueId(), defaultPrice, requireBattery);
+            player.playSound(block.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.4f);
+            boolean hasBatteryBelow = minetorioBridge != null && minetorioBridge.isAvailable()
+                    && minetorioBridge.isBatteryBlock(block.getLocation().subtract(0, 1, 0));
+            if (requireBattery && minetorioBridge != null && minetorioBridge.isAvailable() && !hasBatteryBelow) {
+                MessageService.sendOrFallback(messageService, player, "charger-needs-battery",
+                        Map.of(), "<yellow>⚡ Place this EV Charger directly on top of a <gold>Minetorio Battery</gold> so it can draw power!");
+            } else {
+                MessageService.sendOrFallback(messageService, player, "charger-placed",
+                        Map.of(), "<aqua>⚡ Placed your EV Charging Station! Use <white>/v charger</white> to configure fee & trusted friends.");
+            }
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        var block = event.getBlock();
+        Player player = event.getPlayer();
+        if (fuelPumpManager != null) {
+            var pumpOpt = fuelPumpManager.getPump(block);
+            if (pumpOpt.isPresent()) {
+                var pump = pumpOpt.get();
+                if (!CityPermissions.isAdmin(player) && !player.getUniqueId().equals(pump.ownerUuid())) {
+                    event.setCancelled(true);
+                    player.sendMessage(MM.deserialize("<red>Only the pump owner or an admin can break this Gas Pump."));
+                    return;
+                }
+                fuelPumpManager.removePump(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+                if (!pump.isUnlimited()) {
+                    event.setDropItems(false);
+                    block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), itemManager.createGasPumpItem());
+                }
+                player.sendMessage(MM.deserialize("<yellow>Removed Gas Pump."));
+                return;
+            }
+        }
+        if (evChargerManager != null) {
+            var chOpt = evChargerManager.getCharger(block);
+            if (chOpt.isPresent()) {
+                var ch = chOpt.get();
+                if (!CityPermissions.isAdmin(player) && !player.getUniqueId().equals(ch.ownerUuid())) {
+                    event.setCancelled(true);
+                    player.sendMessage(MM.deserialize("<red>Only the charger owner or an admin can break this EV Charger."));
+                    return;
+                }
+                evChargerManager.removeCharger(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+                if (ch.ownerUuid() != null) {
+                    event.setDropItems(false);
+                    block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), itemManager.createEvChargerItem());
+                }
+                player.sendMessage(MM.deserialize("<yellow>Removed EV Charging Station."));
+            }
+        }
     }
 
     @EventHandler(ignoreCancelled = true)

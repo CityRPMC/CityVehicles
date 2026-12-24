@@ -347,8 +347,8 @@ final class ShopAndGuideMenus {
     }
 
     void openFuelAndUtilityShop(Player player) {
-        if (!player.hasPermission(CityPermissions.FUEL) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(GuiManager.mm("<red>You do not have permission to open the Fuel Shop."));
+        if (!CityPermissions.isAdmin(player)) {
+            player.sendMessage(GuiManager.mm("<red>The Fuel & Utility Shop is admin-only. Buy fuel from <yellow>Gas Pumps</yellow> or craft <yellow>Minetorio Gasoline</yellow>!"));
             return;
         }
         FileConfiguration cfg = configSupplier.get();
@@ -470,7 +470,9 @@ final class ShopAndGuideMenus {
 
         inv.setItem(29, GuiManager.makeButton(Material.ENDER_CHEST, "<green>🚘 Open My Garage (/garage)", List.of("<yellow>Click to open your Personal Garage")));
         inv.setItem(31, GuiManager.makeButton(Material.EMERALD, "<gold>🛒 Open Dealership (/v shop)", List.of("<yellow>Click to browse 3D vehicles")));
-        inv.setItem(33, GuiManager.makeButton(Material.BLAZE_POWDER, "<aqua>⛽ Open Fuel & Tool Shop (/fuel)", List.of("<yellow>Click to buy Jerrycans, Spray Guns & Kits")));
+        if (CityPermissions.isAdmin(player)) {
+            inv.setItem(33, GuiManager.makeButton(Material.BLAZE_POWDER, "<aqua>⛽ Admin Fuel & Tool Shop (/fuel)", List.of("<yellow>Admin-only utility shop")));
+        }
 
         player.openInventory(inv);
     }
@@ -481,7 +483,7 @@ final class ShopAndGuideMenus {
             gui.openGarageMenu(player, g);
         } else if (slot == 31) {
             gui.openDealershipShop(player);
-        } else if (slot == 33) {
+        } else if (slot == 33 && CityPermissions.isAdmin(player)) {
             openFuelAndUtilityShop(player);
         }
     }

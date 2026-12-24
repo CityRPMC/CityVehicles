@@ -131,6 +131,7 @@ public class ActiveVehicle {
     private long lastAlarmMs;
     private long lastVehicleCollisionMs;
     private long lastOccupiedAtMs = System.currentTimeMillis();
+    private int lastLowFuelWarningTier;
     private boolean showroomDisplay;
     private double showroomPrice;
     private Inventory trunkInventory;
@@ -908,6 +909,14 @@ public class ActiveVehicle {
 
     public void setLastAlarmMs(long lastAlarmMs) {
         this.lastAlarmMs = lastAlarmMs;
+    }
+
+    public int getLastLowFuelWarningTier() {
+        return lastLowFuelWarningTier;
+    }
+
+    public void setLastLowFuelWarningTier(int lastLowFuelWarningTier) {
+        this.lastLowFuelWarningTier = lastLowFuelWarningTier;
     }
 
     public long getLastVehicleCollisionMs() {

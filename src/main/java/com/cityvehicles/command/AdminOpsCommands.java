@@ -86,7 +86,12 @@ final class AdminOpsCommands {
     private CityCorpBridge corpBridge;
     private CityMarriageBridge marriageBridge;
     private CityHealthBridge healthBridge;
+    private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
     private MessageService messageService;
+
+    void setMinetorioBridge(com.cityvehicles.integration.MinetorioBridge minetorioBridge) {
+        this.minetorioBridge = minetorioBridge;
+    }
 
     AdminOpsCommands(
             CityCommands parent,
@@ -367,6 +372,7 @@ final class AdminOpsCommands {
         hooks.put("CityTaxes", taxesBridge != null && taxesBridge.isAvailable());
         hooks.put("CityCorp", corpBridge != null && corpBridge.isAvailable());
         hooks.put("CityHealth", healthBridge != null && healthBridge.isAvailable());
+        hooks.put("Minetorio", minetorioBridge != null && minetorioBridge.isAvailable());
 
         int openTickets = 0;
         if (ticketManager != null) {

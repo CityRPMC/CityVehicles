@@ -348,8 +348,8 @@ public class GuiManager implements Listener {
         if (player.hasPermission(CityPermissions.DEALERSHIP)) {
             inv.setItem(40, makeButton(Material.EMERALD, "<green>🛒 Vehicle Dealership", List.of("<gray>Browse & test-drive 3D vehicles")));
         }
-        if (player.hasPermission(CityPermissions.FUEL)) {
-            inv.setItem(41, makeButton(Material.BLAZE_POWDER, "<gold>⛽ Fuel & Utility Shop", List.of("<gray>Buy Jerrycans, Spray Guns & Repair Kits")));
+        if (CityPermissions.isAdmin(player)) {
+            inv.setItem(41, makeButton(Material.BLAZE_POWDER, "<gold>⛽ Admin Fuel & Tool Shop", List.of("<gray>Admin-only Jerrycans, Pumps, Chargers & Kits")));
         }
         inv.setItem(42, makeButton(Material.KNOWLEDGE_BOOK, "<aqua>📘 CityVehicles Handbook", List.of("<gray>Controls, repairs, wraps, contracts & garages")));
         inv.setItem(43, makeButton(Material.CLOCK, "<light_purple>⚙ Driver Preferences",

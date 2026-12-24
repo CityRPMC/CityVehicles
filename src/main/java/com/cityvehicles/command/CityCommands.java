@@ -119,6 +119,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.repairManager = repairManager;
     }
 
+    public void setMinetorioBridge(com.cityvehicles.integration.MinetorioBridge minetorioBridge) {
+        this.adminOps.setMinetorioBridge(minetorioBridge);
+    }
+
     public void setEcosystem(
             EnforcementManager enforcementManager,
             AgreementManager agreementManager,
@@ -251,7 +255,15 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             }
             case "spawn" -> handleQuickSpawnCommand(player, args);
             case "key", "replacekey" -> handleReplaceKeyCommand(player, args);
-            case "fuel", "tools" -> guiManager.openFuelAndUtilityShop(player);
+            case "fuel", "tools" -> {
+                if (!CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>The Fuel & Utility Shop is admin-only. Buy fuel from <yellow>Gas Pumps</yellow> or craft <yellow>Minetorio Gasoline</yellow>!"));
+                    return true;
+                }
+                guiManager.openFuelAndUtilityShop(player);
+            }
+            case "pump" -> handlePlayerPumpCommand(player, args);
+            case "charger" -> handlePlayerChargerCommand(player, args);
             case "cruise", "limiter" -> handleCruiseCommand(player, args);
             case "decline" -> handleDeclineCommand(player);
             case "prefs", "preferences", "settings" -> handlePrefsCommand(player, args);
@@ -966,10 +978,128 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     // /fuel
     // =========================================================================
 
+    private void handlePlayerPumpCommand(Player player, String[] args) {
+        if (fuelPumpManager == null) return;
+        var pumpOpt = fuelPumpManager.findNearestPump(player.getWorld().getName(), player.getX(), player.getY(), player.getZ(), 6.0);
+        if (pumpOpt.isEmpty()) {
+            player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a Gas Pump to view or configure it."));
+            return;
+        }
+        var pump = pumpOpt.get();
+        if (args.length < 2 || "info".equalsIgnoreCase(args[1])) {
+            fuelPumpManager.sendPumpInfo(player, pump, economy, plugin.getConfig());
+            return;
+        }
+        if (!com.cityvehicles.fuel.FuelPumpManager.canManagePump(player, pump)) {
+            player.sendMessage(MM.deserialize("<red>Only the pump owner, a trusted player, or an admin can configure this pump."));
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "price" -> {
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v pump price <amountPerLiter>"));
+                    return;
+                }
+                double price = Math.max(0.0, parseDouble(args[2], -1.0));
+                fuelPumpManager.updatePumpConfig(pump, price, null, null, null, null);
+                player.sendMessage(MM.deserialize("<green>⛽ Set pump price to <gold>" + economy.format(price) + "/L</gold>."));
+            }
+            case "corp" -> {
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v pump corp <corpName|none>"));
+                    return;
+                }
+                fuelPumpManager.updatePumpConfig(pump, null, args[2], null, null, null);
+                player.sendMessage(MM.deserialize("<green>⛽ Updated pump corporation payout to <gold>" + args[2] + "</gold>."));
+            }
+            case "free" -> {
+                boolean next = args.length >= 3 ? "on".equalsIgnoreCase(args[2]) || "true".equalsIgnoreCase(args[2]) : !pump.freeForTrusted();
+                fuelPumpManager.updatePumpConfig(pump, null, null, next, null, null);
+                player.sendMessage(MM.deserialize("<green>⛽ Free fuel for trusted players: " + (next ? "<green>ON" : "<red>OFF")));
+            }
+            case "trust" -> {
+                if (args.length < 4) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v pump trust <add|remove> <player>"));
+                    return;
+                }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[3]);
+                if (target.getUniqueId() == null) return;
+                if ("add".equalsIgnoreCase(args[2])) {
+                    fuelPumpManager.updatePumpConfig(pump, null, null, null, target.getUniqueId(), null);
+                    player.sendMessage(MM.deserialize("<green>✔ Added <white>" + args[3] + "</white> as a trusted pump operator."));
+                } else if ("remove".equalsIgnoreCase(args[2])) {
+                    fuelPumpManager.updatePumpConfig(pump, null, null, null, null, target.getUniqueId());
+                    player.sendMessage(MM.deserialize("<yellow>✖ Removed <white>" + args[3] + "</white> from trusted pump operators."));
+                }
+            }
+            default -> player.sendMessage(MM.deserialize("<yellow>Usage: /v pump <info|price <amt>|corp <name|none>|trust <add|remove> <player>|free <on|off>>"));
+        }
+    }
+
+    private void handlePlayerChargerCommand(Player player, String[] args) {
+        if (evChargerManager == null) return;
+        var chOpt = evChargerManager.findNearestCharger(player.getWorld().getName(), player.getX(), player.getY(), player.getZ(), 6.0);
+        if (chOpt.isEmpty()) {
+            player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of an EV Charging Station to view or configure it."));
+            return;
+        }
+        var ch = chOpt.get();
+        if (args.length < 2 || "info".equalsIgnoreCase(args[1])) {
+            evChargerManager.sendChargerInfo(player, ch);
+            return;
+        }
+        if (!com.cityvehicles.fuel.EvChargerManager.canManageCharger(player, ch)) {
+            player.sendMessage(MM.deserialize("<red>Only the charger owner, a trusted friend, or an admin can configure this charger."));
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "price" -> {
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v charger price <amountPerUnit>"));
+                    return;
+                }
+                double price = Math.max(0.0, parseDouble(args[2], 0.0));
+                evChargerManager.updateChargerConfig(ch, price, null, null, null, null);
+                player.sendMessage(MM.deserialize("<aqua>⚡ Set EV charger fee to <gold>" + economy.format(price) + "/unit</gold>."));
+            }
+            case "corp" -> {
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v charger corp <corpName|none>"));
+                    return;
+                }
+                evChargerManager.updateChargerConfig(ch, null, args[2], null, null, null);
+                player.sendMessage(MM.deserialize("<aqua>⚡ Updated EV charger corporation payout to <gold>" + args[2] + "</gold>."));
+            }
+            case "free" -> {
+                boolean next = args.length >= 3 ? "on".equalsIgnoreCase(args[2]) || "true".equalsIgnoreCase(args[2]) : !ch.freeForNetwork();
+                evChargerManager.updateChargerConfig(ch, null, null, next, null, null);
+                player.sendMessage(MM.deserialize("<aqua>⚡ Free charging for network/friends: " + (next ? "<green>ON" : "<red>OFF")));
+            }
+            case "trust" -> {
+                if (args.length < 4) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v charger trust <add|remove> <player>"));
+                    return;
+                }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[3]);
+                if (target.getUniqueId() == null) return;
+                if ("add".equalsIgnoreCase(args[2])) {
+                    evChargerManager.updateChargerConfig(ch, null, null, null, target.getUniqueId(), null);
+                    player.sendMessage(MM.deserialize("<green>✔ Added <white>" + args[3] + "</white> for free/trusted EV charging."));
+                } else if ("remove".equalsIgnoreCase(args[2])) {
+                    evChargerManager.updateChargerConfig(ch, null, null, null, null, target.getUniqueId());
+                    player.sendMessage(MM.deserialize("<yellow>✖ Removed <white>" + args[3] + "</white> from trusted EV charger friends."));
+                }
+            }
+            default -> player.sendMessage(MM.deserialize("<yellow>Usage: /v charger <info|price <amt>|corp <name|none>|trust <add|remove> <player>|free <on|off>>"));
+        }
+    }
+
     private boolean handleFuel(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) return true;
-        if (!player.hasPermission(CityPermissions.FUEL) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>You do not have permission to use /fuel."));
+        if (!CityPermissions.isAdmin(player)) {
+            player.sendMessage(MM.deserialize("<red>The Fuel & Utility Shop is admin-only. Buy fuel from <yellow>Gas Pumps</yellow> or craft <yellow>Minetorio Gasoline</yellow>!"));
             return true;
         }
         if (args.length > 0 && "fill".equalsIgnoreCase(args[0])) {
@@ -1041,7 +1171,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -1114,7 +1244,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
             }
             if ("pump".equals(sub) || "charger".equals(sub)) {
-                return filterPrefix(List.of("add", "remove", "list"), prefix);
+                return filterPrefix(isAdminCmd(cmd)
+                        ? List.of("add", "remove", "list")
+                        : List.of("info", "price", "corp", "trust", "free"), prefix);
             }
             if ("repair".equals(sub)) {
                 return filterPrefix(List.of("full", "engine", "body", "tires", "battery"), prefix);

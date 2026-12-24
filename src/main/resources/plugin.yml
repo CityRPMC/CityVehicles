@@ -58,8 +58,8 @@ permissions:
     description: Create shared garages and invite members
     default: true
   cityvehicles.fuel:
-    description: Access to /cvfuel and the Fuel & Utility Shop
-    default: true
+    description: Access to /cvfuel and the admin Fuel & Utility Shop
+    default: op
   cityvehicles.paint:
     description: Repaint vehicles via /cv paint, Garage swatches, or Paint Spray Gun (legacy alias for artist)
     default: op
