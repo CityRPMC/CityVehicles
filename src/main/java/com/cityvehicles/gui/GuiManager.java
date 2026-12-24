@@ -1,6 +1,7 @@
 package com.cityvehicles.gui;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
+import com.cityvehicles.showroom.ShowroomListingManager;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.economy.EconomyBridge;
@@ -86,7 +87,7 @@ public class GuiManager implements Listener {
         MECHANIC_WORKSHOP,
         VIP_FX_PICKER,
         TICKETS,
-        CONTRACTS,
+        TRANSFERS,
         RADIO_PICKER,
         PREFS,
         MOVE_TO_GARAGE
@@ -115,7 +116,8 @@ public class GuiManager implements Listener {
     private final EcosystemGuiMenus ecosystemMenus;
     private final ShopAndGuideMenus shopAndGuideMenus;
     private CityTaxesBridge taxesBridge;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
+    private ShowroomListingManager showroomListingManager;
     private TicketManager ticketManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
@@ -154,18 +156,22 @@ public class GuiManager implements Listener {
 
     public void setIntegrations(
             CityTaxesBridge taxesBridge,
-            AgreementManager agreementManager,
+            TransferManager transferManager,
             TicketManager ticketManager,
             MechanicInvoiceManager mechanicInvoiceManager,
             AuditLog auditLog,
             EnforcementManager enforcementManager
     ) {
         this.taxesBridge = taxesBridge;
-        this.agreementManager = agreementManager;
+        this.transferManager = transferManager;
         this.ticketManager = ticketManager;
         this.mechanicInvoiceManager = mechanicInvoiceManager;
         this.auditLog = auditLog;
         this.enforcementManager = enforcementManager;
+    }
+
+    public void setShowroomListingManager(ShowroomListingManager showroomListingManager) {
+        this.showroomListingManager = showroomListingManager;
     }
 
     public void setMessageService(com.cityvehicles.message.MessageService messageService) {
@@ -187,7 +193,7 @@ public class GuiManager implements Listener {
     }
 
     CityTaxesBridge getTaxesBridge() { return taxesBridge; }
-    AgreementManager getAgreementManager() { return agreementManager; }
+    TransferManager getTransferManager() { return transferManager; }
     TicketManager getTicketManager() { return ticketManager; }
     MechanicInvoiceManager getMechanicInvoiceManager() { return mechanicInvoiceManager; }
     AuditLog getAuditLog() { return auditLog; }
@@ -197,8 +203,8 @@ public class GuiManager implements Listener {
 
     public void openTicketsMenu(Player player) { ecosystemMenus.openTicketsMenu(player, 0); }
     public void openTicketsMenu(Player player, int page) { ecosystemMenus.openTicketsMenu(player, page); }
-    public void openContractsMenu(Player player) { ecosystemMenus.openContractsMenu(player, 0); }
-    public void openContractsMenu(Player player, int page) { ecosystemMenus.openContractsMenu(player, page); }
+    public void openTransfersMenu(Player player) { ecosystemMenus.openTransfersMenu(player, 0); }
+    public void openTransfersMenu(Player player, int page) { ecosystemMenus.openTransfersMenu(player, page); }
     public void openRadioPickerMenu(Player player, ActiveVehicle active) { ecosystemMenus.openRadioPickerMenu(player, active); }
     public void openPrefsMenu(Player player) { ecosystemMenus.openPrefsMenu(player); }
     public void openMoveToGarageMenu(Player player, OwnedVehicle ov) { ecosystemMenus.openMoveToGarageMenu(player, ov); }
@@ -283,12 +289,12 @@ public class GuiManager implements Listener {
                     ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth())));
             if (ov.getInsuredUntilMs() > 0L) {
                 lore.add(noItalic(ov.isInsured(nowMs)
-                        ? "<green>🛡 Insured (" + AgreementManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
+                        ? "<green>🛡 Insured (" + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
                         : "<red>🛡 Insurance expired"));
             }
             if (ov.getRegistrationExpiresMs() > 0L) {
                 lore.add(noItalic(ov.isRegistrationValid(nowMs)
-                        ? "<aqua>📋 Reg valid (" + AgreementManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
+                        ? "<aqua>📋 Reg valid (" + TransferManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
                         : "<red>📋 Registration expired"));
             }
             if (ov.isImpounded()) {
@@ -298,7 +304,7 @@ public class GuiManager implements Listener {
                 double dailyFee = cfg.getDouble("impound.daily-storage-fee", 100.0);
                 double fee = VehicleManager.computeImpoundReleaseFee(ov, baseFee, dailyFee, nowMs);
                 if (nowMs < ov.getImpoundHoldUntilMs()) {
-                    lore.add(noItalic("<gold>⏳ Hold until: <white>" + AgreementManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + " left"));
+                    lore.add(noItalic("<gold>⏳ Hold until: <white>" + TransferManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + " left"));
                 } else if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
                     lore.add(noItalic("<yellow>Left-Click <gray>to pay <gold>" + economy.format(fee) + "</gold> release fee"));
                 }
@@ -313,12 +319,18 @@ public class GuiManager implements Listener {
                 lore.add(noItalic("<gray>🏠 Stored in Garage"));
                 lore.add(noItalic("<yellow>Left-Click <gray>Spawn <dark_gray>| <gold>Shift+Right <gray>★ Pin"));
             }
-            if (agreementManager != null) {
-                var agOpt = agreementManager.getActiveForVehicle(ov.getVehicleUuid());
-                if (agOpt.isPresent()) {
-                    var ag = agOpt.get();
-                    lore.add(noItalic("<aqua>📄 Contract: <white>" + ag.type.name() + " #" + ag.shortId()
-                            + (ag.endsAt > 0L ? " (" + AgreementManager.formatTimeRemaining(ag.endsAt, nowMs) + ")" : "")));
+            if (transferManager != null) {
+                var trOpt = transferManager.getActiveForVehicle(ov.getVehicleUuid());
+                if (trOpt.isPresent()) {
+                    var tr = trOpt.get();
+                    lore.add(noItalic("<aqua>🔑 Lended: <white>#" + tr.shortId()
+                            + " (" + TransferManager.formatTimeRemaining(tr.endsAtMs, nowMs) + ")"));
+                }
+            }
+            if (showroomListingManager != null && showroomListingManager.isListed(ov.getVehicleUuid())) {
+                var listing = showroomListingManager.getListing(ov.getVehicleUuid()).orElse(null);
+                if (listing != null) {
+                    lore.add(noItalic("<gold>🏷 FOR SALE: <green>" + economy.format(listing.price())));
                 }
             }
             if (!ov.getSharedDrivers().isEmpty()) {
@@ -342,9 +354,9 @@ public class GuiManager implements Listener {
         inv.setItem(38, makeButton(Material.PAPER,
                 openTickets > 0 ? "<red>💳 Tickets (" + openTickets + ")" : "<green>💳 Tickets & Fines",
                 List.of(openTickets > 0 ? "<gray>Unpaid tickets: <red>" + openTickets : "<gray>No unpaid tickets!", "<yellow>Click <gray>to open Tickets GUI")));
-        int activeContracts = agreementManager != null ? agreementManager.getAgreementsForPlayer(player.getUniqueId()).size() : 0;
-        inv.setItem(39, makeButton(Material.WRITABLE_BOOK, "<aqua>📄 Contracts (" + activeContracts + ")",
-                List.of("<gray>Rent, Lease & Finance offers", "<yellow>Click <gray>to open Contracts GUI")));
+        int activeTransfers = transferManager != null ? transferManager.getActiveForPlayer(player.getUniqueId()).size() : 0;
+        inv.setItem(39, makeButton(Material.TRIPWIRE_HOOK, "<aqua>🔑 Transfers & Rentals (" + activeTransfers + ")",
+                List.of("<gray>Pending offers, lended & borrowed cars", "<yellow>Click <gray>to open Transfers GUI")));
         if (player.hasPermission(CityPermissions.DEALERSHIP)) {
             inv.setItem(40, makeButton(Material.EMERALD, "<green>🛒 Vehicle Dealership", List.of("<gray>Browse & test-drive 3D vehicles")));
         }
@@ -534,12 +546,12 @@ public class GuiManager implements Listener {
                 : "<gray>⏱ Cruise: OFF");
         if (ov.getInsuredUntilMs() > 0L) {
             diagLore.add(ov.isInsured(nowMs)
-                    ? "<green>🛡 Insured (" + AgreementManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
+                    ? "<green>🛡 Insured (" + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
                     : "<red>🛡 Insurance expired");
         }
         if (ov.getRegistrationExpiresMs() > 0L) {
             diagLore.add(ov.isRegistrationValid(nowMs)
-                    ? "<aqua>📋 Reg valid (" + AgreementManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
+                    ? "<aqua>📋 Reg valid (" + TransferManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
                     : "<red>📋 Registration expired");
         }
         inv.setItem(8, makeButton(Material.SPYGLASS, "<aqua>📊 Vehicle Diagnostics", diagLore));
@@ -968,7 +980,7 @@ public class GuiManager implements Listener {
             case MECHANIC_WORKSHOP -> shopAndGuideMenus.handleMechanicClick(player, holder, slot);
             case VIP_FX_PICKER -> handleVipFxClick(player, holder, slot);
             case TICKETS -> ecosystemMenus.handleTicketsClick(player, holder, slot, event.getClick());
-            case CONTRACTS -> ecosystemMenus.handleContractsClick(player, holder, slot, event.getClick());
+            case TRANSFERS -> ecosystemMenus.handleTransfersClick(player, holder, slot, event.getClick());
             case RADIO_PICKER -> ecosystemMenus.handleRadioPickerClick(player, holder, slot);
             case PREFS -> ecosystemMenus.handlePrefsClick(player, slot);
             case MOVE_TO_GARAGE -> ecosystemMenus.handleMoveToGarageClick(player, holder, slot);
@@ -1012,7 +1024,7 @@ public class GuiManager implements Listener {
         String sort = state.length > 1 ? normalizeGarageSort(state[1]) : "NAME";
 
         if (slot == 38) { openTicketsMenu(player); return; }
-        if (slot == 39) { openContractsMenu(player); return; }
+        if (slot == 39) { openTransfersMenu(player); return; }
         if (slot == 40) { openDealershipShop(player); return; }
         if (slot == 41) { openFuelAndUtilityShop(player); return; }
         if (slot == 42) { openGuideMenu(player); return; }
@@ -1147,7 +1159,7 @@ public class GuiManager implements Listener {
                 FileConfiguration cfg = configSupplier.get();
                 if (nowMs < ov.getImpoundHoldUntilMs() && !CityPermissions.isAdmin(player)) {
                     player.sendMessage(MM.deserialize("<red>⏳ This vehicle is on a police impound hold for <white>"
-                            + AgreementManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + "</white> more."));
+                            + TransferManager.formatTimeRemaining(ov.getImpoundHoldUntilMs(), nowMs) + "</white> more."));
                     return;
                 }
                 if (ticketManager != null && ticketManager.outstandingCount(ov.getOwnerUuid()) > 0 && !CityPermissions.isAdmin(player)) {

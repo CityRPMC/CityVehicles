@@ -1,8 +1,5 @@
 package com.cityvehicles;
 
-import com.cityvehicles.agreement.AgreementManager;
-import com.cityvehicles.agreement.AgreementManager.PaymentKind;
-import com.cityvehicles.agreement.AgreementManager.PayoutTarget;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.economy.Payments;
 import com.cityvehicles.enforcement.TicketManager;
@@ -152,26 +149,6 @@ class BugfixAuditTest {
         assertTrue(ok.success());
         assertEquals(250.0, balances.get(buyerId), 0.01);
         assertEquals(350.0, balances.get(sellerId), 0.01);
-    }
-
-    @Test
-    void testAgreementTreasuryRoutingOnlyRedirectsRentals() {
-        // With route-rentals-to-treasury=true and CityTaxes available:
-        assertEquals(PayoutTarget.TREASURY,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.RENTAL_UPFRONT));
-        assertEquals(PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.LEASE_UPFRONT));
-        assertEquals(PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.LEASE_INSTALLMENT));
-        assertEquals(PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.FINANCE_UPFRONT));
-        assertEquals(PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.FINANCE_PAYMENT));
-        assertEquals(PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("owner-uuid", false, true, true, PaymentKind.DEPOSIT_DEDUCTION));
-        // Corporate garages always win over treasury
-        assertEquals(PayoutTarget.CORP,
-                AgreementManager.resolvePayoutTarget("corp:citymotors", true, true, true, PaymentKind.RENTAL_UPFRONT));
     }
 
     @Test

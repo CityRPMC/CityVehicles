@@ -23,13 +23,13 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
     private final VehicleManager vehicleManager;
     private final String pluginVersion;
     private com.cityvehicles.enforcement.TicketManager ticketManager;
-    private com.cityvehicles.agreement.AgreementManager agreementManager;
+    private com.cityvehicles.transfer.TransferManager transferManager;
     private PlayerPrefsManager prefsManager;
     private int defaultGarageLimit = 10;
 
-    public void setManagers(com.cityvehicles.enforcement.TicketManager ticketManager, com.cityvehicles.agreement.AgreementManager agreementManager) {
+    public void setManagers(com.cityvehicles.enforcement.TicketManager ticketManager, com.cityvehicles.transfer.TransferManager transferManager) {
         this.ticketManager = ticketManager;
-        this.agreementManager = agreementManager;
+        this.transferManager = transferManager;
     }
 
     public void setPrefsManager(PlayerPrefsManager prefsManager) {
@@ -75,8 +75,8 @@ public final class CityVehiclesExpansion extends PlaceholderExpansion {
         if ("tickets_owed".equals(key)) {
             return ticketManager != null ? String.format(Locale.US, "%.2f", ticketManager.outstandingTotal(offlinePlayer.getUniqueId())) : "0.00";
         }
-        if ("agreements_count".equals(key)) {
-            return agreementManager != null ? String.valueOf(agreementManager.getAgreementsForPlayer(offlinePlayer.getUniqueId()).size()) : "0";
+        if ("agreements_count".equals(key) || "transfers_count".equals(key)) {
+            return transferManager != null ? String.valueOf(transferManager.getActiveForPlayer(offlinePlayer.getUniqueId()).size()) : "0";
         }
         if ("owned_count".equals(key)) {
             return String.valueOf(vehicleManager.countOwnedVehicles(offlinePlayer.getUniqueId()));

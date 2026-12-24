@@ -1,7 +1,7 @@
 package com.cityvehicles.gui;
 
-import com.cityvehicles.agreement.AgreementManager;
-import com.cityvehicles.agreement.VehicleAgreement;
+import com.cityvehicles.transfer.TempTransfer;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.enforcement.TicketManager;
@@ -201,21 +201,21 @@ final class EcosystemGuiMenus {
     }
 
     // =========================================================================
-    // 2. CONTRACTS GUI (PENDING OFFER + ACTIVE RENT / LEASE / FINANCE)
+    // 2. TRANSFERS & RENTALS GUI (PENDING OFFER + ACTIVE TEMP TRANSFERS)
     // =========================================================================
 
-    void openContractsMenu(Player player, int page) {
-        AgreementManager agm = gui.getAgreementManager();
-        if (agm == null) {
-            player.sendMessage(GuiManager.mm("<red>Contracts are currently disabled."));
+    void openTransfersMenu(Player player, int page) {
+        TransferManager tm = gui.getTransferManager();
+        if (tm == null) {
+            player.sendMessage(GuiManager.mm("<red>Transfers are currently unavailable."));
             return;
         }
-        VehicleAgreement pending = agm.getPendingOffer(player.getUniqueId()).orElse(null);
-        List<VehicleAgreement> active = agm.getAgreementsForPlayer(player.getUniqueId());
+        TransferManager.PendingTransferOffer pending = tm.getPendingOffer(player.getUniqueId()).orElse(null);
+        List<TempTransfer> active = tm.getActiveForPlayer(player.getUniqueId());
 
         List<String> entries = new ArrayList<>();
-        if (pending != null) entries.add("PENDING:" + pending.id);
-        for (VehicleAgreement a : active) entries.add("ACTIVE:" + a.id);
+        if (pending != null) entries.add("PENDING:" + pending.vehicleUuid());
+        for (TempTransfer t : active) entries.add("ACTIVE:" + t.id);
 
         int totalPages = Math.max(1, (int) Math.ceil((double) entries.size() / LIST_PAGE_SIZE));
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
@@ -223,62 +223,47 @@ final class EcosystemGuiMenus {
         int to = Math.min(entries.size(), from + LIST_PAGE_SIZE);
         List<String> pageItems = entries.subList(from, to);
 
-        CityMenuHolder holder = new CityMenuHolder(MenuType.CONTRACTS, null, null, null, safePage, List.of(), new ArrayList<>(pageItems));
+        CityMenuHolder holder = new CityMenuHolder(MenuType.TRANSFERS, null, null, null, safePage, List.of(), new ArrayList<>(pageItems));
         Inventory inv = Bukkit.createInventory(holder, 54,
-                GuiManager.noItalic("<dark_gray>📄 Vehicle Contracts <gray>(" + (safePage + 1) + "/" + totalPages + ")"));
+                GuiManager.noItalic("<dark_gray>🔑 Transfers & Rentals <gray>(" + (safePage + 1) + "/" + totalPages + ")"));
 
         long now = System.currentTimeMillis();
         if (pageItems.isEmpty()) {
-            inv.setItem(22, GuiManager.makeButton(Material.BOOK,
-                    "<gray>No Active Contracts",
-                    List.of("<gray>Offer one with <yellow>/v contract <rent|lease|finance></yellow>.")));
+            inv.setItem(22, GuiManager.makeButton(Material.TRIPWIRE_HOOK,
+                    "<gray>No Active Transfers",
+                    List.of("<gray>Use <yellow>/v transfer <player></yellow> or",
+                            "<yellow>/v temptransfer <player> <time></yellow>.")));
         } else {
             int slot = 0;
             for (String token : pageItems) {
                 if (token.startsWith("PENDING:") && pending != null) {
                     List<String> lore = new ArrayList<>();
-                    lore.add("<aqua>Type: <white>" + pending.type.name() + " <gold>#" + pending.shortId());
-                    lore.add("<gray>Plate: <yellow>" + (pending.plate != null ? pending.plate : "N/A"));
-                    lore.add("<gray>Upfront: <green>" + economy.format(pending.upfrontPrice)
-                            + (pending.depositAmount > 0 ? " <dark_gray>| <gray>Deposit: <gold>" + economy.format(pending.depositAmount) : ""));
-                    if (pending.installmentAmount > 0) {
-                        lore.add("<gray>Installment: <yellow>" + economy.format(pending.installmentAmount)
-                                + (pending.type == VehicleAgreement.Type.FINANCE ? " x" + pending.installmentsRemaining : ""));
+                    lore.add("<aqua>Type: <white>" + (pending.temporary() ? "TEMP RENTAL" : "PERMANENT TRANSFER"));
+                    lore.add("<gray>Vehicle: <gold>" + pending.templateName() + " <yellow>(" + pending.plate() + ")");
+                    if (pending.temporary()) {
+                        lore.add("<gray>Duration: <aqua>" + TransferManager.formatTimeRemaining(now + pending.durationMs(), now));
                     }
-                    lore.add("<green>Left-Click <gray>to ACCEPT offer");
-                    lore.add("<red>Right-Click <gray>to DECLINE offer");
-                    inv.setItem(slot++, GuiManager.makeButton(Material.NETHER_STAR, "<gold>★ Pending Contract Offer", lore));
+                    lore.add("<green>Left-Click <gray>to ACCEPT & receive Smart Key");
+                    lore.add("<red>Right-Click <gray>to DECLINE");
+                    inv.setItem(slot++, GuiManager.makeButton(Material.NETHER_STAR, "<gold>★ Pending Transfer Offer", lore));
                 } else {
                     String id = token.substring("ACTIVE:".length());
-                    VehicleAgreement a = active.stream().filter(x -> x.id.equals(id)).findFirst().orElse(null);
-                    if (a == null) continue;
-                    boolean isLessor = player.getUniqueId().toString().equals(a.lessorUuid);
+                    TempTransfer t = active.stream().filter(x -> x.id.equals(id)).findFirst().orElse(null);
+                    if (t == null) continue;
+                    boolean isOwner = player.getUniqueId().toString().equals(t.ownerUuid);
                     List<String> lore = new ArrayList<>();
-                    lore.add("<gray>Role: <white>" + (isLessor ? "OWNER (Lessor)" : "LESSEE"));
-                    lore.add("<gray>Plate: <yellow>" + (a.plate != null ? a.plate : "N/A"));
-                    if (a.type == VehicleAgreement.Type.FINANCE) {
-                        lore.add("<gray>Balance: <gold>" + economy.format(a.remainingBalance)
-                                + " <dark_gray>(" + a.installmentsRemaining + " left)");
-                        if (!isLessor) {
-                            lore.add("<green>Left-Click <gray>to pay next installment");
-                            lore.add("<aqua>Right-Click <gray>to pay full balance");
-                        } else {
-                            lore.add("<yellow>Left-Click <gray>to request mutual cancel");
-                        }
+                    lore.add("<gray>Role: <white>" + (isOwner ? "OWNER (Lended Out)" : "LESSEE (Borrowed)"));
+                    lore.add("<gray>Plate: <yellow>" + (t.plate != null ? t.plate : "N/A"));
+                    lore.add("<gray>Time left: <aqua>" + TransferManager.formatTimeRemaining(t.endsAtMs, now));
+                    if (isOwner) {
+                        lore.add("<yellow>Click <gray>to RECALL vehicle early");
                     } else {
-                        lore.add("<gray>Time left: <aqua>" + AgreementManager.formatTimeRemaining(a.endsAt, now));
-                        if (a.escrowHeld > 0) {
-                            lore.add("<gray>Escrow deposit: <gold>" + economy.format(a.escrowHeld));
-                        }
-                        if (!isLessor) {
-                            lore.add("<yellow>Left-Click <gray>to return vehicle early");
-                            lore.add("<red>Right-Click <gray>to request mutual cancel");
-                        } else {
-                            lore.add("<yellow>Left-Click <gray>to request mutual cancel");
-                        }
+                        lore.add("<green>Left-Click <gray>to SPAWN vehicle");
+                        lore.add("<yellow>Right-Click <gray>to RETURN early to owner");
                     }
-                    Material mat = a.type == VehicleAgreement.Type.FINANCE ? Material.GOLD_BLOCK : Material.WRITABLE_BOOK;
-                    inv.setItem(slot++, GuiManager.makeButton(mat, "<aqua>" + a.type.name() + " #" + a.shortId(), lore));
+                    inv.setItem(slot++, GuiManager.makeButton(
+                            isOwner ? Material.GOLD_INGOT : Material.TRIPWIRE_HOOK,
+                            "<aqua>Rental #" + t.shortId() + " (" + (t.plate != null ? t.plate : "") + ")", lore));
                 }
             }
         }
@@ -288,8 +273,8 @@ final class EcosystemGuiMenus {
         if (safePage > 0) {
             inv.setItem(46, GuiManager.makeButton(Material.SPECTRAL_ARROW, "<yellow>⬅ Previous Page", List.of("<gray>Page " + safePage)));
         }
-        inv.setItem(49, GuiManager.makeButton(Material.PAPER, "<gold>Contract Summary", List.of(
-                "<gray>Active: <white>" + active.size(),
+        inv.setItem(49, GuiManager.makeButton(Material.PAPER, "<gold>Transfers Summary", List.of(
+                "<gray>Active rentals: <white>" + active.size(),
                 "<gray>Pending offer: " + (pending != null ? "<green>YES" : "<dark_gray>None"))));
         if (safePage + 1 < totalPages) {
             inv.setItem(52, GuiManager.makeButton(Material.SPECTRAL_ARROW, "<yellow>➡ Next Page", List.of("<gray>Page " + (safePage + 2))));
@@ -298,55 +283,58 @@ final class EcosystemGuiMenus {
         player.openInventory(inv);
     }
 
-    void handleContractsClick(Player player, CityMenuHolder holder, int slot, ClickType clickType) {
-        AgreementManager agm = gui.getAgreementManager();
+    void handleTransfersClick(Player player, CityMenuHolder holder, int slot, ClickType clickType) {
+        TransferManager tm = gui.getTransferManager();
         if (slot == 45) {
             Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
             gui.openGarageMenu(player, g);
             return;
         }
         if (slot == 46 && holder.page() > 0) {
-            openContractsMenu(player, holder.page() - 1);
+            openTransfersMenu(player, holder.page() - 1);
             return;
         }
         if (slot == 52) {
-            openContractsMenu(player, holder.page() + 1);
+            openTransfersMenu(player, holder.page() + 1);
             return;
         }
         if (slot == 53) {
             player.closeInventory();
             return;
         }
-        if (agm == null || slot >= holder.slotTemplates().size()) return;
+        if (tm == null || slot >= holder.slotTemplates().size()) return;
         String token = holder.slotTemplates().get(slot);
         if (token.startsWith("PENDING:")) {
             if (clickType.isRightClick()) {
-                agm.declinePendingOffer(player);
+                tm.declinePendingOffer(player);
             } else {
-                agm.acceptPendingOffer(player);
+                tm.acceptPendingOffer(player);
             }
-            openContractsMenu(player, holder.page());
+            openTransfersMenu(player, holder.page());
             return;
         }
         if (token.startsWith("ACTIVE:")) {
             String id = token.substring("ACTIVE:".length());
-            VehicleAgreement a = agm.getAgreementsForPlayer(player.getUniqueId()).stream()
+            TempTransfer t = tm.getActiveForPlayer(player.getUniqueId()).stream()
                     .filter(x -> x.id.equals(id)).findFirst().orElse(null);
-            if (a == null) {
-                openContractsMenu(player, holder.page());
+            if (t == null) {
+                openTransfersMenu(player, holder.page());
                 return;
             }
-            boolean isLessor = player.getUniqueId().toString().equals(a.lessorUuid);
-            if (isLessor) {
-                agm.requestMutualCancel(player, a.id);
-            } else if (a.type == VehicleAgreement.Type.FINANCE) {
-                agm.payFinance(player, a.id, clickType.isRightClick());
+            boolean isOwner = player.getUniqueId().toString().equals(t.ownerUuid);
+            if (isOwner) {
+                tm.recallVehicle(player, t.id);
             } else if (clickType.isRightClick()) {
-                agm.requestMutualCancel(player, a.id);
+                tm.returnVehicle(player, t.id);
             } else {
-                agm.returnEarly(player, a.id);
+                OwnedVehicle ov = vehicleManager.getOwnedVehicle(UUID.fromString(t.vehicleUuid)).orElse(null);
+                if (ov != null) {
+                    player.closeInventory();
+                    vehicleManager.spawnVehicle(ov, player.getLocation(), player);
+                }
+                return;
             }
-            openContractsMenu(player, holder.page());
+            openTransfersMenu(player, holder.page());
         }
     }
 

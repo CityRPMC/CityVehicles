@@ -288,9 +288,14 @@ notifications:
 security:
   car-alarm-enabled: true
 
-agreements:
-  grace-periods: 2
-  damage-rate-per-hp: 5.0
+showroom:
+  # Max parked For-Sale / showroom display vehicles per CityRealty plot (default 5)
+  max-per-plot: 5
+  # Fallback limit per player when standing outside any CityRealty plot
+  max-per-player-outside-plot: 5
+
+transfers:
+  offer-timeout-seconds: 60
 
 insurance:
   policy-cost: 750.0

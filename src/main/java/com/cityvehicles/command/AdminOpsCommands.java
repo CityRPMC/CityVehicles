@@ -1,7 +1,9 @@
 package com.cityvehicles.command;
 
 import com.cityvehicles.CityVehiclesPlugin;
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
+import com.cityvehicles.showroom.ShowroomListingManager;
+import com.cityvehicles.integration.CityRealtyBridge;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.enforcement.EnforcementManager;
@@ -77,7 +79,9 @@ final class AdminOpsCommands {
     private FuelPumpManager fuelPumpManager;
     private EvChargerManager evChargerManager;
     private EnforcementManager enforcementManager;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
+    private ShowroomListingManager showroomListingManager;
+    private CityRealtyBridge realtyBridge;
     private TicketManager ticketManager;
     private AuditLog auditLog;
     private CityTaxesBridge taxesBridge;
@@ -129,16 +133,21 @@ final class AdminOpsCommands {
 
     void setEcosystem(
             EnforcementManager enforcement,
-            AgreementManager agreements,
+            TransferManager transfers,
             TicketManager tickets,
             AuditLog audit,
             CityTaxesBridge taxes
     ) {
         this.enforcementManager = enforcement;
-        this.agreementManager = agreements;
+        this.transferManager = transfers;
         this.ticketManager = tickets;
         this.auditLog = audit;
         this.taxesBridge = taxes;
+    }
+
+    void setShowroomTools(ShowroomListingManager showroomListingManager, CityRealtyBridge realtyBridge) {
+        this.showroomListingManager = showroomListingManager;
+        this.realtyBridge = realtyBridge;
     }
 
     void setOpsBridges(
@@ -197,12 +206,23 @@ final class AdminOpsCommands {
                         Placeholder.unparsed("name", tpl.displayName()), Placeholder.unparsed("p", target.getName())));
             }
             case "showroom" -> {
+                if (args.length >= 2 && showroomListingManager != null) {
+                    String mode = args[1].toLowerCase(Locale.ROOT);
+                    if ("hide".equals(mode) || "show".equals(mode) || "toggle".equals(mode)) {
+                        boolean nextHide = "hide".equals(mode) || ("toggle".equals(mode) && !showroomListingManager.isHidden());
+                        int affected = showroomListingManager.setShowroomsHidden(nextHide);
+                        sender.sendMessage(MM.deserialize(nextHide
+                                ? "<yellow>🙈 Hidden all showroom displays & signboards (" + affected + " despawned) to save ticks."
+                                : "<green>👀 Restored showroom displays & signboards (" + affected + " spawned)."));
+                        return true;
+                    }
+                }
                 if (!(sender instanceof Player player)) {
-                    sender.sendMessage("In-game only.");
+                    sender.sendMessage("Usage: /cvadmin showroom <hide|show|toggle>");
                     return true;
                 }
                 if (args.length < 2) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin showroom <templateId> [price] [#RRGGBB]"));
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin showroom <templateId> [price] [#RRGGBB] | <hide|show|toggle>"));
                     return true;
                 }
                 VehicleTemplate tpl = vehicleManager.getTemplate(args[1]).orElse(null);
@@ -373,6 +393,7 @@ final class AdminOpsCommands {
         hooks.put("CityCorp", corpBridge != null && corpBridge.isAvailable());
         hooks.put("CityHealth", healthBridge != null && healthBridge.isAvailable());
         hooks.put("Minetorio", minetorioBridge != null && minetorioBridge.isAvailable());
+        hooks.put("CityRealty", realtyBridge != null && realtyBridge.isAvailable());
 
         int openTickets = 0;
         if (ticketManager != null) {
@@ -390,7 +411,7 @@ final class AdminOpsCommands {
                 vehicleManager.getAllOwnedVehicles(),
                 vehicleManager.getActiveVehicles().size(),
                 vehicleManager.getAllGarages().size(),
-                agreementManager != null ? agreementManager.getActiveAgreements().size() : 0,
+                transferManager != null ? transferManager.getActiveTransfers().size() : 0,
                 openTickets,
                 databaseManager != null ? databaseManager.getDatabaseFileSizeBytes() : 0L,
                 plugin != null ? plugin.getConfig() : null

@@ -96,3 +96,8 @@ messages:
   pump-placed: "<green>⛽ Placed your Gas Pump! Right-click with <yellow>Minetorio Gasoline</yellow> to stock it, or use <white>/v pump</white>."
   charger-placed: "<aqua>⚡ Placed your EV Charging Station! Use <white>/v charger</white> to configure fee & trusted friends."
   charger-needs-battery: "<yellow>⚡ Place this EV Charger directly on top of a <gold>Minetorio Battery</gold> so it can draw power!"
+  transfer-accepted: "<green>🔑 Accepted permanent transfer of <gold>%name%</gold> (<white>%plate%</white>)! Smart Key added to your inventory."
+  temptransfer-accepted: "<green>🔑 Borrowed <gold>%name%</gold> (<white>%plate%</white>) for <aqua>%time%</aqua>! Smart Key issued."
+  showroom-listed: "<green>🏷 Listed <white>%plate%</white> as a Showroom Display for <gold>%price%</gold>! <gray>(Click signboard to inspect/buy)"
+  showroom-cancelled: "<yellow>Removed vehicle from showroom display."
+  showroom-cap-reached: "<red>Showroom cap reached! Maximum <gold>%max%</gold> display vehicles per CityRealty plot."

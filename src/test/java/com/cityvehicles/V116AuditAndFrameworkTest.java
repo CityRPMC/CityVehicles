@@ -1,6 +1,6 @@
 package com.cityvehicles;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.gui.GuiManager;
@@ -30,9 +30,9 @@ class V116AuditAndFrameworkTest {
         ov.setCurrentHealth(200.0);
         ov.addSharedDriver(friend);
 
-        String fp1 = AgreementManager.computeFingerprint(ov);
-        ov.setCurrentHealth(150.0); // lessor damages car before lessee accepts
-        String fp2 = AgreementManager.computeFingerprint(ov);
+        String fp1 = TransferManager.computeFingerprint(ov);
+        ov.setCurrentHealth(150.0); // owner damages car before recipient accepts
+        String fp2 = TransferManager.computeFingerprint(ov);
         assertNotEquals(fp1, fp2, "Fingerprint must change when vehicle condition changes");
 
         int oldGen = ov.getKeyGeneration();
@@ -43,20 +43,7 @@ class V116AuditAndFrameworkTest {
     }
 
     @Test
-    void testEscrowSettlementAndConditionSellRefund() {
-        // Damage deduction capped at escrow held
-        double[] s1 = AgreementManager.computeEscrowSettlement(500.0, 200.0, 160.0, 5.0, false);
-        assertEquals(200.0, s1[0], 0.01);
-        assertEquals(300.0, s1[1], 0.01);
-
-        double[] s2 = AgreementManager.computeEscrowSettlement(100.0, 200.0, 50.0, 5.0, false);
-        assertEquals(100.0, s2[0], 0.01);
-        assertEquals(0.0, s2[1], 0.01);
-
-        double[] forfeit = AgreementManager.computeEscrowSettlement(400.0, 200.0, 200.0, 5.0, true);
-        assertEquals(400.0, forfeit[0], 0.01);
-        assertEquals(0.0, forfeit[1], 0.01);
-
+    void testConditionSellRefund() {
         // Condition-based sell-back: full health vs wrecked
         double mint = GuiManager.computeConditionSellRefund(10_000.0, 0.60, 200.0, 200.0, 500.0);
         double wrecked = GuiManager.computeConditionSellRefund(10_000.0, 0.60, 0.0, 200.0, 500.0);

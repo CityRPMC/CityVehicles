@@ -1,8 +1,8 @@
 package com.cityvehicles.command;
 
 import com.cityvehicles.CityVehiclesPlugin;
-import com.cityvehicles.agreement.AgreementManager;
-import com.cityvehicles.agreement.VehicleAgreement;
+import com.cityvehicles.transfer.TempTransfer;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.economy.MechanicInvoiceManager;
@@ -11,6 +11,7 @@ import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
+import com.cityvehicles.integration.CityRealtyBridge;
 import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
@@ -29,6 +30,7 @@ import com.cityvehicles.model.VisualSpec;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.physics.PhysicsEngine;
 import com.cityvehicles.showroom.GarageBayManager;
+import com.cityvehicles.showroom.ShowroomListingManager;
 import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
 import com.cityvehicles.traffic.RoadGraph;
@@ -78,10 +80,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private final Path dataFolder;
     private final AdminOpsCommands adminOps;
     private final GarageCommands garageCommands;
-    private record PendingSale(UUID sellerUuid, UUID buyerUuid, UUID vehicleUuid, double price, long expiresAtMs) {}
-
     private final Map<UUID, Long> recoverCooldowns = new ConcurrentHashMap<>();
-    private final Map<UUID, PendingSale> pendingSales = new ConcurrentHashMap<>();
     private TransitRouteManager transitRouteManager;
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
@@ -89,7 +88,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private com.cityvehicles.fuel.EvChargerManager evChargerManager;
     private com.cityvehicles.repair.RepairManager repairManager;
     private EnforcementManager enforcementManager;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
+    private ShowroomListingManager showroomListingManager;
+    private CityRealtyBridge realtyBridge;
     private TicketManager ticketManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private AuditLog auditLog;
@@ -125,19 +126,25 @@ public class CityCommands implements CommandExecutor, TabCompleter {
 
     public void setEcosystem(
             EnforcementManager enforcementManager,
-            AgreementManager agreementManager,
+            TransferManager transferManager,
             TicketManager ticketManager,
             MechanicInvoiceManager mechanicInvoiceManager,
             AuditLog auditLog,
             CityTaxesBridge taxesBridge
     ) {
         this.enforcementManager = enforcementManager;
-        this.agreementManager = agreementManager;
+        this.transferManager = transferManager;
         this.ticketManager = ticketManager;
         this.mechanicInvoiceManager = mechanicInvoiceManager;
         this.auditLog = auditLog;
         this.taxesBridge = taxesBridge;
-        this.adminOps.setEcosystem(enforcementManager, agreementManager, ticketManager, auditLog, taxesBridge);
+        this.adminOps.setEcosystem(enforcementManager, transferManager, ticketManager, auditLog, taxesBridge);
+    }
+
+    public void setShowroomTools(ShowroomListingManager showroomListingManager, CityRealtyBridge realtyBridge) {
+        this.showroomListingManager = showroomListingManager;
+        this.realtyBridge = realtyBridge;
+        this.adminOps.setShowroomTools(showroomListingManager, realtyBridge);
     }
 
     public void setMessageService(MessageService messageService) {
@@ -164,8 +171,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     public void cleanupPlayer(UUID playerUuid) {
         if (playerUuid == null) return;
         recoverCooldowns.remove(playerUuid);
-        pendingSales.remove(playerUuid);
-        pendingSales.entrySet().removeIf(e -> playerUuid.equals(e.getValue().sellerUuid()));
+        if (transferManager != null) transferManager.cleanupPlayer(playerUuid);
     }
 
     public CityCommands(
@@ -227,17 +233,18 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(MM.deserialize("""
                         <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>
                         <aqua><bold>📘 CityVehicles — Quick Reference (v1.18)</bold></aqua>
-                        <gray>• <yellow>/vehicles</yellow> (<yellow>/cv</yellow>, <yellow>/v</yellow>, <yellow>/garage</yellow>) — Open Garage (Filter/Sort/Tickets/Contracts/Prefs)
+                        <gray>• <yellow>/vehicles</yellow> (<yellow>/cv</yellow>, <yellow>/v</yellow>, <yellow>/garage</yellow>) — Open Garage (Filter/Sort/Tickets/Transfers/Prefs)
                         <gray>• <yellow>/v shop [search]</yellow> — Catalog, search & free 60s test drives
-                        <gray>• <yellow>/v fuel</yellow> or <yellow>/fuel</yellow> — Jerrycans, Spray Guns & Repair Kits
+                        <gray>• <yellow>/v fuel</yellow> or <yellow>/fuel</yellow> — Admin Fuel & Utility Shop
                         <gray>• <yellow>/v paint <#RRGGBB|reset></yellow> | <yellow>/v fx [wrap|none]</yellow> — Paint & 11 Animated FX
                         <gray>• <yellow>/v cruise [speed|off]</yellow> | <yellow>/v prefs</yellow> | <yellow>/v radio [station|off|mute]</yellow>
                         <gray>• <yellow>/v horn</yellow>, <yellow>/v lock</yellow>, <yellow>/v lights</yellow>, <yellow>/v doors</yellow>, <yellow>/v signal <left|right|hazard|off></yellow>
                         <gray>• <yellow>/v hood</yellow>, <yellow>/v diagnose</yellow>, <yellow>/v engine</yellow>, <yellow>/v dump</yellow>, <yellow>/v camera</yellow>
                         <gray>• <yellow>/v rename <name></yellow> | <yellow>/v find [plate]</yellow> | <yellow>/v recover</yellow>
                         <gray>• <yellow>/v load</yellow> / <yellow>/v unload</yellow> (<yellow>hitch</yellow>/<yellow>unhitch</yellow>) — Flatbed winch & towing
-                        <gray>• <yellow>/v share</yellow> / <yellow>/v unshare</yellow> | <yellow>/v shared gui</yellow> | <yellow>/v contract</yellow>
-                        <gray>• <yellow>/v sell <player> <price></yellow> | <yellow>/v accept</yellow> | <yellow>/v decline</yellow>
+                        <gray>• <yellow>/v share</yellow> / <yellow>/v unshare</yellow> | <yellow>/v shared gui</yellow> | <yellow>/v transfers</yellow>
+                        <gray>• <yellow>/v transfer <player></yellow> | <yellow>/v temptransfer <player> <dur></yellow> | <yellow>/v recall</yellow> | <yellow>/v return</yellow>
+                        <gray>• <yellow>/v forsale <price [corp:<name>]|cancel></yellow> | <yellow>/v accept</yellow> | <yellow>/v decline</yellow>
                         <gray>• <yellow>/v tickets</yellow> | <yellow>/v insurance</yellow> | <yellow>/v register</yellow> | <yellow>/v rekey</yellow>
                         <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"""));
             }
@@ -671,130 +678,143 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         0.85f, 0.7f);
                 player.sendMessage(MM.deserialize(next ? "<gold>▲ Raising dump bed..." : "<gray>▼ Lowering dump bed..."));
             }
-            case "sell" -> {
-                if (args.length < 3) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv sell <onlinePlayer> <price>"));
+            case "transfer" -> {
+                if (transferManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Transfers are currently disabled."));
                     return true;
                 }
-                Player buyer = Bukkit.getPlayerExact(args[1]);
-                if (buyer == null || buyer.getUniqueId().equals(player.getUniqueId())) {
-                    player.sendMessage(MM.deserialize("<red>Specify another online player to sell to."));
+                if (args.length < 2) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v transfer <onlinePlayer>"));
                     return true;
                 }
-                double price;
-                try {
-                    price = Double.parseDouble(args[2]);
-                } catch (NumberFormatException e) {
-                    player.sendMessage(MM.deserialize("<red>Invalid price."));
-                    return true;
-                }
-                if (price < 0.0 || !Double.isFinite(price)) {
-                    player.sendMessage(MM.deserialize("<red>Price must be 0 or greater."));
+                Player recipient = Bukkit.getPlayerExact(args[1]);
+                if (recipient == null) {
+                    player.sendMessage(MM.deserialize("<red>Specify an online player to transfer this vehicle to."));
                     return true;
                 }
                 ActiveVehicle target = findTargetVehicle(player, 8.0);
                 if (target == null) {
-                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of the vehicle you want to sell."));
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of the vehicle you want to transfer."));
                     return true;
                 }
                 if (target.isTestDrive() || target.isShowroomDisplay() || target.isAmbientTraffic() || target.isAutonomousTransit()) {
-                    player.sendMessage(MM.deserialize("<red>Cannot sell a demo, showroom, or transit vehicle."));
+                    player.sendMessage(MM.deserialize("<red>Cannot transfer a demo, showroom, or transit vehicle."));
                     return true;
                 }
-                OwnedVehicle ov = target.getOwnedVehicle();
-                if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
-                    player.sendMessage(MM.deserialize("<red>Only the vehicle owner can sell its title."));
+                transferManager.offerTransfer(player, recipient, target.getOwnedVehicle());
+            }
+            case "temptransfer", "lend", "rentout" -> {
+                if (transferManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Temporary transfers are currently disabled."));
                     return true;
                 }
-                // Fix B1: block selling vehicles locked by an active P2P contract/lien
-                if (CityPermissions.isTitleLocked(ov)) {
-                    player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
+                if (args.length < 3) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v temptransfer <onlinePlayer> <duration: e.g. 30m, 12h, 7d, 2w, 1mo>"));
                     return true;
                 }
-                pendingSales.put(buyer.getUniqueId(), new PendingSale(
-                        player.getUniqueId(), buyer.getUniqueId(), ov.getVehicleUuid(), price,
-                        System.currentTimeMillis() + 30_000L));
-                String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
-                player.sendMessage(MM.deserialize("<green>📄 Sent title offer for <gold><v></gold> to <white><b></white> for <green>" + economy.format(price) + "</green> (expires in 30s).",
-                        Placeholder.unparsed("v", vName), Placeholder.unparsed("b", buyer.getName())));
-                buyer.sendMessage(MM.deserialize("<aqua>📄 <white><s></white> offered to sell you <gold><v></gold> for <green>" + economy.format(price) + "</green>! "
-                        + MessageService.acceptDeclineButtons("/cv accept", "/cv decline",
-                        "<green>Accept purchase for " + economy.format(price), "<red>Decline sale offer")
-                        + " <gray>(30s)",
-                        Placeholder.unparsed("s", player.getName()), Placeholder.unparsed("v", vName)));
+                Player recipient = Bukkit.getPlayerExact(args[1]);
+                if (recipient == null) {
+                    player.sendMessage(MM.deserialize("<red>Specify an online player to lend this vehicle to."));
+                    return true;
+                }
+                long durationMs = TransferManager.parseDurationMs(args[2]);
+                if (durationMs <= 0L) {
+                    player.sendMessage(MM.deserialize("<red>Invalid duration. Use examples like <yellow>30m</yellow>, <yellow>12h</yellow>, <yellow>7d</yellow>, <yellow>2w</yellow>, or <yellow>1mo</yellow>."));
+                    return true;
+                }
+                ActiveVehicle target = findTargetVehicle(player, 8.0);
+                if (target == null) {
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of the vehicle you want to lend."));
+                    return true;
+                }
+                if (target.isTestDrive() || target.isShowroomDisplay() || target.isAmbientTraffic() || target.isAutonomousTransit()) {
+                    player.sendMessage(MM.deserialize("<red>Cannot lend a demo, showroom, or transit vehicle."));
+                    return true;
+                }
+                transferManager.offerTempTransfer(player, recipient, target.getOwnedVehicle(), durationMs);
+            }
+            case "recall" -> {
+                if (transferManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Temporary transfers are currently disabled."));
+                    return true;
+                }
+                String query = args.length >= 2 ? args[1].trim() : null;
+                if (query == null) {
+                    ActiveVehicle target = findTargetVehicle(player, 8.0);
+                    if (target != null) query = target.getOwnedVehicle().getLicensePlate();
+                }
+                if (query == null || query.isBlank()) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v recall <plate|id> <gray>(or stand near the vehicle)"));
+                    return true;
+                }
+                transferManager.recallVehicle(player, query);
+            }
+            case "return" -> {
+                if (transferManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Temporary transfers are currently disabled."));
+                    return true;
+                }
+                String query = args.length >= 2 ? args[1].trim() : null;
+                if (query == null) {
+                    ActiveVehicle target = findTargetVehicle(player, 8.0);
+                    if (target != null) query = target.getOwnedVehicle().getLicensePlate();
+                }
+                if (query == null || query.isBlank()) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v return <plate|id> <gray>(or stand near the vehicle)"));
+                    return true;
+                }
+                transferManager.returnVehicle(player, query);
+            }
+            case "transfers" -> {
+                if (guiManager != null) {
+                    guiManager.openTransfersMenu(player);
+                }
+            }
+            case "forsale" -> {
+                if (showroomListingManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Showroom listings are currently disabled."));
+                    return true;
+                }
+                if (args.length < 2) {
+                    player.sendMessage(MM.deserialize("<yellow>Usage: /v forsale <price [corp:<name>] | cancel>"));
+                    return true;
+                }
+                if ("cancel".equalsIgnoreCase(args[1]) || "off".equalsIgnoreCase(args[1]) || "remove".equalsIgnoreCase(args[1])) {
+                    ActiveVehicle target = findTargetVehicle(player, 8.0);
+                    if (target == null) {
+                        player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of your listed vehicle to cancel its listing."));
+                        return true;
+                    }
+                    showroomListingManager.cancelListing(player, target.getOwnedVehicle().getVehicleUuid());
+                    return true;
+                }
+                double price;
+                try {
+                    price = Double.parseDouble(args[1]);
+                } catch (NumberFormatException e) {
+                    player.sendMessage(MM.deserialize("<red>Invalid price. Usage: <yellow>/v forsale <price> [corp:<name>]"));
+                    return true;
+                }
+                String corpName = null;
+                if (args.length >= 3 && args[2].toLowerCase(Locale.ROOT).startsWith("corp:")) {
+                    corpName = args[2].substring(5).trim();
+                }
+                ActiveVehicle target = findTargetVehicle(player, 8.0);
+                if (target == null) {
+                    player.sendMessage(MM.deserialize("<red>Sit in or stand within 8 blocks of the vehicle you want to put for sale."));
+                    return true;
+                }
+                showroomListingManager.listForSale(player, target, price, corpName, plugin.getConfig());
             }
             case "accept" -> {
-                if (agreementManager != null && agreementManager.hasPendingOffer(player.getUniqueId())) {
-                    agreementManager.acceptPendingOffer(player);
+                if (transferManager != null && transferManager.hasPendingOffer(player.getUniqueId())) {
+                    transferManager.acceptPendingOffer(player);
                     return true;
                 }
                 if (mechanicInvoiceManager != null && mechanicInvoiceManager.acceptInvoice(player)) {
                     return true;
                 }
-                PendingSale offer = pendingSales.remove(player.getUniqueId());
-                if (offer == null || System.currentTimeMillis() > offer.expiresAtMs()) {
-                    player.sendMessage(MM.deserialize("<gray>No active offer or invoice to accept."));
-                    return true;
-                }
-                OwnedVehicle ov = vehicleManager.getOwnedVehicle(offer.vehicleUuid()).orElse(null);
-                if (ov == null) {
-                    player.sendMessage(MM.deserialize("<red>That vehicle is no longer available."));
-                    return true;
-                }
-                if (ov.getOwnerUuid() == null || !offer.sellerUuid().equals(ov.getOwnerUuid())) {
-                    player.sendMessage(MM.deserialize("<red>That offer is no longer valid — the seller no longer owns that vehicle."));
-                    return true;
-                }
-                if (CityPermissions.isTitleLocked(ov)) {
-                    player.sendMessage(MM.deserialize("<red>" + com.cityvehicles.message.MessageService.escape(CityPermissions.describeTitleLock(ov))));
-                    return true;
-                }
-                int limit = CityPermissions.resolveGarageVehicleLimit(player, plugin.getConfig().getInt("limits.default-garage-vehicles", 10));
-                long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
-                if (ownedCount >= limit) {
-                    player.sendMessage(MM.deserialize("<red>Your garage is full (<yellow>" + ownedCount + "/" + limit + "</yellow>)."));
-                    return true;
-                }
-                OfflinePlayer sellerOffline = Bukkit.getOfflinePlayer(offer.sellerUuid());
-                com.cityvehicles.economy.Payments.TransferResult payment = com.cityvehicles.economy.Payments.transferPlayerToPlayer(
-                        economy, player, sellerOffline, offer.price(),
-                        auditLog, "P2P_SALE", ov,
-                        String.format("seller=%s price=%.2f", offer.sellerUuid(), offer.price()),
-                        plugin.getLogger());
-                if (!payment.success()) {
-                    if ("deposit_failed".equals(payment.failureReason())) {
-                        player.sendMessage(MM.deserialize("<red>Sale aborted: seller payout failed"
-                                + (payment.refunded() ? " and your payment was refunded." : " — contact an admin immediately.")));
-                    } else {
-                        player.sendMessage(MM.deserialize("<red>You need <gold>" + economy.format(offer.price()) + "</gold> to buy this vehicle."));
-                    }
-                    return true;
-                }
-                // Cancel any competing pending sale offers for this same vehicle
-                pendingSales.values().removeIf(s -> s.vehicleUuid().equals(ov.getVehicleUuid()));
-                // Force-store the vehicle if currently spawned so no ghost/old-key car stays in world
-                vehicleManager.forceDespawnVehicle(ov.getVehicleUuid(),
-                        com.cityvehicles.api.event.VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
-                Garage oldGarage = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
-                if (oldGarage != null) {
-                    oldGarage.getVehicleUuids().remove(ov.getVehicleUuid());
-                    databaseManager.queueSaveGarage(oldGarage);
-                }
-                Garage buyerGarage = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
-                ov.resetForNewOwner(player.getUniqueId());
-                ov.setGarageName(buyerGarage.getName());
-                buyerGarage.getVehicleUuids().add(ov.getVehicleUuid());
-                databaseManager.queueSaveGarage(buyerGarage);
-                vehicleManager.saveOwnedVehicle(ov);
-                String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
-                player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-                player.sendMessage(MM.deserialize("<green>✔ Purchased title to <gold><v></gold> for <green>" + economy.format(offer.price()) + "</green>!",
-                        Placeholder.unparsed("v", vName)));
-                Player seller = Bukkit.getPlayer(offer.sellerUuid());
-                if (seller != null) {
-                    seller.sendMessage(MM.deserialize("<green>✔ Sold <gold><v></gold> to <white><b></white> for <green>" + economy.format(offer.price()) + "</green>!",
-                            Placeholder.unparsed("v", vName), Placeholder.unparsed("b", player.getName())));
-                }
+                player.sendMessage(MM.deserialize("<gray>No active transfer offer or invoice to accept."));
             }
             case "paint", "color", "tint" -> {
                 if (!CityPermissions.canPaintVehicle(player)) {
@@ -951,7 +971,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 ActiveVehicle nearby = findNearestAnyVehicle(player, 6.0);
                 guiManager.openMechanicWorkshop(player, nearby);
             }
-            case "contract", "contracts" -> handleContractCommand(player, args);
             case "tickets", "ticket" -> handleTicketsCommand(player, args);
             case "insurance" -> handleInsuranceCommand(player, args);
             case "register" -> handleRegisterCommand(player);
@@ -961,7 +980,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "hood" -> handleHoodCommand(player);
             case "diagnose", "diag" -> handleDiagnoseCommand(player);
             default -> player.sendMessage(MM.deserialize(
-                    "<aqua>CityVehicles: <yellow>/v <guide|garage|bay|shop|fuel|paint|fx|cruise|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|plate|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline|mechanic|clamp|impound|release|loadprisoner>"));
+                    "<aqua>CityVehicles: <yellow>/v <guide|garage|bay|shop|fuel|paint|fx|cruise|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|plate|transfer|temptransfer|recall|return|transfers|forsale|accept|decline|tickets|insurance|register|engine|rekey|find|mechanic|clamp|impound|release|loadprisoner>"));
         }
         return true;
     }
@@ -1171,7 +1190,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "transfer", "temptransfer", "recall", "return", "transfers", "forsale", "tickets", "insurance", "register", "engine", "rekey", "find", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -1203,8 +1222,13 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("lights".equals(sub)) {
                 return filterPrefix(List.of("on", "off", "color"), prefix);
             }
-            if ("spawn".equals(sub) || "showroom".equals(sub)) {
+            if ("spawn".equals(sub)) {
                 return filterPrefix(vehicleManager.getTemplateRegistryMap().keySet(), prefix);
+            }
+            if ("showroom".equals(sub)) {
+                List<String> opts = new ArrayList<>(vehicleManager.getTemplateRegistryMap().keySet());
+                opts.addAll(List.of("hide", "show", "toggle"));
+                return filterPrefix(opts, prefix);
             }
             if ("fx".equals(sub) || "wrap".equals(sub)) {
                 List<String> opts = new ArrayList<>(VipFxWrap.allIds());
@@ -1254,8 +1278,19 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("signal".equals(sub) || "blinker".equals(sub) || "blinkers".equals(sub)) {
                 return filterPrefix(List.of("left", "right", "hazard", "off"), prefix);
             }
-            if ("sell".equals(sub) || "givevoucher".equals(sub) || "givekey".equals(sub) || "givefx".equals(sub) || "share".equals(sub)) {
+            if ("transfer".equals(sub) || "temptransfer".equals(sub) || "givevoucher".equals(sub) || "givekey".equals(sub) || "givefx".equals(sub) || "share".equals(sub)) {
                 return null; // Bukkit player name completion
+            }
+            if ("forsale".equals(sub)) {
+                return filterPrefix(List.of("cancel"), prefix);
+            }
+            if (("recall".equals(sub) || "return".equals(sub)) && transferManager != null && sender instanceof Player p) {
+                List<String> ids = new ArrayList<>();
+                for (TempTransfer t : transferManager.getActiveForPlayer(p.getUniqueId())) {
+                    if (t.plate != null) ids.add(t.plate);
+                    ids.add(t.shortId());
+                }
+                return filterPrefix(ids, prefix);
             }
             if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
                 return null; // Bukkit player name completion
@@ -1265,9 +1300,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             }
             if ("camera".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
-            }
-            if ("contract".equals(sub) || "contracts".equals(sub)) {
-                return filterPrefix(List.of("gui", "rent", "lease", "finance", "accept", "decline", "return", "cancel", "pay", "list"), prefix);
             }
             if ("tickets".equals(sub) || "ticket".equals(sub)) {
                 return filterPrefix(isAdminCmd(cmd) ? List.of("waive") : List.of("gui", "list", "pay"), prefix);
@@ -1322,19 +1354,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("spawn".equals(sub) && isAdminCmd(cmd)) {
                 return null;
             }
-            if (("contract".equals(sub) || "contracts".equals(sub))) {
-                if ("rent".equals(arg1) || "lease".equals(arg1) || "finance".equals(arg1)) {
-                    return null;
-                }
-                if (("return".equals(arg1) || "cancel".equals(arg1) || "pay".equals(arg1))
-                        && agreementManager != null && sender instanceof Player p) {
-                    List<String> ids = new ArrayList<>();
-                    for (var ag : agreementManager.getAgreementsForPlayer(p.getUniqueId())) {
-                        if (ag.plate != null) ids.add(ag.plate);
-                        ids.add(ag.shortId());
-                    }
-                    return filterPrefix(ids, prefix);
-                }
+            if ("temptransfer".equals(sub)) {
+                return filterPrefix(List.of("30m", "1h", "12h", "1d", "3d", "7d", "2w", "1mo"), prefix);
             }
             if (("tickets".equals(sub) || "ticket".equals(sub)) && !isAdminCmd(cmd) && "pay".equals(arg1)
                     && ticketManager != null && sender instanceof Player p) {
@@ -1664,111 +1685,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 "<green>🌈 Underglow set to <gold>%color%</gold>!");
     }
 
-    private void handleContractCommand(Player player, String[] args) {
-        if (agreementManager == null) {
-            player.sendMessage(MM.deserialize("<red>Contracts are currently disabled."));
-            return;
-        }
-        if ((args.length < 2 || "gui".equalsIgnoreCase(args[1])) && guiManager != null) {
-            guiManager.openContractsMenu(player);
-            return;
-        }
-        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
-            var list = agreementManager.getAgreementsForPlayer(player.getUniqueId());
-            if (list.isEmpty()) {
-                player.sendMessage(MM.deserialize("<gray>No active contracts. Usage: <yellow>/cv contract <gui|rent|lease|finance|accept|decline|return|cancel|pay|list>"));
-                return;
-            }
-            long now = System.currentTimeMillis();
-            player.sendMessage(MM.deserialize("<aqua>═══ Active Contracts ═══"));
-            for (var a : list) {
-                String role = player.getUniqueId().toString().equals(a.lessorUuid) ? "OWNER" : "LESSEE";
-                String info = a.type == VehicleAgreement.Type.FINANCE
-                        ? "bal " + economy.format(a.remainingBalance)
-                        : "ends in " + AgreementManager.formatTimeRemaining(a.endsAt, now);
-                player.sendMessage(MM.deserialize("<gold>#" + a.shortId() + "</gold> <white>" + a.type.name() + " (" + a.plate + ") <gray>[" + role + "] " + info));
-            }
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "accept" -> agreementManager.acceptPendingOffer(player);
-            case "decline" -> agreementManager.declinePendingOffer(player);
-            case "return" -> {
-                if (args.length < 3) { player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract return <plate|id>")); return; }
-                agreementManager.returnEarly(player, args[2]);
-            }
-            case "cancel" -> {
-                if (args.length < 3) { player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract cancel <plate|id>")); return; }
-                agreementManager.requestMutualCancel(player, args[2]);
-            }
-            case "pay" -> {
-                if (args.length < 3) { player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract pay <plate|id> [all]")); return; }
-                agreementManager.payFinance(player, args[2], args.length >= 4 && "all".equalsIgnoreCase(args[3]));
-            }
-            case "rent" -> {
-                if (args.length < 6) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract rent <player> <fee> <deposit> <duration e.g. 1h|24h> [trunk:true|false]"));
-                    return;
-                }
-                Player target = Bukkit.getPlayerExact(args[2]);
-                ActiveVehicle car = findTargetOwnedOrSeatedVehicle(player);
-                if (target == null || car == null) { player.sendMessage(MM.deserialize("<red>Specify an online player while in/near your vehicle.")); return; }
-                double fee = parseDouble(args[3], -1), dep = parseDouble(args[4], -1);
-                long dur = parseDurationMs(args[5]);
-                boolean trunk = args.length >= 7 && args[6].equalsIgnoreCase("trunk:true");
-                if (fee < 0 || dep < 0 || dur <= 0) { player.sendMessage(MM.deserialize("<red>Invalid fee, deposit, or duration.")); return; }
-                agreementManager.createOffer(player, target, car.getOwnedVehicle(), VehicleAgreement.Type.RENTAL, fee, dep, 0, 86_400_000L, 0, dur, trunk)
-                        .ifPresent(a -> {
-                            player.sendMessage(MM.deserialize("<green>📄 Sent RENTAL offer <gold>#" + a.shortId() + "</gold> to <white>" + target.getName() + "</white>."));
-                            target.sendMessage(MM.deserialize("<aqua>📄 <white>" + player.getName() + "</white> offered to RENT <gold>" + a.plate + "</gold> for <white>" + args[5] + "</white>: fee <green>" + economy.format(fee) + "</green> + escrowed deposit <gold>" + economy.format(dep) + "</gold>. "
-                                    + MessageService.acceptDeclineButtons("/cv contract accept", "/cv contract decline",
-                                    "<green>Accept rental contract #" + a.shortId(), "<red>Decline rental offer")));
-                        });
-            }
-            case "lease" -> {
-                if (args.length < 7) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract lease <player> <installment> <deposit> <interval e.g. 24h> <duration e.g. 7d>"));
-                    return;
-                }
-                Player target = Bukkit.getPlayerExact(args[2]);
-                ActiveVehicle car = findTargetOwnedOrSeatedVehicle(player);
-                if (target == null || car == null) { player.sendMessage(MM.deserialize("<red>Specify an online player while in/near your vehicle.")); return; }
-                double inst = parseDouble(args[3], -1), dep = parseDouble(args[4], -1);
-                long interval = parseDurationMs(args[5]), dur = parseDurationMs(args[6]);
-                if (inst < 0 || dep < 0 || interval <= 0 || dur <= 0) { player.sendMessage(MM.deserialize("<red>Invalid amounts or durations.")); return; }
-                agreementManager.createOffer(player, target, car.getOwnedVehicle(), VehicleAgreement.Type.LEASE, inst, dep, inst, interval, 0, dur, false)
-                        .ifPresent(a -> {
-                            player.sendMessage(MM.deserialize("<green>📄 Sent LEASE offer <gold>#" + a.shortId() + "</gold> to <white>" + target.getName() + "</white>."));
-                            target.sendMessage(MM.deserialize("<aqua>📄 <white>" + player.getName() + "</white> offered to LEASE <gold>" + a.plate + "</gold>: <green>" + economy.format(inst) + "</green>/" + args[5] + " + deposit <gold>" + economy.format(dep) + "</gold> for " + args[6] + ". "
-                                    + MessageService.acceptDeclineButtons("/cv contract accept", "/cv contract decline",
-                                    "<green>Accept lease contract #" + a.shortId(), "<red>Decline lease offer")));
-                        });
-            }
-            case "finance" -> {
-                if (args.length < 7) {
-                    player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract finance <player> <downPayment> <installment> <terms> <interval e.g. 24h>"));
-                    return;
-                }
-                Player target = Bukkit.getPlayerExact(args[2]);
-                ActiveVehicle car = findTargetOwnedOrSeatedVehicle(player);
-                if (target == null || car == null) { player.sendMessage(MM.deserialize("<red>Specify an online player while in/near your vehicle.")); return; }
-                double down = parseDouble(args[3], -1), inst = parseDouble(args[4], -1);
-                int terms = (int) parseDouble(args[5], 0);
-                long interval = parseDurationMs(args[6]);
-                if (down < 0 || inst <= 0 || terms < 1 || interval <= 0) { player.sendMessage(MM.deserialize("<red>Invalid amounts, terms, or interval.")); return; }
-                agreementManager.createOffer(player, target, car.getOwnedVehicle(), VehicleAgreement.Type.FINANCE, down, 0, inst, interval, terms, 0, true)
-                        .ifPresent(a -> {
-                            player.sendMessage(MM.deserialize("<green>📄 Sent FINANCE offer <gold>#" + a.shortId() + "</gold> to <white>" + target.getName() + "</white>."));
-                            target.sendMessage(MM.deserialize("<aqua>📄 <white>" + player.getName() + "</white> offered to FINANCE <gold>" + a.plate + "</gold>: down <green>" + economy.format(down) + "</green> + <yellow>" + terms + "x " + economy.format(inst) + "</yellow>/" + args[6] + ". "
-                                    + MessageService.acceptDeclineButtons("/cv contract accept", "/cv contract decline",
-                                    "<green>Accept finance contract #" + a.shortId(), "<red>Decline finance offer")));
-                        });
-            }
-            default -> player.sendMessage(MM.deserialize("<yellow>Usage: /cv contract <gui|rent|lease|finance|accept|decline|return|cancel|pay|list>"));
-        }
-    }
-
     private void handleTicketsCommand(Player player, String[] args) {
         if (ticketManager == null) return;
         if ((args.length < 2 || "gui".equalsIgnoreCase(args[1])) && guiManager != null) {
@@ -1860,7 +1776,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return;
         }
         player.sendMessage(MM.deserialize(ov.isInsured(now)
-                ? "<green>🛡 Insured for " + AgreementManager.formatTimeRemaining(ov.getInsuredUntilMs(), now) + (ov.isInsuranceClaimUsed() ? " <gray>(claim used)" : " <aqua>(claim ready)")
+                ? "<green>🛡 Insured for " + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), now) + (ov.isInsuranceClaimUsed() ? " <gray>(claim used)" : " <aqua>(claim ready)")
                 : "<yellow>Not insured. Run <white>/cv insurance buy</white>."));
     }
 
@@ -2050,21 +1966,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     }
 
     private void handleDeclineCommand(Player player) {
-        if (agreementManager != null && agreementManager.hasPendingOffer(player.getUniqueId())) {
-            agreementManager.declinePendingOffer(player);
+        if (transferManager != null && transferManager.hasPendingOffer(player.getUniqueId())) {
+            transferManager.declinePendingOffer(player);
             return;
         }
         if (mechanicInvoiceManager != null && mechanicInvoiceManager.declineInvoice(player)) {
-            return;
-        }
-        PendingSale sale = pendingSales.remove(player.getUniqueId());
-        if (sale != null && System.currentTimeMillis() <= sale.expiresAtMs()) {
-            MessageService.sendOrFallback(messageService, player, "offer-declined", Map.of(),
-                    "<yellow>✖ Declined offer.");
-            Player seller = Bukkit.getPlayer(sale.sellerUuid());
-            if (seller != null) {
-                seller.sendMessage(MM.deserialize("<yellow>" + player.getName() + " declined your vehicle sale offer."));
-            }
             return;
         }
         player.sendMessage(MM.deserialize("<gray>No pending offer or invoice to decline."));

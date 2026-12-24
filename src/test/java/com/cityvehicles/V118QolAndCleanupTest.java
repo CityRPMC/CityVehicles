@@ -1,6 +1,6 @@
 package com.cityvehicles;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.enforcement.TicketManager;
@@ -127,17 +127,18 @@ class V118QolAndCleanupTest {
         OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), "cv_sedan", playerId);
         ov.setLicensePlate("TAB-01");
         var issuedTicket = tickets.issue(ov, "SpeedCam:cam_1", 250.0, "Speeding", false);
-        AgreementManager agm = new AgreementManager(vm, db, null, null, null, YamlConfiguration::new, Logger.getAnonymousLogger());
+        TransferManager tm = new TransferManager(vm, null, db, null, YamlConfiguration::new, Logger.getAnonymousLogger());
 
         CityCommands cmds = new CityCommands(null, vm, db, null, null, null, null, tmpDir);
-        cmds.setEcosystem(enf, agm, tickets, null, null, null);
+        cmds.setEcosystem(enf, tm, tickets, null, null, null);
 
         Player admin = mockPlayer(playerId, Map.of("cityvehicles.admin", true, "cityvehicles.use", true));
         Command vCmd = mockCommand("cv");
         Command adminCmd = mockCommand("cvadmin");
 
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).containsAll(List.of("cruise", "decline", "fx")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"contract", ""}).containsAll(List.of("rent", "lease", "finance", "accept", "decline", "list")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).containsAll(List.of("cruise", "decline", "fx", "transfer", "temptransfer", "forsale", "recall", "return")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"temptransfer", "Alex", ""}).containsAll(List.of("30m", "1h", "7d", "2w", "1mo")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"forsale", ""}).contains("cancel"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).contains("pay"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", "pay", ""}).containsAll(List.of("all", String.valueOf(issuedTicket.id()))));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"insurance", ""}).containsAll(List.of("buy", "claim")));
@@ -259,8 +260,8 @@ class V118QolAndCleanupTest {
         assertTrue(combined.contains("1 impounded"));
         assertTrue(combined.contains("/cv garage"));
         assertTrue(combined.contains("3 expiring reg/insurance"));
-        assertTrue(combined.contains("1 urgent contract"));
-        assertTrue(combined.contains("/cv contract list"));
+        assertTrue(combined.contains("1 ending rental"));
+        assertTrue(combined.contains("/cv transfers"));
     }
 
     @Test

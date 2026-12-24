@@ -1,6 +1,6 @@
 package com.cityvehicles.physics;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.api.event.VehicleCollisionEvent;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.enforcement.EnforcementManager;
@@ -66,7 +66,7 @@ public class PhysicsEngine {
     private HeadlightManager headlightManager;
     private WorldGuardBridge worldGuardBridge;
     private EnforcementManager enforcementManager;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
     private EconomyBridge economyBridge;
     private CityTaxesBridge taxesBridge;
     private CityPoliceBridge policeBridge;
@@ -206,8 +206,8 @@ public class PhysicsEngine {
         this.cfgHornVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.horn-volume-scale", 0.90)));
     }
 
-    public void setAgreementManager(AgreementManager agreementManager) {
-        this.agreementManager = agreementManager;
+    public void setTransferManager(TransferManager transferManager) {
+        this.transferManager = transferManager;
     }
 
     public void setHeadlightAndWorldGuard(HeadlightManager headlightManager, WorldGuardBridge worldGuardBridge) {
@@ -1527,8 +1527,8 @@ public class PhysicsEngine {
         if (cfgIgnitionEnabled && !vehicle.isEngineOn()) {
             statusBadge += " <red>[ENGINE OFF]</red>";
         }
-        if (agreementManager != null && agreementManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
-            statusBadge += " <aqua>[CONTRACT]</aqua>";
+        if (transferManager != null && transferManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
+            statusBadge += " <aqua>[RENTAL]</aqua>";
         }
         if (owned.getBodyHealth() <= 0.1) {
             statusBadge += " <dark_red>[TOTALED]</dark_red>";

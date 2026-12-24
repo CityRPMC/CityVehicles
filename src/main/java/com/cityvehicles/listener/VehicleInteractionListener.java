@@ -1,6 +1,7 @@
 package com.cityvehicles.listener;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
+import com.cityvehicles.showroom.ShowroomListingManager;
 import com.cityvehicles.api.event.VehicleLeaveEvent;
 import com.cityvehicles.api.event.VehicleLockStateChangeEvent;
 import com.cityvehicles.api.transit.TransitBoardEvent;
@@ -85,7 +86,8 @@ public class VehicleInteractionListener implements Listener {
     }
     private com.cityvehicles.repair.RepairManager repairManager;
     private TicketManager ticketManager;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
+    private ShowroomListingManager showroomListingManager;
     private MessageService messageService;
     private java.util.function.Consumer<UUID> quitCleanupHook;
 
@@ -93,9 +95,13 @@ public class VehicleInteractionListener implements Listener {
         this.repairManager = repairManager;
     }
 
-    public void setEcosystem(TicketManager ticketManager, AgreementManager agreementManager) {
+    public void setEcosystem(TicketManager ticketManager, TransferManager transferManager) {
         this.ticketManager = ticketManager;
-        this.agreementManager = agreementManager;
+        this.transferManager = transferManager;
+    }
+
+    public void setShowroomListingManager(ShowroomListingManager showroomListingManager) {
+        this.showroomListingManager = showroomListingManager;
     }
 
     public void setMessageService(MessageService messageService) {
@@ -492,6 +498,16 @@ public class VehicleInteractionListener implements Listener {
             }
         }
 
+        // 0. Clickable floating [FOR SALE] signboard above showroom vehicles
+        if (showroomListingManager != null) {
+            var signVehicleOpt = showroomListingManager.getVehicleForSignEntity(clicked.getUniqueId());
+            if (signVehicleOpt.isPresent()) {
+                event.setCancelled(true);
+                showroomListingManager.handleListingInteract(player, signVehicleOpt.get(), plugin.getConfig());
+                return;
+            }
+        }
+
         Optional<ActiveVehicle> opt = vehicleManager.getVehicleByEntity(clicked);
         if (opt.isEmpty()) return;
 
@@ -501,8 +517,26 @@ public class VehicleInteractionListener implements Listener {
         VehicleTemplate tpl = vehicle.getTemplate();
         Garage garage = vehicleManager.getGarage(owned.getGarageName()).orElse(null);
 
-        // 1. Showroom dealership purchase interaction (Vault-enforced & LuckPerms-enforced)
+        // 1. Showroom display interaction (Player For-Sale listing OR Admin Showroom stand)
         if (vehicle.isShowroomDisplay()) {
+            if (showroomListingManager != null && showroomListingManager.isListed(vehicle.getVehicleUuid())) {
+                showroomListingManager.handleListingInteract(player, vehicle.getVehicleUuid(), plugin.getConfig());
+                return;
+            }
+            if (!plugin.getConfig().getBoolean("dealership.gui-buying-enabled", false)) {
+                OwnedVehicle demo = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
+                demo.setCustomName("Test Drive " + tpl.displayName());
+                demo.setCurrentFuel(tpl.stats().baseFuelTankLiters());
+                demo.setCurrentHealth(tpl.stats().maxHealth());
+                ActiveVehicle spawned = vehicleManager.spawnTransientVehicle(demo, tpl, player.getLocation());
+                spawned.configureTestDrive(player.getUniqueId(), 60_000L);
+                spawned.setTestDriveOrigin(player.getLocation());
+                vehicleManager.seatPassenger(spawned, player, 0, false);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.25f);
+                player.sendMessage(MM.deserialize("<light_purple>🏁 Started a <white>60s free test drive</white> of <gold><name></gold>!",
+                        Placeholder.unparsed("name", tpl.displayName())));
+                return;
+            }
             if (!CityPermissions.canBuyVehicle(player, tpl)) {
                 player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
                 player.sendMessage(MM.deserialize("<red>🔒 You lack permission (<gray>"
@@ -938,7 +972,12 @@ public class VehicleInteractionListener implements Listener {
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) {
         Chunk chunk = event.getChunk();
-        Bukkit.getScheduler().runTask(plugin, () -> vehicleManager.spawnPersistentVehiclesInChunk(chunk));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            vehicleManager.spawnPersistentVehiclesInChunk(chunk);
+            if (showroomListingManager != null) {
+                showroomListingManager.spawnForChunk(chunk);
+            }
+        });
     }
 
     /** Pure testable builder for concise one-line join alerts. Returns {@code null} when nothing needs attention. */
@@ -964,8 +1003,8 @@ public class VehicleInteractionListener implements Listener {
             parts.add("<gold>" + expiringSoonCount + " expiring reg/insurance (<24h)</gold>");
         }
         if (urgentContractsCount > 0) {
-            parts.add("<light_purple>" + urgentContractsCount + " urgent contract" + (urgentContractsCount == 1 ? "" : "s") + "</light_purple> "
-                    + MessageService.clickableButton("<light_purple>[📄 Contracts]</light_purple>", "/cv contract list", "<light_purple>View active contracts"));
+            parts.add("<light_purple>" + urgentContractsCount + " ending rental" + (urgentContractsCount == 1 ? "" : "s") + "</light_purple> "
+                    + MessageService.clickableButton("<light_purple>[🔑 Transfers]</light_purple>", "/cv transfers", "<light_purple>View active rentals & transfers"));
         }
         if (parts.isEmpty()) {
             return null;
@@ -1003,17 +1042,17 @@ public class VehicleInteractionListener implements Listener {
                     boolean insSoon = ov.getInsuredUntilMs() > now && ov.getInsuredUntilMs() - now <= 86_400_000L;
                     if (regSoon || insSoon) expiringSoon++;
                 }
-                int urgentContracts = 0;
-                if (agreementManager != null) {
-                    for (var ag : agreementManager.getAgreementsForPlayer(pid)) {
-                        if (ag.missedPayments > 0 || (ag.endsAt > now && ag.endsAt - now <= 7_200_000L)) {
-                            urgentContracts++;
+                int endingRentals = 0;
+                if (transferManager != null) {
+                    for (var tr : transferManager.getActiveForPlayer(pid)) {
+                        if (tr.endsAtMs > now && tr.endsAtMs - now <= 7_200_000L) {
+                            endingRentals++;
                         }
                     }
                 }
                 String alert = buildJoinAlertSummary(
                         unpaidTickets, unpaidTotal, economy.format(unpaidTotal),
-                        impoundedCount, expiringSoon, urgentContracts);
+                        impoundedCount, expiringSoon, endingRentals);
                 if (alert != null) {
                     if (messageService != null && messageService.hasKey("join-alert-header")) {
                         String hdr = messageService.render("join-alert-header", Map.of()).equals(MM.deserialize(""))

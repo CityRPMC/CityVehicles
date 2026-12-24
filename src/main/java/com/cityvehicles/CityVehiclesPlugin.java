@@ -5,7 +5,9 @@ import com.cityvehicles.api.crafting.VehicleCraftingApi;
 import com.cityvehicles.api.crafting.VehicleCraftingService;
 import com.cityvehicles.api.transit.TransitRouteApi;
 import com.cityvehicles.command.CityCommands;
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
+import com.cityvehicles.showroom.ShowroomListingManager;
+import com.cityvehicles.integration.CityRealtyBridge;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.economy.MechanicInvoiceManager;
@@ -76,7 +78,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private EnforcementManager enforcementManager;
     private AuditLog auditLog;
     private TicketManager ticketManager;
-    private AgreementManager agreementManager;
+    private TransferManager transferManager;
+    private ShowroomListingManager showroomListingManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private com.cityvehicles.repair.RepairManager repairManager;
     private MessageService messageService;
@@ -90,6 +93,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private final CityTaxesBridge taxesBridge = new CityTaxesBridge();
     private final CityHealthBridge healthBridge = new CityHealthBridge();
     private final com.cityvehicles.integration.MinetorioBridge minetorioBridge = new com.cityvehicles.integration.MinetorioBridge();
+    private final CityRealtyBridge realtyBridge = new CityRealtyBridge();
 
     public MessageService getMessageService() {
         return messageService;
@@ -241,12 +245,19 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.enforcementManager.setTicketManager(ticketManager);
         this.enforcementManager.load();
 
-        this.agreementManager = new AgreementManager(
-                vehicleManager, databaseManager, economyBridge, corpBridge, auditLog, this::getConfig, getLogger());
-        this.agreementManager.setTaxesBridge(taxesBridge);
-        this.agreementManager.setMessageService(messageService);
-        this.agreementManager.load();
-        CityPermissions.setAccessPolicy(agreementManager);
+        this.transferManager = new TransferManager(
+                vehicleManager, itemManager, databaseManager, auditLog, this::getConfig, getLogger());
+        this.transferManager.setMessageService(messageService);
+        this.transferManager.load();
+        CityPermissions.setAccessPolicy(transferManager);
+
+        this.showroomListingManager = new ShowroomListingManager(
+                dataDir, getLogger(), vehicleManager, itemManager, economyBridge,
+                corpBridge, realtyBridge, transferManager, auditLog);
+        this.showroomListingManager.setMessageService(messageService);
+        this.showroomListingManager.load();
+        this.transferManager.setForSaleCheck(showroomListingManager::isListed);
+        this.corpBridge.registerBoundKeyShopGuard(this, itemManager);
 
         this.mechanicInvoiceManager = new MechanicInvoiceManager(
                 vehicleManager, economyBridge, corpBridge, auditLog, this::getConfig);
@@ -261,8 +272,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.repairManager.setMessageService(messageService);
 
         this.guiManager.setRepairManager(this.repairManager);
-        this.guiManager.setIntegrations(taxesBridge, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
-        this.physicsEngine.setAgreementManager(agreementManager);
+        this.guiManager.setShowroomListingManager(this.showroomListingManager);
+        this.guiManager.setIntegrations(taxesBridge, transferManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
+        this.physicsEngine.setTransferManager(transferManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
 
         VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
@@ -274,7 +286,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
         interactionListener.setExtras(garageBayManager, fuelPumpManager, worldGuardBridge);
         interactionListener.setFuelInfrastructure(evChargerManager, minetorioBridge);
         interactionListener.setRepairManager(repairManager);
-        interactionListener.setEcosystem(ticketManager, agreementManager);
+        interactionListener.setEcosystem(ticketManager, transferManager);
+        interactionListener.setShowroomListingManager(showroomListingManager);
         interactionListener.setMessageService(messageService);
 
         Bukkit.getPluginManager().registerEvents(guiManager, this);
@@ -296,7 +309,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
             }
         }, 10L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
-                agreementManager.tick(System.currentTimeMillis()), 40L, 20L);
+                transferManager.tick(System.currentTimeMillis()), 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
         Bukkit.getScheduler().runTaskTimer(this, () -> evChargerManager.tickChargers(vehicleManager, getConfig()), 40L, 20L);
 
@@ -334,6 +347,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
             if (parked > 0) {
                 getLogger().info("Respawned " + parked + " persistent parked vehicles in loaded chunks.");
             }
+            if (showroomListingManager != null && !showroomListingManager.isHidden()) {
+                int listings = showroomListingManager.spawnAllLoaded();
+                if (listings > 0) {
+                    getLogger().info("Restored " + listings + " For-Sale showroom display(s) in loaded chunks.");
+                }
+            }
         }, 20L);
 
         // 8. Register Commands (/cv, /cvgarage, /cvfuel, /cvadmin — zero conflict with VehiclesPlus)
@@ -345,7 +364,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setExtras(garageBayManager, fuelPumpManager);
         commands.setEvChargerManager(evChargerManager);
         commands.setRepairManager(repairManager);
-        commands.setEcosystem(enforcementManager, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, taxesBridge);
+        commands.setEcosystem(enforcementManager, transferManager, ticketManager, mechanicInvoiceManager, auditLog, taxesBridge);
+        commands.setShowroomTools(showroomListingManager, realtyBridge);
         commands.setMessageService(messageService);
         commands.setPrefsAndRadio(prefsManager, radioManager);
         commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
@@ -376,6 +396,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
     public void onDisable() {
         if (radioManager != null) {
             radioManager.stopAllDiscs();
+        }
+        if (showroomListingManager != null) {
+            showroomListingManager.cleanupEntities();
+            showroomListingManager.save();
         }
         if (garageBayManager != null) {
             garageBayManager.closeAllSessions();
@@ -463,6 +487,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (radioManager != null) {
             radioManager.stopAllDiscs();
+        }
+        if (showroomListingManager != null) {
+            showroomListingManager.cleanupEntities();
+            showroomListingManager.save();
         }
         if (garageBayManager != null) {
             garageBayManager.load();
@@ -569,7 +597,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         try {
             CityVehiclesExpansion exp = new CityVehiclesExpansion(vehicleManager, getPluginMeta().getVersion());
-            exp.setManagers(ticketManager, agreementManager);
+            exp.setManagers(ticketManager, transferManager);
             exp.setPrefsManager(prefsManager);
             exp.setDefaultGarageLimit(getConfig().getInt("limits.default-garage-vehicles", 10));
             exp.register();

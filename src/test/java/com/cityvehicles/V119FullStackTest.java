@@ -1,6 +1,6 @@
 package com.cityvehicles;
 
-import com.cityvehicles.agreement.AgreementManager;
+import com.cityvehicles.transfer.TransferManager;
 import com.cityvehicles.command.CityCommands;
 import com.cityvehicles.integration.CityVehiclesExpansion;
 import com.cityvehicles.interaction.RadioManager;
@@ -208,21 +208,16 @@ class V119FullStackTest {
     }
 
     @Test
-    void testAgreementRentalTreasuryRoutingAndPendingOffer(@TempDir Path tmpDir) throws Exception {
-        assertEquals(AgreementManager.PayoutTarget.CORP,
-                AgreementManager.resolvePayoutTarget("corp:CityRentals", true, true, true));
-        assertEquals(AgreementManager.PayoutTarget.TREASURY,
-                AgreementManager.resolvePayoutTarget("personal_abc", true, true, true));
-        assertEquals(AgreementManager.PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("personal_abc", true, false, true));
-        assertEquals(AgreementManager.PayoutTarget.PLAYER,
-                AgreementManager.resolvePayoutTarget("personal_abc", true, true, false));
+    void testTransferManagerEmptyPendingOfferAndDurationParsing(@TempDir Path tmpDir) throws Exception {
+        assertEquals(30L * 60_000L, TransferManager.parseDurationMs("30m"));
+        assertEquals(12L * 3_600_000L, TransferManager.parseDurationMs("12h"));
+        assertEquals(7L * 86_400_000L, TransferManager.parseDurationMs("7d"));
 
-        DatabaseManager db = new DatabaseManager(tmpDir.resolve("ag.db"), Logger.getAnonymousLogger());
+        DatabaseManager db = new DatabaseManager(tmpDir.resolve("tr.db"), Logger.getAnonymousLogger());
         db.initializeSchema();
         VehicleManager vm = new VehicleManager(db, new VehicleRenderer(1, 1, 64, Logger.getAnonymousLogger()));
-        AgreementManager agm = new AgreementManager(vm, db, null, null, null, YamlConfiguration::new, Logger.getAnonymousLogger());
-        assertTrue(agm.getPendingOffer(UUID.randomUUID()).isEmpty());
+        TransferManager tm = new TransferManager(vm, null, db, null, YamlConfiguration::new, Logger.getAnonymousLogger());
+        assertTrue(tm.getPendingOffer(UUID.randomUUID()).isEmpty());
         db.shutdownAndFlush(List.of(), List.of());
     }
 
@@ -392,9 +387,11 @@ class V119FullStackTest {
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "engine", ""}).containsAll(List.of("on", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("ovo_hiphop", "city_pop", "minecraft_fm", "skip", "off", "mute")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).containsAll(List.of("gui", "list", "pay")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"contract", ""}).containsAll(List.of("gui", "list", "rent")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"temptransfer", "Bob", ""}).containsAll(List.of("30m", "1h", "7d", "2w", "1mo")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"forsale", ""}).contains("cancel"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"shared", ""}).contains("gui"));
         assertTrue(cmds.onTabComplete(admin, adminCmd, "cva", new String[]{""}).containsAll(List.of("doctor", "backup")));
+        assertTrue(cmds.onTabComplete(admin, adminCmd, "cva", new String[]{"showroom", ""}).containsAll(List.of("hide", "show", "toggle")));
         db.shutdownAndFlush(List.of(), List.of());
     }
 }

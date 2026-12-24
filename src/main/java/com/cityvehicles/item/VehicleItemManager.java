@@ -289,21 +289,23 @@ public class VehicleItemManager {
             pdc.set(templateIdKey, PersistentDataType.STRING, templateId);
         }
         if (boundVehicleUuid == null) {
-            meta.displayName(noItalic("<gold>🔑 Vehicle Key: <yellow><name>", Placeholder.unparsed("name", safeName)));
+            // Short, clean display name so CityCorp ChestShop signs print "<Model> Key" cleanly
+            meta.displayName(noItalic("<gold><name>", Placeholder.unparsed("name", formatUnredeemedKeyDisplayName(safeName))));
             meta.lore(List.of(
                     noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId != null ? templateId : "unknown")),
                     noItalic("<yellow>Right-Click ground <gray>to claim & spawn into your Garage!"),
-                    noItalic("<dark_gray>Unredeemed · Ready for crafting & trading")
+                    noItalic("<dark_gray>Unredeemed · Ready for crafting & ChestShops")
             ));
             pdc.remove(vehicleUuidKey);
         } else {
-            meta.displayName(noItalic("<aqua>🔑 Smart Key: <white><name>", Placeholder.unparsed("name", safeName)));
+            meta.displayName(noItalic("<aqua>Smart Key: <white><name>", Placeholder.unparsed("name", safeName)));
             meta.lore(List.of(
                     noItalic("<gray>Vehicle ID: <white>" + boundVehicleUuid.toString().substring(0, 8)),
                     noItalic("<yellow>Right-Click <gray>Spawn (stored) / Lock-Unlock (32m)"),
                     noItalic("<aqua>Shift+Right-Click car <gray>Recall into Garage"),
                     noItalic("<light_purple>Shift+Right-Click player <gray>Share / Unshare driver"),
-                    noItalic("<green>Left-Click <gray>Ping & locate · <dark_gray>Shift+Left <gray>Access GUI")
+                    noItalic("<green>Left-Click <gray>Ping & locate · <dark_gray>Shift+Left <gray>Access GUI"),
+                    noItalic("<dark_gray>Owned key · Use /v forsale or /v transfer to sell")
             ));
             pdc.set(vehicleUuidKey, PersistentDataType.STRING, boundVehicleUuid.toString());
             pdc.set(keyGenKey, PersistentDataType.INTEGER, keyGeneration);
@@ -328,16 +330,35 @@ public class VehicleItemManager {
         return item;
     }
 
+    /** Pure testable formatter ensuring unredeemed keys render cleanly on 15-char CityCorp ChestShop signs. */
+    public static String formatUnredeemedKeyDisplayName(String vehicleDisplayName) {
+        String base = (vehicleDisplayName == null || vehicleDisplayName.isBlank()) ? "Vehicle" : vehicleDisplayName.trim();
+        if (base.toLowerCase(java.util.Locale.ROOT).endsWith(" key")) {
+            return base;
+        }
+        return base + " Key";
+    }
+
+    private static void setSignVisibleCmd(ItemMeta meta, float cmdValue) {
+        try {
+            CustomModelDataComponent cmdComp = meta.getCustomModelDataComponent();
+            cmdComp.setFloats(List.of(cmdValue));
+            meta.setCustomModelDataComponent(cmdComp);
+        } catch (Throwable ignored) {
+        }
+    }
+
     public ItemStack createVipFxToken(com.cityvehicles.model.VipFxWrap fx) {
         ItemStack item = new ItemStack(Material.NETHER_STAR);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(noItalic("<color:" + fx.swatchHex() + ">✦ Animated Wrap Token: " + fx.displayName()));
+            meta.displayName(noItalic("<color:" + fx.swatchHex() + ">" + fx.displayName() + " Wrap"));
             meta.lore(List.of(
                     noItalic("<gray>Wrap ID: <white>" + fx.id()),
                     noItalic("<yellow>Right-Click a tintable vehicle <gray>to apply this animated FX wrap!"),
-                    noItalic("<dark_gray>GPU-animated · Zero TPS impact")
+                    noItalic("<dark_gray>One-time use · GPU-animated · Zero TPS impact")
             ));
+            setSignVisibleCmd(meta, 9101f);
             meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.VIP_FX_TOKEN.name());
             meta.getPersistentDataContainer().set(templateIdKey, PersistentDataType.STRING, fx.id());
             item.setItemMeta(meta);
@@ -348,12 +369,13 @@ public class VehicleItemManager {
     public ItemStack createVoucher(String templateId, String displayName) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(noItalic("<gold>🎟 Vehicle Voucher: <yellow><name>",
-                Placeholder.unparsed("name", displayName != null ? displayName : templateId)));
+        String cleanName = displayName != null && !displayName.isBlank() ? displayName.trim() : templateId;
+        meta.displayName(noItalic("<gold><name> Voucher", Placeholder.unparsed("name", cleanName)));
         meta.lore(List.of(
                 noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId)),
                 noItalic("<yellow>Right-Click <gray>to claim into your Garage!")
         ));
+        setSignVisibleCmd(meta, 9104f);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.VOUCHER.name());
         meta.getPersistentDataContainer().set(templateIdKey, PersistentDataType.STRING, templateId);
         item.setItemMeta(meta);
@@ -574,30 +596,32 @@ public class VehicleItemManager {
     public ItemStack createGasPumpItem() {
         return createTexturedHead(
                 GAS_PUMP_TEXTURE,
-                "<gold>⛽ Minetorio-Style Gas Pump",
+                "<gold>Gas Pump",
                 List.of(
                         "<gray>Place to deploy a stocked fuel station",
                         "<gray>Restock with <yellow>Minetorio Gasoline</yellow> canisters",
                         "<gray>Configure price, corp & trust with <white>/v pump</white>"
                 ),
-                ItemKind.GAS_PUMP
+                ItemKind.GAS_PUMP,
+                9102f
         );
     }
 
     public ItemStack createEvChargerItem() {
         return createTexturedHead(
                 EV_CHARGER_TEXTURE,
-                "<aqua>⚡ EV Charging Station",
+                "<aqua>EV Charger",
                 List.of(
                         "<gray>Place directly on top of a <yellow>Minetorio Battery</yellow>",
                         "<gray>Draws real power from the battery / grid below",
                         "<gray>Configure fee & free friends with <white>/v charger</white>"
                 ),
-                ItemKind.EV_CHARGER
+                ItemKind.EV_CHARGER,
+                9103f
         );
     }
 
-    private ItemStack createTexturedHead(String base64, String displayMini, List<String> loreMini, ItemKind kind) {
+    private ItemStack createTexturedHead(String base64, String displayMini, List<String> loreMini, ItemKind kind, float cmdValue) {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         ItemMeta meta = head.getItemMeta();
         if (meta != null) {
@@ -610,6 +634,7 @@ public class VehicleItemManager {
                 } catch (Throwable ignored) {
                 }
             }
+            setSignVisibleCmd(meta, cmdValue);
             meta.displayName(noItalic(displayMini));
             meta.lore(loreMini.stream().map(VehicleItemManager::noItalic).toList());
             meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind.name());
