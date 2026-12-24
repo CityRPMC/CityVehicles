@@ -46,6 +46,7 @@ public class OwnedVehicle {
 
     private ItemStack[] trunkContents;
     private boolean persistentSpawn;
+    private boolean favorite;
     private String persistentWorld;
     private double persistentX;
     private double persistentY;
@@ -393,6 +394,24 @@ public class OwnedVehicle {
 
     public void setPersistentSpawn(boolean persistentSpawn) {
         this.persistentSpawn = persistentSpawn;
+    }
+
+    public boolean isFavorite() {
+        return favorite;
+    }
+
+    public void setFavorite(boolean favorite) {
+        this.favorite = favorite;
+    }
+
+    /** Records the vehicle's current world/coordinates/yaw as its persistent parked position. */
+    public void rememberParkedAt(org.bukkit.Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        this.persistentWorld = loc.getWorld().getName();
+        this.persistentX = loc.getX();
+        this.persistentY = loc.getY();
+        this.persistentZ = loc.getZ();
+        this.persistentYaw = loc.getYaw();
     }
 
     public String getPersistentWorld() {

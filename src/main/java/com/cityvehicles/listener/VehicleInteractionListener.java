@@ -161,42 +161,18 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 2. Remote Keyfob lock/unlock from a distance
-        if (kind == VehicleItemManager.ItemKind.KEYFOB && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
-            event.setCancelled(true);
-            UUID targetUuid = itemManager.getKeyfobVehicleUuid(held);
-            if (targetUuid == null) return;
-            OwnedVehicle ov = vehicleManager.getOwnedVehicle(targetUuid).orElse(null);
-            if (ov == null) {
-                player.sendMessage(MM.deserialize("<red>Vehicle not found."));
+        // 2. Unified Smart Vehicle Key (also handles legacy KEYFOB items seamlessly!)
+        if (kind == VehicleItemManager.ItemKind.VEHICLE_KEY || kind == VehicleItemManager.ItemKind.KEYFOB) {
+            if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+                event.setCancelled(true);
+                handleSmartKeyLeftClick(player, held);
                 return;
             }
-            Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
-            if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.LOCK)) {
-                player.sendMessage(MM.deserialize("<red>You do not have permission to lock/unlock this vehicle."));
+            if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+                event.setCancelled(true);
+                handleVehicleKeyUse(player, held, event);
                 return;
             }
-            if (itemManager.getKeyGeneration(held) != ov.getKeyGeneration()) {
-                player.sendMessage(MM.deserialize("<red>🔒 This keyfob has been invalidated (vehicle was rekeyed or transferred)."));
-                return;
-            }
-
-            ActiveVehicle active = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
-            boolean nextLocked = !ov.isLocked();
-            VehicleLockStateChangeEvent lockEvent = new VehicleLockStateChangeEvent(active, player, nextLocked);
-            Bukkit.getPluginManager().callEvent(lockEvent);
-            if (lockEvent.isCancelled()) return;
-
-            ov.setLocked(nextLocked);
-            vehicleManager.saveOwnedVehicle(ov);
-            Location soundLoc = active != null ? active.getLocation() : player.getLocation();
-            player.getWorld().playSound(soundLoc, Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, nextLocked ? 0.85f : 1.45f);
-            String safeName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
-            player.sendMessage(MM.deserialize(
-                    nextLocked ? "<red>🔒 Remotely LOCKED <gold><name>" : "<green>🔓 Remotely UNLOCKED <gold><name>",
-                    Placeholder.unparsed("name", safeName)
-            ));
-            return;
         }
 
         // 3. Vehicle Voucher redemption
@@ -229,11 +205,58 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 4. Hybrid Physical Vehicle Key (unredeemed = claim & spawn; bound = spawn or lock/unlock)
-        if (kind == VehicleItemManager.ItemKind.VEHICLE_KEY && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
-            event.setCancelled(true);
-            handleVehicleKeyUse(player, held, event);
+        // (Unified Smart Key handler moved above)
+    }
+
+    private void handleSmartKeyLeftClick(Player player, ItemStack held) {
+        UUID boundUuid = itemManager.getKeyfobVehicleUuid(held);
+        if (boundUuid == null) {
+            player.sendMessage(MM.deserialize("<yellow>Right-Click the ground with this unredeemed key to claim & spawn your vehicle."));
+            return;
         }
+        OwnedVehicle ov = vehicleManager.getOwnedVehicle(boundUuid).orElse(null);
+        if (ov == null) {
+            player.sendMessage(MM.deserialize("<red>The vehicle bound to this key no longer exists."));
+            return;
+        }
+        if (itemManager.getKeyGeneration(held) != ov.getKeyGeneration()) {
+            MessageService.sendOrFallback(messageService, player, "key-invalidated", Map.of(),
+                    "<red>🔒 This key has been invalidated (vehicle was re-keyed or transferred).");
+            return;
+        }
+        if (player.isSneaking()) {
+            if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                player.sendMessage(MM.deserialize("<red>Only the vehicle owner can manage access & sharing."));
+                return;
+            }
+            guiManager.openSharedDriversMenu(player, ov);
+            return;
+        }
+        // Ping / locate vehicle
+        ActiveVehicle active = vehicleManager.getActiveVehicle(boundUuid).orElse(null);
+        String name = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
+        if (active == null) {
+            player.sendMessage(MM.deserialize("<aqua>🏠 <gold><name></gold> is stored in garage <white><g></white>. Right-Click to summon!",
+                    Placeholder.unparsed("name", name),
+                    Placeholder.unparsed("g", ov.getGarageName() != null ? ov.getGarageName() : "personal")));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.1f);
+            return;
+        }
+        Location vl = active.getLocation();
+        if (vl.getWorld() == player.getWorld()) {
+            String dirDist = CityCommands.formatDirectionAndDistance(player.getX(), player.getZ(), vl.getX(), vl.getZ());
+            player.sendMessage(MM.deserialize("<aqua>📡 Ping: <gold><name></gold> is <yellow><dd></yellow> <gray>(%.0f, %.0f, %.0f)".formatted(vl.getX(), vl.getY(), vl.getZ()),
+                    Placeholder.unparsed("name", name), Placeholder.unparsed("dd", dirDist)));
+            for (double dy = 1.6; dy <= 5.6; dy += 0.8) {
+                vl.getWorld().spawnParticle(Particle.END_ROD, vl.getX(), vl.getY() + dy, vl.getZ(), 2, 0.15, 0.1, 0.15, 0.01);
+            }
+            vl.getWorld().playSound(vl, Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.8f);
+        } else {
+            String wName = vl.getWorld() != null ? vl.getWorld().getName() : "unknown";
+            player.sendMessage(MM.deserialize("<aqua>📡 Ping: <gold><name></gold> is in world <white><w></white> (%.0f, %.0f, %.0f)".formatted(vl.getX(), vl.getY(), vl.getZ()),
+                    Placeholder.unparsed("name", name), Placeholder.unparsed("w", wName)));
+        }
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.8f);
     }
 
     private void handleVehicleKeyUse(Player player, ItemStack held, PlayerInteractEvent event) {
@@ -336,12 +359,12 @@ public class VehicleInteractionListener implements Listener {
                     worldName, vl.getX(), vl.getY(), vl.getZ())));
             return;
         }
-        if (active.getLocation().distanceSquared(player.getLocation()) > 16.0 * 16.0) {
+        if (active.getLocation().distanceSquared(player.getLocation()) > 32.0 * 32.0) {
             Location vl = active.getLocation();
             Location pl = player.getLocation();
             String dirDist = CityCommands.formatDirectionAndDistance(pl.getX(), pl.getZ(), vl.getX(), vl.getZ());
             player.sendMessage(MM.deserialize(String.format(
-                    "<yellow>Move within 16 blocks to lock/unlock (<aqua>%s</aqua> at <white>%.0f, %.0f, %.0f</white>).",
+                    "<yellow>Move within 32 blocks to lock/unlock (<aqua>%s</aqua> at <white>%.0f, %.0f, %.0f</white>).",
                     dirDist, vl.getX(), vl.getY(), vl.getZ())));
             return;
         }
@@ -351,9 +374,18 @@ public class VehicleInteractionListener implements Listener {
         if (lockEvent.isCancelled()) return;
         ov.setLocked(nextLocked);
         vehicleManager.saveOwnedVehicle(ov);
+        // Subtle visual headlight chirp confirmation
+        if (active.getLocation().getWorld() != null) {
+            Location flashLoc = active.getLocation().clone().add(0, 1.2, 0);
+            active.getLocation().getWorld().spawnParticle(
+                    nextLocked ? Particle.SMOKE : Particle.HAPPY_VILLAGER, flashLoc, 6, 0.6, 0.2, 0.6, 0.02);
+        }
         player.getWorld().playSound(active.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, nextLocked ? 0.85f : 1.45f);
-        player.sendMessage(MM.deserialize(nextLocked ? "<red>🔒 Locked <gold><name>" : "<green>🔓 Unlocked <gold><name>",
-                Placeholder.unparsed("name", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId())));
+        String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
+        MessageService.sendOrFallback(messageService, player, nextLocked ? "key-locked" : "key-unlocked",
+                Map.of("name", vName),
+                nextLocked ? "<red>🔒 Locked <gold>%name%</gold>."
+                        : "<green>🔓 Unlocked <gold>%name%</gold> <gray>(passengers allowed, owner/shared drive).</gray>");
     }
 
     private void handleRoadWandClick(Player player, PlayerInteractEvent event) {
@@ -399,11 +431,60 @@ public class VehicleInteractionListener implements Listener {
     public void onInteractVehicleEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Entity clicked = event.getRightClicked();
+        Player player = event.getPlayer();
+
+        // Quick Share / Unshare Driver by Shift+Right-Clicking another player while holding a bound Smart Key
+        if (clicked instanceof Player targetPlayer && player.isSneaking() && !targetPlayer.getUniqueId().equals(player.getUniqueId())) {
+            ItemStack mainHand = player.getInventory().getItemInMainHand();
+            VehicleItemManager.ItemKind handKind = itemManager.getItemKind(mainHand);
+            if (handKind == VehicleItemManager.ItemKind.VEHICLE_KEY || handKind == VehicleItemManager.ItemKind.KEYFOB) {
+                UUID boundUuid = itemManager.getKeyfobVehicleUuid(mainHand);
+                if (boundUuid != null) {
+                    event.setCancelled(true);
+                    OwnedVehicle keyOv = vehicleManager.getOwnedVehicle(boundUuid).orElse(null);
+                    if (keyOv == null) {
+                        player.sendMessage(MM.deserialize("<red>The vehicle bound to this key no longer exists."));
+                        return;
+                    }
+                    if (!player.getUniqueId().equals(keyOv.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                        player.sendMessage(MM.deserialize("<red>Only the vehicle owner can share/unshare drivers."));
+                        return;
+                    }
+                    if (itemManager.getKeyGeneration(mainHand) != keyOv.getKeyGeneration()) {
+                        MessageService.sendOrFallback(messageService, player, "key-invalidated", Map.of(),
+                                "<red>🔒 This key has been invalidated (vehicle was re-keyed or transferred).");
+                        return;
+                    }
+                    String vName = keyOv.getCustomName() != null ? keyOv.getCustomName() : keyOv.getTemplateId();
+                    boolean wasShared = keyOv.isSharedDriver(targetPlayer.getUniqueId());
+                    if (wasShared) {
+                        keyOv.removeSharedDriver(targetPlayer.getUniqueId());
+                        vehicleManager.saveOwnedVehicle(keyOv);
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 0.8f);
+                        MessageService.sendOrFallback(messageService, player, "key-shared-removed",
+                                Map.of("name", vName, "player", targetPlayer.getName()),
+                                "<yellow>✖ Removed <white>%player%</white> from shared drivers on <gold>%name%</gold>.");
+                        targetPlayer.sendMessage(MM.deserialize("<yellow>Your shared access to <gold><v></gold> was removed by <white><o></white>.",
+                                Placeholder.unparsed("v", vName), Placeholder.unparsed("o", player.getName())));
+                    } else {
+                        keyOv.addSharedDriver(targetPlayer.getUniqueId());
+                        vehicleManager.saveOwnedVehicle(keyOv);
+                        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.35f);
+                        MessageService.sendOrFallback(messageService, player, "key-shared-added",
+                                Map.of("name", vName, "player", targetPlayer.getName()),
+                                "<green>✔ Shared <gold>%name%</gold> with <white>%player%</white> via Smart Key.");
+                        targetPlayer.sendMessage(MM.deserialize("<green>🔑 <white><o></white> shared their vehicle <gold><v></gold> with you!",
+                                Placeholder.unparsed("o", player.getName()), Placeholder.unparsed("v", vName)));
+                    }
+                    return;
+                }
+            }
+        }
+
         Optional<ActiveVehicle> opt = vehicleManager.getVehicleByEntity(clicked);
         if (opt.isEmpty()) return;
 
         event.setCancelled(true);
-        Player player = event.getPlayer();
         ActiveVehicle vehicle = opt.get();
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         VehicleTemplate tpl = vehicle.getTemplate();
@@ -599,9 +680,10 @@ public class VehicleInteractionListener implements Listener {
                 player.sendMessage(MM.deserialize("<green>✨ Equipped <color:" + fx.swatchHex() + ">" + fx.displayName() + "</color> animated wrap!"));
                 return true;
             }
-            case VEHICLE_KEY -> {
+            case VEHICLE_KEY, KEYFOB -> {
                 UUID boundUuid = itemManager.getKeyfobVehicleUuid(held);
                 if (player.isSneaking() && boundUuid != null && boundUuid.equals(owned.getVehicleUuid())
+                        && itemManager.getKeyGeneration(held) == owned.getKeyGeneration()
                         && CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.RIDE)) {
                     vehicleManager.despawnVehicle(owned.getVehicleUuid());
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 0.8f);

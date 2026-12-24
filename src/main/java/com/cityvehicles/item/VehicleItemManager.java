@@ -186,19 +186,22 @@ public class VehicleItemManager {
         return createKeyfob(vehicleUuid, vehicleName, 0);
     }
 
+    /** Creates a unified Smart Vehicle Key bound to the given vehicle (uses custom vehicle key icon when template is supplied). */
     public ItemStack createKeyfob(UUID vehicleUuid, String vehicleName, int keyGeneration) {
         ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
-        ItemMeta meta = item.getItemMeta();
-        String safeName = vehicleName != null ? vehicleName : "Vehicle";
-        meta.displayName(noItalic("<aqua>🔑 Remote Keyfob <gray>(<name>)", Placeholder.unparsed("name", safeName)));
-        meta.lore(List.of(
-                noItalic("<gray>Vehicle ID: <white>" + vehicleUuid.toString().substring(0, 8)),
-                noItalic("<yellow>Right-Click <gray>to lock/unlock doors remotely")
-        ));
-        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.KEYFOB.name());
-        meta.getPersistentDataContainer().set(vehicleUuidKey, PersistentDataType.STRING, vehicleUuid.toString());
-        meta.getPersistentDataContainer().set(keyGenKey, PersistentDataType.INTEGER, keyGeneration);
-        item.setItemMeta(meta);
+        updateVehicleKeyMeta(item, null, vehicleName != null ? vehicleName : "Vehicle", vehicleUuid, keyGeneration);
+        return item;
+    }
+
+    public ItemStack createUnifiedKey(VehicleTemplate template, com.cityvehicles.model.OwnedVehicle ov) {
+        if (ov == null) return null;
+        String displayName = ov.getCustomName() != null ? ov.getCustomName()
+                : (template != null ? template.displayName() : ov.getTemplateId());
+        if (template != null) {
+            return createVehicleKey(template, ov.getVehicleUuid(), displayName, ov.getKeyGeneration());
+        }
+        ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK);
+        updateVehicleKeyMeta(item, ov.getTemplateId(), displayName, ov.getVehicleUuid(), ov.getKeyGeneration());
         return item;
     }
 
@@ -276,21 +279,25 @@ public class VehicleItemManager {
         String safeName = displayName != null && !displayName.isBlank() ? displayName : templateId;
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(kindKey, PersistentDataType.STRING, ItemKind.VEHICLE_KEY.name());
-        pdc.set(templateIdKey, PersistentDataType.STRING, templateId);
+        if (templateId != null && !templateId.isBlank()) {
+            pdc.set(templateIdKey, PersistentDataType.STRING, templateId);
+        }
         if (boundVehicleUuid == null) {
             meta.displayName(noItalic("<gold>🔑 Vehicle Key: <yellow><name>", Placeholder.unparsed("name", safeName)));
             meta.lore(List.of(
-                    noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId)),
+                    noItalic("<gray>Blueprint: <white><id>", Placeholder.unparsed("id", templateId != null ? templateId : "unknown")),
                     noItalic("<yellow>Right-Click ground <gray>to claim & spawn into your Garage!"),
                     noItalic("<dark_gray>Unredeemed · Ready for crafting & trading")
             ));
             pdc.remove(vehicleUuidKey);
         } else {
-            meta.displayName(noItalic("<aqua>🔑 Key: <white><name>", Placeholder.unparsed("name", safeName)));
+            meta.displayName(noItalic("<aqua>🔑 Smart Key: <white><name>", Placeholder.unparsed("name", safeName)));
             meta.lore(List.of(
                     noItalic("<gray>Vehicle ID: <white>" + boundVehicleUuid.toString().substring(0, 8)),
-                    noItalic("<yellow>Right-Click <gray>to Spawn or Lock/Unlock (16 blocks)"),
-                    noItalic("<aqua>Shift+Right-Click vehicle <gray>to Recall into Garage")
+                    noItalic("<yellow>Right-Click <gray>Spawn (stored) / Lock-Unlock (32m)"),
+                    noItalic("<aqua>Shift+Right-Click car <gray>Recall into Garage"),
+                    noItalic("<light_purple>Shift+Right-Click player <gray>Share / Unshare driver"),
+                    noItalic("<green>Left-Click <gray>Ping & locate · <dark_gray>Shift+Left <gray>Access GUI")
             ));
             pdc.set(vehicleUuidKey, PersistentDataType.STRING, boundVehicleUuid.toString());
             pdc.set(keyGenKey, PersistentDataType.INTEGER, keyGeneration);

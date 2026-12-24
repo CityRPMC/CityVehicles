@@ -273,7 +273,7 @@ final class ShopAndGuideMenus {
             return;
         }
         if (slot == 49) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
             gui.openGarageMenu(player, g);
             return;
         }
@@ -476,7 +476,7 @@ final class ShopAndGuideMenus {
 
     void handleGuideClick(Player player, int slot) {
         if (slot == 29) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
             gui.openGarageMenu(player, g);
         } else if (slot == 31) {
             gui.openDealershipShop(player);

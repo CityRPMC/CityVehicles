@@ -128,7 +128,8 @@ public class DatabaseManager {
                     persistent_y REAL DEFAULT 0.0,
                     persistent_z REAL DEFAULT 0.0,
                     persistent_yaw REAL DEFAULT 0.0,
-                    odometer_km REAL NOT NULL DEFAULT 0.0
+                    odometer_km REAL NOT NULL DEFAULT 0.0,
+                    favorite INTEGER NOT NULL DEFAULT 0
                 );
             """);
 
@@ -156,7 +157,8 @@ public class DatabaseManager {
                     {"body_health", "ALTER TABLE cv_vehicles ADD COLUMN body_health REAL NOT NULL DEFAULT 100.0;"},
                     {"tire_health", "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;"},
                     {"battery_health", "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;"},
-                    {"odometer_km", "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"}
+                    {"odometer_km", "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"},
+                    {"favorite", "ALTER TABLE cv_vehicles ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;"}
             };
             for (String[] m : migrations) {
                 if (!existingCols.contains(m[0])) {
@@ -368,8 +370,8 @@ public class DatabaseManager {
                 persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
                 shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
                 registration_expires, insured_until, insurance_claim_used,
-                engine_health, body_health, tire_health, battery_health, odometer_km
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                engine_health, body_health, tire_health, battery_health, odometer_km, favorite
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -420,6 +422,7 @@ public class DatabaseManager {
                 ps.setDouble(42, v.getTireHealth());
                 ps.setDouble(43, v.getBatteryHealth());
                 ps.setDouble(44, v.getOdometerKm());
+                ps.setInt(45, v.isFavorite() ? 1 : 0);
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -500,6 +503,7 @@ public class DatabaseManager {
                             rs.getDouble("battery_health")
                     );
                     v.setOdometerKm(rs.getDouble("odometer_km"));
+                    v.setFavorite(rs.getInt("favorite") != 0);
                 } catch (SQLException ignored) {
                 }
                 result.add(v);

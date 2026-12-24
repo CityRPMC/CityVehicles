@@ -126,7 +126,7 @@ final class EcosystemGuiMenus {
         CityTaxesBridge taxes = gui.getTaxesBridge();
         MessageService ms = gui.getMessageService();
         if (slot == 45) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
             gui.openGarageMenu(player, g);
             return;
         }
@@ -301,7 +301,7 @@ final class EcosystemGuiMenus {
     void handleContractsClick(Player player, CityMenuHolder holder, int slot, ClickType clickType) {
         AgreementManager agm = gui.getAgreementManager();
         if (slot == 45) {
-            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+            Garage g = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
             gui.openGarageMenu(player, g);
             return;
         }
@@ -465,7 +465,8 @@ final class EcosystemGuiMenus {
             if (auditLog != null) {
                 auditLog.log(player, "VEHICLE_REKEY", ov, "gen=" + ov.getKeyGeneration());
             }
-            VehicleItemManager.giveItemOrDrop(player, itemManager.createKeyfob(ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration()));
+            var tpl = vehicleManager.getTemplate(ov.getTemplateId()).orElse(null);
+            VehicleItemManager.giveItemOrDrop(player, itemManager.createUnifiedKey(tpl, ov));
             player.playSound(player.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.9f, 1.3f);
             MessageService.sendOrFallback(gui.getMessageService(), player, "vehicle-rekeyed",
                     Map.of("plate", ov.getLicensePlate() != null ? ov.getLicensePlate() : ov.getTemplateId()),
@@ -664,5 +665,83 @@ final class EcosystemGuiMenus {
                     muted ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
             openPrefsMenu(player);
         }
+    }
+
+    // =========================================================================
+    // MOVE VEHICLE TO GARAGE GUI
+    // =========================================================================
+
+    void openMoveToGarageMenu(Player player, OwnedVehicle ov) {
+        List<Garage> targets = new ArrayList<>();
+        Garage personal = vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
+        targets.add(personal);
+        for (Garage g : vehicleManager.getAccessibleGarages(player.getUniqueId())) {
+            if (!g.getName().equalsIgnoreCase(personal.getName())) {
+                targets.add(g);
+            }
+        }
+        List<String> garageNames = targets.stream().map(Garage::getName).toList();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.MOVE_TO_GARAGE, ov.getVehicleUuid(), ov.getGarageName(), null, 0, List.of(), garageNames
+        );
+        Inventory inv = Bukkit.createInventory(holder, 36, GuiManager.noItalic("<dark_gray>🏘 Move Vehicle to Garage"));
+        int slot = 0;
+        for (Garage g : targets) {
+            if (slot >= 27) break;
+            boolean current = g.getName().equalsIgnoreCase(ov.getGarageName());
+            Material mat = current ? Material.LIME_CONCRETE : (g.isPersonal() ? Material.ENDER_CHEST : Material.CHEST);
+            inv.setItem(slot++, GuiManager.makeButton(mat,
+                    (current ? "<green>✔ " : "<aqua>🏘 ") + g.getDisplayName(),
+                    List.of(
+                            "<gray>ID: <white>" + g.getName() + " <dark_gray>(" + (g.isPersonal() ? "Personal" : "Shared/Corp") + ")",
+                            "<gray>Vehicles: <white>" + g.getVehicleUuids().size(),
+                            current ? "<green>Current garage" : "<yellow>Click <gray>to move vehicle here"
+                    )));
+        }
+        GuiManager.fillRange(inv, 27, 35);
+        inv.setItem(31, GuiManager.makeButton(Material.ARROW, "<yellow>⬅ Back", List.of("<gray>Return to Upgrades / Garage")));
+        player.openInventory(inv);
+    }
+
+    void handleMoveToGarageClick(Player player, CityMenuHolder holder, int slot) {
+        OwnedVehicle ov = vehicleManager.getOwnedVehicle(holder.targetVehicleUuid()).orElse(null);
+        if (ov == null) {
+            player.closeInventory();
+            return;
+        }
+        if (slot == 31) {
+            gui.openUpgradeTuningMenu(player, ov);
+            return;
+        }
+        if (slot < 0 || slot >= holder.slotTemplates().size()) return;
+        if (CityPermissions.isTitleLocked(ov) && !CityPermissions.isAdmin(player)) {
+            player.sendMessage(GuiManager.mm("<red>⚠ " + MessageService.escape(CityPermissions.describeTitleLock(ov))));
+            return;
+        }
+        if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+            player.sendMessage(GuiManager.mm("<red>Only the vehicle owner can transfer it between garages."));
+            return;
+        }
+        String destName = holder.slotTemplates().get(slot);
+        Garage dest = vehicleManager.getGarage(destName).orElse(null);
+        if (dest == null) return;
+        if (dest.getName().equalsIgnoreCase(ov.getGarageName())) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 0.9f);
+            return;
+        }
+        vehicleManager.getGarage(ov.getGarageName()).ifPresent(old -> {
+            old.getVehicleUuids().remove(ov.getVehicleUuid());
+            vehicleManager.saveGarage(old);
+        });
+        ov.setGarageName(dest.getName());
+        dest.getVehicleUuids().add(ov.getVehicleUuid());
+        vehicleManager.saveGarage(dest);
+        vehicleManager.saveOwnedVehicle(ov);
+        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.3f);
+        String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
+        MessageService.sendOrFallback(gui.getMessageService(), player, "garage-moved",
+                Map.of("name", vName, "garage", dest.getDisplayName()),
+                "<green>✔ Moved <gold>%name%</gold> to garage <aqua>%garage%</aqua>.");
+        openMoveToGarageMenu(player, ov);
     }
 }

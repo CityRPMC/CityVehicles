@@ -58,7 +58,11 @@ limits:
   # Auto-return abandoned empty vehicles to garage after this many idle minutes (0 = disabled)
   idle-despawn-minutes: 30
   # Auto-return empty personal vehicles after their owner stays offline this many minutes (0 = disabled)
-  store-on-quit-minutes: 0
+  store-on-quit-minutes: 15
+
+keys:
+  # Fee to cut a replacement Smart Vehicle Key via /v key or Dashboard (automatically re-keys & invalidates lost key)
+  replacement-cost: 150.0
 
 # VehiclesPlus armor-stand layout calibration (live-tunable via /cvadmin calibrate <key> <value>)
 vehiclesplus:

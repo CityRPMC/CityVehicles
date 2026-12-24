@@ -253,7 +253,7 @@ public class VehicleManager implements VehiclesAPI {
         if (removed == null) return false;
         ActiveVehicle active = activeByVehicleUuid.get(vehicleUuid);
         if (active != null) {
-            active.syncTrunkToOwnedVehicle();
+            active.closeAndSyncTrunk();
         }
         // Fix B4: return trunk items safely instead of deleting them!
         if (removed.getOwnerUuid() != null && removed.getTrunkContents() != null) {
@@ -267,6 +267,15 @@ public class VehicleManager implements VehiclesAPI {
         }
         database.queueDeleteVehicle(vehicleUuid);
         return true;
+    }
+
+    public static final int MAX_FAVORITES_PER_OWNER = 3;
+
+    public long countFavoriteVehicles(UUID ownerUuid) {
+        if (ownerUuid == null) return 0L;
+        return ownedVehicles.values().stream()
+                .filter(v -> ownerUuid.equals(v.getOwnerUuid()) && v.isFavorite())
+                .count();
     }
 
     public long countOwnedVehicles(UUID ownerUuid) {
@@ -382,7 +391,7 @@ public class VehicleManager implements VehiclesAPI {
             OwnedVehicle ov = ownedVehicles.get(vUuid);
             if (ov == null) continue;
             Garage target = ov.getOwnerUuid() != null
-                    ? getOrCreatePersonalGarage(ov.getOwnerUuid(), ov.getOwnerUuid().toString())
+                    ? getOrCreatePersonalGarage(ov.getOwnerUuid())
                     : getOrCreateGarageByName(null, "server");
             ov.setGarageName(target.getName());
             target.getVehicleUuids().add(vUuid);
@@ -408,6 +417,13 @@ public class VehicleManager implements VehiclesAPI {
         if (!g.isPersonal() || g.getOwnerUuid() == null) return;
         personalGarageByOwner.merge(g.getOwnerUuid(), g,
                 (existing, candidate) -> candidate.getVehicleUuids().size() > existing.getVehicleUuids().size() ? candidate : existing);
+    }
+
+    public Garage getOrCreatePersonalGarage(UUID ownerUuid) {
+        if (ownerUuid == null) {
+            return getOrCreateGarageByName(null, "server");
+        }
+        return getOrCreatePersonalGarage(ownerUuid, ownerUuid.toString());
     }
 
     public Garage getOrCreatePersonalGarage(UUID ownerUuid, String fallbackName) {
@@ -579,12 +595,21 @@ public class VehicleManager implements VehiclesAPI {
         }
 
         Location targetLoc = preEvent.getSpawnLocation();
-        if (ownedVehicle.isPersistentSpawn() && targetLoc.getWorld() != null) {
-            ownedVehicle.setPersistentWorld(targetLoc.getWorld().getName());
-            ownedVehicle.setPersistentX(targetLoc.getX());
-            ownedVehicle.setPersistentY(targetLoc.getY());
-            ownedVehicle.setPersistentZ(targetLoc.getZ());
-            ownedVehicle.setPersistentYaw(targetLoc.getYaw());
+        if (targetLoc.getWorld() != null) {
+            Location clearLoc = findClearSpawnLocation(targetLoc, template);
+            if (clearLoc == null) {
+                if (spawner != null) {
+                    spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                            .deserialize("<red>⚠ Not enough clear space to spawn <gold>"
+                                    + com.cityvehicles.message.MessageService.escape(template.displayName())
+                                    + "</gold> here (blocked by walls or ceiling)."));
+                }
+                return Optional.empty();
+            }
+            targetLoc = clearLoc;
+        }
+        if (ownedVehicle.isPersistentSpawn()) {
+            ownedVehicle.rememberParkedAt(targetLoc);
         }
 
         ActiveVehicle active = new ActiveVehicle(ownedVehicle, template, targetLoc);
@@ -597,6 +622,72 @@ public class VehicleManager implements VehiclesAPI {
 
         Bukkit.getPluginManager().callEvent(new VehicleSpawnedEvent(active, spawner));
         return Optional.of(active);
+    }
+
+    /**
+     * Pure testable AABB clearance check over a vehicle's footprint at low, mid, and roof heights.
+     */
+    public static boolean isBoxClear(
+            java.util.function.Predicate<int[]> isSolidBlock,
+            double centerX,
+            double baseY,
+            double centerZ,
+            double halfWidth,
+            double halfLength,
+            double bodyHeight
+    ) {
+        if (isSolidBlock == null) return true;
+        double hw = Math.max(0.3, halfWidth * 0.85);
+        double hl = Math.max(0.4, halfLength * 0.85);
+        double h = Math.max(1.2, bodyHeight);
+        double[] ys = {baseY + 0.35, baseY + h * 0.55, baseY + h - 0.15};
+        double[] xs = {centerX - hw, centerX, centerX + hw};
+        double[] zs = {centerZ - hl, centerZ, centerZ + hl};
+        for (double y : ys) {
+            int by = (int) Math.floor(y);
+            for (double x : xs) {
+                int bx = (int) Math.floor(x);
+                for (double z : zs) {
+                    int bz = (int) Math.floor(z);
+                    if (isSolidBlock.test(new int[]{bx, by, bz})) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Tries the requested location and small horizontal nudges before refusing a spawn inside walls/ceilings. */
+    public Location findClearSpawnLocation(Location requested, VehicleTemplate template) {
+        if (requested == null || requested.getWorld() == null || template == null) {
+            return requested;
+        }
+        org.bukkit.World world = requested.getWorld();
+        double hw = template.stats().hitboxWidth() * 0.5;
+        double hl = template.stats().hitboxLength() * 0.5;
+        double h = template.stats().hitboxHeight();
+        java.util.function.Predicate<int[]> solidCheck = coords -> {
+            org.bukkit.block.Block b = world.getBlockAt(coords[0], coords[1], coords[2]);
+            return !b.isPassable() && b.getType().isSolid();
+        };
+        double yawRad = Math.toRadians(-requested.getYaw());
+        double fx = Math.sin(yawRad);
+        double fz = Math.cos(yawRad);
+        double rx = Math.cos(yawRad);
+        double rz = -Math.sin(yawRad);
+        double[][] nudges = {
+                {0, 0}, {1.2, 0}, {-1.2, 0}, {0, 1.2}, {0, -1.2},
+                {2.0, 0}, {0, 2.0}, {0, -2.0}
+        };
+        for (double[] n : nudges) {
+            double cx = requested.getX() + fx * n[0] + rx * n[1];
+            double cz = requested.getZ() + fz * n[0] + rz * n[1];
+            if (isBoxClear(solidCheck, cx, requested.getY(), cz, hw, hl, h)) {
+                return new Location(world, cx, requested.getY(), cz, requested.getYaw(), requested.getPitch());
+            }
+        }
+        return null;
     }
 
     /** Spawns a non-persistent transient vehicle (autonomous transit shuttle or ambient NPC traffic) with zero DB writes. */
@@ -667,17 +758,12 @@ public class VehicleManager implements VehiclesAPI {
         // Cleanly unhitch any towing links
         clearTowLinks(active);
 
-        active.syncTrunkToOwnedVehicle();
+        active.closeAndSyncTrunk();
         OwnedVehicle ov = active.getOwnedVehicle();
         if (clearPersistentFlag && !active.isShowroomDisplay()) {
             ov.setPersistentSpawn(false);
-        } else if (ov.isPersistentSpawn() && active.getLocation().getWorld() != null) {
-            Location loc = active.getLocation();
-            ov.setPersistentWorld(loc.getWorld().getName());
-            ov.setPersistentX(loc.getX());
-            ov.setPersistentY(loc.getY());
-            ov.setPersistentZ(loc.getZ());
-            ov.setPersistentYaw(loc.getYaw());
+        } else if (ov.isPersistentSpawn()) {
+            ov.rememberParkedAt(active.getLocation());
         }
 
         for (UUID playerUuid : active.getSeatedPlayers().values()) {
@@ -768,15 +854,10 @@ public class VehicleManager implements VehiclesAPI {
         for (UUID uuid : activeByVehicleUuid.keySet().stream().toList()) {
             ActiveVehicle active = activeByVehicleUuid.remove(uuid);
             if (active != null) {
-                active.syncTrunkToOwnedVehicle();
+                active.closeAndSyncTrunk();
                 OwnedVehicle ov = active.getOwnedVehicle();
-                if (ov.isPersistentSpawn() && active.getLocation().getWorld() != null) {
-                    Location loc = active.getLocation();
-                    ov.setPersistentWorld(loc.getWorld().getName());
-                    ov.setPersistentX(loc.getX());
-                    ov.setPersistentY(loc.getY());
-                    ov.setPersistentZ(loc.getZ());
-                    ov.setPersistentYaw(loc.getYaw());
+                if (ov.isPersistentSpawn()) {
+                    ov.rememberParkedAt(active.getLocation());
                 }
                 renderer.destroy(active);
                 active.removeAllEntities();
@@ -959,8 +1040,13 @@ public class VehicleManager implements VehiclesAPI {
             UUID ownerId = av != null ? av.getOwnedVehicle().getOwnerUuid() : null;
             if (despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true, false) && ownerId != null) {
                 autoStoredCountsByOwner.merge(ownerId, 1, Integer::sum);
+                if (countActiveOwnedVehicles(ownerId) == 0) {
+                    ownerDisconnectedAtMs.remove(ownerId);
+                }
             }
         }
+        // Prune owners who have no remaining active vehicles
+        ownerDisconnectedAtMs.keySet().removeIf(ownerId -> countActiveOwnedVehicles(ownerId) == 0);
         return expired.size();
     }
 

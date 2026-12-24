@@ -134,17 +134,53 @@ public class ActiveVehicle {
         this.ownedVehicle = ownedVehicle;
         this.template = template;
         this.location = spawnLocation.clone();
-        if (template.hasTrunk() && Bukkit.getServer() != null) {
-            int size = Math.max(9, Math.min(54, template.trunkSlots()));
-            this.trunkInventory = Bukkit.createInventory(null, size,
-                    Component.text("Trunk: " + (ownedVehicle.getCustomName() != null ? ownedVehicle.getCustomName() : template.displayName())));
-            if (ownedVehicle.getTrunkContents() != null) {
-                var contents = ownedVehicle.getTrunkContents();
-                for (int i = 0; i < Math.min(size, contents.length); i++) {
-                    this.trunkInventory.setItem(i, contents[i]);
+        if ((template.hasTrunk() || hasNonEmptyItems(ownedVehicle.getTrunkContents())) && Bukkit.getServer() != null) {
+            int size = computeEffectiveTrunkSize(template.trunkSlots(), ownedVehicle.getTrunkContents());
+            if (size > 0) {
+                TrunkInventoryHolder holder = new TrunkInventoryHolder(ownedVehicle.getVehicleUuid());
+                this.trunkInventory = Bukkit.createInventory(holder, size,
+                        Component.text("Trunk: " + (ownedVehicle.getCustomName() != null ? ownedVehicle.getCustomName() : template.displayName())));
+                holder.setInventory(this.trunkInventory);
+                if (ownedVehicle.getTrunkContents() != null) {
+                    var contents = ownedVehicle.getTrunkContents();
+                    for (int i = 0; i < Math.min(size, contents.length); i++) {
+                        this.trunkInventory.setItem(i, contents[i] != null ? contents[i].clone() : null);
+                    }
                 }
             }
         }
+    }
+
+    private static boolean hasNonEmptyItems(org.bukkit.inventory.ItemStack[] items) {
+        if (items == null) return false;
+        for (org.bukkit.inventory.ItemStack it : items) {
+            if (it != null && !it.getType().isAir()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Computes a safe Minecraft chest inventory size (0 or multiple of 9 in 9..54) that honors the
+     * class-scaled {@code templateTrunkSlots} while guaranteeing existing saved items are never truncated.
+     */
+    public static int computeEffectiveTrunkSize(int templateTrunkSlots, org.bukkit.inventory.ItemStack[] existingContents) {
+        int highestOccupied = -1;
+        if (existingContents != null) {
+            for (int i = existingContents.length - 1; i >= 0; i--) {
+                org.bukkit.inventory.ItemStack it = existingContents[i];
+                if (it != null && !it.getType().isAir()) {
+                    highestOccupied = i;
+                    break;
+                }
+            }
+        }
+        if (templateTrunkSlots <= 0 && highestOccupied < 0) {
+            return 0;
+        }
+        int baseRounded = templateTrunkSlots > 0 ? ((templateTrunkSlots + 8) / 9) * 9 : 9;
+        int minForItems = highestOccupied >= 0 ? ((highestOccupied + 9) / 9) * 9 : 9;
+        int size = Math.max(baseRounded, minForItems);
+        return Math.max(9, Math.min(54, size));
     }
 
     public UUID getVehicleUuid() {
@@ -943,9 +979,27 @@ public class ActiveVehicle {
     }
 
     public void syncTrunkToOwnedVehicle() {
-        if (trunkInventory != null) {
-            ownedVehicle.setTrunkContents(trunkInventory.getContents());
+        if (trunkInventory == null) return;
+        org.bukkit.inventory.ItemStack[] raw = trunkInventory.getContents();
+        org.bukkit.inventory.ItemStack[] copy = new org.bukkit.inventory.ItemStack[raw.length];
+        for (int i = 0; i < raw.length; i++) {
+            copy[i] = (raw[i] != null && !raw[i].getType().isAir()) ? raw[i].clone() : null;
         }
+        ownedVehicle.setTrunkContents(copy);
+    }
+
+    /**
+     * Closes all open trunk viewers, snapshots cloned contents into {@link OwnedVehicle}, and clears
+     * the live inventory so stale viewers can never duplicate items across despawn/transfer/shutdown.
+     */
+    public void closeAndSyncTrunk() {
+        if (trunkInventory == null) return;
+        syncTrunkToOwnedVehicle();
+        for (org.bukkit.entity.HumanEntity viewer : new java.util.ArrayList<>(trunkInventory.getViewers())) {
+            viewer.closeInventory();
+        }
+        trunkInventory.clear();
+        trunkOpen = false;
     }
 
     public Collection<UUID> getAllSpawnedEntityUuids() {

@@ -11,6 +11,7 @@ import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.Garage;
@@ -54,6 +55,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -83,7 +85,8 @@ public class GuiManager implements Listener {
         TICKETS,
         CONTRACTS,
         RADIO_PICKER,
-        PREFS
+        PREFS,
+        MOVE_TO_GARAGE
     }
 
     public record CityMenuHolder(
@@ -183,6 +186,7 @@ public class GuiManager implements Listener {
     public void openContractsMenu(Player player, int page) { ecosystemMenus.openContractsMenu(player, page); }
     public void openRadioPickerMenu(Player player, ActiveVehicle active) { ecosystemMenus.openRadioPickerMenu(player, active); }
     public void openPrefsMenu(Player player) { ecosystemMenus.openPrefsMenu(player); }
+    public void openMoveToGarageMenu(Player player, OwnedVehicle ov) { ecosystemMenus.openMoveToGarageMenu(player, ov); }
 
     // =========================================================================
     // 1. PAGINATED 3D GARAGE MENU
@@ -286,11 +290,13 @@ public class GuiManager implements Listener {
             } else if (isActive) {
                 Location al = active.getLocation();
                 String wName = al.getWorld() != null ? al.getWorld().getName() : "world";
-                lore.add(noItalic(String.format("<green>● Active: <white>%s (%.0f, %.0f, %.0f)%s",
-                        wName, al.getX(), al.getY(), al.getZ(), ov.isPersistentSpawn() ? " [Parked]" : "")));
-                lore.add(noItalic("<yellow>Left-Click <gray>to Store <dark_gray>| <aqua>Shift+Left <gray>to Locate"));
+                String badge = ov.isPersistentSpawn() ? "<aqua>🅿 Parked" : "<green>● Active";
+                lore.add(noItalic(String.format("%s: <white>%s (%.0f, %.0f, %.0f)",
+                        badge, wName, al.getX(), al.getY(), al.getZ())));
+                lore.add(noItalic("<yellow>Left-Click <gray>Store <dark_gray>| <aqua>Shift+Left <gray>Locate <dark_gray>| <gold>Shift+Right <gray>★ Pin"));
             } else {
-                lore.add(noItalic("<yellow>Left-Click <gray>to Spawn at your location"));
+                lore.add(noItalic("<gray>🏠 Stored in Garage"));
+                lore.add(noItalic("<yellow>Left-Click <gray>Spawn <dark_gray>| <gold>Shift+Right <gray>★ Pin"));
             }
             if (agreementManager != null) {
                 var agOpt = agreementManager.getActiveForVehicle(ov.getVehicleUuid());
@@ -308,7 +314,7 @@ public class GuiManager implements Listener {
             ItemStack icon = itemManager.createVehicleDisplayIcon(
                     tpl,
                     ov.getPaintRgb(),
-                    "<gold><vname>",
+                    (ov.isFavorite() ? "<gold>★ " : "<gold>") + "<vname>",
                     Placeholder.unparsed("vname", ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId()),
                     lore
             );
@@ -386,6 +392,8 @@ public class GuiManager implements Listener {
             default -> Comparator.comparing(GuiManager::safeVehicleName, String.CASE_INSENSITIVE_ORDER);
         };
 
+        // Favorites always sort to the top, then secondary sort mode
+        Comparator<OwnedVehicle> favComp = Comparator.comparing(OwnedVehicle::isFavorite).reversed().thenComparing(comp);
         return vehicles.stream()
                 .filter(ov -> switch (filter) {
                     case "ACTIVE" -> activeSet.contains(ov.getVehicleUuid());
@@ -393,7 +401,7 @@ public class GuiManager implements Listener {
                     case "SHARED" -> !ov.getSharedDrivers().isEmpty();
                     default -> true;
                 })
-                .sorted(comp)
+                .sorted(favComp)
                 .toList();
     }
 
@@ -518,17 +526,29 @@ public class GuiManager implements Listener {
         inv.setItem(8, makeButton(Material.SPYGLASS, "<aqua>📊 Vehicle Diagnostics", diagLore));
 
         fillRange(inv, 9, 17);
+        inv.setItem(11, makeButton(ov.isFavorite() ? Material.GOLD_INGOT : Material.IRON_INGOT,
+                ov.isFavorite() ? "<gold>★ Favorite: PINNED" : "<gray>☆ Favorite: OFF",
+                List.of("<gray>Pinned cars stay at the top of your Garage", "<yellow>Click <gray>to toggle (max " + VehicleManager.MAX_FAVORITES_PER_OWNER + ")")));
         inv.setItem(13, makeButton(Material.COMPARATOR, "<light_purple>⚙ Driver Preferences",
                 List.of("<gray>Units: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(dPrefs.speedUnit())
                         + " <dark_gray>| <gray>HUD: <white>" + dPrefs.hudMode().name(),
                         "<yellow>Click <gray>to open Preferences GUI")));
+        inv.setItem(15, makeButton(Material.ENDER_CHEST, "<aqua>🏘 Move to Garage",
+                List.of("<gray>Current: <white>" + (ov.getGarageName() != null ? ov.getGarageName() : "personal"),
+                        "<yellow>Click <gray>to move between Personal/Shared/Corp garages")));
 
-        if (tpl.hasTrunk()) {
-            inv.setItem(18, makeButton(Material.CHEST, "<gold>📦 Open Trunk Storage", List.of("<gray>Access the vehicle's rear cargo bay")));
+        if (tpl.hasTrunk() && active.getTrunkInventory() != null) {
+            int used = 0;
+            int cap = active.getTrunkInventory().getSize();
+            for (ItemStack it : active.getTrunkInventory().getContents()) {
+                if (it != null && !it.getType().isAir()) used++;
+            }
+            inv.setItem(18, makeButton(Material.CHEST, "<gold>📦 Open Trunk Storage",
+                    List.of("<gray>Cargo: <white>" + used + "/" + cap + " slots used", "<yellow>Click <gray>within 6 blocks to open")));
         }
         inv.setItem(19, makeButton(ov.isLocked() ? Material.IRON_DOOR : Material.OAK_DOOR,
-                ov.isLocked() ? "<red>🔒 Doors: LOCKED" : "<green>🔓 Doors: UNLOCKED",
-                List.of("<yellow>Click <gray>to toggle door locks")));
+                ov.isLocked() ? "<red>🔒 Fully Locked (No Entry/Trunk)" : "<green>🔓 Unlocked (Passengers Allowed)",
+                List.of("<gray>Owner & shared drivers can always drive", "<yellow>Click <gray>to toggle door locks")));
         inv.setItem(20, makeButton(ov.isLightsEnabled() ? Material.SEA_LANTERN : Material.GLASS,
                 ov.isLightsEnabled() ? "<aqua>💡 Headlights: ON" : "<gray>💡 Headlights: OFF",
                 List.of("<yellow>Click <gray>to toggle headlights")));
@@ -544,8 +564,11 @@ public class GuiManager implements Listener {
                     ov.isSirensEnabled() ? "<red>🚨 Emergency Sirens: ON" : "<gray>🚨 Emergency Sirens: OFF",
                     List.of("<yellow>Click <gray>to toggle emergency sirens")));
         }
-        inv.setItem(24, makeButton(Material.TRIPWIRE_HOOK, "<aqua>🔑 Claim Remote Keyfob",
-                List.of("<gray>Get a physical remote lock/unlock keyfob")));
+        double keyCost = configSupplier.get().getDouble("keys.replacement-cost", 150.0);
+        inv.setItem(24, makeButton(Material.TRIPWIRE_HOOK, "<aqua>🔑 Cut Smart Vehicle Key",
+                List.of("<gray>All-in-one: spawn, lock, share, recall & ping",
+                        "<gray>Re-keys car & invalidates lost keys!",
+                        "<gray>Cost: <gold>" + (CityPermissions.isAdmin(player) || keyCost <= 0 ? "Free" : economy.format(keyCost)))));
         inv.setItem(25, makeButton(ov.isPersistentSpawn() ? Material.LODESTONE : Material.COMPASS,
                 ov.isPersistentSpawn() ? "<green>📍 Persistent Parking: ON" : "<gray>📍 Persistent Parking: OFF",
                 List.of("<gray>When ON, this car stays parked in the world across restarts")));
@@ -596,6 +619,25 @@ public class GuiManager implements Listener {
                 List.of("<gray>Pick from 11 GPU-animated wraps (incl. Hello Kitty!)", "<yellow>Click <gray>to open Wrap Picker")));
 
         player.openInventory(inv);
+    }
+
+    private void toggleFavoriteVehicle(Player player, OwnedVehicle ov) {
+        if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+            player.sendMessage(MM.deserialize("<red>Only the vehicle owner can pin favorite vehicles."));
+            return;
+        }
+        if (!ov.isFavorite() && vehicleManager.countFavoriteVehicles(ov.getOwnerUuid()) >= VehicleManager.MAX_FAVORITES_PER_OWNER) {
+            MessageService.sendOrFallback(messageService, player, "favorite-limit",
+                    Map.of("limit", VehicleManager.MAX_FAVORITES_PER_OWNER),
+                    "<yellow>You can pin up to <gold>%limit%</gold> favorite vehicles. Unpin one first!");
+            return;
+        }
+        ov.setFavorite(!ov.isFavorite());
+        vehicleManager.saveOwnedVehicle(ov);
+        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, ov.isFavorite() ? 1.5f : 0.8f);
+        MessageService.sendOrFallback(messageService, player, "favorite-toggled",
+                Map.of("name", safeVehicleName(ov)),
+                "<gold>★ Updated favorite status for <white>%name%</white>.");
     }
 
     private static boolean hasDumpBedPart(VehicleTemplate tpl) {
@@ -812,11 +854,19 @@ public class GuiManager implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof CityMenuHolder) {
             event.setCancelled(true);
+            return;
+        }
+        if (event.getView().getTopInventory().getHolder() instanceof com.cityvehicles.model.TrunkInventoryHolder th) {
+            queueTrunkSyncNextTick(th.vehicleUuid());
         }
     }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof com.cityvehicles.model.TrunkInventoryHolder th) {
+            queueTrunkSyncNextTick(th.vehicleUuid());
+            return;
+        }
         if (!(event.getInventory().getHolder() instanceof CityMenuHolder holder)) {
             return;
         }
@@ -840,6 +890,21 @@ public class GuiManager implements Listener {
             case CONTRACTS -> ecosystemMenus.handleContractsClick(player, holder, slot, event.getClick());
             case RADIO_PICKER -> ecosystemMenus.handleRadioPickerClick(player, holder, slot);
             case PREFS -> ecosystemMenus.handlePrefsClick(player, slot);
+            case MOVE_TO_GARAGE -> ecosystemMenus.handleMoveToGarageClick(player, holder, slot);
+        }
+    }
+
+    private void queueTrunkSyncNextTick(UUID vehicleUuid) {
+        if (vehicleUuid == null || Bukkit.getServer() == null) return;
+        var plugin = Bukkit.getPluginManager().getPlugin("CityVehicles");
+        Runnable sync = () -> vehicleManager.getActiveVehicle(vehicleUuid).ifPresent(av -> {
+            av.syncTrunkToOwnedVehicle();
+            vehicleManager.saveOwnedVehicle(av.getOwnedVehicle());
+        });
+        if (plugin != null && plugin.isEnabled()) {
+            Bukkit.getScheduler().runTask(plugin, sync);
+        } else {
+            sync.run();
         }
     }
 
@@ -847,19 +912,20 @@ public class GuiManager implements Listener {
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player)) return;
         Inventory closed = event.getInventory();
-        for (ActiveVehicle active : vehicleManager.getActiveVehicles()) {
-            if (active.getTrunkInventory() != null && active.getTrunkInventory().equals(closed)) {
-                active.setTrunkOpen(false);
+        if (closed.getHolder() instanceof com.cityvehicles.model.TrunkInventoryHolder th) {
+            vehicleManager.getActiveVehicle(th.vehicleUuid()).ifPresent(active -> {
+                if (closed.getViewers().size() <= 1) {
+                    active.setTrunkOpen(false);
+                }
                 active.syncTrunkToOwnedVehicle();
                 vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
-                break;
-            }
+            });
         }
     }
 
     private void handleGarageClick(Player player, CityMenuHolder holder, int slot, ClickType clickType) {
         Garage g = vehicleManager.getGarage(holder.garageName())
-                .orElseGet(() -> vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString()));
+                .orElseGet(() -> vehicleManager.getOrCreatePersonalGarage(player.getUniqueId()));
         String[] state = (holder.filterKey() != null ? holder.filterKey() : "ALL:NAME").split(":", 2);
         String filter = state.length > 0 ? normalizeGarageFilter(state[0]) : "ALL";
         String sort = state.length > 1 ? normalizeGarageSort(state[1]) : "NAME";
@@ -933,6 +999,11 @@ public class GuiManager implements Listener {
         if (ov == null) return;
         VehicleTemplate tpl = vehicleManager.getTemplate(ov.getTemplateId()).orElse(null);
 
+        if (clickType == ClickType.SHIFT_RIGHT) {
+            toggleFavoriteVehicle(player, ov);
+            openGarageMenu(player, g, holder.page(), filter, sort);
+            return;
+        }
         if (clickType.isRightClick()) {
             if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                 player.sendMessage(MM.deserialize("<red>You do not have permission to tune vehicles in this garage."));
@@ -1049,11 +1120,22 @@ public class GuiManager implements Listener {
             return;
         }
         switch (slot) {
+            case 11 -> {
+                toggleFavoriteVehicle(player, ov);
+                openVehicleDashboard(player, active);
+            }
             case 13 -> openPrefsMenu(player);
+            case 15 -> openMoveToGarageMenu(player, ov);
             case 18 -> {
                 if (!active.getTemplate().hasTrunk() || active.getTrunkInventory() == null) return;
+                if (active.getLocation().getWorld() != player.getWorld()
+                        || active.getLocation().distanceSquared(player.getLocation()) > 6.5 * 6.5) {
+                    player.sendMessage(MM.deserialize("<yellow>Move within 6 blocks of the vehicle to open its trunk."));
+                    return;
+                }
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.OPEN_TRUNK) && ov.isLocked()) {
-                    player.sendMessage(MM.deserialize("<red>You do not have permission to open this locked trunk."));
+                    MessageService.sendOrFallback(messageService, player, "trunk-locked", Map.of(),
+                            "<red>🔒 Vehicle trunk is locked.");
                     return;
                 }
                 active.setTrunkOpen(true);
@@ -1094,12 +1176,29 @@ public class GuiManager implements Listener {
                 openVehicleDashboard(player, active);
             }
             case 24 -> {
-                if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.LOCK)) {
-                    player.sendMessage(MM.deserialize("<red>Only the vehicle owner or authorized members can claim a Keyfob."));
+                if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>Only the vehicle owner can cut a replacement key."));
                     return;
                 }
-                VehicleItemManager.giveItemOrDrop(player, itemManager.createKeyfob(ov.getVehicleUuid(), ov.getCustomName(), ov.getKeyGeneration()));
-                player.sendMessage(MM.deserialize("<aqua>🔑 Added Remote Keyfob to your inventory."));
+                if (CityPermissions.isTitleLocked(ov) && !CityPermissions.isAdmin(player)) {
+                    player.sendMessage(MM.deserialize("<red>" + MessageService.escape(CityPermissions.describeTitleLock(ov))));
+                    return;
+                }
+                double fee = configSupplier.get().getDouble("keys.replacement-cost", 150.0);
+                if (!CityPermissions.isAdmin(player) && fee > 0.0 && !chargeOrWarn(player, fee)) {
+                    return;
+                }
+                ov.rekey();
+                vehicleManager.saveOwnedVehicle(ov);
+                if (auditLog != null) {
+                    auditLog.log(player, "KEY_REPLACED", ov, String.format("gen=%d fee=%.2f", ov.getKeyGeneration(), fee));
+                }
+                VehicleItemManager.giveItemOrDrop(player, itemManager.createUnifiedKey(active.getTemplate(), ov));
+                player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.7f, 1.4f);
+                MessageService.sendOrFallback(messageService, player, "key-replaced",
+                        Map.of("plate", ov.getLicensePlate() != null ? ov.getLicensePlate() : ov.getTemplateId(),
+                                "cost", CityPermissions.isAdmin(player) || fee <= 0 ? "Free" : economy.format(fee)),
+                        "<green>🔑 Replaced key for <white>%plate%</white> (%cost%)! Your lost key is now permanently invalidated.");
             }
             case 25 -> {
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.SPAWN)) {
@@ -1107,13 +1206,8 @@ public class GuiManager implements Listener {
                     return;
                 }
                 ov.setPersistentSpawn(!ov.isPersistentSpawn());
-                if (ov.isPersistentSpawn() && active.getLocation().getWorld() != null) {
-                    var loc = active.getLocation();
-                    ov.setPersistentWorld(loc.getWorld().getName());
-                    ov.setPersistentX(loc.getX());
-                    ov.setPersistentY(loc.getY());
-                    ov.setPersistentZ(loc.getZ());
-                    ov.setPersistentYaw(loc.getYaw());
+                if (ov.isPersistentSpawn()) {
+                    ov.rememberParkedAt(active.getLocation());
                 }
                 vehicleManager.saveOwnedVehicle(ov);
                 openVehicleDashboard(player, active);
@@ -1308,7 +1402,7 @@ public class GuiManager implements Listener {
                 player.playSound(player.getLocation(), Sound.ITEM_BUCKET_EMPTY, 1.0f, 1.2f);
             }
             case 27 -> {
-                Garage back = g != null ? g : vehicleManager.getOrCreatePersonalGarage(player.getUniqueId(), player.getUniqueId().toString());
+                Garage back = g != null ? g : vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
                 openGarageMenu(player, back);
                 return;
             }

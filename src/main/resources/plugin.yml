@@ -23,7 +23,7 @@ commands:
   cv:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, FX wraps, cruise control, prefs, radio, locks, sharing, P2P contracts, tickets, and towing
     aliases: [cityvehicles, v, vehicle, vehicles]
-    usage: /cv <guide|garage|bay|shop|fuel|paint|fx|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
+    usage: /cv <guide|garage|bay|shop|fuel|spawn|key|paint|fx|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
   cvgarage:
     description: Open personal or shared garages and manage roles and members
     aliases: [cvg, garage, garages]

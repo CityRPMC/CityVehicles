@@ -14,8 +14,7 @@ import java.util.UUID;
 
 /**
  * Clean public developer API for CityVehicles.
- * Provides hooks for CityCrime (seat/prisoner locking, hotwire checks),
- * CityPolice (wheel clamps, impound lot, emergency sirens),
+ * Provides hooks for CityPolice (wheel clamps, impound lot, emergency sirens),
  * and CityCorp (showroom display vehicles, custom blueprint compilation).
  */
 public interface VehiclesAPI {

@@ -601,7 +601,7 @@ public class AgreementManager implements VehicleAccessPolicy {
             oldG.getVehicleUuids().remove(ov.getVehicleUuid());
             database.queueSaveGarage(oldG);
         }
-        Garage nextG = vehicleManager.getOrCreatePersonalGarage(newOwner, newOwner.toString());
+        Garage nextG = vehicleManager.getOrCreatePersonalGarage(newOwner);
         ov.resetForNewOwner(newOwner);
         ov.setGarageName(nextG.getName());
         nextG.getVehicleUuids().add(ov.getVehicleUuid());
@@ -611,7 +611,7 @@ public class AgreementManager implements VehicleAccessPolicy {
 
     private void returnTrunkItemsSafe(OwnedVehicle ov, UUID recipient, String reason) {
         ActiveVehicle active = vehicleManager.getActiveVehicle(ov.getVehicleUuid()).orElse(null);
-        if (active != null) active.syncTrunkToOwnedVehicle();
+        if (active != null) active.closeAndSyncTrunk();
         ItemStack[] contents = ov.getTrunkContents();
         if (contents == null) return;
         boolean any = false;

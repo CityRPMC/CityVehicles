@@ -751,14 +751,7 @@ public class PhysicsEngine {
 
         // Keep persistent parking coordinates synced
         if (owned.isPersistentSpawn()) {
-            Location cur = vehicle.getLocation();
-            if (cur.getWorld() != null) {
-                owned.setPersistentWorld(cur.getWorld().getName());
-                owned.setPersistentX(cur.getX());
-                owned.setPersistentY(cur.getY());
-                owned.setPersistentZ(cur.getZ());
-                owned.setPersistentYaw(cur.getYaw());
-            }
+            owned.rememberParkedAt(vehicle.getLocation());
         }
 
         // 6. Entity collisions (zero entity-tree scans when trample/knockback are disabled; staggered every 4 ticks when enabled)
