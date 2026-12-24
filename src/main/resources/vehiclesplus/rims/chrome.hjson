@@ -1,0 +1,15 @@
+{
+  id: "chrome"
+  displayName: "Mirror Chrome"
+  skin: {
+    material: LEATHER_CHESTPLATE
+    custommodeldata: 1
+    color: {
+      red: 242
+      green: 246
+      blue: 252
+    }
+  }
+  position: HEAD
+  price: 950
+}

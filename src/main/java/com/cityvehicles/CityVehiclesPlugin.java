@@ -137,7 +137,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 getConfig().getInt("rendering.interpolation-duration-ticks", 1),
                 getConfig().getInt("rendering.teleport-duration-ticks", 1),
                 getConfig().getInt("rendering.view-distance-blocks", 96),
-                getLogger()
+                getLogger(),
+                getConfig().getBoolean("rendering.modelengine-enabled", true)
         );
         this.vehicleRenderer.setPerformanceOptions(
                 getConfig().getInt("rendering.detail-view-distance-blocks", 48),
@@ -148,7 +149,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         CityPermissions.configureBridges(policeBridge, corpBridge, getConfig().getBoolean("integrations.citypolice.require-on-duty", false));
         CityPermissions.configureMarriageBridge(marriageBridge, getConfig().getBoolean("ownership.share-with-spouse", false));
         CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
-        applyVehiclesPlusCalibration();
+        applyRenderingOptions();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         this.vehicleManager.setPlugin(this);
         this.vehicleManager.setMessageService(messageService);
@@ -212,7 +213,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.trafficManager.load();
 
         this.garageBayManager = new GarageBayManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
+        this.garageBayManager.setExtras(this, economyBridge, headlightManager, this::getConfig, messageService);
         this.garageBayManager.load();
+        this.guiManager.setGarageBayManager(this.garageBayManager);
 
         this.fuelPumpManager = new FuelPumpManager(dataDir, getLogger());
         this.fuelPumpManager.setEconomyBridges(taxesBridge, corpBridge);
@@ -415,13 +418,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
     }
 
-    /** Hot-reloads config.yml, calibration, rims, and all .hjson templates without restarting the server. */
+    /** Hot-reloads config.yml, rendering options, rims, and all .hjson templates without restarting the server. */
     public int reloadAllConfigurations() {
         reloadConfig();
         if (messageService != null) {
             messageService.reload();
         }
-        applyVehiclesPlusCalibration();
+        applyRenderingOptions();
         if (itemManager != null) {
             itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
         }
@@ -474,9 +477,11 @@ public class CityVehiclesPlugin extends JavaPlugin {
         Path dir = getDataFolder().toPath().resolve("vehicles");
         try {
             Files.createDirectories(dir);
-            if (getResource("vehicles/example-modelengine-car.hjson.example") != null
-                    && !Files.exists(dir.resolve("example-modelengine-car.hjson.example"))) {
-                saveResource("vehicles/example-modelengine-car.hjson.example", false);
+            for (String example : List.of("example-native-car.hjson.example", "example-modelengine-car.hjson.example")) {
+                if (getResource("vehicles/" + example) != null
+                        && !Files.exists(dir.resolve(example))) {
+                    saveResource("vehicles/" + example, false);
+                }
             }
         } catch (Exception e) {
             getLogger().warning("Could not initialize vehicles folder: " + e.getMessage());
@@ -499,16 +504,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         return loaded;
     }
 
-    public void applyVehiclesPlusCalibration() {
+    public void applyRenderingOptions() {
         vehicleRenderer.setPerformanceOptions(
                 getConfig().getInt("rendering.detail-view-distance-blocks", 48),
                 getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
-        );
-        vehicleRenderer.setVehiclesPlusCalibration(
-                (float) getConfig().getDouble("vehiclesplus.skin-height", 1.6875),
-                (float) getConfig().getDouble("vehiclesplus.skin-scale", 0.625),
-                (float) getConfig().getDouble("vehiclesplus.skin-yaw-offset", 0.0),
-                (float) getConfig().getDouble("vehiclesplus.seat-height", 1.975)
         );
     }
 

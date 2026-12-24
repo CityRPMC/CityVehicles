@@ -770,12 +770,32 @@ public final class VehiclesPlusMigrator {
     }
 
     public void loadRims(ClassLoader classLoader, Path pluginDataDir, Path vpDir, Map<String, RimDesign> rimRegistry) {
-        try (InputStream in = classLoader.getResourceAsStream("vehiclesplus/rims/default.hjson")) {
-            if (in != null) {
-                RimDesign def = parseRimHjson(new String(in.readAllBytes(), StandardCharsets.UTF_8), "default");
-                rimRegistry.put(def.id().toLowerCase(Locale.ROOT), def);
+        List<String> bundledRims = new ArrayList<>();
+        try (InputStream manifestIn = classLoader.getResourceAsStream("vehiclesplus/manifest.json")) {
+            if (manifestIn != null) {
+                JsonArray arr = JsonParser.parseString(new String(manifestIn.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
+                for (JsonElement el : arr) {
+                    if (!el.isJsonPrimitive()) continue;
+                    String rel = el.getAsString();
+                    if (rel.startsWith("rims/") && rel.endsWith(".hjson")) {
+                        bundledRims.add(rel);
+                    }
+                }
             }
         } catch (Exception ignored) {
+        }
+        if (bundledRims.isEmpty()) {
+            bundledRims.add("rims/default.hjson");
+        }
+        for (String rel : bundledRims) {
+            try (InputStream in = classLoader.getResourceAsStream("vehiclesplus/" + rel)) {
+                if (in != null) {
+                    String fallback = rel.substring(rel.lastIndexOf('/') + 1).replace(".hjson", "");
+                    RimDesign rim = parseRimHjson(new String(in.readAllBytes(), StandardCharsets.UTF_8), fallback);
+                    rimRegistry.put(rim.id().toLowerCase(Locale.ROOT), rim);
+                }
+            } catch (Exception ignored) {
+            }
         }
         for (Path dir : List.of(
                 vpDir != null ? vpDir.resolve("rims") : Path.of(""),

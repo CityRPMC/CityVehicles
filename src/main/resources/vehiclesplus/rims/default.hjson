@@ -1,16 +1,15 @@
 {
-  name: default
-  skin:
-  {
+  id: "default"
+  displayName: "Stock Alloy"
+  skin: {
     material: LEATHER_CHESTPLATE
     custommodeldata: 1
-    color:
-    {
+    color: {
       red: 160
       green: 101
       blue: 64
     }
   }
   position: HEAD
-  price: 1000
+  price: 0
 }

@@ -1,8 +1,10 @@
 package com.cityvehicles.render;
 
+import com.cityvehicles.integration.BridgeLogger;
 import com.cityvehicles.integration.FloodgateBridge;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
+import com.cityvehicles.model.LicensePlateStyle;
 import com.cityvehicles.model.RimDesign;
 import com.cityvehicles.model.SeatSpec;
 import com.cityvehicles.model.VehicleCategory;
@@ -60,18 +62,21 @@ public class VehicleRenderer {
     private volatile Function<String, RimDesign> rimLookup = id -> null;
     private volatile Plugin plugin;
 
-    // VehiclesPlus armor-stand conventions (live-calibratable via /cvadmin calibrate)
-    private volatile float vpSkinHeight = 1.6875f;
-    private volatile float vpSkinScale = 0.625f;
-    private volatile float vpSkinYawOffset = 0f;
-    private volatile float vpSeatHeight = 1.975f;
+    // Defaults kept only for third-party non-native custom .hjson parts
+    private static final float LEGACY_SKIN_HEIGHT = 1.6875f;
+    private static final float LEGACY_SKIN_SCALE = 0.625f;
+    private static final float LEGACY_SEAT_HEIGHT = 1.975f;
 
     public VehicleRenderer(int interpolationTicks, int teleportDurationTicks, int viewDistanceBlocks, Logger logger) {
+        this(interpolationTicks, teleportDurationTicks, viewDistanceBlocks, logger, true);
+    }
+
+    public VehicleRenderer(int interpolationTicks, int teleportDurationTicks, int viewDistanceBlocks, Logger logger, boolean modelEngineEnabled) {
         this.interpolationTicks = Math.max(1, interpolationTicks);
         this.teleportDurationTicks = Math.max(1, teleportDurationTicks);
         this.viewRange = Math.max(0.5f, viewDistanceBlocks / 64.0f);
         this.detailViewRange = Math.max(0.35f, Math.min(this.viewRange, viewDistanceBlocks * 0.5f / 64.0f));
-        this.modelEngine = createModelEngineBridge(logger, viewDistanceBlocks);
+        this.modelEngine = modelEngineEnabled ? createModelEngineBridge(logger, viewDistanceBlocks) : null;
     }
 
     public void setPerformanceOptions(int detailViewDistanceBlocks, boolean sleepStationaryVehicles) {
@@ -95,8 +100,8 @@ public class VehicleRenderer {
             ModelEngineBridge bridge = new ModelEngineBridge(logger, renderRadius);
             logger.info("ModelEngine detected: MEG .bbmodel vehicle blueprints enabled.");
             return bridge;
-        } catch (LinkageError e) {
-            logger.warning("ModelEngine is installed but its API could not be loaded: " + e.getMessage());
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("ModelEngine", "init", t);
             return null;
         }
     }
@@ -107,14 +112,6 @@ public class VehicleRenderer {
 
     public void setRimLookup(Function<String, RimDesign> rimLookup) {
         this.rimLookup = rimLookup != null ? rimLookup : (id -> null);
-    }
-
-    /** Applies VehiclesPlus armor-stand calibration values. */
-    public void setVehiclesPlusCalibration(float skinHeight, float skinScale, float skinYawOffset, float seatHeight) {
-        this.vpSkinHeight = skinHeight;
-        this.vpSkinScale = skinScale;
-        this.vpSkinYawOffset = skinYawOffset;
-        this.vpSeatHeight = seatHeight;
     }
 
     /**
@@ -191,15 +188,16 @@ public class VehicleRenderer {
         VehicleCategory cat = template.category();
         boolean roadVehicle = cat == VehicleCategory.CAR || cat == VehicleCategory.BIKE
                 || cat == VehicleCategory.TANK || cat == VehicleCategory.DRILL || cat == VehicleCategory.FORKLIFT;
-        if (enableLicensePlateDisplay && roadVehicle && !vehicle.isShowroomDisplay() && !vehicle.isAmbientTraffic()) {
+        if (enableLicensePlateDisplay && roadVehicle && !vehicle.isAmbientTraffic()) {
             String plateText = vehicle.getOwnedVehicle().getLicensePlate();
             if (plateText != null && !plateText.isBlank()) {
+                LicensePlateStyle style = LicensePlateStyle.fromId(vehicle.getOwnedVehicle().getPlateStyle());
                 Location plateLoc = computePlateLocation(vehicle, baseLoc);
                 TextDisplay plateDisplay = world.spawn(plateLoc, TextDisplay.class, disp -> {
                     disp.setPersistent(false);
-                    disp.text(Component.text(plateText));
+                    disp.text(style.formatPlateComponent(plateText));
                     disp.setBillboard(Display.Billboard.FIXED);
-                    disp.setBackgroundColor(Color.fromARGB(215, 22, 26, 36));
+                    disp.setBackgroundColor(style.argbColor());
                     disp.setShadowed(true);
                     disp.setSeeThrough(false);
                     disp.setViewRange(Math.min(0.45f, viewRange));
@@ -239,7 +237,16 @@ public class VehicleRenderer {
         if (ent instanceof TextDisplay td) {
             vehicle.setCachedPlateDisplay(td);
             String plateText = vehicle.getOwnedVehicle().getLicensePlate();
-            td.text(Component.text(plateText != null ? plateText : ""));
+            LicensePlateStyle style = LicensePlateStyle.fromId(vehicle.getOwnedVehicle().getPlateStyle());
+            td.setBackgroundColor(style.argbColor());
+            td.text(style.formatPlateComponent(plateText));
+        }
+    }
+
+    public void applyPlateStyle(ActiveVehicle vehicle) {
+        updateLicensePlateText(vehicle);
+        if (vehicle != null) {
+            vehicle.markRenderDirty();
         }
     }
 
@@ -262,7 +269,7 @@ public class VehicleRenderer {
         }
         double seatY = vehicle.getTemplate().isNativeRig()
                 ? seat.yOffset()
-                : seat.yOffset() + vpSeatHeight;
+                : seat.yOffset() + LEGACY_SEAT_HEIGHT;
         Location seatLoc = computeWorldOffset(
                 baseLoc,
                 seat.xOffset(),
@@ -395,29 +402,33 @@ public class VehicleRenderer {
             vehicle.getLastPartTransformations().put(part.id(), initial);
         }
 
-        // Single Bedrock-safe fallback ItemDisplay (hidden from Java players, shown to Floodgate/Bedrock players)
-        Material fallbackMat = vehicle.getTemplate().category() == VehicleCategory.BOAT
-                ? Material.OAK_BOAT
-                : Material.MINECART;
-        Transformation fallbackTx = new Transformation(
-                new Vector3f(0f, 0.55f, 0f),
-                new Quaternionf(),
-                new Vector3f(1.65f, 1.65f, 1.65f),
-                new Quaternionf()
-        );
-        ItemDisplay bedrockFallback = world.spawn(origin, ItemDisplay.class, disp -> {
-            disp.setPersistent(false);
-            disp.setItemStack(new ItemStack(fallbackMat));
-            disp.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            disp.setViewRange(viewRange);
-            disp.setShadowRadius(0f);
-            disp.setShadowStrength(0f);
-            disp.setTransformation(fallbackTx);
-        });
-        carrier.addPassenger(bedrockFallback);
-        vehicle.setBedrockFallbackUuid(bedrockFallback.getUniqueId());
-        vehicle.setCachedBedrockFallback(bedrockFallback);
-        syncBedrockVisibility(vehicle);
+        // Single Bedrock-safe fallback ItemDisplay — only spawn when Floodgate is installed (saves 1 entity/car on Java-only servers)
+        if (FloodgateBridge.isAvailable()) {
+            Material fallbackMat = vehicle.getTemplate().category() == VehicleCategory.BOAT
+                    ? Material.OAK_BOAT
+                    : Material.MINECART;
+            Transformation fallbackTx = new Transformation(
+                    new Vector3f(0f, 0.55f, 0f),
+                    new Quaternionf(orientation),
+                    new Vector3f(1.65f, 1.65f, 1.65f),
+                    new Quaternionf()
+            );
+            ItemDisplay bedrockFallback = world.spawn(origin, ItemDisplay.class, disp -> {
+                disp.setPersistent(false);
+                disp.setItemStack(new ItemStack(fallbackMat));
+                disp.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                disp.setViewRange(viewRange);
+                disp.setShadowRadius(0f);
+                disp.setShadowStrength(0f);
+                disp.setInterpolationDuration(0);
+                disp.setTransformation(fallbackTx);
+            });
+            carrier.addPassenger(bedrockFallback);
+            vehicle.setBedrockFallbackUuid(bedrockFallback.getUniqueId());
+            vehicle.setCachedBedrockFallback(bedrockFallback);
+            vehicle.setLastBedrockFallbackTransform(fallbackTx);
+            syncBedrockVisibility(vehicle);
+        }
         return true;
     }
 
@@ -470,11 +481,21 @@ public class VehicleRenderer {
         NamespacedKey itemModel = part.itemModel();
         int effectiveRgb = part.paintable() ? paintRgb : -1;
 
-        if (isWheel && !part.nativeTransform() && activeRim != null) {
-            mat = activeRim.material();
-            cmd = activeRim.customModelData();
-            itemModel = activeRim.itemModel();
-            effectiveRgb = activeRim.defaultRgb();
+        if (isWheel && activeRim != null && !"default".equalsIgnoreCase(activeRim.id())) {
+            if (part.nativeTransform()) {
+                if (activeRim.itemModel() != null) {
+                    itemModel = activeRim.itemModel();
+                    effectiveRgb = activeRim.defaultRgb();
+                } else if (part.tintableItemModel() != null && activeRim.defaultRgb() >= 0) {
+                    itemModel = part.tintableItemModel();
+                    effectiveRgb = activeRim.defaultRgb();
+                }
+            } else {
+                mat = activeRim.material();
+                cmd = activeRim.customModelData();
+                itemModel = activeRim.itemModel();
+                effectiveRgb = activeRim.defaultRgb();
+            }
         }
 
         NamespacedKey fxModel = (part.paintable() && vipFxId != null && part.tintableItemModel() != null)
@@ -490,11 +511,6 @@ public class VehicleRenderer {
                 meta.setItemModel(part.tintableItemModel());
             } else if (itemModel != null) {
                 meta.setItemModel(itemModel);
-            } else if (effectiveRgb >= 0 && cmd != null && !isWheel) {
-                NamespacedKey tintModel = TintablePackGenerator.getTintableItemModel(cmd);
-                if (tintModel != null) {
-                    meta.setItemModel(tintModel);
-                }
             }
             if (cmd != null) {
                 CustomModelDataComponent cmdComp = meta.getCustomModelDataComponent();
@@ -517,9 +533,9 @@ public class VehicleRenderer {
     }
 
     private Transformation computePartTransformation(ActiveVehicle vehicle, VisualSpec.ItemPart part, Quaternionf vehicleOrientation) {
-        float yawOffset = part.nativeTransform() ? part.yawOffsetDeg() : (part.yawOffsetDeg() + vpSkinYawOffset);
-        float baseY = part.nativeTransform() ? part.offsetY() : (part.offsetY() + vpSkinHeight);
-        float partScale = part.scale() > 0f ? part.scale() : vpSkinScale;
+        float yawOffset = part.yawOffsetDeg();
+        float baseY = part.nativeTransform() ? part.offsetY() : (part.offsetY() + LEGACY_SKIN_HEIGHT);
+        float partScale = part.scale() > 0f ? part.scale() : LEGACY_SKIN_SCALE;
         float localX = part.offsetX();
         float localZ = part.offsetZ();
 
@@ -618,6 +634,10 @@ public class VehicleRenderer {
                 || (sirensOn && sirenPhase != vehicle.isLastSirenFlashPhase());
         boolean roofSignLit = vehicle.getOwnedVehicle().isLightsEnabled() || vehicle.getDriverUuid() != null;
         boolean roofSignChanged = roofSignLit != vehicle.isLastRoofSignLit();
+        boolean headlightsLit = vehicle.getOwnedVehicle().isLightsEnabled();
+        boolean headlightsChanged = headlightsLit != vehicle.isLastHeadlightsLit();
+        boolean brakelightsLit = vehicle.isBraking() || vehicle.getCurrentSpeedKmh() < -0.5;
+        boolean brakelightsChanged = brakelightsLit != vehicle.isLastBrakelightsLit();
 
         for (VisualSpec.ItemPart part : parts) {
             UUID id = vehicle.getPartDisplayUuids().get(part.id());
@@ -638,6 +658,13 @@ public class VehicleRenderer {
             if (roofSignChanged && part.role() == BoneRole.ROOF_SIGN) {
                 display.setBrightness(roofSignLit ? new Display.Brightness(15, 15) : null);
             }
+            // Fullbright headlight & brakelight sub-parts (dirty-checked!)
+            if (headlightsChanged && part.role() == BoneRole.HEADLIGHT) {
+                display.setBrightness(headlightsLit ? new Display.Brightness(15, 15) : null);
+            }
+            if (brakelightsChanged && part.role() == BoneRole.BRAKELIGHT) {
+                display.setBrightness(brakelightsLit ? new Display.Brightness(15, 15) : null);
+            }
 
             Transformation next = computePartTransformation(vehicle, part, orientation);
             Transformation prev = vehicle.getLastPartTransformations().get(part.id());
@@ -647,9 +674,32 @@ public class VehicleRenderer {
             display.setTransformation(next);
             vehicle.getLastPartTransformations().put(part.id(), next);
         }
+
+        // Rotate Bedrock fallback display so Geyser/Floodgate players see vehicles turn cleanly
+        if (vehicle.getBedrockFallbackUuid() != null) {
+            Entity fbEnt = resolveEntity(vehicle.getBedrockFallbackUuid(), vehicle.getCachedBedrockFallback());
+            if (fbEnt instanceof Display fbDisp) {
+                vehicle.setCachedBedrockFallback(fbDisp);
+                Transformation nextFb = new Transformation(
+                        new Vector3f(0f, 0.55f, 0f),
+                        new Quaternionf(orientation),
+                        new Vector3f(1.65f, 1.65f, 1.65f),
+                        new Quaternionf()
+                );
+                if (!transformationApproximatelyEqual(vehicle.getLastBedrockFallbackTransform(), nextFb)) {
+                    fbDisp.setInterpolationDuration(interpolationTicks);
+                    fbDisp.setInterpolationDelay(0);
+                    fbDisp.setTransformation(nextFb);
+                    vehicle.setLastBedrockFallbackTransform(nextFb);
+                }
+            }
+        }
+
         vehicle.setLastSirensLit(sirensOn);
         vehicle.setLastSirenFlashPhase(sirenPhase);
         vehicle.setLastRoofSignLit(roofSignLit);
+        vehicle.setLastHeadlightsLit(headlightsLit);
+        vehicle.setLastBrakelightsLit(brakelightsLit);
     }
 
     /** Forces every pack part to be re-sent on the next tick (used after live calibration). */
@@ -750,10 +800,13 @@ public class VehicleRenderer {
         for (VisualSpec.ItemPart part : spec.parts()) {
             if (part.role() != BoneRole.FRONT_WHEEL && part.role() != BoneRole.REAR_WHEEL) continue;
             UUID entityId = vehicle.getPartDisplayUuids().get(part.id());
-            if (entityId != null && Bukkit.getEntity(entityId) instanceof ItemDisplay id) {
+            Entity ent = resolveEntity(entityId, vehicle.getCachedPartDisplays().get(part.id()));
+            if (ent instanceof ItemDisplay id) {
+                vehicle.getCachedPartDisplays().put(part.id(), id);
                 id.setItemStack(createPartItem(part, paintRgb, vipFxId, activeRim));
             }
         }
+        vehicle.markRenderDirty();
     }
 
     /**

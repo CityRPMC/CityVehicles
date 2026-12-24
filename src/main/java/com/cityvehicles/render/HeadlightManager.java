@@ -1,8 +1,14 @@
 package com.cityvehicles.render;
 
 import com.cityvehicles.model.ActiveVehicle;
+import com.cityvehicles.model.HeadlightTint;
+import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.UnderglowPreset;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
@@ -10,25 +16,33 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Projects dynamic client-side-only headlight beams ({@code Material.LIGHT}) ahead of driving vehicles at night.
+ * Projects dynamic client-side-only headlight beams ({@code Material.LIGHT}) ahead of driving vehicles at night
+ * and lightweight RGB underglow particle strips beneath equipped vehicles.
  * <ul>
  *   <li>Never modifies real world blocks — uses {@code Player#sendBlockChange} only.</li>
+ *   <li>Tracks exact viewer UUIDs per beam so players who leave the 64-block range never keep stuck phantom lights.</li>
  *   <li>Dirty-checked by integer block coordinates so cruising in the same cell sends <b>zero packets</b>.</li>
  * </ul>
  */
 public class HeadlightManager {
 
     private static final double RANGE_SQ = 64.0 * 64.0;
+    private static final double RESTORE_RANGE_SQ = 96.0 * 96.0;
+    private static final double UNDERGLOW_RANGE_SQ = 48.0 * 48.0;
     private static final double MIN_MOVE_SQ = 4.0 * 4.0;
     private static final long MIN_INTERVAL_TICKS = 5L;
+
     private final FileConfiguration config;
     private final Map<UUID, List<Location>> activeBeams = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<UUID>> beamViewers = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastUpdateTick = new ConcurrentHashMap<>();
     private final Map<UUID, Location> lastAnchor = new ConcurrentHashMap<>();
 
@@ -52,8 +66,17 @@ public class HeadlightManager {
             return;
         }
 
-        // Throttle fake light block updates while cruising fast so client chunk-light rebuilds never stutter FPS
+        HeadlightTint tint = HeadlightTint.fromId(vehicle.getOwnedVehicle().getHeadlightColor());
         long tick = vehicle.getTickCounter();
+
+        // Subtle colored headlight glint particles for non-white xenon/amber/pink tints
+        if (tint != HeadlightTint.WHITE
+                && config.getBoolean("rendering.enable-headlight-tint-particles", true)
+                && tick % 6L == 0L) {
+            spawnHeadlightTintGlints(vehicle, world, loc, tint);
+        }
+
+        // Throttle fake light block updates while cruising fast so client chunk-light rebuilds never stutter FPS
         Long prevTick = lastUpdateTick.get(vehicle.getVehicleUuid());
         Location prevAnchor = lastAnchor.get(vehicle.getVehicleUuid());
         if (prevTick != null && prevAnchor != null && prevAnchor.getWorld() == world) {
@@ -77,15 +100,17 @@ public class HeadlightManager {
         }
 
         if (prev != null) {
-            restoreBlocks(prev);
+            restoreBlocks(vehicle.getVehicleUuid(), prev);
         }
         if (target.isEmpty()) {
             activeBeams.remove(vehicle.getVehicleUuid());
+            beamViewers.remove(vehicle.getVehicleUuid());
             return;
         }
 
         activeBeams.put(vehicle.getVehicleUuid(), target);
-        int[] levels = {13, 9};
+        Set<UUID> viewers = ConcurrentHashMap.newKeySet();
+        int[] levels = {tint.nearLightLevel(), tint.farLightLevel()};
         for (int i = 0; i < target.size(); i++) {
             Location cell = target.get(i);
             BlockData data = Material.LIGHT.createBlockData();
@@ -95,8 +120,91 @@ public class HeadlightManager {
             for (Player p : world.getPlayers()) {
                 if (p.getLocation().distanceSquared(cell) <= RANGE_SQ) {
                     p.sendBlockChange(cell, data);
+                    viewers.add(p.getUniqueId());
                 }
             }
+        }
+        beamViewers.put(vehicle.getVehicleUuid(), viewers);
+    }
+
+    /** Renders RGB / rainbow underglow particles beneath an active world vehicle. */
+    public void renderUnderglow(ActiveVehicle vehicle) {
+        if (vehicle == null || vehicle.isShowroomDisplay()) return;
+        if (!config.getBoolean("rendering.enable-underglow", true)) return;
+        OwnedVehicle ov = vehicle.getOwnedVehicle();
+        String spec = ov.getUnderglowColor();
+        if (!ov.isUnderglowEnabled() || spec == null || spec.isBlank()) return;
+
+        long tick = vehicle.getTickCounter();
+        boolean moving = Math.abs(vehicle.getCurrentSpeedKmh()) > 0.5;
+        long interval = moving ? 3L : 5L;
+        if (tick % interval != 0L) return;
+
+        Location loc = vehicle.getLocation();
+        World world = loc.getWorld();
+        if (world == null) return;
+
+        // Skip completely if no players are close enough to see it
+        boolean anyoneNear = false;
+        for (Player p : world.getPlayers()) {
+            if (p.getLocation().distanceSquared(loc) <= UNDERGLOW_RANGE_SQ) {
+                anyoneNear = true;
+                break;
+            }
+        }
+        if (!anyoneNear) return;
+
+        Color color = UnderglowPreset.resolveBukkitColor(spec, tick);
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1.0f);
+        for (Location pt : computeUnderglowPoints(vehicle, loc)) {
+            world.spawnParticle(Particle.DUST, pt, 1, 0.04, 0.01, 0.04, 0.0, dust);
+        }
+    }
+
+    /** Renders RGB / rainbow underglow particles exclusively for one player (used inside the Virtual 3D Garage Bay). */
+    public void renderUnderglowForPlayer(ActiveVehicle vehicle, Player viewer, String spec, long tick) {
+        if (vehicle == null || viewer == null || !viewer.isOnline() || spec == null || spec.isBlank()) return;
+        if ("off".equalsIgnoreCase(spec)) return;
+        Location loc = vehicle.getLocation();
+        Color color = UnderglowPreset.resolveBukkitColor(spec, tick);
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1.05f);
+        for (Location pt : computeUnderglowPoints(vehicle, loc)) {
+            viewer.spawnParticle(Particle.DUST, pt, 1, 0.04, 0.01, 0.04, 0.0, dust);
+        }
+    }
+
+    private static List<Location> computeUnderglowPoints(ActiveVehicle vehicle, Location loc) {
+        double halfW = Math.max(0.6, vehicle.getTemplate().stats().hitboxWidth() * 0.5) * 0.72;
+        double halfL = Math.max(0.9, vehicle.getTemplate().stats().hitboxLength() * 0.5) * 0.65;
+        float pitch = vehicle.getBodyPitchDeg();
+        float roll = vehicle.getBodyRollDeg();
+        return List.of(
+                VehicleRenderer.computeWorldOffset(loc, halfW, 0.12, halfL, pitch, roll),
+                VehicleRenderer.computeWorldOffset(loc, -halfW, 0.12, halfL, pitch, roll),
+                VehicleRenderer.computeWorldOffset(loc, halfW, 0.12, 0.0, pitch, roll),
+                VehicleRenderer.computeWorldOffset(loc, -halfW, 0.12, 0.0, pitch, roll),
+                VehicleRenderer.computeWorldOffset(loc, halfW, 0.12, -halfL, pitch, roll),
+                VehicleRenderer.computeWorldOffset(loc, -halfW, 0.12, -halfL, pitch, roll)
+        );
+    }
+
+    private static void spawnHeadlightTintGlints(ActiveVehicle vehicle, World world, Location loc, HeadlightTint tint) {
+        double halfW = Math.max(0.55, vehicle.getTemplate().stats().hitboxWidth() * 0.34);
+        double halfL = Math.max(0.8, vehicle.getTemplate().stats().hitboxLength() * 0.5) + 0.35;
+        float pitch = vehicle.getBodyPitchDeg();
+        float roll = vehicle.getBodyRollDeg();
+        Particle.DustOptions dust = new Particle.DustOptions(tint.bukkitColor(), 0.75f);
+        Location left = VehicleRenderer.computeWorldOffset(loc, halfW, 0.72, halfL, pitch, roll);
+        Location right = VehicleRenderer.computeWorldOffset(loc, -halfW, 0.72, halfL, pitch, roll);
+        world.spawnParticle(Particle.DUST, left, 1, 0.03, 0.03, 0.03, 0.0, dust);
+        world.spawnParticle(Particle.DUST, right, 1, 0.03, 0.03, 0.03, 0.0, dust);
+    }
+
+    /** Clears a departing or world-changing player from all tracked beam viewer sets. */
+    public void clearForPlayer(UUID playerUuid) {
+        if (playerUuid == null) return;
+        for (Set<UUID> viewers : beamViewers.values()) {
+            viewers.remove(playerUuid);
         }
     }
 
@@ -105,7 +213,9 @@ public class HeadlightManager {
         lastAnchor.remove(vehicleUuid);
         List<Location> prev = activeBeams.remove(vehicleUuid);
         if (prev != null) {
-            restoreBlocks(prev);
+            restoreBlocks(vehicleUuid, prev);
+        } else {
+            beamViewers.remove(vehicleUuid);
         }
     }
 
@@ -113,15 +223,31 @@ public class HeadlightManager {
         for (UUID id : new ArrayList<>(activeBeams.keySet())) {
             clearHeadlights(id);
         }
+        beamViewers.clear();
     }
 
-    private static void restoreBlocks(List<Location> locs) {
+    private void restoreBlocks(UUID vehicleUuid, List<Location> locs) {
+        Set<UUID> tracked = beamViewers.remove(vehicleUuid);
+        Set<Player> recipients = new HashSet<>();
+        if (tracked != null && Bukkit.getServer() != null) {
+            for (UUID uid : tracked) {
+                Player p = Bukkit.getPlayer(uid);
+                if (p != null && p.isOnline()) {
+                    recipients.add(p);
+                }
+            }
+        }
         for (Location cell : locs) {
             World world = cell.getWorld();
             if (world == null || !world.isChunkLoaded(cell.getBlockX() >> 4, cell.getBlockZ() >> 4)) continue;
             BlockData real = cell.getBlock().getBlockData();
             for (Player p : world.getPlayers()) {
-                if (p.getLocation().distanceSquared(cell) <= RANGE_SQ) {
+                if (p.getLocation().distanceSquared(cell) <= RESTORE_RANGE_SQ) {
+                    recipients.add(p);
+                }
+            }
+            for (Player p : recipients) {
+                if (p.getWorld() == world) {
                     p.sendBlockChange(cell, real);
                 }
             }

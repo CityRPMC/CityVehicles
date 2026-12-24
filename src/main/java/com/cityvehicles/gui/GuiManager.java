@@ -16,9 +16,12 @@ import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.BoneRole;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
+import com.cityvehicles.model.HeadlightTint;
+import com.cityvehicles.model.LicensePlateStyle;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.RimDesign;
 import com.cityvehicles.model.SeatSpec;
+import com.cityvehicles.model.UnderglowPreset;
 import com.cityvehicles.model.VehicleCategory;
 import com.cityvehicles.model.VehicleStatSpec;
 import com.cityvehicles.model.VehicleTemplate;
@@ -120,6 +123,11 @@ public class GuiManager implements Listener {
     private com.cityvehicles.message.MessageService messageService;
     private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private com.cityvehicles.integration.CityMarriageBridge marriageBridge;
+    private com.cityvehicles.showroom.GarageBayManager garageBayManager;
+
+    public void setGarageBayManager(com.cityvehicles.showroom.GarageBayManager garageBayManager) {
+        this.garageBayManager = garageBayManager;
+    }
 
     public GuiManager(
             VehicleManager vehicleManager,
@@ -355,6 +363,10 @@ public class GuiManager implements Listener {
         if (activeCountInGarage > 0) {
             inv.setItem(49, makeButton(Material.CHEST_MINECART, "<yellow>⬇ Store All Active (" + activeCountInGarage + ")",
                     List.of("<gray>Returns all accessible active vehicles", "<gray>in this garage back into storage.")));
+        }
+        if (garageBayManager != null) {
+            inv.setItem(50, makeButton(Material.SPYGLASS, "<aqua>🎥 Virtual 3D Studio",
+                    List.of("<gray>Preview paint, FX, rims, underglow & plates", "<yellow>Click <gray>to enter spinning 3D showroom!")));
         }
         inv.setItem(51, makeButton(Material.COMPARATOR, "<gold>⇅ Sort: <white>" + sort, List.of(
                 "<gray>Modes: NAME · SPEED · PLATE · HEALTH",
@@ -670,8 +682,6 @@ public class GuiManager implements Listener {
 
         fillRange(inv, 0, 9);
         inv.setItem(17, makeFiller());
-        fillRange(inv, 28, 29);
-        fillRange(inv, 32, 34);
 
         inv.setItem(10, makeButton(Material.PISTON, "<aqua>⚡ Upgrade Max Speed", List.of(
                 String.format("<gray>Current: <white>%.0f km/h <gray>(+%.0f / %.0f)", ov.getEffectiveMaxSpeedKmh(tpl), ov.getSpeedBonus(), s.maxSpeedUpgradeBonusKmh()),
@@ -697,12 +707,21 @@ public class GuiManager implements Listener {
                 "<gray>Toggle Spacebar handbrake drifting physics"
         )));
 
+        boolean hasWheels = tpl.visual() instanceof VisualSpec.ItemParts ip
+                && ip.parts().stream().anyMatch(p -> p.role() == BoneRole.FRONT_WHEEL
+                || p.role() == BoneRole.REAR_WHEEL);
         RimDesign currentRim = vehicleManager.getRimDesign(ov.getRimDesignId()).orElse(null);
         String rimLabel = currentRim != null ? currentRim.displayName() : ov.getRimDesignId();
-        inv.setItem(15, makeButton(Material.LODESTONE, "<aqua>⚙ Wheel Rims: <white>" + rimLabel, List.of(
-                "<gray>Available Rim Styles: <white>" + Math.max(1, vehicleManager.getAllRimDesigns().size()),
-                "<yellow>Click <gray>to cycle 3D wheel rim designs"
-        )));
+        if (hasWheels) {
+            inv.setItem(15, makeButton(Material.LODESTONE, "<aqua>⚙ Wheel Rims: <white>" + rimLabel, List.of(
+                    "<gray>Available Rim Styles: <white>" + Math.max(1, vehicleManager.getAllRimDesigns().size()),
+                    "<yellow>Click <gray>to cycle 3D wheel rim finishes"
+            )));
+        } else {
+            inv.setItem(15, makeButton(Material.GRAY_DYE, "<dark_gray>⚙ Wheel Rims: <gray>N/A", List.of(
+                    "<gray>This vehicle does not have swappable wheels"
+            )));
+        }
 
         inv.setItem(16, makeButton(Material.ANVIL, "<green>🛠 Full Service & Refuel", List.of(
                 "<gray>Restores Engine, Body, Tires, Battery & Fuel to 100%",
@@ -726,11 +745,36 @@ public class GuiManager implements Listener {
         }
 
         inv.setItem(27, makeButton(Material.ARROW, "<yellow>⬅ Back to Garage", List.of("<gray>Return to Garage")));
+        String glowLabel = ov.isUnderglowEnabled() && ov.getUnderglowColor() != null
+                ? UnderglowPreset.displayNameFor(ov.getUnderglowColor()) : "Off";
+        inv.setItem(28, makeButton(Material.GLOWSTONE_DUST, "<light_purple>🌈 Underglow: <white>" + glowLabel, List.of(
+                "<gray>Left-Click <gray>to cycle RGB / Rainbow presets",
+                "<gray>Right-Click <gray>to toggle ON/OFF (Free)"
+        )));
+        HeadlightTint hlTint = HeadlightTint.fromId(ov.getHeadlightColor());
+        inv.setItem(29, makeButton(Material.LANTERN, "<color:" + hlTint.hex() + ">💡 Headlights: <white>" + hlTint.displayName(), List.of(
+                "<gray>Changes beam brightness & xenon tint",
+                "<yellow>Click <gray>to cycle headlight tint"
+        )));
         inv.setItem(30, makeButton(Material.PLAYER_HEAD, "<light_purple>👥 Shared Drivers (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
                 List.of("<gray>Manage players allowed to drive this vehicle", "<yellow>Click <gray>to open Shared Drivers menu")));
         String currentFx = ov.getVipFxId() != null ? ov.getVipFxId() : "None";
         inv.setItem(31, makeButton(Material.NETHER_STAR, "<light_purple>✨ Animated FX Wraps (<white>" + currentFx + "<light_purple>)",
                 List.of("<gray>Choose from 11 GPU-animated wraps", "<yellow>Click <gray>to open Wrap Picker")));
+        LicensePlateStyle plateStyle = LicensePlateStyle.fromId(ov.getPlateStyle());
+        inv.setItem(32, makeButton(Material.NAME_TAG, "<yellow>🪪 Plate Style: <white>" + plateStyle.displayName(), List.of(
+                "<gray>Plate: <gold>" + (ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A"),
+                "<yellow>Click <gray>to cycle 3D plate theme"
+        )));
+        if (garageBayManager != null) {
+            inv.setItem(33, makeButton(Material.SPYGLASS, "<aqua>🎥 Virtual 3D Bay", List.of(
+                    "<gray>Spin & preview all upgrades live",
+                    "<yellow>Click <gray>to launch 3D Studio"
+            )));
+        } else {
+            inv.setItem(33, makeFiller());
+        }
+        inv.setItem(34, makeFiller());
         if (cfg.getBoolean("economy.gui-sell-enabled", false)
                 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
             boolean titleLocked = CityPermissions.isTitleLocked(ov);
@@ -982,6 +1026,11 @@ public class GuiManager implements Listener {
             openGarageMenu(player, g, holder.page(), filter, sort);
             return;
         }
+        if (slot == 50 && garageBayManager != null) {
+            player.closeInventory();
+            garageBayManager.enterBay(player, null);
+            return;
+        }
         if (slot == 51) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
             openGarageMenu(player, g, 0, filter, nextGarageSort(sort));
@@ -1002,6 +1051,11 @@ public class GuiManager implements Listener {
         if (clickType == ClickType.SHIFT_RIGHT) {
             toggleFavoriteVehicle(player, ov);
             openGarageMenu(player, g, holder.page(), filter, sort);
+            return;
+        }
+        if (slot == 50 && garageBayManager != null) {
+            player.closeInventory();
+            garageBayManager.enterBay(player, null);
             return;
         }
         if (clickType.isRightClick()) {
@@ -1325,7 +1379,7 @@ public class GuiManager implements Listener {
                         : "<red>You do not have permission to upgrade this vehicle."));
                 return;
             }
-        } else if (slot == 15 || slot == 18 || (slot >= 19 && slot < 27)) {
+        } else if (slot == 15 || slot == 18 || slot == 28 || slot == 29 || slot == 32 || (slot >= 19 && slot < 27)) {
             if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
                     && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                 player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(ov)
@@ -1362,6 +1416,13 @@ public class GuiManager implements Listener {
             }
             case 14 -> ov.setDrifted(!ov.isDrifted());
             case 15 -> {
+                boolean hasWheels = tpl.visual() instanceof VisualSpec.ItemParts ip
+                        && ip.parts().stream().anyMatch(p -> p.role() == BoneRole.FRONT_WHEEL
+                        || p.role() == BoneRole.REAR_WHEEL);
+                if (!hasWheels) {
+                    player.sendMessage(MM.deserialize("<gray>This vehicle does not have swappable wheels."));
+                    return;
+                }
                 List<RimDesign> rims = vehicleManager.getAllRimDesigns().stream()
                         .sorted(Comparator.comparing(RimDesign::id))
                         .toList();
@@ -1374,7 +1435,7 @@ public class GuiManager implements Listener {
                         }
                     }
                     RimDesign nextRim = rims.get(idx);
-                    if (!nextRim.id().equalsIgnoreCase(ov.getRimDesignId()) && !chargeOrWarn(player, nextRim.price())) {
+                    if (!nextRim.id().equalsIgnoreCase(ov.getRimDesignId()) && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, nextRim.price())) {
                         return;
                     }
                     ov.setRimDesignId(nextRim.id());
@@ -1405,6 +1466,58 @@ public class GuiManager implements Listener {
                 Garage back = g != null ? g : vehicleManager.getOrCreatePersonalGarage(player.getUniqueId());
                 openGarageMenu(player, back);
                 return;
+            }
+            case 28 -> {
+                if (clickType == ClickType.RIGHT) {
+                    if (ov.getUnderglowColor() != null) {
+                        ov.setUnderglowEnabled(!ov.isUnderglowEnabled());
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.25f);
+                    }
+                } else {
+                    UnderglowPreset[] presets = UnderglowPreset.values();
+                    int idx = 0;
+                    if (ov.getUnderglowColor() != null) {
+                        for (int i = 0; i < presets.length; i++) {
+                            if (presets[i].spec() != null && presets[i].spec().equalsIgnoreCase(ov.getUnderglowColor())) {
+                                idx = i;
+                                break;
+                            }
+                        }
+                    }
+                    UnderglowPreset next = presets[(idx + 1) % presets.length];
+                    double baseCost = cfg.getDouble("economy.underglow-cost", 500.0);
+                    double cost = next == UnderglowPreset.OFF ? 0.0 : UnderglowPreset.priceFor(next.spec(), baseCost);
+                    if (cost > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, cost)) return;
+                    ov.setUnderglowColor(next.spec());
+                    ov.setUnderglowEnabled(next.spec() != null);
+                    player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
+                }
+            }
+            case 29 -> {
+                HeadlightTint[] tints = HeadlightTint.values();
+                HeadlightTint current = HeadlightTint.fromId(ov.getHeadlightColor());
+                HeadlightTint next = tints[(current.ordinal() + 1) % tints.length];
+                if (next.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, next.defaultPrice())) return;
+                ov.setHeadlightColor(next.id());
+                ov.setLightsEnabled(true);
+                vehicleManager.getActiveVehicle(ov.getVehicleUuid()).ifPresent(ActiveVehicle::markRenderDirty);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.4f);
+            }
+            case 32 -> {
+                LicensePlateStyle[] styles = LicensePlateStyle.values();
+                LicensePlateStyle current = LicensePlateStyle.fromId(ov.getPlateStyle());
+                LicensePlateStyle next = styles[(current.ordinal() + 1) % styles.length];
+                if (next.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, next.defaultPrice())) return;
+                ov.setPlateStyle(next.id());
+                vehicleManager.getActiveVehicle(ov.getVehicleUuid()).ifPresent(av -> vehicleManager.getRenderer().applyPlateStyle(av));
+                player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 1.25f);
+            }
+            case 33 -> {
+                if (garageBayManager != null) {
+                    player.closeInventory();
+                    garageBayManager.enterBayForVehicle(player, ov.getVehicleUuid());
+                    return;
+                }
             }
             case 30 -> {
                 if (!player.getUniqueId().equals(ov.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {

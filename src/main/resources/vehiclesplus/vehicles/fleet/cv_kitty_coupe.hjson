@@ -25,10 +25,10 @@
     scale: 1.95
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/body", tintableItemModel: "cityvehicles:cv_kitty_coupe/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_fl", xoffset: 0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_fr", xoffset: -0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_rl", xoffset: 0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_rr", xoffset: -0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_fl", tintableItemModel: "cityvehicles:cv_kitty_coupe/wheel_fl_tint", xoffset: 0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_fr", tintableItemModel: "cityvehicles:cv_kitty_coupe/wheel_fr_tint", xoffset: -0.8775, yoffset: 0.3534, zoffset: 1.365, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_rl", tintableItemModel: "cityvehicles:cv_kitty_coupe/wheel_rl_tint", xoffset: 0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/wheel_rr", tintableItemModel: "cityvehicles:cv_kitty_coupe/wheel_rr_tint", xoffset: -0.8775, yoffset: 0.3534, zoffset: -1.2188, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_kitty_coupe/steering", xoffset: 0.3413, yoffset: 0.78, zoffset: 0.4997, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
     ]
   }

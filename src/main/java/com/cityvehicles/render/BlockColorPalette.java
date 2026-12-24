@@ -8,8 +8,7 @@ import java.util.List;
 
 /**
  * Perceptual CIELAB (Delta-E) color palette matcher that maps arbitrary RGB/RGBA colors
- * from Blockbench (.bbmodel) and Minecraft (.json) UV textures and player paintjobs to the closest
- * vanilla Minecraft BlockDisplay Material — enabling 1:1 resource-pack-free vehicle rendering.
+ * from player paintjobs to the closest vanilla Minecraft swatch Material for GUI color pickers.
  */
 public final class BlockColorPalette {
 

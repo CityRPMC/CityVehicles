@@ -53,6 +53,9 @@ public class ActiveVehicle {
     private boolean lastSirenFlashPhase;
     private boolean lastSirensLit;
     private boolean lastRoofSignLit;
+    private boolean lastHeadlightsLit;
+    private boolean lastBrakelightsLit;
+    private Transformation lastBedrockFallbackTransform;
     private float drillSpinDeg;
     private float forkliftHeightOffset;
     private int sirenTickCounter;
@@ -960,6 +963,30 @@ public class ActiveVehicle {
         this.hasTowedYaw = true;
     }
 
+    public boolean isLastHeadlightsLit() {
+        return lastHeadlightsLit;
+    }
+
+    public void setLastHeadlightsLit(boolean lastHeadlightsLit) {
+        this.lastHeadlightsLit = lastHeadlightsLit;
+    }
+
+    public boolean isLastBrakelightsLit() {
+        return lastBrakelightsLit;
+    }
+
+    public void setLastBrakelightsLit(boolean lastBrakelightsLit) {
+        this.lastBrakelightsLit = lastBrakelightsLit;
+    }
+
+    public Transformation getLastBedrockFallbackTransform() {
+        return lastBedrockFallbackTransform;
+    }
+
+    public void setLastBedrockFallbackTransform(Transformation lastBedrockFallbackTransform) {
+        this.lastBedrockFallbackTransform = lastBedrockFallbackTransform;
+    }
+
     public void clearTowedYaw() {
         this.hasTowedYaw = false;
     }
@@ -1041,6 +1068,7 @@ public class ActiveVehicle {
         cachedModelCarrier = null;
         bedrockFallbackUuid = null;
         cachedBedrockFallback = null;
+        lastBedrockFallbackTransform = null;
         plateDisplayUuid = null;
         cachedPlateDisplay = null;
         rootInteractionUuid = null;

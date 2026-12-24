@@ -1,0 +1,15 @@
+{
+  id: "matte_black"
+  displayName: "Stealth Matte Black"
+  skin: {
+    material: LEATHER_CHESTPLATE
+    custommodeldata: 1
+    color: {
+      red: 38
+      green: 41
+      blue: 48
+    }
+  }
+  position: HEAD
+  price: 650
+}

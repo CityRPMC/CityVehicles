@@ -264,6 +264,7 @@ public class PhysicsEngine {
             renderer.updateTransforms(vehicle, 0.05);
             if (headlightManager != null) {
                 headlightManager.updateHeadlights(vehicle);
+                headlightManager.renderUnderglow(vehicle);
             }
             ticked++;
         }

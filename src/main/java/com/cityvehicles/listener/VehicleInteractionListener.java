@@ -911,6 +911,9 @@ public class VehicleInteractionListener implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             vehicleManager.deliverPendingItemsOnJoin(player);
             vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
+            if (garageBayManager != null) {
+                garageBayManager.hideActiveSessionsFrom(player);
+            }
             if (!player.isOnline()) return;
             UUID pid = player.getUniqueId();
             int autoStored = vehicleManager.consumeAutoStoredCount(pid);
@@ -957,12 +960,34 @@ public class VehicleInteractionListener implements Listener {
     }
 
     @EventHandler
+    public void onPlayerChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
+            garageBayManager.exitBay(player);
+        }
+        if (vehicleManager.getHeadlightManager() != null) {
+            vehicleManager.getHeadlightManager().clearForPlayer(player.getUniqueId());
+        }
+        vehicleManager.getRenderer().syncBedrockVisibilityForPlayer(player, vehicleManager.getActiveVehicles());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBayPlayerDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID pid = player.getUniqueId();
         vehicleManager.recordOwnerDisconnected(pid, System.currentTimeMillis());
         if (garageBayManager != null && garageBayManager.isInBay(pid)) {
             garageBayManager.exitBay(player);
+        }
+        if (vehicleManager.getHeadlightManager() != null) {
+            vehicleManager.getHeadlightManager().clearForPlayer(pid);
         }
         vehicleManager.getVehicleForPassenger(player).ifPresent(v -> {
             Location origin = v.isTestDrive() ? v.getTestDriveOrigin() : null;

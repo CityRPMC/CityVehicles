@@ -22,10 +22,10 @@
     scale: 1.85
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/body", tintableItemModel: "cityvehicles:cv_forklift/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fl", xoffset: 0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fr", xoffset: -0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rl", xoffset: 0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rr", xoffset: -0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fl", tintableItemModel: "cityvehicles:cv_forklift/wheel_fl_tint", xoffset: 0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_fr", tintableItemModel: "cityvehicles:cv_forklift/wheel_fr_tint", xoffset: -0.7169, yoffset: 0.3353, zoffset: 1.0637, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rl", tintableItemModel: "cityvehicles:cv_forklift/wheel_rl_tint", xoffset: 0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/wheel_rr", tintableItemModel: "cityvehicles:cv_forklift/wheel_rr_tint", xoffset: -0.6706, yoffset: 0.2544, zoffset: -0.8788, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_forklift/steering", xoffset: 0.0, yoffset: 1.0175, zoffset: 0.7169, rotationOffset: 0.0, scale: 1.85, nativeTransform: true, paintable: false }
     ]
   }

@@ -24,10 +24,10 @@
     scale: 3.1
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/body", tintableItemModel: "cityvehicles:cv_tow_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fl", xoffset: 1.4338, yoffset: 0.6975, zoffset: 2.5188, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fr", xoffset: -1.4338, yoffset: 0.6975, zoffset: 2.5188, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rl", xoffset: 1.4338, yoffset: 0.6975, zoffset: -2.4413, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rr", xoffset: -1.4338, yoffset: 0.6975, zoffset: -2.4413, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_tow_truck/wheel_fl_tint", xoffset: 1.4338, yoffset: 0.6975, zoffset: 2.5188, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_tow_truck/wheel_fr_tint", xoffset: -1.4338, yoffset: 0.6975, zoffset: 2.5188, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_tow_truck/wheel_rl_tint", xoffset: 1.4338, yoffset: 0.6975, zoffset: -2.4413, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_tow_truck/wheel_rr_tint", xoffset: -1.4338, yoffset: 0.6975, zoffset: -2.4413, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tow_truck/steering", xoffset: 0.5813, yoffset: 1.86, zoffset: 1.2788, rotationOffset: 0.0, scale: 3.1, nativeTransform: true, paintable: false }
     ]
   }

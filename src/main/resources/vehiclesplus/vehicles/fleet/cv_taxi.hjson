@@ -25,10 +25,10 @@
     scale: 2.0
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/body", tintableItemModel: "cityvehicles:cv_taxi/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_fl", xoffset: 0.9, yoffset: 0.375, zoffset: 1.425, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_fr", xoffset: -0.9, yoffset: 0.375, zoffset: 1.425, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_rl", xoffset: 0.9, yoffset: 0.375, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_rr", xoffset: -0.9, yoffset: 0.375, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_fl", tintableItemModel: "cityvehicles:cv_taxi/wheel_fl_tint", xoffset: 0.9, yoffset: 0.375, zoffset: 1.425, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_fr", tintableItemModel: "cityvehicles:cv_taxi/wheel_fr_tint", xoffset: -0.9, yoffset: 0.375, zoffset: 1.425, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_rl", tintableItemModel: "cityvehicles:cv_taxi/wheel_rl_tint", xoffset: 0.9, yoffset: 0.375, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/wheel_rr", tintableItemModel: "cityvehicles:cv_taxi/wheel_rr_tint", xoffset: -0.9, yoffset: 0.375, zoffset: -1.275, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_taxi/steering", xoffset: 0.35, yoffset: 0.85, zoffset: 0.5125, rotationOffset: 0.0, scale: 2.0, nativeTransform: true, paintable: false }
     ]
   }

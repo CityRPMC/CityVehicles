@@ -22,6 +22,8 @@ economy:
   require-vault: true
   sell-refund-ratio: 0.60
   paint-cost: 250.0
+  underglow-cost: 500.0
+  headlight-tint-cost: 250.0
   overhaul-cost: 350.0
   jerrycan-gasoline-price: 90.0
   jerrycan-diesel-price: 85.0
@@ -39,8 +41,12 @@ rendering:
   detail-view-distance-blocks: 48
   enable-exhaust-particles: true
   enable-tire-smoke: true
+  enable-underglow: true
+  enable-headlight-tint-particles: true
   # Set true to project virtual Material.LIGHT headlight beams during daytime too
   headlights-daytime: false
+  # Optional ModelEngine R4 blueprint rendering support (only active if ModelEngine is installed)
+  modelengine-enabled: true
 
 gui:
   # false = auto-fitted 3D miniature vehicle models in Dealership/Garage GUIs
@@ -63,13 +69,6 @@ limits:
 keys:
   # Fee to cut a replacement Smart Vehicle Key via /v key or Dashboard (automatically re-keys & invalidates lost key)
   replacement-cost: 150.0
-
-# VehiclesPlus armor-stand layout calibration (live-tunable via /cvadmin calibrate <key> <value>)
-vehiclesplus:
-  skin-height: 1.6875
-  skin-scale: 0.625
-  skin-yaw-offset: 0.0
-  seat-height: 1.975
 
 physics:
   tick-rate: 1
@@ -177,6 +176,8 @@ impound:
 plates:
   # Fee for /cv plate set <NEWPLATE> (requires cityvehicles.plate.custom)
   vanity-fee: 1000.0
+  # Default fee for /cv plate style <style> when a preset has a fee
+  style-fee: 400.0
 
 ownership:
   # When true, holding a valid bound key/keyfob (matching keyGeneration) also allows driving

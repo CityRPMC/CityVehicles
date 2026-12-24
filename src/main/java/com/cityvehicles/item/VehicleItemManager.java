@@ -2,7 +2,6 @@ package com.cityvehicles.item;
 
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VisualSpec;
-import com.cityvehicles.render.TintablePackGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -160,11 +159,6 @@ public class VehicleItemManager {
         if (meta != null) {
             if (itemModel != null) {
                 meta.setItemModel(itemModel);
-            } else if (paintRgb >= 0 && cmd != null) {
-                NamespacedKey tintModel = TintablePackGenerator.getTintableItemModel(cmd);
-                if (tintModel != null) {
-                    meta.setItemModel(tintModel);
-                }
             }
             if (cmd != null) {
                 CustomModelDataComponent cmdComp = meta.getCustomModelDataComponent();

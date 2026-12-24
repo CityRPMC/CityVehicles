@@ -23,10 +23,10 @@
     scale: 1.95
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/body", tintableItemModel: "cityvehicles:cv_supercar/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fl", xoffset: 0.9019, yoffset: 0.3413, zoffset: 1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fr", xoffset: -0.9019, yoffset: 0.3413, zoffset: 1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rl", xoffset: 0.9262, yoffset: 0.3656, zoffset: -1.2919, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rr", xoffset: -0.9262, yoffset: 0.3656, zoffset: -1.2919, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fl", tintableItemModel: "cityvehicles:cv_supercar/wheel_fl_tint", xoffset: 0.9019, yoffset: 0.3413, zoffset: 1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_fr", tintableItemModel: "cityvehicles:cv_supercar/wheel_fr_tint", xoffset: -0.9019, yoffset: 0.3413, zoffset: 1.4869, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rl", tintableItemModel: "cityvehicles:cv_supercar/wheel_rl_tint", xoffset: 0.9262, yoffset: 0.3656, zoffset: -1.2919, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/wheel_rr", tintableItemModel: "cityvehicles:cv_supercar/wheel_rr_tint", xoffset: -0.9262, yoffset: 0.3656, zoffset: -1.2919, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_supercar/steering", xoffset: 0.3413, yoffset: 0.6825, zoffset: 0.5363, rotationOffset: 0.0, scale: 1.95, nativeTransform: true, paintable: false }
     ]
   }

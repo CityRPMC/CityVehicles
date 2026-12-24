@@ -66,6 +66,10 @@ public class VehicleManager implements VehiclesAPI {
         this.headlightManager = headlightManager;
     }
 
+    public com.cityvehicles.render.HeadlightManager getHeadlightManager() {
+        return headlightManager;
+    }
+
     public void setWorldGuardBridge(com.cityvehicles.integration.WorldGuardBridge worldGuardBridge) {
         this.worldGuardBridge = worldGuardBridge;
     }

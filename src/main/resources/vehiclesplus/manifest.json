@@ -39,5 +39,13 @@
   "vehicles/fleet/cv_tow_truck.hjson",
   "vehicles/fleet/cv_yacht.hjson",
   "fuels/gasoline.hjson",
-  "rims/default.hjson"
+  "rims/bronze_rally.hjson",
+  "rims/chrome.hjson",
+  "rims/crimson_sport.hjson",
+  "rims/default.hjson",
+  "rims/gold_sport.hjson",
+  "rims/gunmetal.hjson",
+  "rims/matte_black.hjson",
+  "rims/pink_kitty.hjson",
+  "rims/white_rally.hjson"
 ]

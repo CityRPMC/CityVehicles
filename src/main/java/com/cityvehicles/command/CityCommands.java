@@ -18,13 +18,16 @@ import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
+import com.cityvehicles.model.HeadlightTint;
+import com.cityvehicles.model.LicensePlateStyle;
 import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.RimDesign;
+import com.cityvehicles.model.UnderglowPreset;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.model.VisualSpec;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.physics.PhysicsEngine;
-import com.cityvehicles.render.TintablePackGenerator;
 import com.cityvehicles.showroom.GarageBayManager;
 import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
@@ -272,16 +275,45 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "lights" -> {
                 ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (active == null || !player.getUniqueId().equals(active.getDriverUuid())) {
-                    player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to toggle headlights."));
+                    player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to control headlights."));
                     return true;
                 }
                 OwnedVehicle ov = active.getOwnedVehicle();
-                ov.setLightsEnabled(!ov.isLightsEnabled());
+                if (args.length >= 2) {
+                    String arg = args[1].toLowerCase(Locale.ROOT);
+                    if ("color".equals(arg) || "tint".equals(arg)) {
+                        if (args.length < 3) {
+                            player.sendMessage(MM.deserialize("<yellow>Usage: /cv lights color <" + String.join("|", HeadlightTint.allIds()) + ">"));
+                            return true;
+                        }
+                        HeadlightTint tint = HeadlightTint.fromId(args[2]);
+                        double cost = tint.id().equalsIgnoreCase(ov.getHeadlightColor()) ? 0.0 : tint.defaultPrice();
+                        if (cost > 0.0 && !CityPermissions.isAdmin(player) && !economy.withdraw(player, cost)) {
+                            player.sendMessage(MM.deserialize("<red>Headlight tint costs <gold>" + economy.format(cost) + "</gold>."));
+                            return true;
+                        }
+                        ov.setHeadlightColor(tint.id());
+                        ov.setLightsEnabled(true);
+                        active.markRenderDirty();
+                        vehicleManager.saveOwnedVehicle(ov);
+                        MessageService.sendOrFallback(messageService, player, "headlight-tint-applied",
+                                Map.of("tint", tint.displayName()),
+                                "<aqua>💡 Headlight tint set to <gold>%tint%</gold>.");
+                        return true;
+                    }
+                    if ("on".equals(arg)) ov.setLightsEnabled(true);
+                    else if ("off".equals(arg)) ov.setLightsEnabled(false);
+                    else ov.setLightsEnabled(!ov.isLightsEnabled());
+                } else {
+                    ov.setLightsEnabled(!ov.isLightsEnabled());
+                }
                 active.markRenderDirty();
                 vehicleManager.saveOwnedVehicle(ov);
                 vehicleManager.getRenderer().updateTransforms(active, 0.05);
                 player.sendMessage(MM.deserialize(ov.isLightsEnabled() ? "<aqua>💡 Headlights ON." : "<gray>💡 Headlights OFF."));
             }
+            case "rims", "rim", "wheels" -> handleRimsCommand(player, args);
+            case "underglow", "neon" -> handleUnderglowCommand(player, args);
             case "siren", "sirens" -> {
                 ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (active == null || !player.getUniqueId().equals(active.getDriverUuid())) {
@@ -961,9 +993,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats", "doctor", "backup");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -984,8 +1016,16 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("paint".equals(sub) || "color".equals(sub) || "tint".equals(sub)) {
                 return filterPrefix(List.of("#D32F2F", "#1976D2", "#388E3C", "#FBC02D", "#F57C00", "#8E24AA", "#ECEFF1", "#212121", "reset"), prefix);
             }
-            if ("calibrate".equals(sub)) {
-                return filterPrefix(List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height"), prefix);
+            if ("rims".equals(sub) || "rim".equals(sub) || "wheels".equals(sub)) {
+                return filterPrefix(vehicleManager.getAllRimDesigns().stream().map(RimDesign::id).sorted().toList(), prefix);
+            }
+            if ("underglow".equals(sub) || "neon".equals(sub)) {
+                List<String> opts = new ArrayList<>(UnderglowPreset.allIds());
+                opts.add("toggle");
+                return filterPrefix(opts, prefix);
+            }
+            if ("lights".equals(sub)) {
+                return filterPrefix(List.of("on", "off", "color"), prefix);
             }
             if ("spawn".equals(sub) || "showroom".equals(sub)) {
                 return filterPrefix(vehicleManager.getTemplateRegistryMap().keySet(), prefix);
@@ -1043,7 +1083,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("buy", "claim"), prefix);
             }
             if ("plate".equals(sub)) {
-                return filterPrefix(List.of("set"), prefix);
+                return filterPrefix(List.of("set", "style"), prefix);
             }
             if ("route".equals(sub)) {
                 return filterPrefix(List.of("create", "addpoint", "addstation", "list", "spawn", "stop", "delete", "save"), prefix);
@@ -1066,6 +1106,12 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             }
             if ("givefx".equals(sub)) {
                 return filterPrefix(VipFxWrap.allIds(), prefix);
+            }
+            if ("lights".equals(sub) && ("color".equals(arg1) || "tint".equals(arg1))) {
+                return filterPrefix(HeadlightTint.allIds(), prefix);
+            }
+            if ("plate".equals(sub) && "style".equals(arg1)) {
+                return filterPrefix(LicensePlateStyle.allIds(), prefix);
             }
             if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(VehicleItemManager.allToolItemIds(), prefix);
@@ -1276,6 +1322,34 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<green>✔ Updated license plate to <gold>" + newPlate + "</gold>!"));
             return;
         }
+        if (args.length >= 2 && "style".equalsIgnoreCase(args[1])) {
+            if (args.length < 3) {
+                player.sendMessage(MM.deserialize("<yellow>Usage: /cv plate style <" + String.join("|", LicensePlateStyle.allIds()) + ">"));
+                return;
+            }
+            ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+            if (target == null) {
+                player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own."));
+                return;
+            }
+            if (CityPermissions.isTitleLocked(target.getOwnedVehicle())) {
+                player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(target.getOwnedVehicle())));
+                return;
+            }
+            LicensePlateStyle style = LicensePlateStyle.fromId(args[2]);
+            double fee = style.id().equalsIgnoreCase(target.getOwnedVehicle().getPlateStyle()) ? 0.0 : style.defaultPrice();
+            if (fee > 0.0 && !CityPermissions.isAdmin(player) && !economy.withdraw(player, fee)) {
+                player.sendMessage(MM.deserialize("<red>Plate style costs <gold>" + economy.format(fee) + "</gold>."));
+                return;
+            }
+            target.getOwnedVehicle().setPlateStyle(style.id());
+            vehicleManager.saveOwnedVehicle(target.getOwnedVehicle());
+            vehicleManager.getRenderer().applyPlateStyle(target);
+            MessageService.sendOrFallback(messageService, player, "plate-style-applied",
+                    Map.of("style", style.displayName()),
+                    "<green>🪪 License plate style set to <gold>%style%</gold>.");
+            return;
+        }
         if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_PLATE)) {
             player.sendMessage(MM.deserialize("<red>Only police officers can run plate lookups."));
             return;
@@ -1303,6 +1377,93 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         + " <dark_gray>| <gray>Tickets: <yellow>" + (ticketManager != null ? ticketManager.forPlate(ov.getLicensePlate()).stream().filter(t -> !t.isPaid()).count() : 0) + "\n"
                         + "<gray>Location: <white>" + locStr
         ));
+    }
+
+    private void handleRimsCommand(Player player, String[] args) {
+        List<RimDesign> rims = vehicleManager.getAllRimDesigns().stream()
+                .sorted(java.util.Comparator.comparing(RimDesign::id))
+                .toList();
+        if (args.length < 2) {
+            String names = String.join("<gray>, </gray><white>", rims.stream().map(RimDesign::id).toList());
+            MessageService.sendOrFallback(messageService, player, "rim-list",
+                    Map.of("rims", names),
+                    "<aqua>⚙ Available Rims: <white>" + names + "\n<gray>Usage: /cv rims <style>");
+            return;
+        }
+        ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        if (CityPermissions.isTitleLocked(ov)) {
+            player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
+            return;
+        }
+        RimDesign rim = vehicleManager.getRimDesign(args[1].toLowerCase(Locale.ROOT)).orElse(null);
+        if (rim == null) {
+            player.sendMessage(MM.deserialize("<red>Unknown rim style: <white>" + MessageService.escape(args[1]) + "</white>."));
+            return;
+        }
+        double cost = rim.id().equalsIgnoreCase(ov.getRimDesignId()) ? 0.0 : rim.price();
+        if (cost > 0.0 && !CityPermissions.isAdmin(player) && !economy.withdraw(player, cost)) {
+            player.sendMessage(MM.deserialize("<red>Insufficient funds! Need <gold>" + economy.format(cost) + "</gold>."));
+            return;
+        }
+        ov.setRimDesignId(rim.id());
+        vehicleManager.saveOwnedVehicle(ov);
+        vehicleManager.getRenderer().applyRimDesign(target, rim.id());
+        player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.9f, 1.3f);
+        MessageService.sendOrFallback(messageService, player, "rim-applied",
+                Map.of("rim", rim.displayName()),
+                "<green>⚙ Installed <gold>%rim%</gold> rims!");
+    }
+
+    private void handleUnderglowCommand(Player player, String[] args) {
+        ActiveVehicle target = findTargetOwnedOrSeatedVehicle(player);
+        if (target == null) {
+            player.sendMessage(MM.deserialize("<yellow>Sit in or stand within 6 blocks of a vehicle you own."));
+            return;
+        }
+        OwnedVehicle ov = target.getOwnedVehicle();
+        if (CityPermissions.isTitleLocked(ov)) {
+            player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
+            return;
+        }
+        if (args.length < 2 || "toggle".equalsIgnoreCase(args[1])) {
+            if (ov.getUnderglowColor() == null) {
+                player.sendMessage(MM.deserialize("<yellow>Usage: /cv underglow <" + String.join("|", UnderglowPreset.allIds()) + "|#RRGGBB>"));
+                return;
+            }
+            ov.setUnderglowEnabled(!ov.isUnderglowEnabled());
+            vehicleManager.saveOwnedVehicle(ov);
+            MessageService.sendOrFallback(messageService, player, "underglow-toggled",
+                    Map.of("state", ov.isUnderglowEnabled() ? "ON" : "OFF"),
+                    "<aqua>🌈 Underglow turned <gold>%state%</gold>.");
+            return;
+        }
+        String parsed;
+        try {
+            parsed = UnderglowPreset.parseColorSpec(args[1]);
+        } catch (IllegalArgumentException e) {
+            player.sendMessage(MM.deserialize("<red>Invalid underglow! Try: <white>" + String.join(", ", UnderglowPreset.allIds()) + "</white> or <white>#RRGGBB</white>."));
+            return;
+        }
+        double baseCost = plugin.getConfig().getDouble("economy.underglow-cost", 500.0);
+        boolean same = (parsed == null && ov.getUnderglowColor() == null)
+                || (parsed != null && parsed.equalsIgnoreCase(ov.getUnderglowColor()));
+        double cost = (parsed == null || same) ? 0.0 : UnderglowPreset.priceFor(parsed, baseCost);
+        if (cost > 0.0 && !CityPermissions.isAdmin(player) && !economy.withdraw(player, cost)) {
+            player.sendMessage(MM.deserialize("<red>Underglow costs <gold>" + economy.format(cost) + "</gold>."));
+            return;
+        }
+        ov.setUnderglowColor(parsed);
+        ov.setUnderglowEnabled(parsed != null);
+        vehicleManager.saveOwnedVehicle(ov);
+        String displayName = UnderglowPreset.displayNameFor(parsed);
+        MessageService.sendOrFallback(messageService, player, "underglow-applied",
+                Map.of("color", displayName),
+                "<green>🌈 Underglow set to <gold>%color%</gold>!");
     }
 
     private void handleContractCommand(Player player, String[] args) {

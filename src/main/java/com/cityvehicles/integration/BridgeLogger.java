@@ -10,13 +10,13 @@ import java.util.logging.Logger;
  * Logs the first reflective failure per bridge/operation at WARNING level so broken hooks
  * (e.g. after an external plugin API update) are immediately visible instead of silently failing.
  */
-final class BridgeLogger {
+public final class BridgeLogger {
 
     private static final Set<String> LOGGED_KEYS = ConcurrentHashMap.newKeySet();
 
     private BridgeLogger() {}
 
-    static void logFailureOnce(String bridgeName, String operation, Throwable t) {
+    public static void logFailureOnce(String bridgeName, String operation, Throwable t) {
         String key = bridgeName + ":" + operation;
         if (!LOGGED_KEYS.add(key)) {
             return;

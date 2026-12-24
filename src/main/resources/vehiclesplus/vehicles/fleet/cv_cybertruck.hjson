@@ -25,10 +25,10 @@
     scale: 2.38
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/body", tintableItemModel: "cityvehicles:cv_cybertruck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fl", xoffset: 1.2197, yoffset: 0.5727, zoffset: 1.9635, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fr", xoffset: -1.2197, yoffset: 0.5727, zoffset: 1.9635, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rl", xoffset: 1.2197, yoffset: 0.5727, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rr", xoffset: -1.2197, yoffset: 0.5727, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fl", tintableItemModel: "cityvehicles:cv_cybertruck/wheel_fl_tint", xoffset: 1.2197, yoffset: 0.5727, zoffset: 1.9635, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_fr", tintableItemModel: "cityvehicles:cv_cybertruck/wheel_fr_tint", xoffset: -1.2197, yoffset: 0.5727, zoffset: 1.9635, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rl", tintableItemModel: "cityvehicles:cv_cybertruck/wheel_rl_tint", xoffset: 1.2197, yoffset: 0.5727, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/wheel_rr", tintableItemModel: "cityvehicles:cv_cybertruck/wheel_rr_tint", xoffset: -1.2197, yoffset: 0.5727, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_cybertruck/steering", xoffset: 0.476, yoffset: 1.1305, zoffset: 1.0115, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
     ]
   }

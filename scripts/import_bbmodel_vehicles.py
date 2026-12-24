@@ -991,9 +991,14 @@ def _rig_parts_block(vid: str, scale: float, present_parts: list[str], pivots: d
             role = "PROPELLER"
         else:
             role = "STEERING_WHEEL"
+        tint_attr = (
+            f'tintableItemModel: "cityvehicles:{vid}/{p}_tint", '
+            if p.startswith("wheel_")
+            else ""
+        )
         lines.append(
             f'      {{ id: "{p}", role: {role}, material: LEATHER_BOOTS, itemModel: "cityvehicles:{vid}/{p}", '
-            f'xoffset: {xo}, yoffset: {yo}, zoffset: {zo}, rotationOffset: 0.0, scale: {scale}, '
+            f'{tint_attr}xoffset: {xo}, yoffset: {yo}, zoffset: {zo}, rotationOffset: 0.0, scale: {scale}, '
             f'nativeTransform: true, paintable: false }}'
         )
     if has_dump_bed:
@@ -1121,6 +1126,7 @@ def apply_bbmodel_overrides(
         body_tint_elems: list[dict[str, Any]] = []
         dump_bed_elems: list[dict[str, Any]] = []
         part_elems: dict[str, list[dict[str, Any]]] = {p: [] for p in present_parts}
+        part_tint_elems: dict[str, list[dict[str, Any]]] = {p: [] for p in present_parts if p.startswith("wheel_")}
         paint_uv_rects: list[tuple[float, float, float, float]] = []
         glass_uv_rects: list[tuple[float, float, float, float]] = []
 
@@ -1138,7 +1144,17 @@ def apply_bbmodel_overrides(
                 part_elems["propeller"].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
             elif parent in part_elems:
                 px, py, pz = pivots[parent]
-                part_elems[parent].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
+                translated = _translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz)
+                part_elems[parent].append(translated)
+                if parent in part_tint_elems:
+                    wheel_tint_copy = copy.deepcopy(translated)
+                    if name.startswith("rim_"):
+                        for face in wheel_tint_copy.get("faces", {}).values():
+                            face["tintindex"] = 0
+                            uv = face.get("uv")
+                            if uv and len(uv) == 4:
+                                paint_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
+                    part_tint_elems[parent].append(wheel_tint_copy)
             elif vid == "cv_dump_truck" and _is_dump_bed_elem(name):
                 dump_bed_elems.append(elem_clean)
             else:
@@ -1195,12 +1211,16 @@ def apply_bbmodel_overrides(
         _de_zfight_unrot(dump_bed_elems)
         for p in present_parts:
             _de_zfight_unrot(part_elems[p])
+            if p in part_tint_elems:
+                _de_zfight_unrot(part_tint_elems[p])
 
         # Write models
         zip_entries[f"{prefix_models}body.json"] = _make_model_json(tex_ref, body_elems, tex_size)
         zip_entries[f"{prefix_models}body_tint.json"] = _make_model_json(tint_ref, body_tint_elems, tex_size)
         for p in present_parts:
             zip_entries[f"{prefix_models}{p}.json"] = _make_model_json(tex_ref, part_elems[p], tex_size)
+            if p in part_tint_elems:
+                zip_entries[f"{prefix_models}{p}_tint.json"] = _make_model_json(tint_ref, part_tint_elems[p], tex_size)
         has_dump_bed = bool(dump_bed_elems)
         if has_dump_bed:
             zip_entries[f"{prefix_models}dump_bed.json"] = _make_model_json(tex_ref, dump_bed_elems, tex_size)
@@ -1223,6 +1243,17 @@ def apply_bbmodel_overrides(
             zip_entries[f"{prefix_items}{p}.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/{p}"}}, separators=(",", ":")
             ).encode("utf-8")
+            if p in part_tint_elems:
+                zip_entries[f"{prefix_items}{p}_tint.json"] = json.dumps(
+                    {
+                        "model": {
+                            "type": "minecraft:model",
+                            "model": f"cityvehicles:item/{vid}/{p}_tint",
+                            "tints": [{"type": "minecraft:dye", "default": -1}],
+                        }
+                    },
+                    separators=(",", ":"),
+                ).encode("utf-8")
         if has_dump_bed:
             zip_entries[f"{prefix_items}dump_bed.json"] = json.dumps(
                 {"model": {"type": "minecraft:model", "model": f"cityvehicles:item/{vid}/dump_bed"}}, separators=(",", ":")

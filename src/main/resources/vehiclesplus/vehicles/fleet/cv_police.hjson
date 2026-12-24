@@ -26,10 +26,10 @@
     scale: 2.02
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/body", tintableItemModel: "cityvehicles:cv_police/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fl", xoffset: 0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fr", xoffset: -0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rl", xoffset: 0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rr", xoffset: -0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fl", tintableItemModel: "cityvehicles:cv_police/wheel_fl_tint", xoffset: 0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fr", tintableItemModel: "cityvehicles:cv_police/wheel_fr_tint", xoffset: -0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rl", tintableItemModel: "cityvehicles:cv_police/wheel_rl_tint", xoffset: 0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rr", tintableItemModel: "cityvehicles:cv_police/wheel_rr_tint", xoffset: -0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/steering", xoffset: 0.3535, yoffset: 0.8585, zoffset: 0.5176, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
     ]
   }

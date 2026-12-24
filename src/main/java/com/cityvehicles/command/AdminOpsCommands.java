@@ -25,7 +25,6 @@ import com.cityvehicles.model.VipFxWrap;
 import com.cityvehicles.ops.SystemDoctor;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.physics.PhysicsEngine;
-import com.cityvehicles.render.TintablePackGenerator;
 import com.cityvehicles.showroom.GarageBayManager;
 import com.cityvehicles.storage.DatabaseManager;
 import com.cityvehicles.traffic.AmbientTrafficManager;
@@ -156,7 +155,7 @@ final class AdminOpsCommands {
         }
         if (args.length == 0) {
             sender.sendMessage(MM.deserialize(
-                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats|doctor|backup>"));
+                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
             return true;
         }
 
@@ -271,28 +270,7 @@ final class AdminOpsCommands {
             }
             case "reload" -> {
                 int count = plugin.reloadAllConfigurations();
-                sender.sendMessage(MM.deserialize("<green>✔ Reloaded config.yml, messages.yml, calibration, rims, and <gold>" + count + "</gold> vehicle templates!"));
-            }
-            case "calibrate" -> handleCalibrate(sender, args);
-            case "generatepack" -> {
-                Path nexoPack = args.length > 1
-                        ? Path.of(args[1])
-                        : dataFolder.resolve("../Nexo/pack/pack.zip").normalize();
-                Path outZip = dataFolder.resolve("pack/CityVehicles-TintablePack.zip");
-                try {
-                    var report = new TintablePackGenerator().generateFromNexoPack(nexoPack, outZip, null);
-                    Path nexoExternal = dataFolder.resolve("../Nexo/pack/external_packs/CityVehicles-TintablePack.zip").normalize();
-                    if (Files.isDirectory(nexoExternal.getParent())) {
-                        Files.copy(outZip, nexoExternal, StandardCopyOption.REPLACE_EXISTING);
-                    }
-                    sender.sendMessage(MM.deserialize(String.format(
-                            "<green>✔ Generated Tintable Pack (<gold>%d</gold> models, <gold>%d</gold> body faces, <gold>%d</gold> textures)! Run <gold>/nexo reload pack</gold>.",
-                            report.modelsProcessed(), report.tintableFacesMarked(), report.texturesGenerated()
-                    )));
-                } catch (Exception e) {
-                    sender.sendMessage(MM.deserialize("<red>Failed to generate tintable pack: <err>",
-                            Placeholder.unparsed("err", String.valueOf(e.getMessage()))));
-                }
+                sender.sendMessage(MM.deserialize("<green>✔ Reloaded config.yml, messages.yml, rendering, rims, and <gold>" + count + "</gold> vehicle templates!"));
             }
             case "impound" -> {
                 if (!(sender instanceof Player player)) return true;
@@ -365,7 +343,7 @@ final class AdminOpsCommands {
                     economy.isAvailable() ? "Hooked" : "Missing"
             )));
             default -> sender.sendMessage(MM.deserialize(
-                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats|doctor|backup>"));
+                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
         }
         return true;
     }
@@ -725,33 +703,6 @@ final class AdminOpsCommands {
             }
             default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road <wand|node|connect|stop|speed|list|clear|toggle|status>"));
         }
-    }
-
-    private void handleCalibrate(CommandSender sender, String[] args) {
-        List<String> keys = List.of("skin-height", "skin-scale", "skin-yaw-offset", "seat-height");
-        if (args.length < 3 || !keys.contains(args[1].toLowerCase(Locale.ROOT))) {
-            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin calibrate <" + String.join("|", keys) + "> <value>"));
-            for (String key : keys) {
-                sender.sendMessage(MM.deserialize("<gray>  " + key + " = <white>" + plugin.getConfig().getDouble("vehiclesplus." + key)));
-            }
-            return;
-        }
-        double value;
-        try {
-            value = Double.parseDouble(args[2]);
-        } catch (NumberFormatException e) {
-            sender.sendMessage(MM.deserialize("<red>Not a valid number."));
-            return;
-        }
-        String key = args[1].toLowerCase(Locale.ROOT);
-        plugin.getConfig().set("vehiclesplus." + key, value);
-        plugin.saveConfig();
-        plugin.applyVehiclesPlusCalibration();
-        for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
-            vehicleManager.getRenderer().invalidateTransforms(av);
-            vehicleManager.getRenderer().updateTransforms(av, 0.05);
-        }
-        sender.sendMessage(MM.deserialize("<green>✔ Set vehiclesplus." + key + " = " + value + " and applied live."));
     }
 
     private void handleAuditAdmin(CommandSender sender, String[] args) {

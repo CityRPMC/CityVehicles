@@ -25,10 +25,10 @@
     scale: 2.18
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/body", tintableItemModel: "cityvehicles:cv_luxury_sedan/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fl", xoffset: 1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fr", xoffset: -1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rl", xoffset: 1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rr", xoffset: -1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fl", tintableItemModel: "cityvehicles:cv_luxury_sedan/wheel_fl_tint", xoffset: 1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_fr", tintableItemModel: "cityvehicles:cv_luxury_sedan/wheel_fr_tint", xoffset: -1.0628, yoffset: 0.4496, zoffset: 1.744, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rl", tintableItemModel: "cityvehicles:cv_luxury_sedan/wheel_rl_tint", xoffset: 1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/wheel_rr", tintableItemModel: "cityvehicles:cv_luxury_sedan/wheel_rr_tint", xoffset: -1.0628, yoffset: 0.4496, zoffset: -1.6623, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_luxury_sedan/steering", xoffset: 0.4088, yoffset: 0.981, zoffset: 0.7358, rotationOffset: 0.0, scale: 2.18, nativeTransform: true, paintable: false }
     ]
   }

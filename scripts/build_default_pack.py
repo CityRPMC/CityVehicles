@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Standalone builder for the default CityVehicles 15-vehicle fleet and resource pack.
-- Generates ONLY the 15 custom sculpted cv_* vehicles (no earlier archive/arkham_rides assets)
-- Generates the 10 GPU-animated VIP FX wraps (150 body_fx_* models)
+Standalone builder for the default CityVehicles 39-vehicle studio fleet and resource pack.
+- Generates all 39 custom Blockbench studio cv_* vehicles (including tintable wheel rims)
+- Generates the 11 GPU-animated VIP FX wraps (429 body_fx_* models)
 - Auto-fits display.gui transforms on all body*.json models
 - Writes pack.mcmeta, src/main/resources/pack/CityVehicles-Pack.zip, and vehiclesplus/manifest.json
 """
@@ -79,7 +79,7 @@ def main() -> None:
                     "supported_formats": [46, 99],
                     "min_format": [46, 0],
                     "max_format": [999, 0],
-                    "description": "CityVehicles v1.14 Production Fleet Pack (38 Blockbench Studio Vehicles, Flight & Boat Physics, 380 VIP FX Wraps)",
+                    "description": "CityVehicles Production Fleet Pack (39 Blockbench Studio Vehicles, Tintable 3D Rims, 11 VIP FX Wraps)",
                 }
             },
             indent=2,
@@ -127,8 +127,10 @@ def main() -> None:
         gui_fitted += 1
     print(f"Auto-fitted display.gui transforms on {gui_fitted} body models")
 
-    # 5. Write manifest.json (15 default vehicles + gasoline fuel + default rim)
-    manifest = list(generated_files) + ["fuels/gasoline.hjson", "rims/default.hjson"]
+    # 5. Write manifest.json (39 fleet vehicles + gasoline fuel + all bundled rims/*.hjson)
+    rims_dir = REPO_ROOT / "src/main/resources/vehiclesplus/rims"
+    rim_entries = sorted(f"rims/{p.name}" for p in rims_dir.glob("*.hjson"))
+    manifest = list(generated_files) + ["fuels/gasoline.hjson"] + rim_entries
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     # 6. Write CityVehicles-Pack.zip

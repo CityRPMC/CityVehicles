@@ -25,10 +25,10 @@
     scale: 2.25
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/body", tintableItemModel: "cityvehicles:cv_gwagon/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fl", xoffset: 1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fr", xoffset: -1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rl", xoffset: 1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rr", xoffset: -1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fl", tintableItemModel: "cityvehicles:cv_gwagon/wheel_fl_tint", xoffset: 1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_fr", tintableItemModel: "cityvehicles:cv_gwagon/wheel_fr_tint", xoffset: -1.1531, yoffset: 0.5062, zoffset: 1.6875, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rl", tintableItemModel: "cityvehicles:cv_gwagon/wheel_rl_tint", xoffset: 1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/wheel_rr", tintableItemModel: "cityvehicles:cv_gwagon/wheel_rr_tint", xoffset: -1.1531, yoffset: 0.5062, zoffset: -1.575, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
       { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_gwagon/steering", xoffset: 0.45, yoffset: 1.1953, zoffset: 0.8156, rotationOffset: 0.0, scale: 2.25, nativeTransform: true, paintable: false }
     ]
   }

@@ -20,6 +20,10 @@ public class OwnedVehicle {
     private String vipFxId;
     private String rimDesignId;
     private String licensePlate;
+    private String underglowColor;
+    private boolean underglowEnabled;
+    private String plateStyle = "classic";
+    private String headlightColor = "white";
 
     private double currentFuel;
     private double currentHealth;
@@ -550,6 +554,40 @@ public class OwnedVehicle {
 
     public void setInsuranceClaimUsed(boolean insuranceClaimUsed) {
         this.insuranceClaimUsed = insuranceClaimUsed;
+    }
+
+    public String getUnderglowColor() {
+        return underglowColor;
+    }
+
+    public void setUnderglowColor(String underglowColor) {
+        this.underglowColor = (underglowColor == null || underglowColor.isBlank() || "off".equalsIgnoreCase(underglowColor) || "none".equalsIgnoreCase(underglowColor))
+                ? null
+                : underglowColor.trim();
+    }
+
+    public boolean isUnderglowEnabled() {
+        return underglowEnabled;
+    }
+
+    public void setUnderglowEnabled(boolean underglowEnabled) {
+        this.underglowEnabled = underglowEnabled;
+    }
+
+    public String getPlateStyle() {
+        return plateStyle != null && !plateStyle.isBlank() ? plateStyle : "classic";
+    }
+
+    public void setPlateStyle(String plateStyle) {
+        this.plateStyle = LicensePlateStyle.fromId(plateStyle).id();
+    }
+
+    public String getHeadlightColor() {
+        return headlightColor != null && !headlightColor.isBlank() ? headlightColor : "white";
+    }
+
+    public void setHeadlightColor(String headlightColor) {
+        this.headlightColor = HeadlightTint.fromId(headlightColor).id();
     }
 
     /** Clears per-owner state on a title transfer (shared drivers + all old keys). */

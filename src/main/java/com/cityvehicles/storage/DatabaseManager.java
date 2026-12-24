@@ -129,7 +129,11 @@ public class DatabaseManager {
                     persistent_z REAL DEFAULT 0.0,
                     persistent_yaw REAL DEFAULT 0.0,
                     odometer_km REAL NOT NULL DEFAULT 0.0,
-                    favorite INTEGER NOT NULL DEFAULT 0
+                    favorite INTEGER NOT NULL DEFAULT 0,
+                    underglow_color VARCHAR(16),
+                    underglow_enabled INTEGER NOT NULL DEFAULT 0,
+                    plate_style VARCHAR(24) NOT NULL DEFAULT 'classic',
+                    headlight_color VARCHAR(24) NOT NULL DEFAULT 'white'
                 );
             """);
 
@@ -158,7 +162,11 @@ public class DatabaseManager {
                     {"tire_health", "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;"},
                     {"battery_health", "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;"},
                     {"odometer_km", "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"},
-                    {"favorite", "ALTER TABLE cv_vehicles ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;"}
+                    {"favorite", "ALTER TABLE cv_vehicles ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;"},
+                    {"underglow_color", "ALTER TABLE cv_vehicles ADD COLUMN underglow_color VARCHAR(16);"},
+                    {"underglow_enabled", "ALTER TABLE cv_vehicles ADD COLUMN underglow_enabled INTEGER NOT NULL DEFAULT 0;"},
+                    {"plate_style", "ALTER TABLE cv_vehicles ADD COLUMN plate_style VARCHAR(24) NOT NULL DEFAULT 'classic';"},
+                    {"headlight_color", "ALTER TABLE cv_vehicles ADD COLUMN headlight_color VARCHAR(24) NOT NULL DEFAULT 'white';"}
             };
             for (String[] m : migrations) {
                 if (!existingCols.contains(m[0])) {
@@ -370,8 +378,9 @@ public class DatabaseManager {
                 persistent_spawn, persistent_world, persistent_x, persistent_y, persistent_z, persistent_yaw, vip_fx_id,
                 shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
                 registration_expires, insured_until, insurance_claim_used,
-                engine_health, body_health, tire_health, battery_health, odometer_km, favorite
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                engine_health, body_health, tire_health, battery_health, odometer_km, favorite,
+                underglow_color, underglow_enabled, plate_style, headlight_color
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -423,6 +432,10 @@ public class DatabaseManager {
                 ps.setDouble(43, v.getBatteryHealth());
                 ps.setDouble(44, v.getOdometerKm());
                 ps.setInt(45, v.isFavorite() ? 1 : 0);
+                ps.setString(46, v.getUnderglowColor());
+                ps.setInt(47, v.isUnderglowEnabled() ? 1 : 0);
+                ps.setString(48, v.getPlateStyle());
+                ps.setString(49, v.getHeadlightColor());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -504,6 +517,10 @@ public class DatabaseManager {
                     );
                     v.setOdometerKm(rs.getDouble("odometer_km"));
                     v.setFavorite(rs.getInt("favorite") != 0);
+                    v.setUnderglowColor(rs.getString("underglow_color"));
+                    v.setUnderglowEnabled(rs.getInt("underglow_enabled") != 0);
+                    v.setPlateStyle(rs.getString("plate_style"));
+                    v.setHeadlightColor(rs.getString("headlight_color"));
                 } catch (SQLException ignored) {
                 }
                 result.add(v);
