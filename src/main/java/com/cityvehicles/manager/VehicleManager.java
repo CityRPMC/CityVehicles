@@ -46,11 +46,16 @@ public class VehicleManager implements VehiclesAPI {
     private com.cityvehicles.render.HeadlightManager headlightManager;
     private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.item.VehicleItemManager itemManager;
+    private com.cityvehicles.message.MessageService messageService;
     private org.bukkit.plugin.Plugin plugin;
     private int defaultActiveVehicleLimit = 2;
 
     public void setPlugin(org.bukkit.plugin.Plugin plugin) {
         this.plugin = plugin;
+    }
+
+    public void setMessageService(com.cityvehicles.message.MessageService messageService) {
+        this.messageService = messageService;
     }
 
     public void setItemManager(com.cityvehicles.item.VehicleItemManager itemManager) {
@@ -920,7 +925,34 @@ public class VehicleManager implements VehiclesAPI {
         vehicle.touchOccupied();
         vehicle.setSeatLocked(seatIndex, lockSeat);
         activeByPlayerUuid.put(passenger.getUniqueId(), vehicle);
+        if (targetSeat != null && targetSeat.driver()) {
+            sendDriverControlHint(passenger, vehicle.getTemplate().category());
+        }
         return true;
+    }
+
+    private void sendDriverControlHint(Player driver, com.cityvehicles.model.VehicleCategory category) {
+        if (driver == null || category == null) return;
+        String key = switch (category) {
+            case HELICOPTER -> "hint-helicopter";
+            case PLANE -> "hint-plane";
+            case BOAT, HOVERCRAFT -> "hint-boat";
+            case FORKLIFT -> "hint-forklift";
+            case SUBMARINE -> "hint-submarine";
+            case TANK -> "hint-tank";
+            default -> null;
+        };
+        if (key == null) return;
+        String fallback = switch (category) {
+            case HELICOPTER -> "<aqua>🚁 Helicopter Controls: <white>[W]</white> Fly · <white>[Space]</white> Climb · <white>[S]</white> Brake/Descend · <white>[Shift]</white> Exit";
+            case PLANE -> "<aqua>✈ Plane Controls: <white>[W]</white> Throttle · <white>[Space]</white> Climb (above liftoff) · <white>[S]</white> Brake/Descend · <white>[Shift]</white> Exit";
+            case BOAT, HOVERCRAFT -> "<aqua>🚤 Marine Controls: <white>[W/S]</white> Throttle/Brake · <white>[A/D]</white> Steer · <white>[Shift]</white> Exit";
+            case FORKLIFT -> "<aqua>🚜 Forklift Controls: <white>[W/S]</white> Drive · <white>[Space/Ctrl]</white> Raise/Lower Forks · <white>[Shift]</white> Exit";
+            case SUBMARINE -> "<aqua>🤿 Submarine Controls: <white>[W/S]</white> Drive · <white>[Space/Ctrl]</white> Surface/Dive · <white>[Shift]</white> Exit";
+            case TANK -> "<aqua>🛡 Tank Controls: <white>[W/S]</white> Drive · <white>[A/D]</white> Pivot · <white>[Shift]</white> Exit";
+            default -> "";
+        };
+        com.cityvehicles.message.MessageService.sendOrFallback(messageService, driver, key, Map.of(), fallback);
     }
 
     public boolean seatInNextAvailableSeat(ActiveVehicle vehicle, Player passenger) {

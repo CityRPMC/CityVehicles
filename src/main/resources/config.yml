@@ -79,6 +79,17 @@ physics:
   # 0.6 climbs slabs (0.5) and stairs cleanly while stopping at full 1.0-block curbs/walls
   step-height: 0.6
   gravity: 0.08
+  handling:
+    reverse-max-speed-kmh: 38.0
+    reverse-speed-ratio: 0.35
+    drift-speed-scrub: 0.975
+    drift-min-speed-kmh: 22.0
+    high-speed-steer-damping: 0.38
+  flight:
+    # Maximum airspace Y altitude for helicopters and planes
+    max-altitude-y: 300.0
+    climb-rate: 0.28
+    descend-rate: 0.24
   handbrake:
     drift-yaw-boost: 1.65
   water:
@@ -95,13 +106,13 @@ physics:
     knockback-deceleration: true
     damage-vehicle-health: true
     damage-min-speed-kmh: 45.0
-    car-vs-car-enabled: true
+    car-vs-car-enabled: false
     occupant-damage-enabled: true
     occupant-damage-min-speed-kmh: 55.0
     engine-fire-when-critical: false
     pedestrian-trample-damage: false
     pedestrian-knockback: false
-    block-break-for-drills: true
+    block-break-for-drills: false
 
 fuel:
   enabled: true

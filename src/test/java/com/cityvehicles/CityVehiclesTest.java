@@ -349,13 +349,12 @@ class CityVehiclesTest {
         for (int i = 0; i < 12; i++) av.stepDoorSlide();
         assertEquals(0.0f, av.getDoorOpenProgress(), 1e-4f);
 
-        // Phase 3: Opt-in Turn-Assist Camera is OFF by default
+        // Phase 3: Turn-Assist Camera is permanently disabled (Feature 2 UX decision)
         PhysicsEngine engine = new PhysicsEngine(new org.bukkit.configuration.file.YamlConfiguration(), null);
         UUID playerId = UUID.randomUUID();
         assertFalse(engine.isTurnAssistEnabled(playerId));
-        assertTrue(engine.toggleTurnAssist(playerId));
-        assertTrue(engine.isTurnAssistEnabled(playerId));
         assertFalse(engine.toggleTurnAssist(playerId));
+        assertFalse(engine.isTurnAssistEnabled(playerId));
 
         // Phase 4: TransitRoute YAML round-trip & interpolation
         TransitRouteManager mgr = new TransitRouteManager(null, null, tempDir, null);

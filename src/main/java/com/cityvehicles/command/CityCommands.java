@@ -314,10 +314,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(MM.deserialize(nextOpen ? "<green>🚪 Doors OPEN." : "<gray>🚪 Doors CLOSED."));
             }
             case "camera", "cam" -> {
-                boolean enabled = physicsEngine.toggleTurnAssist(player.getUniqueId());
-                player.sendMessage(MM.deserialize(enabled
-                        ? "<green>🎥 Turn-Assist Camera <bold>ON</bold> <gray>(auto-yields when you move your mouse)."
-                        : "<yellow>🎥 Turn-Assist Camera <bold>OFF</bold> <gray>(free-look camera)."));
+                MessageService.sendOrFallback(messageService, player, "camera-assist-disabled", Map.of(),
+                        "<gray>🎥 Turn-assist camera has been disabled. Steer directly with <white>A / D</white>.");
             }
             case "bay", "showroom" -> {
                 if (garageBayManager == null) return true;
@@ -965,7 +963,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "calibrate", "generatepack", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "camera", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }

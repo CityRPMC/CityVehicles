@@ -118,6 +118,7 @@ public class ActiveVehicle {
     private float dumpBedProgress;
     private boolean braking;
     private int turnSignal; // -1 left, 0 off, +1 right, 2 hazard
+    private boolean signalTurnEngaged;
     private boolean testDrive;
     private UUID testDriveOwnerUuid;
     private long testDriveExpiresAtMs;
@@ -845,6 +846,15 @@ public class ActiveVehicle {
 
     public void setTurnSignal(int turnSignal) {
         this.turnSignal = turnSignal;
+        this.signalTurnEngaged = false;
+    }
+
+    public boolean isSignalTurnEngaged() {
+        return signalTurnEngaged;
+    }
+
+    public void setSignalTurnEngaged(boolean signalTurnEngaged) {
+        this.signalTurnEngaged = signalTurnEngaged;
     }
 
     public boolean isTestDrive() {

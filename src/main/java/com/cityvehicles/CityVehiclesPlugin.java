@@ -151,6 +151,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
         this.vehicleManager.setPlugin(this);
+        this.vehicleManager.setMessageService(messageService);
         this.vehicleManager.setWorldGuardBridge(worldGuardBridge);
         this.vehicleManager.setActiveVehicleLimit(getConfig().getInt("limits.default-active-vehicles", 2));
         apiInstance = this.vehicleManager;
@@ -185,6 +186,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.guiManager.setMarriageBridge(marriageBridge);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
         this.physicsEngine.setPrefsManager(prefsManager);
+        this.physicsEngine.setMessageService(messageService);
         this.headlightManager = new HeadlightManager(getConfig());
         this.vehicleManager.setHeadlightManager(headlightManager);
         this.worldGuardBridge.loadSpeedZones(getConfig());
