@@ -134,8 +134,13 @@ public class GarageBayManager {
     private Plugin plugin;
     private EconomyBridge economyBridge;
     private HeadlightManager headlightManager;
+    private com.cityvehicles.item.VehicleItemManager itemManager;
     private Supplier<FileConfiguration> configSupplier;
     private MessageService messageService;
+
+    public void setItemManager(com.cityvehicles.item.VehicleItemManager itemManager) {
+        this.itemManager = itemManager;
+    }
 
     private final Map<String, BayLocation> bays = new ConcurrentHashMap<>();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
@@ -540,6 +545,12 @@ public class GarageBayManager {
         FileConfiguration cfg = configSupplier != null ? configSupplier.get() : null;
         switch (s.tab) {
             case 0 -> { // COLOURS
+                if (!CityPermissions.canPaintVehicle(player)) {
+                    MessageService.sendOrFallback(messageService, player, "artist-required",
+                            Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
+                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                    return;
+                }
                 int rgb = COLOR_PRESETS[s.colorIndex];
                 double cost = (rgb >= 0 && rgb != real.getPaintRgb())
                         ? (cfg != null ? cfg.getDouble("economy.paint-cost", 250.0) : 0.0) : 0.0;
@@ -559,7 +570,18 @@ public class GarageBayManager {
                 } else {
                     VipFxWrap fx = VipFxWrap.values()[s.fxIndex - 1];
                     if (!CityPermissions.canUseVipFx(player, fx.id())) {
-                        player.sendMessage(MM.deserialize("<red>🔒 Requires <gray>cityvehicles.vipfx." + fx.id() + "</gray> to equip <gold>" + fx.displayName() + "</gold>."));
+                        MessageService.sendOrFallback(messageService, player, "wrap-research-required",
+                                Map.of("wrap", fx.displayName(), "node", CityPermissions.wrapResearchNode(fx.id())),
+                                "<red>🔒 You haven't researched <gold>%wrap%</gold> yet! <gray>(Requires <white>%node%</white>)");
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                        return;
+                    }
+                    boolean requireToken = cfg == null || cfg.getBoolean("wraps.require-consumable-item", true);
+                    if (requireToken && !CityPermissions.isAdmin(player)
+                            && (itemManager == null || !itemManager.consumeWrapToken(player, fx.id()))) {
+                        MessageService.sendOrFallback(messageService, player, "wrap-token-required",
+                                Map.of("wrap", fx.displayName()),
+                                "<red>✨ Wraps are one-time use! Hold a crafted <gold>%wrap%</gold> Wrap Token <gray>(Minetorio)</gray>.");
                         player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
                         return;
                     }

@@ -3,10 +3,12 @@ package com.cityvehicles.repair;
 import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
 import com.cityvehicles.model.GaragePermission;
 import com.cityvehicles.model.OwnedVehicle;
+import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.permission.CityPermissions;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -24,11 +26,26 @@ import java.util.function.Supplier;
 
 /**
  * Timed component repair channeling system with ActionBar progress bars, sound/particle feedback,
- * mechanic speed/restoration bonuses, hood-open engine requirement, and Minetorio Spare Parts support.
+ * mechanic speed/material savings bonuses, hood-open engine requirement, and dynamic Minetorio
+ * {@code Spare Parts} / {@code Advanced Spare Parts} repair costs.
  */
 public class RepairManager {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
+
+    public record RepairPartsCost(int basicParts, int advancedParts) {
+        public boolean isEmpty() {
+            return basicParts <= 0 && advancedParts <= 0;
+        }
+
+        public String format() {
+            if (basicParts <= 0 && advancedParts <= 0) return "None";
+            if (basicParts > 0 && advancedParts > 0) {
+                return basicParts + "x Spare Parts + " + advancedParts + "x Advanced Spare Parts";
+            }
+            return basicParts > 0 ? basicParts + "x Spare Parts" : advancedParts + "x Advanced Spare Parts";
+        }
+    }
 
     public enum RepairTarget {
         ALL("Full Vehicle", 100, 100.0, false),
@@ -36,7 +53,9 @@ public class RepairManager {
         BODY("Body Panels", 80, 45.0, false),
         TIRES("Tires", 60, 100.0, false),
         BATTERY("Battery", 60, 100.0, false),
-        MINETORIO_SPARE("Spare Parts", 100, 35.0, false);
+        MINETORIO_SPARE("Spare Parts", 100, 35.0, false),
+        MINETORIO_ADVANCED_SPARE("Advanced Spare Parts", 100, 65.0, false),
+        DYNAMIC_FULL("Dynamic Full Repair", 120, 100.0, false);
 
         public final String label;
         public final int baseTicks;
@@ -57,14 +76,19 @@ public class RepairManager {
         final RepairTarget target;
         final int totalTicks;
         final boolean isMechanic;
+        final boolean consumeDynamicParts;
+        final RepairPartsCost partsCost;
         int elapsedTicks;
 
-        RepairSession(UUID playerUuid, UUID vehicleUuid, RepairTarget target, int totalTicks, boolean isMechanic) {
+        RepairSession(UUID playerUuid, UUID vehicleUuid, RepairTarget target, int totalTicks,
+                      boolean isMechanic, boolean consumeDynamicParts, RepairPartsCost partsCost) {
             this.playerUuid = playerUuid;
             this.vehicleUuid = vehicleUuid;
             this.target = target;
             this.totalTicks = Math.max(10, totalTicks);
             this.isMechanic = isMechanic;
+            this.consumeDynamicParts = consumeDynamicParts;
+            this.partsCost = partsCost;
         }
     }
 
@@ -73,6 +97,7 @@ public class RepairManager {
     private final AuditLog auditLog;
     private final Supplier<FileConfiguration> configSupplier;
     private final Map<UUID, RepairSession> sessions = new ConcurrentHashMap<>();
+    private MessageService messageService;
 
     public RepairManager(
             VehicleManager vehicleManager,
@@ -86,11 +111,95 @@ public class RepairManager {
         this.configSupplier = configSupplier;
     }
 
+    public void setMessageService(MessageService messageService) {
+        this.messageService = messageService;
+    }
+
     public boolean isRepairing(UUID playerUuid) {
         return playerUuid != null && sessions.containsKey(playerUuid);
     }
 
+    /** Cancels an active repair channel when the player takes damage. */
+    public void cancelRepairOnDamage(UUID playerUuid) {
+        if (playerUuid == null) return;
+        RepairSession removed = sessions.remove(playerUuid);
+        if (removed != null) {
+            Player player = Bukkit.getServer() != null ? Bukkit.getPlayer(playerUuid) : null;
+            if (player != null && player.isOnline()) {
+                MessageService.sendOrFallback(messageService, player, "repair-cancelled-damage",
+                        Map.of(), "<red>Repair cancelled (took damage).");
+            }
+        }
+    }
+
+    /**
+     * Computes dynamic Minetorio {@code Spare Parts} / {@code Advanced Spare Parts} requirements
+     * scaled by vehicle price tier and missing subsystem health %, with 25% savings for Mechanics.
+     */
+    public static RepairPartsCost computeRepairCost(OwnedVehicle ov, VehicleTemplate tpl, RepairTarget target, boolean isMechanic) {
+        double price = tpl != null ? tpl.buyPrice() : 25_000.0;
+        return computeRepairCost(price, ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth(), target, isMechanic);
+    }
+
+    /** Pure testable overload for dynamic parts calculation. */
+    public static RepairPartsCost computeRepairCost(
+            double buyPrice,
+            double engineHealth,
+            double bodyHealth,
+            double tireHealth,
+            double batteryHealth,
+            RepairTarget target,
+            boolean isMechanic
+    ) {
+        double missingEng = Math.max(0.0, 100.0 - engineHealth) / 100.0;
+        double missingBody = Math.max(0.0, 100.0 - bodyHealth) / 100.0;
+        double missingTires = Math.max(0.0, 100.0 - tireHealth) / 100.0;
+        double missingBat = Math.max(0.0, 100.0 - batteryHealth) / 100.0;
+
+        double severity = switch (target) {
+            case ENGINE -> missingEng;
+            case BODY -> missingBody;
+            case TIRES -> missingTires;
+            case BATTERY -> missingBat;
+            case ALL, DYNAMIC_FULL -> (missingEng * 0.40 + missingBody * 0.30 + missingTires * 0.20 + missingBat * 0.10);
+            case MINETORIO_SPARE -> Math.max(missingEng, missingBody) > 0.01 ? 0.20 : 0.0;
+            case MINETORIO_ADVANCED_SPARE -> Math.max(missingEng, missingBody) > 0.01 ? 0.20 : 0.0;
+        };
+        if (severity <= 0.001) {
+            return new RepairPartsCost(0, 0);
+        }
+        int baseBasic;
+        int baseAdv;
+        if (buyPrice < 30_000.0) {
+            baseBasic = (int) Math.ceil(severity * 6.0);
+            baseAdv = 0;
+        } else if (buyPrice <= 120_000.0) {
+            baseBasic = (int) Math.ceil(severity * 5.0);
+            baseAdv = (int) Math.ceil(severity * 3.0);
+        } else {
+            baseBasic = (int) Math.ceil(severity * 4.0);
+            baseAdv = (int) Math.ceil(severity * 6.0);
+        }
+        if (isMechanic) {
+            if (baseBasic > 0) baseBasic = Math.max(1, (int) Math.round(baseBasic * 0.75));
+            if (baseAdv > 0) baseAdv = Math.max(1, (int) Math.round(baseAdv * 0.75));
+        }
+        if (baseBasic == 0 && baseAdv == 0) {
+            baseBasic = 1;
+        }
+        return new RepairPartsCost(baseBasic, baseAdv);
+    }
+
     public boolean startRepair(Player player, ActiveVehicle vehicle, Garage garage, RepairTarget target) {
+        return startRepairInternal(player, vehicle, garage, target, false);
+    }
+
+    /** Starts a dynamic Minetorio parts-consuming repair channel (used by {@code /v repair} and Mechanic Workshop). */
+    public boolean startDynamicRepair(Player player, ActiveVehicle vehicle, Garage garage, RepairTarget target) {
+        return startRepairInternal(player, vehicle, garage, target, true);
+    }
+
+    private boolean startRepairInternal(Player player, ActiveVehicle vehicle, Garage garage, RepairTarget target, boolean useDynamicParts) {
         if (player == null || vehicle == null || target == null) return false;
         OwnedVehicle owned = vehicle.getOwnedVehicle();
 
@@ -100,11 +209,18 @@ public class RepairManager {
         }
         FileConfiguration cfg = configSupplier.get();
         if (target.requiresHoodOpen && cfg.getBoolean("repair.require-hood-open", true) && !vehicle.isHoodOpen()) {
-            player.sendMessage(MM.deserialize("<yellow>🔧 Open the hood first (<white>Right-Click hood</white> or <white>/v hood</white>) to work on the engine."));
+            MessageService.sendOrFallback(messageService, player, "repair-hood-required",
+                    Map.of(), "<yellow>🔧 Open the hood first (<white>Right-Click hood</white> or <white>/v hood</white>) to work on the engine.");
             return true;
         }
         if (!needsRepair(owned, target, vehicle.isWaterStalled(), vehicle.isEngineOnFire())) {
-            player.sendMessage(MM.deserialize("<green>✔ " + target.label + " is already in 100% condition!"));
+            MessageService.sendOrFallback(messageService, player, "repair-already-full",
+                    Map.of("part", target.label), "<green>✔ %part% is already in 100% condition!");
+            return true;
+        }
+        if (Math.abs(vehicle.getCurrentSpeedKmh()) > 2.0) {
+            MessageService.sendOrFallback(messageService, player, "repair-cancelled-moving",
+                    Map.of(), "<red>Bring the vehicle to a complete stop before repairing it.");
             return true;
         }
         if (sessions.containsKey(player.getUniqueId())) {
@@ -113,17 +229,36 @@ public class RepairManager {
         }
 
         boolean isMech = CityPermissions.isMechanic(player);
+        RepairPartsCost cost = useDynamicParts
+                ? computeRepairCost(owned, vehicle.getTemplate(), target, isMech)
+                : new RepairPartsCost(0, 0);
+        if (useDynamicParts) {
+            int haveBasic = VehicleItemManager.countMatchingItems(player, itemManager::isMinetorioSpareParts);
+            int haveAdv = VehicleItemManager.countMatchingItems(player, itemManager::isMinetorioAdvancedSpareParts);
+            if (haveBasic < cost.basicParts() || haveAdv < cost.advancedParts()) {
+                MessageService.sendOrFallback(messageService, player, "repair-missing-parts",
+                        Map.of("required", cost.format()),
+                        "<red>🔧 Missing parts! Required: <gold>%required%</gold> <gray>(Craft via Minetorio)</gray>");
+                return true;
+            }
+        }
+
         double speedMult = isMech ? Math.max(1.0, cfg.getDouble("repair.mechanic-speed-multiplier", 2.0)) : 1.0;
         int durationTicks = Math.max(20, (int) Math.round(target.baseTicks / speedMult));
-        sessions.put(player.getUniqueId(), new RepairSession(player.getUniqueId(), vehicle.getVehicleUuid(), target, durationTicks, isMech));
+        sessions.put(player.getUniqueId(), new RepairSession(
+                player.getUniqueId(), vehicle.getVehicleUuid(), target, durationTicks, isMech, useDynamicParts, cost));
         player.playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.7f, 1.2f);
-        player.sendActionBar(MM.deserialize("<gold>🔧 Starting " + target.label + " repair" + (isMech ? " <aqua>(Mechanic Bonus)</aqua>" : "") + "..."));
+        MessageService.sendOrFallback(messageService, player, "repair-started",
+                Map.of("part", target.label, "bonus", isMech ? " <aqua>(Mechanic Bonus)</aqua>" : ""),
+                "<gold>🔧 Starting %part% repair%bonus%...");
         return true;
     }
 
     /** Ticked every 5 server ticks (0.25s). */
     public void tick5() {
         if (sessions.isEmpty()) return;
+        FileConfiguration cfg = configSupplier.get();
+        boolean requireHood = cfg.getBoolean("repair.require-hood-open", true);
         for (RepairSession s : new ArrayList<>(sessions.values())) {
             Player player = Bukkit.getPlayer(s.playerUuid);
             ActiveVehicle vehicle = vehicleManager.getActiveVehicle(s.vehicleUuid).orElse(null);
@@ -131,14 +266,38 @@ public class RepairManager {
                     || player.getLocation().distanceSquared(vehicle.getLocation()) > 20.25) {
                 sessions.remove(s.playerUuid);
                 if (player != null && player.isOnline()) {
-                    player.sendActionBar(MM.deserialize("<red>Repair cancelled (moved away)."));
+                    MessageService.sendOrFallback(messageService, player, "repair-cancelled-distance",
+                            Map.of(), "<red>Repair cancelled (moved away).");
                 }
                 continue;
             }
-            ItemStack held = player.getInventory().getItemInMainHand();
-            if (!matchesTargetItem(held, s.target)) {
+            if (Math.abs(vehicle.getCurrentSpeedKmh()) > 2.0) {
                 sessions.remove(s.playerUuid);
-                player.sendActionBar(MM.deserialize("<red>Repair cancelled (item unequipped)."));
+                MessageService.sendOrFallback(messageService, player, "repair-cancelled-moving",
+                        Map.of(), "<red>Repair cancelled (vehicle started moving).");
+                continue;
+            }
+            if (s.target.requiresHoodOpen && requireHood && !vehicle.isHoodOpen()) {
+                sessions.remove(s.playerUuid);
+                MessageService.sendOrFallback(messageService, player, "repair-cancelled-hood",
+                        Map.of(), "<red>Repair cancelled (hood was closed).");
+                continue;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (s.consumeDynamicParts) {
+                int haveBasic = VehicleItemManager.countMatchingItems(player, itemManager::isMinetorioSpareParts);
+                int haveAdv = VehicleItemManager.countMatchingItems(player, itemManager::isMinetorioAdvancedSpareParts);
+                if (haveBasic < s.partsCost.basicParts() || haveAdv < s.partsCost.advancedParts()) {
+                    sessions.remove(s.playerUuid);
+                    MessageService.sendOrFallback(messageService, player, "repair-missing-parts",
+                            Map.of("required", s.partsCost.format()),
+                            "<red>Repair cancelled — missing required parts (<gold>%required%</gold>).");
+                    continue;
+                }
+            } else if (!matchesTargetItem(held, s.target)) {
+                sessions.remove(s.playerUuid);
+                MessageService.sendOrFallback(messageService, player, "repair-cancelled-item",
+                        Map.of(), "<red>Repair cancelled (item unequipped).");
                 continue;
             }
 
@@ -165,27 +324,47 @@ public class RepairManager {
         double maxHp = vehicle.getTemplate().stats().maxHealth();
         double bonusMult = s.isMechanic ? Math.max(1.0, configSupplier.get().getDouble("repair.mechanic-bonus-multiplier", 1.25)) : 1.0;
 
-        applyRepairAmount(owned, maxHp, s.target, s.target.baseRestorePct, bonusMult);
-        if (s.target == RepairTarget.ALL || s.target == RepairTarget.ENGINE || s.target == RepairTarget.MINETORIO_SPARE) {
+        if (s.consumeDynamicParts) {
+            if (s.partsCost.basicParts() > 0) {
+                VehicleItemManager.consumeMatchingItems(player, itemManager::isMinetorioSpareParts, s.partsCost.basicParts());
+            }
+            if (s.partsCost.advancedParts() > 0) {
+                VehicleItemManager.consumeMatchingItems(player, itemManager::isMinetorioAdvancedSpareParts, s.partsCost.advancedParts());
+            }
+            if (s.target == RepairTarget.DYNAMIC_FULL || s.target == RepairTarget.ALL) {
+                owned.restoreAllComponents(maxHp);
+            } else {
+                applyRepairAmount(owned, maxHp, s.target, 100.0, 1.0);
+            }
+        } else {
+            applyRepairAmount(owned, maxHp, s.target, s.target.baseRestorePct, bonusMult);
+            held.setAmount(held.getAmount() - 1);
+        }
+
+        if (s.target == RepairTarget.ALL || s.target == RepairTarget.DYNAMIC_FULL
+                || s.target == RepairTarget.ENGINE || s.target == RepairTarget.MINETORIO_SPARE
+                || s.target == RepairTarget.MINETORIO_ADVANCED_SPARE) {
             vehicle.setWaterStalled(false);
             vehicle.setEngineOnFire(false);
         }
-        held.setAmount(held.getAmount() - 1);
         vehicleManager.saveOwnedVehicle(owned);
         if (auditLog != null) {
             auditLog.log(player, "REPAIR_" + s.target.name(), owned,
-                    String.format("eng=%.0f body=%.0f tires=%.0f bat=%.0f",
-                            owned.getEngineHealth(), owned.getBodyHealth(), owned.getTireHealth(), owned.getBatteryHealth()));
+                    String.format("eng=%.0f body=%.0f tires=%.0f bat=%.0f parts=%s",
+                            owned.getEngineHealth(), owned.getBodyHealth(), owned.getTireHealth(), owned.getBatteryHealth(),
+                            s.consumeDynamicParts ? s.partsCost.format() : "kit"));
         }
         player.playSound(vehicle.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.35f);
-        player.sendMessage(MM.deserialize("<green>✔ " + s.target.label + " repair complete! <gray>" + formatDiagnostics(owned)));
+        MessageService.sendOrFallback(messageService, player, "repair-complete",
+                Map.of("part", s.target.label, "diag", formatDiagnostics(owned)),
+                "<green>✔ %part% repair complete! <gray>%diag%");
     }
 
     /** Pure testable repair application helper. */
     public static void applyRepairAmount(OwnedVehicle ov, double maxHealth, RepairTarget target, double baseRestorePct, double bonusMultiplier) {
         double gain = baseRestorePct * Math.max(1.0, bonusMultiplier);
         switch (target) {
-            case ALL -> ov.restoreAllComponents(maxHealth);
+            case ALL, DYNAMIC_FULL -> ov.restoreAllComponents(maxHealth);
             case ENGINE -> {
                 ov.setEngineHealth(ov.getEngineHealth() + gain);
                 ov.syncOverallHealth(maxHealth);
@@ -202,7 +381,7 @@ public class RepairManager {
                 ov.setBatteryHealth(ov.getBatteryHealth() + gain);
                 ov.syncOverallHealth(maxHealth);
             }
-            case MINETORIO_SPARE -> {
+            case MINETORIO_SPARE, MINETORIO_ADVANCED_SPARE -> {
                 ov.setEngineHealth(ov.getEngineHealth() + gain);
                 ov.setBodyHealth(ov.getBodyHealth() + gain * 0.7);
                 ov.syncOverallHealth(maxHealth);
@@ -214,6 +393,9 @@ public class RepairManager {
         if (held == null || held.getType().isAir()) return false;
         if (target == RepairTarget.MINETORIO_SPARE) {
             return itemManager.isMinetorioSpareParts(held);
+        }
+        if (target == RepairTarget.MINETORIO_ADVANCED_SPARE) {
+            return itemManager.isMinetorioAdvancedSpareParts(held);
         }
         var kind = itemManager.getItemKind(held);
         return switch (target) {
@@ -229,12 +411,12 @@ public class RepairManager {
     private static boolean needsRepair(OwnedVehicle ov, RepairTarget target, boolean stalled, boolean onFire) {
         if (stalled || onFire) return true;
         return switch (target) {
-            case ALL -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9 || ov.getTireHealth() < 99.9 || ov.getBatteryHealth() < 99.9;
+            case ALL, DYNAMIC_FULL -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9 || ov.getTireHealth() < 99.9 || ov.getBatteryHealth() < 99.9;
             case ENGINE -> ov.getEngineHealth() < 99.9;
             case BODY -> ov.getBodyHealth() < 99.9;
             case TIRES -> ov.getTireHealth() < 99.9;
             case BATTERY -> ov.getBatteryHealth() < 99.9;
-            case MINETORIO_SPARE -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9;
+            case MINETORIO_SPARE, MINETORIO_ADVANCED_SPARE -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9;
         };
     }
 

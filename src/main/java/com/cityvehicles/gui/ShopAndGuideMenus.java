@@ -402,8 +402,9 @@ final class ShopAndGuideMenus {
         };
         if (price < 0.0) return;
 
-        if ((slot == 13 || slot == 14) && !player.hasPermission(CityPermissions.PAINT) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(GuiManager.mm("<red>You lack permission (<gray>" + CityPermissions.PAINT + "<red>) to purchase paint tools."));
+        if ((slot == 13 || slot == 14) && !CityPermissions.canPaintVehicle(player)) {
+            com.cityvehicles.message.MessageService.sendOrFallback(gui.getMessageService(), player, "artist-required",
+                    java.util.Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
             return;
         }
         if (slot == 17 && !CityPermissions.isPolice(player)) return;
@@ -497,7 +498,6 @@ final class ShopAndGuideMenus {
         boolean guiCraft = cfg.getBoolean("mechanic.allow-gui-crafting", false);
         double craftRepairCost = cfg.getDouble("mechanic.craft-repair-kit-cost", 120.0);
         double craftSprayCost = cfg.getDouble("mechanic.craft-spray-gun-cost", 180.0);
-        double serviceCost = cfg.getDouble("mechanic.service-cost", 150.0);
         double upgradeDiscount = cfg.getDouble("mechanic.upgrade-cost-multiplier", 0.85);
 
         if (guiCraft) {
@@ -508,32 +508,39 @@ final class ShopAndGuideMenus {
         } else {
             inv.setItem(0, GuiManager.makeButton(Material.CRAFTING_TABLE,
                     "<gold>⚙ Minetorio Crafting",
-                    List.of("<gray>Repair Kits, Tire Kits, Jump-Starters,", "<gray>Body Panels & Engine Parts are crafted", "<gray>in <yellow>Minetorio</yellow> assemblers!")));
+                    List.of("<gray>Spare Parts & Advanced Spare Parts", "<gray>are crafted in <yellow>Minetorio</yellow> assemblers!")));
         }
 
         if (nearby != null) {
             OwnedVehicle ov = nearby.getOwnedVehicle();
             VehicleTemplate tpl = nearby.getTemplate();
             VehicleStatSpec s = tpl.stats();
+            boolean isMech = CityPermissions.isMechanic(player);
+            var engCost = com.cityvehicles.repair.RepairManager.computeRepairCost(ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.ENGINE, isMech);
+            var bodyCost = com.cityvehicles.repair.RepairManager.computeRepairCost(ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.BODY, isMech);
+            var tireCost = com.cityvehicles.repair.RepairManager.computeRepairCost(ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.TIRES, isMech);
+            var batCost = com.cityvehicles.repair.RepairManager.computeRepairCost(ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.BATTERY, isMech);
+            var fullCost = com.cityvehicles.repair.RepairManager.computeRepairCost(ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.DYNAMIC_FULL, isMech);
             inv.setItem(4, GuiManager.makeButton(Material.SPYGLASS,
                     "<aqua>Diagnostics: <white>" + ov.getLicensePlate(),
                     List.of(com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
-                            "<gray>Overall HP: <white>" + Math.round(ov.getCurrentHealth()) + "/" + Math.round(s.maxHealth()))));
+                            "<gray>Overall HP: <white>" + Math.round(ov.getCurrentHealth()) + "/" + Math.round(s.maxHealth()),
+                            isMech ? "<aqua>Mechanic Bonus: 2× speed · -25% parts" : "<gray>Use Minetorio Spare Parts to repair")));
             inv.setItem(10, GuiManager.makeButton(Material.PISTON,
                     String.format("<gold>⚙ Repair Engine (%.0f%%)", ov.getEngineHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.40), "<yellow>Click to send invoice")));
+                    List.of("<gray>Requires: <gold>" + engCost.format(), "<yellow>Click to start timed repair")));
             inv.setItem(11, GuiManager.makeButton(Material.IRON_INGOT,
                     String.format("<aqua>🔩 Repair Body (%.0f%%)", ov.getBodyHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.35), "<yellow>Click to send invoice")));
+                    List.of("<gray>Requires: <gold>" + bodyCost.format(), "<yellow>Click to start timed repair")));
             inv.setItem(12, GuiManager.makeButton(Material.BLACK_CONCRETE,
                     String.format("<white>🛞 Replace Tires (%.0f%%)", ov.getTireHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.25), "<yellow>Click to send invoice")));
+                    List.of("<gray>Requires: <gold>" + tireCost.format(), "<yellow>Click to start timed repair")));
             inv.setItem(13, GuiManager.makeButton(Material.COPPER_INGOT,
                     String.format("<yellow>⚡ Charge Battery (%.0f%%)", ov.getBatteryHealth()),
-                    List.of("<gray>Quote: <gold>" + economy.format(serviceCost * 0.20), "<yellow>Click to send invoice")));
+                    List.of("<gray>Requires: <gold>" + batCost.format(), "<yellow>Click to start timed repair")));
             inv.setItem(14, GuiManager.makeButton(Material.GOLDEN_APPLE,
                     "<green>❤ Full Overhaul (<white>" + ov.getLicensePlate() + "<green>)",
-                    List.of("<gray>Restores all 4 subsystems to 100%", "<gray>Quote: <gold>" + economy.format(serviceCost))));
+                    List.of("<gray>Restores all 4 subsystems to 100%", "<gray>Requires: <gold>" + fullCost.format(), "<yellow>Click to start timed repair")));
             inv.setItem(20, GuiManager.makeButton(Material.PISTON,
                     "<aqua>⚡ Install Engine Upgrade",
                     List.of("<gray>Quote: <gold>" + economy.format(s.maxSpeedUpgradeCost() * upgradeDiscount))));
@@ -570,17 +577,33 @@ final class ShopAndGuideMenus {
             player.sendMessage(GuiManager.mm("<green>✔ Crafted a Paint Spray Gun!"));
             return;
         }
-        MechanicInvoiceManager mechanicInvoiceManager = gui.getMechanicInvoiceManager();
-        if (holder.targetVehicleUuid() == null || mechanicInvoiceManager == null) return;
+        if (holder.targetVehicleUuid() == null) return;
         ActiveVehicle target = vehicleManager.getActiveVehicle(holder.targetVehicleUuid()).orElse(null);
         if (target == null) return;
+
+        // Repair slots use dynamic Minetorio Spare Parts channeling (no custom quotes!)
+        com.cityvehicles.repair.RepairManager.RepairTarget repairTarget = switch (slot) {
+            case 10 -> com.cityvehicles.repair.RepairManager.RepairTarget.ENGINE;
+            case 11 -> com.cityvehicles.repair.RepairManager.RepairTarget.BODY;
+            case 12 -> com.cityvehicles.repair.RepairManager.RepairTarget.TIRES;
+            case 13 -> com.cityvehicles.repair.RepairManager.RepairTarget.BATTERY;
+            case 14 -> com.cityvehicles.repair.RepairManager.RepairTarget.DYNAMIC_FULL;
+            default -> null;
+        };
+        if (repairTarget != null) {
+            var rm = gui.getRepairManager();
+            if (rm != null) {
+                var garage = vehicleManager.getGarage(target.getOwnedVehicle().getGarageName()).orElse(null);
+                player.closeInventory();
+                rm.startDynamicRepair(player, target, garage, repairTarget);
+            }
+            return;
+        }
+
+        MechanicInvoiceManager mechanicInvoiceManager = gui.getMechanicInvoiceManager();
+        if (mechanicInvoiceManager == null) return;
         VehicleStatSpec s = target.getTemplate().stats();
         MechanicInvoiceManager.ServiceType svc = switch (slot) {
-            case 10 -> MechanicInvoiceManager.ServiceType.REPAIR_ENGINE;
-            case 11 -> MechanicInvoiceManager.ServiceType.REPAIR_BODY;
-            case 12 -> MechanicInvoiceManager.ServiceType.REPAIR_TIRES;
-            case 13 -> MechanicInvoiceManager.ServiceType.REPAIR_BATTERY;
-            case 14 -> MechanicInvoiceManager.ServiceType.REPAIR;
             case 20 -> MechanicInvoiceManager.ServiceType.SPEED;
             case 21 -> MechanicInvoiceManager.ServiceType.ACCELERATION;
             case 22 -> MechanicInvoiceManager.ServiceType.HANDLING;
@@ -588,14 +611,10 @@ final class ShopAndGuideMenus {
         };
         if (svc == null) return;
         double price = switch (svc) {
-            case REPAIR_ENGINE -> serviceCost * 0.40;
-            case REPAIR_BODY -> serviceCost * 0.35;
-            case REPAIR_TIRES -> serviceCost * 0.25;
-            case REPAIR_BATTERY -> serviceCost * 0.20;
-            case REPAIR -> serviceCost;
             case SPEED -> s.maxSpeedUpgradeCost() * discount;
             case ACCELERATION -> s.accelerationUpgradeCost() * discount;
             case HANDLING -> s.turningUpgradeCost() * discount;
+            default -> 0.0;
         };
         mechanicInvoiceManager.sendQuote(player, target, svc, Math.round(price * 100.0) / 100.0);
     }

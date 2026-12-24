@@ -51,6 +51,10 @@ public class VehicleItemManager {
     }
 
     private static final NamespacedKey MINETORIO_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_spare_parts");
+    private static final NamespacedKey MINETORIO_ADV_SPARE_PARTS_KEY = NamespacedKey.fromString("minetorio:mt_advanced_spare_parts");
+    private static final NamespacedKey MINETORIO_ITEM_KEY = NamespacedKey.fromString("minetorio:mt_is_minetorio_item");
+    private static final java.util.regex.Pattern GAS_AMOUNT_PATTERN =
+            java.util.regex.Pattern.compile("(?i)amount\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*l?");
 
     private static final int[] SPRAY_PRESET_COLORS = {
             0xD32F2F, // Crimson Red
@@ -403,6 +407,134 @@ public class VehicleItemManager {
         return stack.getItemMeta().getPersistentDataContainer().has(MINETORIO_SPARE_PARTS_KEY, PersistentDataType.STRING);
     }
 
+    public boolean isMinetorioAdvancedSpareParts(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta() || MINETORIO_ADV_SPARE_PARTS_KEY == null) {
+            return false;
+        }
+        return stack.getItemMeta().getPersistentDataContainer().has(MINETORIO_ADV_SPARE_PARTS_KEY, PersistentDataType.STRING);
+    }
+
+    /** Creates a Minetorio-PDC-compatible Spare Parts or Advanced Spare Parts item for testing or recipes. */
+    public ItemStack createMinetorioCompatibleSpareParts(boolean advanced) {
+        ItemStack item = new ItemStack(advanced ? Material.NETHERITE_SCRAP : Material.IRON_NUGGET);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(noItalic(advanced ? "<gold>⚙ Advanced Spare Parts" : "<gray>🔧 Spare Parts"));
+            meta.lore(List.of(
+                    noItalic(advanced ? "<gray>High-grade automotive assembly part" : "<gray>Standard automotive replacement part"),
+                    noItalic("<dark_gray>Minetorio Compatible")
+            ));
+            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            if (MINETORIO_ITEM_KEY != null) {
+                pdc.set(MINETORIO_ITEM_KEY, PersistentDataType.STRING, "MT_IS_MINETORIO_ITEM");
+            }
+            if (advanced && MINETORIO_ADV_SPARE_PARTS_KEY != null) {
+                pdc.set(MINETORIO_ADV_SPARE_PARTS_KEY, PersistentDataType.STRING, "MT_Advanced_Spare_Parts");
+            } else if (!advanced && MINETORIO_SPARE_PARTS_KEY != null) {
+                pdc.set(MINETORIO_SPARE_PARTS_KEY, PersistentDataType.STRING, "MT_Spare_Parts");
+            }
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /**
+     * Detects live Minetorio gasoline canisters ({@code custom_gasoline Fuel_1.yml}):
+     * {@code LEATHER_HELMET} with {@code "gasoline"} in display name or lore.
+     */
+    public boolean isMinetorioGasoline(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.LEATHER_HELMET || !stack.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta.hasDisplayName() && meta.displayName() != null) {
+            String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(meta.displayName());
+            if (plain.toLowerCase(java.util.Locale.ROOT).contains("gasoline")) {
+                return true;
+            }
+        }
+        if (meta.hasLore() && meta.lore() != null) {
+            for (Component line : meta.lore()) {
+                String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(line);
+                String lower = plain.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("type: gasoline") || lower.contains("gasoline")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Parses the liter capacity from a Minetorio Gasoline item's lore (defaults to {@code 50.0L}). */
+    public double parseMinetorioGasolineLiters(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta() || stack.getItemMeta().lore() == null) {
+            return 50.0;
+        }
+        List<String> lines = new java.util.ArrayList<>();
+        for (Component c : stack.getItemMeta().lore()) {
+            lines.add(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c));
+        }
+        return parseGasolineLitersFromLore(lines);
+    }
+
+    /** Pure testable lore parser for Minetorio Gasoline canisters ({@code Amount: 50.0L}). */
+    public static double parseGasolineLitersFromLore(List<String> loreLines) {
+        if (loreLines != null) {
+            for (String raw : loreLines) {
+                if (raw == null) continue;
+                var m = GAS_AMOUNT_PATTERN.matcher(raw);
+                if (m.find()) {
+                    try {
+                        double val = Double.parseDouble(m.group(1));
+                        if (val > 0.0 && Double.isFinite(val)) return val;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        return 50.0;
+    }
+
+    public static int countMatchingItems(Player player, java.util.function.Predicate<ItemStack> predicate) {
+        if (player == null || predicate == null) return 0;
+        int total = 0;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (item != null && !item.getType().isAir() && predicate.test(item)) {
+                total += item.getAmount();
+            }
+        }
+        return total;
+    }
+
+    public static int consumeMatchingItems(Player player, java.util.function.Predicate<ItemStack> predicate, int needed) {
+        if (player == null || predicate == null || needed <= 0) return 0;
+        int remaining = needed;
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length && remaining > 0; i++) {
+            ItemStack item = contents[i];
+            if (item == null || item.getType().isAir() || !predicate.test(item)) continue;
+            int take = Math.min(remaining, item.getAmount());
+            if (take >= item.getAmount()) {
+                player.getInventory().setItem(i, null);
+            } else {
+                item.setAmount(item.getAmount() - take);
+            }
+            remaining -= take;
+        }
+        return needed - remaining;
+    }
+
+    public boolean consumeWrapToken(Player player, String fxId) {
+        if (player == null || fxId == null || fxId.isBlank()) return false;
+        String target = fxId.trim().toLowerCase(java.util.Locale.ROOT);
+        int consumed = consumeMatchingItems(player, item -> {
+            if (getItemKind(item) != ItemKind.VIP_FX_TOKEN) return false;
+            String id = getVoucherTemplateId(item);
+            return id != null && id.trim().equalsIgnoreCase(target);
+        }, 1);
+        return consumed >= 1;
+    }
+
     public ItemStack createTireKit() {
         return createSimpleTool(Material.BLACK_CONCRETE, ItemKind.TIRE_KIT,
                 "<dark_gray>🛞 <white>Spare Tire & Patch Kit",
@@ -429,12 +561,20 @@ public class VehicleItemManager {
 
     public ItemStack createItemById(String id) {
         if (id == null) return null;
-        return switch (id.trim().toLowerCase(java.util.Locale.ROOT)) {
+        String clean = id.trim().toLowerCase(java.util.Locale.ROOT);
+        if (clean.startsWith("wrap:")) {
+            return com.cityvehicles.model.VipFxWrap.fromId(clean.substring(5))
+                    .map(this::createVipFxToken)
+                    .orElse(null);
+        }
+        return switch (clean) {
             case "repair_kit" -> createRepairKit();
             case "tire_kit" -> createTireKit();
             case "jump_starter" -> createJumpStarter();
             case "body_panel" -> createBodyPanelKit();
             case "engine_part" -> createEnginePartKit();
+            case "spare_parts" -> createMinetorioCompatibleSpareParts(false);
+            case "advanced_spare_parts" -> createMinetorioCompatibleSpareParts(true);
             case "extinguisher" -> createFireExtinguisher();
             case "spray_gun" -> createPaintSprayGun(0xD32F2F);
             case "paint_bucket" -> createPaintBucket(0x1976D2);
@@ -447,6 +587,7 @@ public class VehicleItemManager {
 
     public static java.util.List<String> allToolItemIds() {
         return List.of("repair_kit", "tire_kit", "jump_starter", "body_panel", "engine_part",
+                "spare_parts", "advanced_spare_parts",
                 "extinguisher", "spray_gun", "paint_bucket", "jerrycan_gas", "jerrycan_diesel", "jerrycan_jet");
     }
 

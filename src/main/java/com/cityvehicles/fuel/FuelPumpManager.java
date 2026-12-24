@@ -245,8 +245,13 @@ public class FuelPumpManager {
                     Map.of(), "<green>🚲 This bicycle is pedal-powered and does not take fuel!");
             return true;
         }
+        if (tpl.isElectric()) {
+            com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "ev-charger-use",
+                    Map.of(), "<aqua>⚡ This is an Electric Vehicle — park near an <gold>EV Charging Station</gold> to recharge!");
+            return true;
+        }
         String reqGrade = tpl.stats().fuelTypeId();
-        if (!tpl.isElectric() && !isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
+        if (!isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
             com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "fuel-wrong-grade",
                     Map.of("required", reqGrade, "supplied", pump.fuelType()),
                     "<red>⛽ Wrong fuel grade! Vehicle requires <yellow>%required%</yellow>, this pump dispenses <gold>%supplied%</gold>.");
@@ -256,6 +261,25 @@ public class FuelPumpManager {
         double needed = Math.max(0.0, maxTank - ov.getCurrentFuel());
         if (needed < 0.1) {
             player.sendMessage(MM.deserialize("<green>⛽ Tank is already 100% full!"));
+            return true;
+        }
+        // When require-minetorio-gasoline is enabled, GASOLINE pumps consume a Minetorio Gasoline canister directly
+        if (config.getBoolean("fuel.require-minetorio-gasoline", true)
+                && "GASOLINE".equalsIgnoreCase(pump.fuelType())) {
+            if (itemManager.isMinetorioGasoline(held)) {
+                double liters = Math.min(needed, itemManager.parseMinetorioGasolineLiters(held));
+                held.setAmount(held.getAmount() - 1);
+                ov.setCurrentFuel(Math.min(maxTank, ov.getCurrentFuel() + liters));
+                vehicleManager.saveOwnedVehicle(ov);
+                int pct = (int) Math.round((ov.getCurrentFuel() / Math.max(1.0, maxTank)) * 100.0);
+                player.getWorld().spawnParticle(Particle.DRIPPING_HONEY, target.getLocation().add(0, 1.0, 0), 10, 0.3, 0.2, 0.3);
+                player.getWorld().playSound(block.getLocation(), Sound.ITEM_BUCKET_EMPTY, 0.9f, 1.15f);
+                player.sendActionBar(MM.deserialize(String.format(
+                        "<green>⛽ +%.1fL (Minetorio Gasoline) <dark_gray>| <gold>%d%%", liters, pct)));
+                return true;
+            }
+            com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "fuel-gasoline-required",
+                    Map.of(), "<red>⛽ Gas pumps require <gold>Minetorio Gasoline</gold> canisters! Hold one or use a Jerrycan.");
             return true;
         }
         double liters = player.isSneaking() ? needed : Math.min(needed, 15.0);

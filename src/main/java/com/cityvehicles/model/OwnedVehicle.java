@@ -87,6 +87,7 @@ public class OwnedVehicle {
         this.locked = true;
         this.drifted = true;
         this.lightsEnabled = true;
+        this.persistentSpawn = true;
         this.trunkContents = new ItemStack[27];
     }
 
@@ -228,15 +229,22 @@ public class OwnedVehicle {
         this.batteryHealth = clampPct(battery);
     }
 
-    /** Recomputes overall HP and broken flag from the 4 subsystem percentages. */
+    /** Recomputes overall HP and broken flag from the 4 subsystem percentages using default weights. */
     public void syncOverallHealth(double maxHealth) {
+        syncOverallHealth(maxHealth, 0.40, 0.30, 0.20, 0.10);
+    }
+
+    /** Recomputes overall HP and broken flag from the 4 subsystem percentages using configurable weights. */
+    public void syncOverallHealth(double maxHealth, double wEngine, double wBody, double wTires, double wBattery) {
         if (maxHealth > 0.0) {
             this.lastMaxHealth = maxHealth;
         }
         double effMax = this.lastMaxHealth > 0.0 ? this.lastMaxHealth : maxHealth;
-        double weightedPct = (0.40 * engineHealth + 0.30 * bodyHealth + 0.20 * tireHealth + 0.10 * batteryHealth) / 100.0;
+        double sum = wEngine + wBody + wTires + wBattery;
+        double norm = sum > 0.0 ? sum : 1.0;
+        double weightedPct = (wEngine * engineHealth + wBody * bodyHealth + wTires * tireHealth + wBattery * batteryHealth) / (norm * 100.0);
         this.currentHealth = Math.max(0.0, Math.round(effMax * weightedPct * 100.0) / 100.0);
-        this.broken = (engineHealth <= 0.01 || bodyHealth <= 0.01);
+        this.broken = (engineHealth <= 0.1 || bodyHealth <= 0.1);
     }
 
     /** Restores all 4 subsystems and overall HP to 100%. */
@@ -250,14 +258,20 @@ public class OwnedVehicle {
         this.broken = false;
     }
 
-    /** Splits collision damage realistically across body, engine, tires, and battery. */
+    /** Splits collision damage realistically across body, engine, tires, and battery using default weights. */
     public void applyComponentCrashDamage(double vehicleDamage, double maxHealth) {
+        applyComponentCrashDamage(vehicleDamage, maxHealth, 0.60, 0.45, 0.25, 0.10);
+    }
+
+    /** Splits collision damage realistically across body, engine, tires, and battery using configurable weights. */
+    public void applyComponentCrashDamage(double vehicleDamage, double maxHealth,
+                                          double wBody, double wEngine, double wTires, double wBattery) {
         if (vehicleDamage <= 0.0 || maxHealth <= 0.0) return;
         double pctLoss = (vehicleDamage / maxHealth) * 100.0;
-        this.bodyHealth = clampPct(this.bodyHealth - pctLoss * 0.60);
-        this.engineHealth = clampPct(this.engineHealth - pctLoss * 0.45);
-        this.tireHealth = clampPct(this.tireHealth - pctLoss * 0.25);
-        this.batteryHealth = clampPct(this.batteryHealth - pctLoss * 0.10);
+        this.bodyHealth = clampPct(this.bodyHealth - pctLoss * wBody);
+        this.engineHealth = clampPct(this.engineHealth - pctLoss * wEngine);
+        this.tireHealth = clampPct(this.tireHealth - pctLoss * wTires);
+        this.batteryHealth = clampPct(this.batteryHealth - pctLoss * wBattery);
         syncOverallHealth(maxHealth);
     }
 

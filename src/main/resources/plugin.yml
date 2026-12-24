@@ -16,6 +16,7 @@ softdepend:
   - CityTaxes
   - CityHealth
   - MarriagePaper
+  - Minetorio
 libraries:
   - org.xerial:sqlite-jdbc:3.46.0.0
 
@@ -23,7 +24,7 @@ commands:
   cv:
     description: Core CityVehicles command, garage, dealership, fuel shop, painting, FX wraps, cruise control, prefs, radio, locks, sharing, P2P contracts, tickets, and towing
     aliases: [cityvehicles, v, vehicle, vehicles]
-    usage: /cv <guide|garage|bay|shop|fuel|spawn|key|paint|fx|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
+    usage: /cv <guide|garage|bay|shop|fuel|spawn|key|paint|fx|repair|cruise|prefs|radio|horn|lock|lights|siren|doors|signal|dump|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared|plate|release|impound|loadprisoner|mechanic|contract|tickets|insurance|register|engine|rekey|find|sell|accept|decline>
   cvgarage:
     description: Open personal or shared garages and manage roles and members
     aliases: [cvg, garage, garages]
@@ -35,7 +36,7 @@ commands:
   cvadmin:
     description: CityVehicles administration, spawning, showroom placement, enforcement zones, diagnostics, backups, migration, and reload
     aliases: [cva, vadmin, vehicleadmin, vehiclesadmin]
-    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats|doctor|backup>
+    usage: /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>
 
 permissions:
   cityvehicles.admin:
@@ -60,8 +61,11 @@ permissions:
     description: Access to /cvfuel and the Fuel & Utility Shop
     default: true
   cityvehicles.paint:
-    description: Repaint owned vehicles via /cv paint, Garage swatches, or Paint Spray Gun
-    default: true
+    description: Repaint vehicles via /cv paint, Garage swatches, or Paint Spray Gun (legacy alias for artist)
+    default: op
+  cityvehicles.artist:
+    description: Authorized automotive artist allowed to repaint any unlocked vehicle
+    default: op
   cityvehicles.tow:
     description: Hitch and tow vehicles with /cv hitch
     default: true
@@ -95,6 +99,39 @@ permissions:
   cityvehicles.vipfx.*:
     description: Equip all 11 GPU-animated VIP FX vehicle wraps incl. kitty (override per wrap via cityvehicles.vipfx.<id>)
     default: op
+  cityvehicles.wrap.research.magma:
+    description: Research unlock for the Magma animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.inferno:
+    description: Research unlock for the Inferno animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.frost:
+    description: Research unlock for the Frost animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.gold:
+    description: Research unlock for the Shining Gold animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.sunset:
+    description: Research unlock for the Sunset animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.checkmate:
+    description: Research unlock for the Checkmate animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.aurora:
+    description: Research unlock for the Aurora animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.sakura:
+    description: Research unlock for the Sakura animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.neon:
+    description: Research unlock for the Neon Grid animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.toxic:
+    description: Research unlock for the Toxic animated vehicle wrap
+    default: false
+  cityvehicles.wrap.research.kitty:
+    description: Research unlock for the Hello Kitty animated vehicle wrap
+    default: false
   cityvehicles.rent:
     description: Rent short-term vehicles via /cv rent
     default: true

@@ -109,7 +109,17 @@ public class PhysicsEngine {
     private double cfgOccupantDamageMinSpeed;
     private boolean cfgTrampleDamage;
     private boolean cfgPedestrianKnockback;
+    private boolean cfgPedestrianPlayersOnly;
     private boolean cfgCarVsCarEnabled;
+    private double cfgCarVsCarMinSpeed;
+    private double cfgHpWeightEngine = 0.40;
+    private double cfgHpWeightBody = 0.30;
+    private double cfgHpWeightTires = 0.20;
+    private double cfgHpWeightBattery = 0.10;
+    private double cfgCrashWeightBody = 0.60;
+    private double cfgCrashWeightEngine = 0.45;
+    private double cfgCrashWeightTires = 0.25;
+    private double cfgCrashWeightBattery = 0.10;
     private boolean cfgWeatherGripEnabled;
     private boolean cfgIgnitionEnabled;
     private double cfgIdleFuelRate;
@@ -159,9 +169,19 @@ public class PhysicsEngine {
         this.cfgDamageMinSpeed = config.getDouble("physics.collisions.damage-min-speed-kmh", 45.0);
         this.cfgOccupantDamage = config.getBoolean("physics.collisions.occupant-damage-enabled", true);
         this.cfgOccupantDamageMinSpeed = config.getDouble("physics.collisions.occupant-damage-min-speed-kmh", 55.0);
-        this.cfgTrampleDamage = config.getBoolean("physics.collisions.pedestrian-trample-damage", false);
-        this.cfgPedestrianKnockback = config.getBoolean("physics.collisions.pedestrian-knockback", false);
-        this.cfgCarVsCarEnabled = config.getBoolean("physics.collisions.car-vs-car-enabled", false);
+        this.cfgTrampleDamage = config.getBoolean("physics.collisions.pedestrian-trample-damage", true);
+        this.cfgPedestrianKnockback = config.getBoolean("physics.collisions.pedestrian-knockback", true);
+        this.cfgPedestrianPlayersOnly = config.getBoolean("physics.collisions.pedestrian-players-only", true);
+        this.cfgCarVsCarEnabled = config.getBoolean("physics.collisions.car-vs-car-enabled", true);
+        this.cfgCarVsCarMinSpeed = config.getDouble("physics.collisions.car-vs-car-min-speed-kmh", 22.0);
+        this.cfgHpWeightEngine = config.getDouble("repair.hp-weights.engine", 0.40);
+        this.cfgHpWeightBody = config.getDouble("repair.hp-weights.body", 0.30);
+        this.cfgHpWeightTires = config.getDouble("repair.hp-weights.tires", 0.20);
+        this.cfgHpWeightBattery = config.getDouble("repair.hp-weights.battery", 0.10);
+        this.cfgCrashWeightBody = config.getDouble("repair.crash-weights.body", 0.60);
+        this.cfgCrashWeightEngine = config.getDouble("repair.crash-weights.engine", 0.45);
+        this.cfgCrashWeightTires = config.getDouble("repair.crash-weights.tires", 0.25);
+        this.cfgCrashWeightBattery = config.getDouble("repair.crash-weights.battery", 0.10);
         this.cfgWeatherGripEnabled = config.getBoolean("physics.weather-grip-enabled", true);
         this.cfgIgnitionEnabled = config.getBoolean("physics.ignition.enabled", false);
         this.cfgIdleFuelRate = config.getDouble("physics.ignition.idle-fuel-per-tick", 0.00012);
@@ -344,9 +364,13 @@ public class PhysicsEngine {
         }
 
         boolean humanPowered = template.isHumanPowered();
-        boolean engineOff = !humanPowered && cfgIgnitionEnabled && (!vehicle.isEngineOn() || owned.getBatteryHealth() <= 0.1);
+        boolean engineDead = !humanPowered && owned.getEngineHealth() <= 0.1;
+        boolean batteryDead = !humanPowered && owned.getBatteryHealth() <= 0.1;
+        boolean bodyTotaled = owned.getBodyHealth() <= 0.1;
+        boolean engineOff = !humanPowered && cfgIgnitionEnabled && !vehicle.isEngineOn();
         boolean outOfFuel = !humanPowered && owned.getCurrentFuel() <= 0.001;
         boolean immobilized = owned.isWheelClamped() || owned.isImpounded() || owned.isBroken()
+                || engineDead || batteryDead || bodyTotaled
                 || vehicle.isWaterStalled() || outOfFuel || engineOff;
 
         boolean wetRoad = cfgWeatherGripEnabled && world.hasStorm()
@@ -359,22 +383,29 @@ public class PhysicsEngine {
         double surfaceMult = computeEffectiveSurfaceMultiplier(category, surface) * (wetRoad ? 0.90 : 1.0) * tirePenalty * enginePenalty;
         maxSpeedKmh *= surfaceMult;
 
-        // Realistic misfire smoke & flat tire sound cues
+        // Realistic misfire smoke, body damage sparks & flat tire sound cues
         if (owned.getEngineHealth() < 35.0 && !immobilized && tick % 12L == 0L) {
             Location hood = VehicleRenderer.computeWorldOffset(loc, 0, 0.9, stats.hitboxLength() * 0.32);
             world.spawnParticle(Particle.LARGE_SMOKE, hood, 2, 0.18, 0.1, 0.18, 0.02);
+        }
+        if (owned.getBodyHealth() < 30.0 && tick % 16L == 0L) {
+            Location bodyCenter = VehicleRenderer.computeWorldOffset(loc, 0, 0.85, 0);
+            world.spawnParticle(Particle.SMOKE, bodyCenter, 2, 0.35, 0.2, 0.35, 0.01);
+            if (owned.getBodyHealth() <= 0.1 || tick % 32L == 0L) {
+                world.spawnParticle(Particle.ELECTRIC_SPARK, bodyCenter, 3, 0.4, 0.25, 0.4, 0.04);
+            }
         }
         if (owned.getTireHealth() <= 0.1 && Math.abs(vehicle.getCurrentSpeedKmh()) > 8.0 && tick % 15L == 0L) {
             world.playSound(loc, Sound.BLOCK_GRINDSTONE_USE, SoundCategory.MASTER, 0.35f, 0.7f);
         }
         // Gentle battery drain when parked with lights/sirens on; alternator recharge while driving
-        if (cfgBatteryDrainEnabled) {
+        if (cfgBatteryDrainEnabled && !humanPowered) {
             if (Math.abs(vehicle.getCurrentSpeedKmh()) > 5.0 && driver != null && !immobilized) {
                 owned.setBatteryHealth(owned.getBatteryHealth() + 0.008);
-                owned.syncOverallHealth(stats.maxHealth());
+                owned.syncOverallHealth(stats.maxHealth(), cfgHpWeightEngine, cfgHpWeightBody, cfgHpWeightTires, cfgHpWeightBattery);
             } else if ((engineOff || driver == null) && (owned.isLightsEnabled() || owned.isSirensEnabled())) {
                 owned.setBatteryHealth(owned.getBatteryHealth() - 0.003);
-                owned.syncOverallHealth(stats.maxHealth());
+                owned.syncOverallHealth(stats.maxHealth(), cfgHpWeightEngine, cfgHpWeightBody, cfgHpWeightTires, cfgHpWeightBattery);
             }
         }
 
@@ -528,7 +559,7 @@ public class PhysicsEngine {
                 turnRate *= cfgDriftYawBoost;
             }
             if (owned.getTireHealth() <= 0.1) {
-                turnRate *= 0.65;
+                turnRate *= 0.60;
             }
             float directionSign = speed >= 0 || turnsInPlace ? 1.0f : -1.0f;
             float deltaYaw = (float) (steerInput * turnRate * directionSign);
@@ -738,23 +769,30 @@ public class PhysicsEngine {
             owned.rememberParkedAt(vehicle.getLocation());
         }
 
-        // 6. Entity collisions (zero entity-tree scans when trample/knockback are disabled; staggered every 4 ticks when enabled)
+        // 6. Pedestrian collisions (players only when pedestrian-players-only is true; skips seated/creative/spectator & all mobs)
         boolean checkEntities = cfgTrampleDamage || cfgPedestrianKnockback;
         if (checkEntities && Math.abs(speed) > 18.0 && tick % 4 == 0) {
             for (Entity nearby : world.getNearbyEntities(vehicle.getLocation(), stats.hitboxWidth() * 0.6, stats.hitboxHeight() * 0.6, stats.hitboxLength() * 0.6)) {
-                if (nearby instanceof LivingEntity living
+                if (cfgPedestrianPlayersOnly) {
+                    if (!(nearby instanceof Player hitPlayer)) continue;
+                    if (hitPlayer.getGameMode() == GameMode.CREATIVE || hitPlayer.getGameMode() == GameMode.SPECTATOR) continue;
+                    if (vehicle.getSeatedPlayers().containsValue(hitPlayer.getUniqueId())) continue;
+                    handleCollision(vehicle, Math.abs(speed), hitPlayer.getLocation(), hitPlayer);
+                    break;
+                } else if (nearby instanceof LivingEntity living
                         && !vehicle.getSeatedPlayers().containsValue(living.getUniqueId())
                         && !vehicle.getAllSpawnedEntityUuids().contains(living.getUniqueId())) {
+                    if (living instanceof Player p && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR)) continue;
                     handleCollision(vehicle, Math.abs(speed), living.getLocation(), living);
                     break;
                 }
             }
         }
 
-        // 6b. Car-vs-Car collisions using spatial 3x3 chunk buckets (disabled by default until Mechanics feature)
+        // 6b. Car-vs-Car collisions using spatial 3x3 chunk buckets
         if (cfgCarVsCarEnabled && byUuid != null && Math.abs(speed) > 12.0 && tick % 2L == 0L) {
             long nowMs = System.currentTimeMillis();
-            if (nowMs - vehicle.getLastVehicleCollisionMs() >= 1000L) {
+            if (nowMs - vehicle.getLastVehicleCollisionMs() >= 1500L) {
                 Location myLoc = vehicle.getLocation();
                 int cx = Location.locToBlock(myLoc.getX()) >> 4;
                 int cz = Location.locToBlock(myLoc.getZ()) >> 4;
@@ -770,6 +808,7 @@ public class PhysicsEngine {
                     if (checkBoundingCircleCollision(myLoc.getX(), myLoc.getZ(), myRadius, oLoc.getX(), oLoc.getZ(), oRadius)) {
                         double relSpeed = Math.abs(speed - other.getCurrentSpeedKmh());
                         double impact = Math.max(Math.abs(speed) * 0.65, relSpeed);
+                        if (impact < cfgCarVsCarMinSpeed) continue;
                         vehicle.setLastVehicleCollisionMs(nowMs);
                         other.setLastVehicleCollisionMs(nowMs);
                         handleCollision(vehicle, impact, myLoc, null);
@@ -1364,7 +1403,12 @@ public class PhysicsEngine {
 
         if (event.getVehicleDamage() > 0.0) {
             OwnedVehicle owned = vehicle.getOwnedVehicle();
-            owned.applyComponentCrashDamage(event.getVehicleDamage(), vehicle.getTemplate().stats().maxHealth());
+            owned.applyComponentCrashDamage(
+                    event.getVehicleDamage(), vehicle.getTemplate().stats().maxHealth(),
+                    cfgCrashWeightBody, cfgCrashWeightEngine, cfgCrashWeightTires, cfgCrashWeightBattery);
+            owned.syncOverallHealth(
+                    vehicle.getTemplate().stats().maxHealth(),
+                    cfgHpWeightEngine, cfgHpWeightBody, cfgHpWeightTires, cfgHpWeightBattery);
             if (owned.isBroken() && cfgEngineFireOnCritical) {
                 vehicle.setEngineOnFire(true);
             }
@@ -1387,12 +1431,21 @@ public class PhysicsEngine {
             }
         }
 
-        if (hitEntity instanceof LivingEntity living) {
+        if (hitEntity instanceof LivingEntity living && (!cfgPedestrianPlayersOnly || hitEntity instanceof Player)) {
+            if (living instanceof Player p && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR)) {
+                return;
+            }
             if (event.getEntityDamage() > 0.0) {
                 living.damage(event.getEntityDamage());
             }
             if (cfgPedestrianKnockback) {
-                Vector dir = living.getLocation().toVector().subtract(vehicle.getLocation().toVector()).normalize().multiply(0.6).setY(0.35);
+                Vector delta = living.getLocation().toVector().subtract(vehicle.getLocation().toVector());
+                delta.setY(0.0);
+                if (delta.lengthSquared() < 1e-4) {
+                    double yawRad = Math.toRadians(-vehicle.getLocation().getYaw());
+                    delta = new Vector(Math.sin(yawRad), 0.0, Math.cos(yawRad));
+                }
+                Vector dir = delta.normalize().multiply(Math.min(1.1, 0.45 + impactSpeedKmh / 90.0)).setY(0.35);
                 living.setVelocity(dir);
             }
         }
@@ -1459,14 +1512,25 @@ public class PhysicsEngine {
         if (agreementManager != null && agreementManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
             statusBadge += " <aqua>[CONTRACT]</aqua>";
         }
+        if (owned.getBodyHealth() <= 0.1) {
+            statusBadge += " <dark_red>[TOTALED]</dark_red>";
+        } else if (owned.getBodyHealth() < 30.0) {
+            statusBadge += " <gold>[BODY DAMAGED]</gold>";
+        }
         if (owned.getTireHealth() <= 0.1) {
             statusBadge += " <red>[FLAT TIRE]</red>";
         }
-        if (owned.getEngineHealth() < 35.0) {
-            statusBadge += " <gold>[CHECK ENGINE]</gold>";
-        }
-        if (owned.getBatteryHealth() < 20.0) {
-            statusBadge += " <yellow>[LOW BATTERY]</yellow>";
+        if (!template.isHumanPowered()) {
+            if (owned.getEngineHealth() <= 0.1) {
+                statusBadge += " <dark_red>[ENGINE DEAD]</dark_red>";
+            } else if (owned.getEngineHealth() < 35.0) {
+                statusBadge += " <gold>[CHECK ENGINE]</gold>";
+            }
+            if (owned.getBatteryHealth() <= 0.1) {
+                statusBadge += " <dark_red>[DEAD BATTERY]</dark_red>";
+            } else if (owned.getBatteryHealth() < 20.0) {
+                statusBadge += " <yellow>[LOW BATTERY]</yellow>";
+            }
         }
 
         Double speedLimit = null;

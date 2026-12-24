@@ -62,9 +62,9 @@ limits:
   # Default active vehicles per player (override in LuckPerms via cityvehicles.active.<n>)
   default-active-vehicles: 2
   # Auto-return abandoned empty vehicles to garage after this many idle minutes (0 = disabled)
-  idle-despawn-minutes: 30
+  idle-despawn-minutes: 0
   # Auto-return empty personal vehicles after their owner stays offline this many minutes (0 = disabled)
-  store-on-quit-minutes: 15
+  store-on-quit-minutes: 0
 
 keys:
   # Fee to cut a replacement Smart Vehicle Key via /v key or Dashboard (automatically re-keys & invalidates lost key)
@@ -105,17 +105,20 @@ physics:
     knockback-deceleration: true
     damage-vehicle-health: true
     damage-min-speed-kmh: 45.0
-    car-vs-car-enabled: false
+    car-vs-car-enabled: true
+    car-vs-car-min-speed-kmh: 22.0
     occupant-damage-enabled: true
     occupant-damage-min-speed-kmh: 55.0
     engine-fire-when-critical: false
-    pedestrian-trample-damage: false
-    pedestrian-knockback: false
+    pedestrian-trample-damage: true
+    pedestrian-knockback: true
+    pedestrian-players-only: true
     block-break-for-drills: false
 
 fuel:
   enabled: true
   consumption-multiplier: 1.0
+  require-minetorio-gasoline: true
   price-per-liter: 3.50
   types:
     GASOLINE:
@@ -303,11 +306,30 @@ mechanic:
   payout-ratio: 0.85
 
 repair:
+  allow-gui-instant-service: false
   require-hood-open: true
   mechanic-speed-multiplier: 2.0
   mechanic-bonus-multiplier: 1.25
   tire-wear-enabled: true
   battery-drain-enabled: true
+  hp-weights:
+    engine: 0.40
+    body: 0.30
+    tires: 0.20
+    battery: 0.10
+  crash-weights:
+    body: 0.60
+    engine: 0.45
+    tires: 0.25
+    battery: 0.10
+
+ev-charger:
+  default-radius: 5.0
+  charge-liters-per-second: 4.0
+  detect-minetorio-batteries: true
+
+wraps:
+  require-consumable-item: true
 
 integrations:
   citypolice:

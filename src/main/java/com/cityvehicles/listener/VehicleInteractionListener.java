@@ -559,8 +559,49 @@ public class VehicleInteractionListener implements Listener {
         if (kind != null && handleToolOnVehicle(player, vehicle, garage, held, kind)) {
             return;
         }
+        if (repairManager != null && itemManager.isMinetorioAdvancedSpareParts(held)) {
+            repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.MINETORIO_ADVANCED_SPARE);
+            return;
+        }
         if (repairManager != null && itemManager.isMinetorioSpareParts(held)) {
             repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.MINETORIO_SPARE);
+            return;
+        }
+        if (itemManager.isMinetorioGasoline(held)) {
+            if (tpl.isHumanPowered()) {
+                MessageService.sendOrFallback(messageService, player, "bicycle-no-fuel",
+                        Map.of(), "<green>🚲 This bicycle is pedal-powered and does not take fuel!");
+                return;
+            }
+            if (tpl.isElectric()) {
+                MessageService.sendOrFallback(messageService, player, "ev-charger-use",
+                        Map.of(), "<aqua>⚡ This is an Electric Vehicle — park near an <gold>EV Charging Station</gold> to recharge!");
+                return;
+            }
+            if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.REPAIR)) {
+                player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first before refueling."));
+                return;
+            }
+            if (!"GASOLINE".equalsIgnoreCase(tpl.stats().fuelTypeId()) && !CityPermissions.isAdmin(player)) {
+                MessageService.sendOrFallback(messageService, player, "fuel-wrong-grade",
+                        Map.of("required", tpl.stats().fuelTypeId(), "supplied", "GASOLINE"),
+                        "<red>⛽ Wrong fuel grade! Vehicle requires <yellow>%required%</yellow>, this canister contains <gold>%supplied%</gold>.");
+                return;
+            }
+            double maxTank = owned.getEffectiveFuelTankLiters(tpl);
+            double needed = Math.max(0.0, maxTank - owned.getCurrentFuel());
+            if (needed <= 0.05) {
+                player.sendMessage(MM.deserialize("<green>⛽ Vehicle fuel tank is already 100% full!"));
+                return;
+            }
+            double liters = Math.min(needed, itemManager.parseMinetorioGasolineLiters(held));
+            held.setAmount(held.getAmount() - 1);
+            owned.setCurrentFuel(Math.min(maxTank, owned.getCurrentFuel() + liters));
+            vehicleManager.saveOwnedVehicle(owned);
+            player.getWorld().playSound(vehicle.getLocation(), Sound.ITEM_BUCKET_EMPTY, 1.0f, 1.1f);
+            player.sendMessage(MM.deserialize(String.format(
+                    "<green>⛽ Refueled <gold>%.1fL</gold> (Minetorio Gasoline) — Tank: <yellow>%.1fL / %.1fL</yellow>.",
+                    liters, owned.getCurrentFuel(), maxTank)));
             return;
         }
 
@@ -668,6 +709,12 @@ public class VehicleInteractionListener implements Listener {
                 String fxId = itemManager.getVoucherTemplateId(held);
                 VipFxWrap fx = VipFxWrap.fromId(fxId).orElse(null);
                 if (fx == null) return true;
+                if (!CityPermissions.canUseVipFx(player, fx.id())) {
+                    MessageService.sendOrFallback(messageService, player, "wrap-research-required",
+                            Map.of("wrap", fx.displayName(), "node", CityPermissions.wrapResearchNode(fx.id())),
+                            "<red>🔒 You haven't researched <gold>%wrap%</gold> yet! <gray>(Requires <white>%node%</white>)");
+                    return true;
+                }
                 if (!(tpl.visual() instanceof com.cityvehicles.model.VisualSpec.ItemParts ip)
                         || ip.parts().stream().noneMatch(p -> p.paintable() && p.tintableItemModel() != null)) {
                     player.sendMessage(MM.deserialize("<yellow>This vehicle uses a fixed livery and cannot equip animated wraps."));
@@ -733,13 +780,14 @@ public class VehicleInteractionListener implements Listener {
                 return true;
             }
             case PAINT_SPRAY_GUN, PAINT_BUCKET -> {
-                if (!player.hasPermission(CityPermissions.PAINT) && !CityPermissions.isAdmin(player)) {
-                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.PAINT + "<red>) to paint vehicles."));
+                if (!CityPermissions.canPaintVehicle(player)) {
+                    MessageService.sendOrFallback(messageService, player, "artist-required",
+                            Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
                     return true;
                 }
-                if (!CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.TUNE)
+                if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.TUNE)
                         && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.UPGRADE)) {
-                    player.sendMessage(MM.deserialize("<red>🔒 You can only spray-paint vehicles you own or manage!"));
+                    player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle before repainting it."));
                     return true;
                 }
                 int newRgb = itemManager.getPaintRgb(held);
@@ -978,8 +1026,14 @@ public class VehicleInteractionListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBayPlayerDamage(org.bukkit.event.entity.EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
-            event.setCancelled(true);
+        if (event.getEntity() instanceof Player player) {
+            if (garageBayManager != null && garageBayManager.isInBay(player.getUniqueId())) {
+                event.setCancelled(true);
+                return;
+            }
+            if (repairManager != null && repairManager.isRepairing(player.getUniqueId())) {
+                repairManager.cancelRepairOnDamage(player.getUniqueId());
+            }
         }
     }
 

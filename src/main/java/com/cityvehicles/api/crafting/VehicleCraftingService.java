@@ -31,6 +31,11 @@ public class VehicleCraftingService implements VehicleCraftingApi {
     }
 
     @Override
+    public Optional<ItemStack> createUtilityItem(String itemId) {
+        return Optional.ofNullable(itemManager.createItemById(itemId));
+    }
+
+    @Override
     public boolean isValidTemplateId(String templateId) {
         return vehicleManager.getTemplate(templateId).isPresent();
     }

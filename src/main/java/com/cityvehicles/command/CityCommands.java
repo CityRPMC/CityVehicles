@@ -86,6 +86,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
     private FuelPumpManager fuelPumpManager;
+    private com.cityvehicles.fuel.EvChargerManager evChargerManager;
+    private com.cityvehicles.repair.RepairManager repairManager;
     private EnforcementManager enforcementManager;
     private AgreementManager agreementManager;
     private TicketManager ticketManager;
@@ -106,6 +108,15 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.garageBayManager = garageBayManager;
         this.fuelPumpManager = fuelPumpManager;
         this.adminOps.setExtras(garageBayManager, fuelPumpManager);
+    }
+
+    public void setEvChargerManager(com.cityvehicles.fuel.EvChargerManager evChargerManager) {
+        this.evChargerManager = evChargerManager;
+        this.adminOps.setEvChargerManager(evChargerManager);
+    }
+
+    public void setRepairManager(com.cityvehicles.repair.RepairManager repairManager) {
+        this.repairManager = repairManager;
     }
 
     public void setEcosystem(
@@ -397,7 +408,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 if (!CityPermissions.canUseVipFx(player, fx.id())) {
-                    player.sendMessage(MM.deserialize("<red>🔒 Requires permission <gray>cityvehicles.vipfx." + fx.id() + "</gray>."));
+                    MessageService.sendOrFallback(messageService, player, "wrap-research-required",
+                            Map.of("wrap", fx.displayName(), "node", CityPermissions.wrapResearchNode(fx.id())),
+                            "<red>🔒 You haven't researched <gold>%wrap%</gold> yet! <gray>(Requires <white>%node%</white>)");
                     return true;
                 }
                 if (!(target.getTemplate().visual() instanceof VisualSpec.ItemParts ip)
@@ -405,10 +418,38 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<yellow>This vehicle has a fixed livery and does not support animated FX wraps."));
                     return true;
                 }
+                boolean requireToken = plugin.getConfig().getBoolean("wraps.require-consumable-item", true);
+                if (requireToken && !CityPermissions.isAdmin(player) && !itemManager.consumeWrapToken(player, fx.id())) {
+                    MessageService.sendOrFallback(messageService, player, "wrap-token-required",
+                            Map.of("wrap", fx.displayName()),
+                            "<red>✨ Wraps are one-time use! Hold a crafted <gold>%wrap%</gold> Wrap Token <gray>(Minetorio)</gray>.");
+                    return true;
+                }
                 vehicleManager.getRenderer().applyVipFx(target, fx.id());
                 vehicleManager.saveOwnedVehicle(ov);
                 player.playSound(target.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
                 player.sendMessage(MM.deserialize("<green>✨ Equipped <color:" + fx.swatchHex() + ">" + fx.displayName() + "</color> animated wrap!"));
+            }
+            case "repair" -> {
+                if (repairManager == null) {
+                    player.sendMessage(MM.deserialize("<red>Repair system is unavailable."));
+                    return true;
+                }
+                ActiveVehicle target = findTargetVehicle(player, 8.0);
+                if (target == null) {
+                    player.sendMessage(MM.deserialize("<yellow>Stand within 8 blocks of a vehicle to repair it."));
+                    return true;
+                }
+                String partArg = args.length >= 2 ? args[1].trim().toLowerCase(Locale.ROOT) : "full";
+                com.cityvehicles.repair.RepairManager.RepairTarget repairTarget = switch (partArg) {
+                    case "engine", "eng" -> com.cityvehicles.repair.RepairManager.RepairTarget.ENGINE;
+                    case "body", "panels" -> com.cityvehicles.repair.RepairManager.RepairTarget.BODY;
+                    case "tires", "tire", "wheels" -> com.cityvehicles.repair.RepairManager.RepairTarget.TIRES;
+                    case "battery", "bat" -> com.cityvehicles.repair.RepairManager.RepairTarget.BATTERY;
+                    default -> com.cityvehicles.repair.RepairManager.RepairTarget.DYNAMIC_FULL;
+                };
+                Garage g = vehicleManager.getGarage(target.getOwnedVehicle().getGarageName()).orElse(null);
+                repairManager.startDynamicRepair(player, target, g, repairTarget);
             }
             case "rename" -> {
                 if (args.length < 2) {
@@ -744,8 +785,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
             }
             case "paint", "color", "tint" -> {
-                if (!player.hasPermission(CityPermissions.PAINT) && !CityPermissions.isAdmin(player)) {
-                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.PAINT + "<red>) to paint vehicles."));
+                if (!CityPermissions.canPaintVehicle(player)) {
+                    MessageService.sendOrFallback(messageService, player, "artist-required",
+                            Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
                     return true;
                 }
                 if (args.length < 2) {
@@ -759,9 +801,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
                 OwnedVehicle ov = target.getOwnedVehicle();
                 Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
-                if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
+                if (ov.isLocked() && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
                         && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
-                    player.sendMessage(MM.deserialize("<red>You can only paint vehicles you own or manage."));
+                    player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle before repainting it."));
                     return true;
                 }
 
@@ -997,9 +1039,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "contract", "tickets", "insurance", "register", "engine", "rekey", "find", "sell", "accept", "decline"));
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
@@ -1071,8 +1113,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     return filterPrefix(garageBayManager.getBays().stream().map(GarageBayManager.BayLocation::name).toList(), prefix);
                 }
             }
-            if ("pump".equals(sub)) {
+            if ("pump".equals(sub) || "charger".equals(sub)) {
                 return filterPrefix(List.of("add", "remove", "list"), prefix);
+            }
+            if ("repair".equals(sub)) {
+                return filterPrefix(List.of("full", "engine", "body", "tires", "battery"), prefix);
             }
             if ("signal".equals(sub) || "blinker".equals(sub) || "blinkers".equals(sub)) {
                 return filterPrefix(List.of("left", "right", "hazard", "off"), prefix);

@@ -72,6 +72,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private GarageBayManager garageBayManager;
     private HeadlightManager headlightManager;
     private FuelPumpManager fuelPumpManager;
+    private com.cityvehicles.fuel.EvChargerManager evChargerManager;
     private EnforcementManager enforcementManager;
     private AuditLog auditLog;
     private TicketManager ticketManager;
@@ -215,6 +216,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.garageBayManager = new GarageBayManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
         this.garageBayManager.setExtras(this, economyBridge, headlightManager, this::getConfig, messageService);
+        this.garageBayManager.setItemManager(this.itemManager);
         this.garageBayManager.load();
         this.guiManager.setGarageBayManager(this.garageBayManager);
 
@@ -222,6 +224,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.fuelPumpManager.setEconomyBridges(taxesBridge, corpBridge);
         this.fuelPumpManager.setMessageService(messageService);
         this.fuelPumpManager.load();
+
+        this.evChargerManager = new com.cityvehicles.fuel.EvChargerManager(dataDir, getLogger());
+        this.evChargerManager.setMessageService(messageService);
+        this.evChargerManager.load();
 
         this.auditLog = new AuditLog(databaseManager);
         this.ticketManager = new TicketManager(databaseManager, getLogger());
@@ -249,7 +255,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.repairManager = new com.cityvehicles.repair.RepairManager(
                 vehicleManager, itemManager, auditLog, this::getConfig);
+        this.repairManager.setMessageService(messageService);
 
+        this.guiManager.setRepairManager(this.repairManager);
         this.guiManager.setIntegrations(taxesBridge, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
         this.physicsEngine.setAgreementManager(agreementManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
@@ -286,11 +294,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 agreementManager.tick(System.currentTimeMillis()), 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> evChargerManager.tickChargers(vehicleManager, getConfig()), 40L, 20L);
 
         long autosaveTicks = Math.max(200L, getConfig().getLong("storage.autosave-interval-seconds", 60L) * 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.flushActiveStateAsync(), autosaveTicks, autosaveTicks);
 
-        long idleMinutes = getConfig().getLong("limits.idle-despawn-minutes", 30L);
+        long idleMinutes = getConfig().getLong("limits.idle-despawn-minutes", 0L);
         if (idleMinutes > 0L) {
             long idleTimeoutMs = idleMinutes * 60_000L;
             Bukkit.getScheduler().runTaskTimer(this, () -> vehicleManager.cleanupIdleVehicles(idleTimeoutMs), 1200L, 1200L);
@@ -330,6 +339,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
         );
         commands.setTransitAndTraffic(transitRouteManager, trafficManager);
         commands.setExtras(garageBayManager, fuelPumpManager);
+        commands.setEvChargerManager(evChargerManager);
+        commands.setRepairManager(repairManager);
         commands.setEcosystem(enforcementManager, agreementManager, ticketManager, mechanicInvoiceManager, auditLog, taxesBridge);
         commands.setMessageService(messageService);
         commands.setPrefsAndRadio(prefsManager, radioManager);
@@ -370,6 +381,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (fuelPumpManager != null) {
             fuelPumpManager.save();
+        }
+        if (evChargerManager != null) {
+            evChargerManager.save();
         }
         if (trafficManager != null) {
             trafficManager.despawnAll();
@@ -450,6 +464,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (fuelPumpManager != null) {
             fuelPumpManager.load();
+        }
+        if (evChargerManager != null) {
+            evChargerManager.load();
         }
         if (enforcementManager != null) {
             enforcementManager.load();

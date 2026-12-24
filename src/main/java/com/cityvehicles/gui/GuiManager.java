@@ -124,10 +124,17 @@ public class GuiManager implements Listener {
     private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private com.cityvehicles.integration.CityMarriageBridge marriageBridge;
     private com.cityvehicles.showroom.GarageBayManager garageBayManager;
+    private com.cityvehicles.repair.RepairManager repairManager;
 
     public void setGarageBayManager(com.cityvehicles.showroom.GarageBayManager garageBayManager) {
         this.garageBayManager = garageBayManager;
     }
+
+    public void setRepairManager(com.cityvehicles.repair.RepairManager repairManager) {
+        this.repairManager = repairManager;
+    }
+
+    com.cityvehicles.repair.RepairManager getRepairManager() { return repairManager; }
 
     public GuiManager(
             VehicleManager vehicleManager,
@@ -737,12 +744,25 @@ public class GuiManager implements Listener {
             )));
         }
 
-        inv.setItem(16, makeButton(Material.ANVIL, "<green>🛠 Full Service & Refuel", List.of(
-                "<gray>Restores Engine, Body, Tires, Battery & Fuel to 100%",
-                com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
-                "<gray>Service Cost: <gold>" + economy.format(overhaulCost),
-                "<yellow>Click to service!"
-        )));
+        boolean allowAutoRepair = cfg.getBoolean("repair.allow-gui-instant-service", false);
+        if (allowAutoRepair) {
+            inv.setItem(16, makeButton(Material.ANVIL, "<green>🛠 Full Service & Refuel", List.of(
+                    "<gray>Restores Engine, Body, Tires, Battery & Fuel to 100%",
+                    com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
+                    "<gray>Service Cost: <gold>" + economy.format(overhaulCost),
+                    "<yellow>Click to service!"
+            )));
+        } else {
+            var partsCost = com.cityvehicles.repair.RepairManager.computeRepairCost(
+                    ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.DYNAMIC_FULL, CityPermissions.isMechanic(player));
+            inv.setItem(16, makeButton(Material.SPYGLASS, "<aqua>🛠 Diagnostics & Parts", List.of(
+                    com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
+                    partsCost.isEmpty()
+                            ? "<green>✔ Vehicle is in 100% condition!"
+                            : "<gray>Required: <gold>" + partsCost.format(),
+                    "<yellow>Use <white>/v repair</white> with Minetorio Spare Parts"
+            )));
+        }
 
         inv.setItem(18, makeButton(Material.GLASS_BOTTLE, "<white>🔄 Factory Original Paint", List.of(
                 "<gray>Restores the vehicle's default unpainted finish",
@@ -851,8 +871,11 @@ public class GuiManager implements Listener {
                 lore.add("<red>This vehicle has a fixed livery");
             } else if (unlocked) {
                 lore.add("<yellow>Click <gray>to equip wrap!");
+                if (configSupplier.get().getBoolean("wraps.require-consumable-item", true) && !CityPermissions.isAdmin(player)) {
+                    lore.add("<gray>Requires & consumes 1x Wrap Token (Minetorio)");
+                }
             } else {
-                lore.add("<red>🔒 Requires <gray>cityvehicles.vipfx." + fx.id());
+                lore.add("<red>🔒 Requires research: <gray>" + CityPermissions.wrapResearchNode(fx.id()));
             }
             inv.setItem(slots[i], makeButton(mat, "<color:" + fx.swatchHex() + ">✦ " + fx.displayName() + (equipped ? " <green>✔" : ""), lore));
         }
@@ -1390,6 +1413,7 @@ public class GuiManager implements Listener {
         Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
 
         // Enforce title-lock & access guards before mutating any upgrade/drift/rim/paint
+        boolean isPaintSlot = slot == 18 || (slot >= 19 && slot < 27);
         if (slot == 10 || slot == 11 || slot == 12 || slot == 13 || slot == 14) {
             if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                 player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(ov)
@@ -1397,7 +1421,19 @@ public class GuiManager implements Listener {
                         : "<red>You do not have permission to upgrade this vehicle."));
                 return;
             }
-        } else if (slot == 15 || slot == 18 || slot == 28 || slot == 29 || slot == 32 || (slot >= 19 && slot < 27)) {
+        } else if (isPaintSlot) {
+            // Artists can repaint any unlocked vehicle; others need artist permission
+            if (!CityPermissions.canPaintVehicle(player)) {
+                MessageService.sendOrFallback(messageService, player, "artist-required",
+                        Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
+                return;
+            }
+            if (ov.isLocked() && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
+                    && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
+                player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle before repainting it."));
+                return;
+            }
+        } else if (slot == 15 || slot == 28 || slot == 29 || slot == 32) {
             if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
                     && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                 player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(ov)
@@ -1464,6 +1500,11 @@ public class GuiManager implements Listener {
                 }
             }
             case 16 -> {
+                if (!cfg.getBoolean("repair.allow-gui-instant-service", false)) {
+                    MessageService.sendOrFallback(messageService, player, "repair-auto-disabled",
+                            Map.of(), "<yellow>🔧 Auto-repair is disabled. Use <white>/v repair</white> with Minetorio Spare Parts!");
+                    return;
+                }
                 double overhaulCost = cfg.getDouble("economy.overhaul-cost", 350.0);
                 if (!chargeOrWarn(player, overhaulCost)) return;
                 ov.restoreAllComponents(s.maxHealth());
@@ -1583,8 +1624,9 @@ public class GuiManager implements Listener {
             default -> {
                 int[] swatches = buildSwatchesForTemplate(tpl);
                 if (slot >= 19 && slot < 19 + swatches.length) {
-                    if (!player.hasPermission(CityPermissions.PAINT) && !CityPermissions.isAdmin(player)) {
-                        player.sendMessage(MM.deserialize("<red>You do not have permission to paint vehicles."));
+                    if (!CityPermissions.canPaintVehicle(player)) {
+                        MessageService.sendOrFallback(messageService, player, "artist-required",
+                                Map.of(), "<red>🎨 Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
                         return;
                     }
                     double paintCost = cfg.getDouble("economy.paint-cost", 250.0);
@@ -1648,13 +1690,23 @@ public class GuiManager implements Listener {
         VipFxWrap fx = wraps[wrapIdx];
         if (!CityPermissions.canUseVipFx(player, fx.id())) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
-            player.sendMessage(MM.deserialize("<red>🔒 Requires permission <gray>cityvehicles.vipfx." + fx.id() + "</gray>."));
+            MessageService.sendOrFallback(messageService, player, "wrap-research-required",
+                    Map.of("wrap", fx.displayName(), "node", CityPermissions.wrapResearchNode(fx.id())),
+                    "<red>🔒 You haven't researched <gold>%wrap%</gold> yet! <gray>(Requires <white>%node%</white>)");
             return;
         }
         VehicleTemplate tpl = vehicleManager.getTemplate(ov.getTemplateId()).orElse(null);
         if (tpl == null || !(tpl.visual() instanceof VisualSpec.ItemParts ip)
                 || ip.parts().stream().noneMatch(p -> p.paintable() && p.tintableItemModel() != null)) {
             player.sendMessage(MM.deserialize("<yellow>This vehicle has a fixed livery and does not support animated FX wraps."));
+            return;
+        }
+        boolean requireToken = configSupplier.get().getBoolean("wraps.require-consumable-item", true);
+        if (requireToken && !CityPermissions.isAdmin(player) && !itemManager.consumeWrapToken(player, fx.id())) {
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+            MessageService.sendOrFallback(messageService, player, "wrap-token-required",
+                    Map.of("wrap", fx.displayName()),
+                    "<red>✨ Wraps are one-time use! Hold a crafted <gold>%wrap%</gold> Wrap Token <gray>(Minetorio)</gray>.");
             return;
         }
         ActiveVehicle active = vehicleManager.getActiveVehicle(ov.getVehicleUuid()).orElse(null);

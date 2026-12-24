@@ -140,7 +140,8 @@ class Feature2PhysicsFlightTowingTest {
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(Path.of("src/main/resources/config.yml").toFile());
         assertEquals(300.0, cfg.getDouble("physics.flight.max-altitude-y"), 1e-6);
         assertFalse(cfg.getBoolean("physics.ignition.enabled", true));
-        assertFalse(cfg.getBoolean("physics.collisions.car-vs-car-enabled", true));
+        assertTrue(cfg.getBoolean("physics.collisions.car-vs-car-enabled", false));
+        assertTrue(cfg.getBoolean("physics.collisions.pedestrian-players-only", false));
         assertFalse(cfg.getBoolean("physics.collisions.block-break-for-drills", true));
         assertEquals(38.0, cfg.getDouble("physics.handling.reverse-max-speed-kmh"), 1e-6);
     }

@@ -15,6 +15,8 @@ public interface VehicleCraftingApi {
 
     Optional<ItemStack> createVipFxToken(String fxId);
 
+    Optional<ItemStack> createUtilityItem(String itemId);
+
     boolean isValidTemplateId(String templateId);
 
     Collection<String> getAllTemplateIds();

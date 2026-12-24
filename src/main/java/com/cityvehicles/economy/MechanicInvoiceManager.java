@@ -73,6 +73,15 @@ public class MechanicInvoiceManager {
         if (mechanic == null || target == null) return false;
         OwnedVehicle ov = target.getOwnedVehicle();
         if (ov.getOwnerUuid() == null) return false;
+        if (com.cityvehicles.permission.CityPermissions.isTitleLocked(ov) && !com.cityvehicles.permission.CityPermissions.isAdmin(mechanic)) {
+            mechanic.sendMessage(MM.deserialize("<red>" + com.cityvehicles.message.MessageService.escape(
+                    com.cityvehicles.permission.CityPermissions.describeTitleLock(ov))));
+            return false;
+        }
+        if (isUpgradeMaxed(target, service)) {
+            mechanic.sendMessage(MM.deserialize("<yellow>That upgrade is already maxed on <white>" + ov.getLicensePlate() + "</white>!"));
+            return false;
+        }
         if (mechanic.getUniqueId().equals(ov.getOwnerUuid())) {
             if (!economy.withdraw(mechanic, price)) {
                 mechanic.sendMessage(MM.deserialize("<red>Insufficient funds! Cost: <gold>" + economy.format(price) + "</gold>."));
@@ -105,6 +114,18 @@ public class MechanicInvoiceManager {
         return true;
     }
 
+    public static boolean isUpgradeMaxed(ActiveVehicle target, ServiceType service) {
+        if (target == null || service == null) return false;
+        OwnedVehicle ov = target.getOwnedVehicle();
+        VehicleStatSpec s = target.getTemplate().stats();
+        return switch (service) {
+            case SPEED -> ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh();
+            case ACCELERATION -> ov.getAccelerationBonus() >= s.maxAccelerationBonus();
+            case HANDLING -> ov.getTurningBonus() >= s.maxTurningRadiusBonus();
+            default -> false;
+        };
+    }
+
     public boolean declineInvoice(Player customer) {
         if (customer == null) return false;
         PendingInvoice inv = pendingByCustomer.remove(customer.getUniqueId());
@@ -135,16 +156,34 @@ public class MechanicInvoiceManager {
             customer.sendMessage(MM.deserialize("<red>Your vehicle must be spawned to complete the mechanic service."));
             return true;
         }
-        if (inv.price() > 0.0 && !economy.withdraw(customer, inv.price())) {
-            customer.sendMessage(MM.deserialize("<red>Insufficient funds! Invoice total: <gold>" + economy.format(inv.price()) + "</gold>."));
+        if (com.cityvehicles.permission.CityPermissions.isTitleLocked(target.getOwnedVehicle())) {
+            customer.sendMessage(MM.deserialize("<red>" + com.cityvehicles.message.MessageService.escape(
+                    com.cityvehicles.permission.CityPermissions.describeTitleLock(target.getOwnedVehicle()))));
             return true;
         }
-        applyService(target, inv.service());
+        if (isUpgradeMaxed(target, inv.service())) {
+            customer.sendMessage(MM.deserialize("<yellow>That upgrade is already maxed — no charge applied."));
+            return true;
+        }
         double payoutRatio = Math.max(0.0, Math.min(1.0, configSupplier.get().getDouble("mechanic.payout-ratio", 0.85)));
         double payout = Math.round(inv.price() * payoutRatio * 100.0) / 100.0;
-        if (payout > 0.0) {
-            economy.deposit(Bukkit.getOfflinePlayer(inv.mechanicUuid()), payout);
+        if (inv.price() > 0.0) {
+            if (!economy.withdraw(customer, inv.price())) {
+                customer.sendMessage(MM.deserialize("<red>Insufficient funds! Invoice total: <gold>" + economy.format(inv.price()) + "</gold>."));
+                return true;
+            }
+            if (payout > 0.0) {
+                boolean paid = Payments.depositOrLog(
+                        economy.deposit(Bukkit.getOfflinePlayer(inv.mechanicUuid()), payout),
+                        null, "mechanic payout " + inv.service().name());
+                if (!paid) {
+                    economy.deposit(customer, inv.price());
+                    customer.sendMessage(MM.deserialize("<red>Payment failed — refunded <gold>" + economy.format(inv.price()) + "</gold>."));
+                    return true;
+                }
+            }
         }
+        applyService(target, inv.service());
         if (auditLog != null) {
             auditLog.log(customer, "MECHANIC_" + inv.service().name(), target.getOwnedVehicle(),
                     String.format("price=%.2f payout=%.2f", inv.price(), payout));

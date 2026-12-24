@@ -43,6 +43,7 @@ public final class CityPermissions {
     public static final String GARAGE_SHARE = "cityvehicles.garage.share";
     public static final String FUEL = "cityvehicles.fuel";
     public static final String PAINT = "cityvehicles.paint";
+    public static final String ARTIST = "cityvehicles.artist";
     public static final String RENT = "cityvehicles.rent";
     public static final String LEASE = "cityvehicles.lease";
     public static final String PLATE_CUSTOM = "cityvehicles.plate.custom";
@@ -259,11 +260,26 @@ public final class CityPermissions {
         return checkVehicleNode(player, "tune", template);
     }
 
+    /** Only players with {@code cityvehicles.artist}, {@code cityvehicles.paint}, or {@code cityvehicles.admin} can repaint vehicles. */
+    public static boolean canPaintVehicle(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(ARTIST) || sender.hasPermission(PAINT));
+    }
+
+    /** Returns the individual Minetorio wrap research permission node for a wrap ID. */
+    public static String wrapResearchNode(String fxId) {
+        return "cityvehicles.wrap.research." + sanitizeId(fxId);
+    }
+
     public static boolean canUseVipFx(Player player, String fxId) {
         if (player == null) return false;
         if (isAdmin(player)) return true;
         if (fxId == null || fxId.isBlank() || "none".equalsIgnoreCase(fxId)) return true;
-        String specific = "cityvehicles.vipfx." + sanitizeId(fxId);
+        String clean = sanitizeId(fxId);
+        String research = wrapResearchNode(clean);
+        if (player.isPermissionSet(research)) {
+            return player.hasPermission(research);
+        }
+        String specific = "cityvehicles.vipfx." + clean;
         if (player.isPermissionSet(specific)) {
             return player.hasPermission(specific);
         }

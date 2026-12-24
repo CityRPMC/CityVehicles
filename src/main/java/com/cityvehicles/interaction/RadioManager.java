@@ -433,12 +433,18 @@ public class RadioManager {
         return !muted && computeRadioVolume(distanceBlocks, hearingRadius) > 0f;
     }
 
-    /** Stops radio playback automatically when a vehicle has no occupants. */
+    /** Stops radio playback automatically when a vehicle has no occupants or has a dead battery. */
     public static boolean shouldPlayVehicleRadio(ActiveVehicle vehicle) {
-        return vehicle != null
-                && !vehicle.getSeatedPlayers().isEmpty()
-                && vehicle.getOwnedVehicle().getActiveRadioStation() != null
-                && (vehicle.getTemplate() == null || vehicle.getTemplate().hasRadio());
+        if (vehicle == null || vehicle.getSeatedPlayers().isEmpty()
+                || vehicle.getOwnedVehicle().getActiveRadioStation() == null) {
+            return false;
+        }
+        if (vehicle.getTemplate() != null && !vehicle.getTemplate().hasRadio()) {
+            return false;
+        }
+        boolean powered = (vehicle.getTemplate() != null && vehicle.getTemplate().isHumanPowered())
+                || vehicle.getOwnedVehicle().getBatteryHealth() > 0.1;
+        return powered;
     }
 
     public void stopDiscForPlayer(Player player) {

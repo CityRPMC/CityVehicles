@@ -6,6 +6,7 @@ import com.cityvehicles.audit.AuditLog;
 import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.enforcement.EnforcementManager;
 import com.cityvehicles.enforcement.TicketManager;
+import com.cityvehicles.fuel.EvChargerManager;
 import com.cityvehicles.fuel.FuelPumpManager;
 import com.cityvehicles.importer.VehiclesPlusMigrator;
 import com.cityvehicles.integration.CityCorpBridge;
@@ -74,6 +75,7 @@ final class AdminOpsCommands {
     private AmbientTrafficManager trafficManager;
     private GarageBayManager garageBayManager;
     private FuelPumpManager fuelPumpManager;
+    private EvChargerManager evChargerManager;
     private EnforcementManager enforcementManager;
     private AgreementManager agreementManager;
     private TicketManager ticketManager;
@@ -116,6 +118,10 @@ final class AdminOpsCommands {
         this.fuelPumpManager = pumps;
     }
 
+    void setEvChargerManager(EvChargerManager evChargerManager) {
+        this.evChargerManager = evChargerManager;
+    }
+
     void setEcosystem(
             EnforcementManager enforcement,
             AgreementManager agreements,
@@ -155,7 +161,7 @@ final class AdminOpsCommands {
         }
         if (args.length == 0) {
             sender.sendMessage(MM.deserialize(
-                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
+                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
             return true;
         }
 
@@ -307,6 +313,7 @@ final class AdminOpsCommands {
             case "giveitem" -> handleGiveItem(sender, args);
             case "bay" -> handleBayAdmin(sender, args);
             case "pump" -> handlePumpAdmin(sender, args);
+            case "charger" -> handleChargerAdmin(sender, args);
             case "route" -> handleRouteAdmin(sender, args);
             case "road" -> handleRoadAdmin(sender, args);
             case "impoundzone" -> handleImpoundZoneAdmin(sender, args);
@@ -343,7 +350,7 @@ final class AdminOpsCommands {
                     economy.isAvailable() ? "Hooked" : "Missing"
             )));
             default -> sender.sendMessage(MM.deserialize(
-                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
+                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
         }
         return true;
     }
@@ -558,6 +565,44 @@ final class AdminOpsCommands {
                     sender.sendMessage(MM.deserialize(String.format(
                             " <gray>• <gold>%s</gold> — <white>%s %d, %d, %d</white>%s",
                             fp.fuelType(), fp.worldName(), fp.x(), fp.y(), fp.z(), owner)));
+                }
+            }
+        }
+    }
+
+    private void handleChargerAdmin(CommandSender sender, String[] args) {
+        if (evChargerManager == null || args.length < 2) {
+            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin charger <add [radius]|remove|list>"));
+            return;
+        }
+        String sub = args[1].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "add" -> {
+                if (!(sender instanceof Player p)) return;
+                var target = p.getTargetBlockExact(6);
+                if (target == null) {
+                    p.sendMessage(MM.deserialize("<red>Look at a block within 6 blocks to register as an EV Charging Station."));
+                    return;
+                }
+                double defaultRadius = plugin != null ? plugin.getConfig().getDouble("ev-charger.default-radius", 5.0) : 5.0;
+                double radius = args.length >= 3 ? Math.max(1.5, CityCommands.parseDouble(args[2], defaultRadius)) : defaultRadius;
+                evChargerManager.addCharger(target.getWorld().getName(), target.getX(), target.getY(), target.getZ(), radius);
+                p.sendMessage(MM.deserialize(String.format("<aqua>⚡ Registered EV Charging Station (radius <gold>%.1fm</gold>)!", radius)));
+            }
+            case "remove" -> {
+                if (!(sender instanceof Player p)) return;
+                var target = p.getTargetBlockExact(6);
+                if (target == null) return;
+                boolean ok = evChargerManager.removeCharger(target.getWorld().getName(), target.getX(), target.getY(), target.getZ());
+                p.sendMessage(MM.deserialize(ok ? "<yellow>Removed EV Charging Station." : "<red>Target block is not an EV Charging Station."));
+            }
+            case "list" -> {
+                var all = evChargerManager.getAllChargers();
+                sender.sendMessage(MM.deserialize("<aqua>⚡ Active EV Charging Stations (<gold>" + all.size() + "</gold>):"));
+                for (var c : all) {
+                    sender.sendMessage(MM.deserialize(String.format(
+                            " <gray>• <white>%s %d, %d, %d</white> <aqua>(r=%.1fm)</aqua>",
+                            c.worldName(), c.x(), c.y(), c.z(), c.radius())));
                 }
             }
         }

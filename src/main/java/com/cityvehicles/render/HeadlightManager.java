@@ -57,7 +57,9 @@ public class HeadlightManager {
         if (world == null) return;
 
         boolean isNight = world.getTime() >= 12500L && world.getTime() <= 23500L;
-        boolean shouldGlow = vehicle.getOwnedVehicle().isLightsEnabled()
+        boolean hasPower = vehicle.getTemplate().isHumanPowered() || vehicle.getOwnedVehicle().getBatteryHealth() > 0.1;
+        boolean shouldGlow = hasPower
+                && vehicle.getOwnedVehicle().isLightsEnabled()
                 && vehicle.getDriverUuid() != null
                 && (isNight || config.getBoolean("rendering.headlights-daytime", false));
 
