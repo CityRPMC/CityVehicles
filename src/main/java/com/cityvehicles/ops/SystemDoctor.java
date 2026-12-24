@@ -70,6 +70,9 @@ public final class SystemDoctor {
             if (config.getBoolean("economy.require-vault", true) && !Boolean.TRUE.equals(safeIntegrations.get("Vault"))) {
                 warnings.add("economy.require-vault is true, but Vault economy provider is not hooked.");
             }
+            if (!config.getBoolean("economy.require-vault", true) && !Boolean.TRUE.equals(safeIntegrations.get("Vault"))) {
+                warnings.add("economy.require-vault is false and Vault is not hooked — all paid vehicle actions are currently FREE.");
+            }
             if (config.getBoolean("ownership.share-with-spouse", false) && !Boolean.TRUE.equals(safeIntegrations.get("MarriagePaper"))) {
                 warnings.add("ownership.share-with-spouse is true, but MarriagePaper is not installed.");
             }
@@ -107,7 +110,7 @@ public final class SystemDoctor {
                 "<gray>Fleet:</gray> <gold>%d</gold> templates | <white>%d</white> owned (<aqua>%d</aqua> active, <red>%d</red> impounded) | <white>%d</white> garages",
                 report.templatesCount(), report.ownedCount(), report.activeCount(), report.impoundedCount(), report.garagesCount()));
         lines.add(String.format(Locale.US,
-                "<gray>Economy & DB:</gray> <white>%d</white> agreements | <yellow>%d</yellow> open tickets | SQLite <gold>%s</gold>",
+                "<gray>Economy & DB:</gray> <white>%d</white> active rentals | <yellow>%d</yellow> open tickets | SQLite <gold>%s</gold>",
                 report.agreementsCount(), report.openTicketsCount(), formatBytes(report.dbBytes())));
 
         StringBuilder hooked = new StringBuilder();

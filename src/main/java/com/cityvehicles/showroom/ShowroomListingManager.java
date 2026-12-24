@@ -6,6 +6,7 @@ import com.cityvehicles.economy.EconomyBridge;
 import com.cityvehicles.economy.Payments;
 import com.cityvehicles.integration.CityCorpBridge;
 import com.cityvehicles.integration.CityRealtyBridge;
+import com.cityvehicles.integration.CityTaxesBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.message.MessageService;
@@ -83,6 +84,7 @@ public class ShowroomListingManager {
     private final CityRealtyBridge realtyBridge;
     private final TransferManager transferManager;
     private final AuditLog auditLog;
+    private CityTaxesBridge taxesBridge;
     private MessageService messageService;
 
     private volatile boolean hidden = false;
@@ -116,6 +118,10 @@ public class ShowroomListingManager {
 
     public void setMessageService(MessageService messageService) {
         this.messageService = messageService;
+    }
+
+    public void setTaxesBridge(CityTaxesBridge taxesBridge) {
+        this.taxesBridge = taxesBridge;
     }
 
     public boolean isHidden() {
@@ -373,20 +379,35 @@ public class ShowroomListingManager {
             return;
         }
 
+        String taxNote = "";
         if (listing.price() > 0.0) {
             if (economy == null || !economy.isAvailable()) {
                 buyer.sendMessage(MM.deserialize("<red>Economy service is unavailable right now."));
                 return;
             }
             if (listing.corpName() != null && corpBridge != null) {
+                CityCorpBridge.CorpTaxBreakdown tax = corpBridge.calculateChestShopTax(listing.corpName(), listing.price());
                 if (!economy.withdraw(buyer, listing.price())) {
                     buyer.sendMessage(MM.deserialize("<red>Insufficient funds! Price: <gold>" + priceStr + "</gold>."));
                     return;
                 }
-                if (!corpBridge.depositToCorporation(listing.corpName(), buyer, listing.price(), "Showroom sale: " + ov.getLicensePlate())) {
+                if (!corpBridge.depositToCorporation(listing.corpName(), buyer, tax.netSellerAmount(), "Showroom sale: " + ov.getLicensePlate())) {
                     economy.deposit(buyer, listing.price());
                     buyer.sendMessage(MM.deserialize("<red>Corporation deposit failed — your payment was refunded."));
                     return;
+                }
+                if (tax.taxAmount() > 0.0) {
+                    boolean taxed = taxesBridge != null && taxesBridge.depositCorpTaxToTreasury(
+                            buyer, tax.taxAmount(), "Showroom ChestShop tax: " + listing.corpName());
+                    if (!taxed && logger != null) {
+                        logger.warning("Showroom ChestShop tax deposit failed for corp " + listing.corpName()
+                                + " (amount=" + tax.taxAmount() + ")");
+                    }
+                    taxNote = " <gray>(incl. <gold>" + economy.format(tax.taxAmount()) + "</gold> CityTaxes ChestShop tax)</gray>";
+                }
+                if (auditLog != null) {
+                    auditLog.log(buyer, "SHOWROOM_CORP_SALE", ov, String.format("corp=%s gross=%.2f net=%.2f tax=%.2f",
+                            listing.corpName(), tax.grossPrice(), tax.netSellerAmount(), tax.taxAmount()));
                 }
             } else {
                 OfflinePlayer sellerOffline = Bukkit.getOfflinePlayer(listing.sellerUuid());
@@ -425,7 +446,7 @@ public class ShowroomListingManager {
 
         buyer.playSound(buyer.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.25f);
         buyer.sendMessage(MM.deserialize("<green>🎉 Purchased <gold>" + MessageService.escape(name) + "</gold> (<white>"
-                + MessageService.escape(ov.getLicensePlate()) + "</white>) for <gold>" + priceStr + "</gold>! Smart Key issued."));
+                + MessageService.escape(ov.getLicensePlate()) + "</white>) for <gold>" + priceStr + "</gold>!" + taxNote + " Smart Key issued."));
         Player sellerOnline = Bukkit.getPlayer(listing.sellerUuid());
         if (sellerOnline != null) {
             sellerOnline.sendMessage(MM.deserialize("<green>💰 <white>" + MessageService.escape(buyer.getName())

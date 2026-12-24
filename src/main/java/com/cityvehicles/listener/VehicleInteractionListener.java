@@ -1117,12 +1117,6 @@ public class VehicleInteractionListener implements Listener {
                 double unpaidTotal = ticketManager != null ? ticketManager.outstandingTotal(pid) : 0.0;
                 int impoundedCount = (int) vehicleManager.countImpoundedVehicles(pid);
                 int expiringSoon = 0;
-                for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
-                    if (!pid.equals(ov.getOwnerUuid())) continue;
-                    boolean regSoon = ov.getRegistrationExpiresMs() > now && ov.getRegistrationExpiresMs() - now <= 86_400_000L;
-                    boolean insSoon = ov.getInsuredUntilMs() > now && ov.getInsuredUntilMs() - now <= 86_400_000L;
-                    if (regSoon || insSoon) expiringSoon++;
-                }
                 int endingRentals = 0;
                 if (transferManager != null) {
                     for (var tr : transferManager.getActiveForPlayer(pid)) {

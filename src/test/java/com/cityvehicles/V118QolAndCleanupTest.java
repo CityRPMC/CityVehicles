@@ -141,8 +141,10 @@ class V118QolAndCleanupTest {
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"forsale", ""}).contains("cancel"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).contains("pay"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", "pay", ""}).containsAll(List.of("all", String.valueOf(issuedTicket.id()))));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"insurance", ""}).containsAll(List.of("buy", "claim")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"plate", ""}).contains("set"));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).contains("plates"));
+        assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).contains("insurance"));
+        assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).contains("register"));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"plate", ""}).containsAll(List.of("set", "style", "list")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"cruise", ""}).containsAll(List.of("off", "50", "80")));
 
         // Admin completions at args.length == 2 and 3

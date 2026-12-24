@@ -12,14 +12,20 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 /**
  * Zero-hard-dependency reflective soft-hook bridge to {@code CityCorp}.
  * Supports corporate garages ({@code corp:<name>}), depositing dealership/pump revenues
- * into a corporation's bank account, and blocking bound Smart Keys from CityCorp ChestShops.
+ * into a corporation's bank account, calculating ChestShop taxes identically to CityCorp
+ * ({@code CorpMeta.workoutTax(corp, TaxType.CHESTSHOP, amount)}), and blocking bound Smart Keys
+ * from CityCorp ChestShops.
  */
 public class CityCorpBridge {
+
+    public record CorpTaxBreakdown(double grossPrice, double taxAmount, double netSellerAmount, double taxPercent) {}
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
@@ -106,6 +112,45 @@ public class CityCorpBridge {
         } catch (Throwable t) {
             BridgeLogger.logFailureOnce("CityCorp", "isCorpMember", t);
             return false;
+        }
+    }
+
+    /**
+     * Exact match with {@code CityCorp}'s {@code TaxTypeEntry#setAmount}: tax is rounded {@code HALF_UP}
+     * to 2 decimal places and split out of {@code grossPrice}.
+     */
+    public static CorpTaxBreakdown computeInclusiveTax(double grossPrice, double taxPercent) {
+        double safeGross = Math.max(0.0, grossPrice);
+        double safePct = Math.max(0.0, taxPercent);
+        if (safeGross <= 0.0 || safePct <= 0.0) {
+            return new CorpTaxBreakdown(safeGross, 0.0, safeGross, safePct);
+        }
+        BigDecimal gov = BigDecimal.valueOf(safeGross * (safePct / 100.0)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal net = BigDecimal.valueOf(safeGross).subtract(gov).setScale(2, RoundingMode.HALF_UP);
+        return new CorpTaxBreakdown(safeGross, gov.doubleValue(), Math.max(0.0, net.doubleValue()), safePct);
+    }
+
+    /** Calls {@code CorpMeta.workoutTax(corp, TaxType.CHESTSHOP, grossPrice)} reflectively. */
+    public CorpTaxBreakdown calculateChestShopTax(String corpName, double grossPrice) {
+        if (grossPrice <= 0.0) return new CorpTaxBreakdown(0.0, 0.0, 0.0, 0.0);
+        Object corp = resolveCorporation(corpName);
+        if (corp == null) return new CorpTaxBreakdown(grossPrice, 0.0, grossPrice, 0.0);
+        try {
+            Class<?> corpClass = Class.forName("com.olziedev.citycorp.corp.Corporation");
+            Class<?> taxTypeClass = Class.forName("com.olziedev.citycorp.corp.type.TaxType");
+            Class<?> corpMetaClass = Class.forName("com.olziedev.citycorp.corp.type.CorpMeta");
+            @SuppressWarnings("unchecked")
+            Object chestShopType = Enum.valueOf((Class<Enum>) taxTypeClass, "CHESTSHOP");
+            Method workout = corpMetaClass.getMethod("workoutTax", corpClass, taxTypeClass, double.class);
+            Object entry = workout.invoke(null, corp, chestShopType, grossPrice);
+            if (entry == null) return new CorpTaxBreakdown(grossPrice, 0.0, grossPrice, 0.0);
+            double govAmt = ((Number) entry.getClass().getMethod("getGovernmentAmount").invoke(entry)).doubleValue();
+            double netAmt = ((Number) entry.getClass().getMethod("getActualAmount").invoke(entry)).doubleValue();
+            double pct = ((Number) entry.getClass().getMethod("getOriginalFeePercentage").invoke(entry)).doubleValue();
+            return new CorpTaxBreakdown(grossPrice, govAmt, netAmt, pct);
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityCorp", "calculateChestShopTax", t);
+            return new CorpTaxBreakdown(grossPrice, 0.0, grossPrice, 0.0);
         }
     }
 

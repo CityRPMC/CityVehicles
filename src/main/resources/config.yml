@@ -18,7 +18,8 @@ dealership:
 
 economy:
   gui-sell-enabled: false
-  # When true, purchases/upgrades/repaints fail closed if Vault or an Economy provider is missing
+  # When true, purchases/upgrades/repaints fail closed if Vault or an Economy provider is missing.
+  # WARNING: When false and Vault is not hooked, all paid vehicle actions succeed for FREE!
   require-vault: true
   sell-refund-ratio: 0.60
   paint-cost: 250.0
@@ -319,14 +320,6 @@ showroom:
 
 transfers:
   offer-timeout-seconds: 60
-
-insurance:
-  policy-cost: 750.0
-  duration-days: 7
-
-registration:
-  fee: 250.0
-  duration-days: 30
 
 mechanic:
   allow-gui-crafting: false

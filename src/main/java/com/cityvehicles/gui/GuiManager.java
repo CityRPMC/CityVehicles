@@ -292,16 +292,6 @@ public class GuiManager implements Listener {
                     com.cityvehicles.prefs.PlayerPrefsManager.formatDistance(ov.getOdometerKm(), pPrefs.speedUnit()))));
             lore.add(noItalic(String.format("<gray>Eng <white>%.0f%% <dark_gray>| <gray>Body <white>%.0f%% <dark_gray>| <gray>Tire <white>%.0f%% <dark_gray>| <gray>Bat <white>%.0f%%",
                     ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth())));
-            if (ov.getInsuredUntilMs() > 0L) {
-                lore.add(noItalic(ov.isInsured(nowMs)
-                        ? "<green>🛡 Insured (" + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
-                        : "<red>🛡 Insurance expired"));
-            }
-            if (ov.getRegistrationExpiresMs() > 0L) {
-                lore.add(noItalic(ov.isRegistrationValid(nowMs)
-                        ? "<aqua>📋 Reg valid (" + TransferManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
-                        : "<red>📋 Registration expired"));
-            }
             if (ov.isImpounded()) {
                 lore.add(noItalic("<red>⚠ IMPOUNDED: <white><reason>",
                         Placeholder.unparsed("reason", ov.getImpoundReason() != null ? ov.getImpoundReason() : "Police Impound")));
@@ -549,16 +539,6 @@ public class GuiManager implements Listener {
         diagLore.add(active.isCruiseActive()
                 ? "<aqua>⏱ Cruise: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(active.getCruiseSpeedKmh(), dPrefs.speedUnit())
                 : "<gray>⏱ Cruise: OFF");
-        if (ov.getInsuredUntilMs() > 0L) {
-            diagLore.add(ov.isInsured(nowMs)
-                    ? "<green>🛡 Insured (" + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), nowMs) + ")"
-                    : "<red>🛡 Insurance expired");
-        }
-        if (ov.getRegistrationExpiresMs() > 0L) {
-            diagLore.add(ov.isRegistrationValid(nowMs)
-                    ? "<aqua>📋 Reg valid (" + TransferManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), nowMs) + ")"
-                    : "<red>📋 Registration expired");
-        }
         inv.setItem(8, makeButton(Material.SPYGLASS, "<aqua>📊 Vehicle Diagnostics", diagLore));
 
         fillRange(inv, 9, 17);

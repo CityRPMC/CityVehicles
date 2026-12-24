@@ -10,6 +10,7 @@ import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
+import com.cityvehicles.model.LicensePlateStyle;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.permission.CityPermissions;
@@ -17,15 +18,21 @@ import com.cityvehicles.showroom.ShowroomListingManager;
 import com.cityvehicles.storage.DatabaseManager.TicketRow;
 import com.cityvehicles.transfer.TempTransfer;
 import com.cityvehicles.transfer.TransferManager;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,7 +44,7 @@ import java.util.UUID;
  * impound &amp; configurable tow dropoff reward, clean DMV plate lookup,
  * cruiser speed radar, and prisoner load/unload transport.
  */
-final class PoliceCommands {
+public final class PoliceCommands {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     static final List<String> PRESET_REASONS = List.of(
@@ -311,6 +318,150 @@ final class PoliceCommands {
         player.sendMessage(MM.deserialize("<red>No impounded vehicle matching '<q>' found.", Placeholder.unparsed("q", query)));
     }
 
+    /**
+     * Pure testable builder for a modern interactive Adventure license plate pill with rich hover card
+     * and click action ({@code /cv plate <PLATE>} for police, {@code /cv find <PLATE>} for owners).
+     */
+    public static Component buildPlatePillComponent(
+            OwnedVehicle ov,
+            VehicleTemplate tpl,
+            ActiveVehicle live,
+            String ownerName,
+            TempTransfer activeTransfer,
+            ShowroomListingManager.ShowroomListing listing,
+            EconomyBridge economy,
+            boolean viewerIsPolice,
+            boolean viewerIsOwner
+    ) {
+        String plate = ov.getLicensePlate() != null ? ov.getLicensePlate() : "UNKNOWN";
+        String modelLabel = tpl != null ? tpl.displayName() : ov.getTemplateId();
+        String safeOwner = (ownerName == null || ownerName.isBlank()) ? "Unknown" : ownerName;
+        long now = System.currentTimeMillis();
+
+        String pillColor;
+        String statusText;
+        String badgePrefix = "";
+        if (ov.isImpounded()) {
+            pillColor = "<red>";
+            badgePrefix = "🔒 ";
+            statusText = "<red>Impounded</red>";
+        } else if (ov.isWheelClamped()) {
+            pillColor = "<red>";
+            badgePrefix = "🔒 ";
+            statusText = "<red>Wheel-Clamped</red>";
+        } else if (activeTransfer != null) {
+            pillColor = "<aqua>";
+            statusText = "<aqua>Lended (" + TransferManager.formatTimeRemaining(activeTransfer.endsAtMs, now) + " left)</aqua>";
+        } else if (listing != null) {
+            pillColor = "<gold>";
+            String pStr = economy != null ? economy.format(listing.price()) : String.format("$%.2f", listing.price());
+            statusText = "<gold>For Sale (" + pStr + ")</gold>";
+        } else if (live != null) {
+            pillColor = "<green>";
+            statusText = "<green>Active (Spawned)</green>";
+        } else {
+            pillColor = "<gold>";
+            statusText = "<gray>Stored in Garage</gray>";
+        }
+
+        String garageLabel = ov.getGarageName() == null ? "Personal"
+                : (ov.getGarageName().length() >= 32 && ov.getGarageName().contains("-") ? "Personal" : ov.getGarageName());
+        String styleLabel = LicensePlateStyle.fromId(ov.getPlateStyle()).displayName();
+
+        StringBuilder hover = new StringBuilder();
+        hover.append("<gold><bold>").append(MessageService.escape(plate)).append("</bold></gold>")
+                .append(" <dark_gray>—</dark_gray> <white>").append(MessageService.escape(modelLabel)).append("</white>");
+        if (ov.getCustomName() != null && !ov.getCustomName().isBlank()
+                && !ov.getCustomName().equalsIgnoreCase(ov.getTemplateId())
+                && !ov.getCustomName().equalsIgnoreCase(modelLabel)) {
+            hover.append("\n<gray>Name:</gray> <white>").append(MessageService.escape(ov.getCustomName())).append("</white>");
+        }
+        hover.append("\n<gray>Owner:</gray> <white>").append(MessageService.escape(safeOwner)).append("</white>");
+        hover.append("\n<gray>Status:</gray> ").append(statusText);
+        if (ov.isWheelClamped() && !ov.isImpounded()) {
+            hover.append(" <red>(CLAMPED)</red>");
+        }
+        hover.append("\n<gray>Garage:</gray> <aqua>").append(MessageService.escape(garageLabel)).append("</aqua>");
+        hover.append(String.format(Locale.US, "\n<gray>Style:</gray> <white>%s</white> <dark_gray>|</dark_gray> <gray>Odo:</gray> <aqua>%.1f km</aqua>",
+                MessageService.escape(styleLabel), ov.getOdometerKm()));
+
+        String clickCmd = null;
+        if (viewerIsPolice) {
+            clickCmd = "/cv plate " + plate;
+            hover.append("\n\n<yellow>▸ Click to inspect full plate record</yellow>");
+        } else if (viewerIsOwner) {
+            clickCmd = "/cv find " + plate;
+            hover.append("\n\n<yellow>▸ Click to locate vehicle</yellow>");
+        }
+
+        Component pill = MM.deserialize(pillColor + "[" + badgePrefix + "<bold>" + MessageService.escape(plate) + "</bold>]</" + pillColor.substring(1))
+                .hoverEvent(HoverEvent.showText(MM.deserialize(hover.toString())));
+        if (clickCmd != null) {
+            pill = pill.clickEvent(ClickEvent.runCommand(clickCmd));
+        }
+        return pill;
+    }
+
+    void handlePlatesList(Player viewer, String targetNameOrNull) {
+        UUID targetUuid;
+        String targetName;
+        if (targetNameOrNull == null || targetNameOrNull.isBlank()) {
+            targetUuid = viewer.getUniqueId();
+            targetName = viewer.getName();
+        } else {
+            Player online = Bukkit.getPlayerExact(targetNameOrNull.trim());
+            if (online != null) {
+                targetUuid = online.getUniqueId();
+                targetName = online.getName();
+            } else {
+                OfflinePlayer offline = Bukkit.getOfflinePlayer(targetNameOrNull.trim());
+                targetUuid = offline.getUniqueId();
+                targetName = offline.getName() != null ? offline.getName() : targetNameOrNull.trim();
+            }
+        }
+
+        List<OwnedVehicle> owned = new ArrayList<>();
+        for (OwnedVehicle ov : vehicleManager.getAllOwnedVehicles()) {
+            if (targetUuid.equals(ov.getOwnerUuid())) {
+                owned.add(ov);
+            }
+        }
+        owned.sort(Comparator.comparing(ov -> ov.getLicensePlate() != null ? ov.getLicensePlate() : "", String.CASE_INSENSITIVE_ORDER));
+
+        if (owned.isEmpty()) {
+            viewer.sendMessage(MM.deserialize("<gray>" + MessageService.escape(targetName) + " has no registered license plates."));
+            return;
+        }
+
+        boolean viewerIsPolice = CityPermissions.hasPoliceAction(viewer, CityPermissions.POLICE_PLATE);
+        boolean viewerIsOwner = viewer.getUniqueId().equals(targetUuid);
+
+        viewer.sendMessage(MM.deserialize("<dark_gray>━━━</dark_gray> <aqua><bold>🪪 License Plates — "
+                + MessageService.escape(targetName) + "</bold></aqua> <gray>(" + owned.size() + ")</gray> <dark_gray>━━━</dark_gray>"));
+
+        Component row = Component.empty();
+        int col = 0;
+        for (OwnedVehicle ov : owned) {
+            if (col > 0) row = row.append(Component.text(" "));
+            VehicleTemplate tpl = vehicleManager.getTemplate(ov.getTemplateId()).orElse(null);
+            ActiveVehicle live = vehicleManager.getActiveVehicle(ov.getVehicleUuid()).orElse(null);
+            TempTransfer tr = transferManager != null ? transferManager.getActiveForVehicle(ov.getVehicleUuid()).orElse(null) : null;
+            ShowroomListingManager.ShowroomListing listing = showroomListingManager != null
+                    ? showroomListingManager.getListing(ov.getVehicleUuid()).orElse(null) : null;
+            row = row.append(buildPlatePillComponent(ov, tpl, live, targetName, tr, listing, economy, viewerIsPolice, viewerIsOwner));
+            col++;
+            if (col >= 6) {
+                viewer.sendMessage(row);
+                row = Component.empty();
+                col = 0;
+            }
+        }
+        if (col > 0) {
+            viewer.sendMessage(row);
+        }
+        viewer.sendMessage(MM.deserialize("<dark_gray>Hover any plate to see what they own.</dark_gray>"));
+    }
+
     void handlePlateLookup(Player player, String plateQuery) {
         if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_PLATE)) {
             player.sendMessage(MM.deserialize("<red>Only police officers can run plate lookups."));
@@ -345,14 +496,6 @@ final class PoliceCommands {
         }
 
         String clampStr = ov.isWheelClamped() ? "<red>🔒 CLAMPED</red>" : "<gray>None</gray>";
-        String regStr = ov.getRegistrationExpiresMs() <= 0L
-                ? "<gray>Unregistered</gray>"
-                : (ov.getRegistrationExpiresMs() > now
-                ? "<green>Valid (" + TransferManager.formatTimeRemaining(ov.getRegistrationExpiresMs(), now) + ")</green>"
-                : "<red>EXPIRED</red>");
-        String insStr = ov.isInsured(now)
-                ? "<green>Insured (" + TransferManager.formatTimeRemaining(ov.getInsuredUntilMs(), now) + ")</green>"
-                : "<gray>None</gray>";
 
         int openTickets = 0;
         double ticketTotal = 0.0;
@@ -371,27 +514,31 @@ final class PoliceCommands {
                 live.getLocation().getX(), live.getLocation().getY(), live.getLocation().getZ())
                 : "Stored in garage";
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("<aqua>═══ DMV Plate Lookup: <gold>").append(MessageService.escape(ov.getLicensePlate())).append("</gold> ═══\n");
-        sb.append("<gray>Model: <white>").append(MessageService.escape(modelLabel))
-                .append(" <dark_gray>| <gray>Owner: <white>").append(MessageService.escape(ownerName)).append("\n");
-        sb.append("<gray>Status: ").append(statusStr)
-                .append(" <dark_gray>| <gray>Clamp: ").append(clampStr).append("\n");
-        sb.append("<gray>Reg: ").append(regStr)
-                .append(" <dark_gray>| <gray>Insurance: ").append(insStr).append("\n");
-        sb.append("<gray>Tickets: <yellow>").append(openTickets).append(" (").append(economy.format(ticketTotal)).append(")</yellow>")
-                .append(" <dark_gray>| <gray>Lock: ").append(ov.isLocked() ? "<red>LOCKED" : "<green>OPEN").append("\n");
+        Component ownerComp = MM.deserialize("<white>" + MessageService.escape(ownerName) + "</white>")
+                .hoverEvent(HoverEvent.showText(MM.deserialize("<yellow>Click to view all license plates owned by <white>" + MessageService.escape(ownerName) + "</white>")))
+                .clickEvent(ClickEvent.runCommand("/cv plates " + ownerName));
+
+        Component header = MM.deserialize("<dark_gray>━━━</dark_gray> <aqua><bold>🪪 Plate Lookup: </bold></aqua><gold><bold>"
+                + MessageService.escape(ov.getLicensePlate()) + "</bold></gold> <dark_gray>━━━</dark_gray>");
+        Component line1 = MM.deserialize("<gray>Model: <white>" + MessageService.escape(modelLabel) + "</white> <dark_gray>|</dark_gray> <gray>Owner: </gray>").append(ownerComp);
+        Component line2 = MM.deserialize("<gray>Status: " + statusStr + " <dark_gray>|</dark_gray> <gray>Clamp: " + clampStr);
+        Component line3 = MM.deserialize("<gray>Tickets: <yellow>" + openTickets + " (" + economy.format(ticketTotal) + ")</yellow> <dark_gray>|</dark_gray> <gray>Lock: "
+                + (ov.isLocked() ? "<red>LOCKED" : "<green>OPEN"));
+
+        player.sendMessage(header);
+        player.sendMessage(line1);
+        player.sendMessage(line2);
+        player.sendMessage(line3);
 
         CityPoliceBridge pb = CityPermissions.getPoliceBridge();
         if (pb != null && pb.isAvailable() && ov.getOwnerUuid() != null) {
             Player onlineOwner = Bukkit.getPlayer(ov.getOwnerUuid());
             int wanted = onlineOwner != null ? pb.getWantedLevel(onlineOwner) : 0;
             int warrants = pb.getActiveWarrantCount(ov.getOwnerUuid());
-            sb.append("<gray>CityPolice: <gold>Wanted ★").append(wanted)
-                    .append("</gold> <dark_gray>| <gray>Warrants: <red>").append(warrants).append("</red>\n");
+            player.sendMessage(MM.deserialize("<gray>CityPolice: <gold>Wanted ★" + wanted
+                    + "</gold> <dark_gray>|</dark_gray> <gray>Warrants: <red>" + warrants + "</red>"));
         }
-        sb.append("<gray>Location: <white>").append(MessageService.escape(locStr));
-        player.sendMessage(MM.deserialize(sb.toString()));
+        player.sendMessage(MM.deserialize("<gray>Location: <white>" + MessageService.escape(locStr)));
     }
 
     void handleRadar(Player player) {

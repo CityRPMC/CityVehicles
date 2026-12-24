@@ -272,6 +272,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.repairManager.setMessageService(messageService);
 
         this.guiManager.setRepairManager(this.repairManager);
+        this.showroomListingManager.setTaxesBridge(this.taxesBridge);
         this.guiManager.setShowroomListingManager(this.showroomListingManager);
         this.guiManager.setWorldGuardBridge(this.worldGuardBridge);
         this.guiManager.setIntegrations(taxesBridge, transferManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
