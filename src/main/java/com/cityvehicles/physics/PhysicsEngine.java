@@ -123,6 +123,10 @@ public class PhysicsEngine {
     private boolean cfgEngineFireOnCritical;
     private boolean cfgTireWearEnabled;
     private boolean cfgBatteryDrainEnabled;
+    private SoundCategory cfgAudioCategory = SoundCategory.AMBIENT;
+    private float cfgEngineVolScale = 0.70f;
+    private float cfgSirenVolScale = 0.85f;
+    private float cfgHornVolScale = 0.90f;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
@@ -171,6 +175,15 @@ public class PhysicsEngine {
         this.cfgEngineFireOnCritical = config.getBoolean("physics.collisions.engine-fire-when-critical", false);
         this.cfgTireWearEnabled = config.getBoolean("repair.tire-wear-enabled", true);
         this.cfgBatteryDrainEnabled = config.getBoolean("repair.battery-drain-enabled", true);
+        String rawCat = config.getString("audio.category", "AMBIENT");
+        try {
+            this.cfgAudioCategory = SoundCategory.valueOf(rawCat.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (Exception e) {
+            this.cfgAudioCategory = SoundCategory.AMBIENT;
+        }
+        this.cfgEngineVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.engine-volume-scale", 0.70)));
+        this.cfgSirenVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.siren-volume-scale", 0.85)));
+        this.cfgHornVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.horn-volume-scale", 0.90)));
     }
 
     public void setAgreementManager(AgreementManager agreementManager) {
@@ -330,9 +343,11 @@ public class PhysicsEngine {
             vehicle.setWaterStalled(false);
         }
 
-        boolean engineOff = cfgIgnitionEnabled && (!vehicle.isEngineOn() || owned.getBatteryHealth() <= 0.1);
+        boolean humanPowered = template.isHumanPowered();
+        boolean engineOff = !humanPowered && cfgIgnitionEnabled && (!vehicle.isEngineOn() || owned.getBatteryHealth() <= 0.1);
+        boolean outOfFuel = !humanPowered && owned.getCurrentFuel() <= 0.001;
         boolean immobilized = owned.isWheelClamped() || owned.isImpounded() || owned.isBroken()
-                || vehicle.isWaterStalled() || owned.getCurrentFuel() <= 0.001 || engineOff;
+                || vehicle.isWaterStalled() || outOfFuel || engineOff;
 
         boolean wetRoad = cfgWeatherGripEnabled && world.hasStorm()
                 && !category.isWaterCapable() && category != VehicleCategory.PLANE && category != VehicleCategory.HELICOPTER;
@@ -423,8 +438,8 @@ public class PhysicsEngine {
                 speed = applyRollingResistance(speed);
             }
 
-            // Calibrated fuel consumption (incl. tiny idle burn when ignition is enabled)
-            if (cfgFuelEnabled) {
+            // Calibrated fuel consumption (skipped on pedal-powered bicycles!)
+            if (cfgFuelEnabled && !humanPowered) {
                 if (Math.abs(speed) > 0.5) {
                     double consumed = (stats.fuelConsumptionRate() * 0.00035 * cfgFuelMult)
                             * (0.35 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
@@ -539,7 +554,7 @@ public class PhysicsEngine {
 
         // Heavy commercial truck reverse warning chirp
         if (speed < -1.0 && tick % 14L == 0L && isHeavyReverseBeepVehicle(template.id())) {
-            world.playSound(loc, Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.MASTER, 0.45f, 1.85f);
+            world.playSound(loc, Sound.BLOCK_NOTE_BLOCK_BIT, cfgAudioCategory, 0.45f * cfgHornVolScale, 1.85f);
         }
 
         // Smooth sliding door progress & rotor/propeller RPM ramp
@@ -765,12 +780,26 @@ public class PhysicsEngine {
             }
         }
 
-        // 7. Police Sirens audio & flash cadence (6-tick alternating lightbar phase)
-        if (owned.isSirensEnabled()) {
+        // 7. Emergency Sirens audio & flash cadence (auto-silences to LIGHTS-only when parked & empty!)
+        if (template.isEmergencyVehicle() && owned.isSirensEnabled()) {
             int st = vehicle.incrementAndGetSirenTick();
-            if (tick % 10 == 0) {
-                float sirenPitch = ((st / 10) % 2 == 0) ? 1.55f : 1.15f;
-                world.playSound(vehicle.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, SoundCategory.MASTER, 0.9f, sirenPitch);
+            com.cityvehicles.model.SirenMode mode = vehicle.getSirenMode();
+            if (mode.hasAudio() && !vehicle.getSeatedPlayers().isEmpty()) {
+                String role = template.requiredRoleGroup();
+                int cadence = mode == com.cityvehicles.model.SirenMode.YELP ? 5
+                        : (mode == com.cityvehicles.model.SirenMode.HILO ? 12 : 10);
+                if (tick % cadence == 0) {
+                    boolean high = ((st / cadence) % 2 == 0);
+                    float sirenPitch = switch (role != null ? role : "police") {
+                        case "fire" -> high ? 0.92f : 0.68f;
+                        case "hospital" -> high ? 1.38f : 1.04f;
+                        default -> mode == com.cityvehicles.model.SirenMode.YELP
+                                ? (high ? 1.72f : 1.25f)
+                                : (high ? 1.55f : 1.15f);
+                    };
+                    Sound tone = "fire".equals(role) ? Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO : Sound.BLOCK_NOTE_BLOCK_FLUTE;
+                    world.playSound(vehicle.getLocation(), tone, cfgAudioCategory, 0.9f * cfgSirenVolScale, sirenPitch);
+                }
             }
         }
 
@@ -800,7 +829,7 @@ public class PhysicsEngine {
                 }
             }
             if (driver != null && (tick % 10L) == 0L) {
-                driver.playSound(driver.getLocation(), Sound.BLOCK_LEVER_CLICK, SoundCategory.MASTER, 0.25f, blinkOn ? 1.5f : 1.15f);
+                driver.playSound(driver.getLocation(), Sound.BLOCK_LEVER_CLICK, cfgAudioCategory, 0.25f * cfgEngineVolScale, blinkOn ? 1.5f : 1.15f);
             }
         }
 
@@ -829,6 +858,8 @@ public class PhysicsEngine {
         VehicleSoundSpec soundSpec = template.sounds();
         if (cfgExhaustParticles
                 && soundSpec.exhaustEnabled()
+                && !template.isHumanPowered()
+                && !template.isElectric()
                 && driver != null
                 && !immobilized) {
             Location exhaustLoc = VehicleRenderer.computeWorldOffset(
@@ -867,7 +898,7 @@ public class PhysicsEngine {
         VehicleSoundSpec.SoundClip horn = sounds.horn();
         int cooldownTicks = Math.max(12, (int) Math.round(horn.durationSeconds() * 20.0));
         vehicle.setHornReadyTick(now + cooldownTicks);
-        world.playSound(loc, horn.soundKey(), SoundCategory.MASTER, horn.volume(), horn.pitch());
+        world.playSound(loc, horn.soundKey(), cfgAudioCategory, horn.volume() * cfgHornVolScale, horn.pitch());
         return true;
     }
 
@@ -879,7 +910,7 @@ public class PhysicsEngine {
                 || category == VehicleCategory.HOVERCRAFT;
     }
 
-    private static void tickEngineAudio(
+    private void tickEngineAudio(
             ActiveVehicle vehicle,
             World world,
             Location loc,
@@ -907,6 +938,9 @@ public class PhysicsEngine {
         String desiredPhase;
         VehicleSoundSpec.SoundClip clip;
         if (Math.abs(speed) < 1.0 && !throttleHeld) {
+            if (vehicle.getTemplate().isHumanPowered()) {
+                return;
+            }
             desiredPhase = "idle";
             clip = sounds.idle();
         } else if (throttleHeld && Math.abs(speed) > Math.abs(prevSpeed) + 0.15) {
@@ -931,9 +965,15 @@ public class PhysicsEngine {
         }
     }
 
-    private static void playClip(World world, Location loc, VehicleSoundSpec.SoundClip clip, float pitchMultiplier) {
+    private void playClip(World world, Location loc, VehicleSoundSpec.SoundClip clip, float pitchMultiplier) {
         float finalPitch = Math.max(0.5f, Math.min(2.0f, clip.pitch() * pitchMultiplier));
-        world.playSound(loc, clip.soundKey(), SoundCategory.MASTER, clip.volume(), finalPitch);
+        float finalVol = Math.max(0.05f, clip.volume() * cfgEngineVolScale);
+        double maxDistSq = 32.0 * 32.0;
+        for (Player p : world.getPlayers()) {
+            if (p.getLocation().distanceSquared(loc) > maxDistSq) continue;
+            if (prefsManager != null && prefsManager.isEngineMuted(p.getUniqueId())) continue;
+            p.playSound(loc, clip.soundKey(), cfgAudioCategory, finalVol, finalPitch);
+        }
     }
 
     private static long toTicks(double seconds) {
@@ -1450,7 +1490,8 @@ public class PhysicsEngine {
                 vehicle.getCurrentSpeedKmh(), gear, fuelPct, hpInt, statusBadge,
                 vehicle.isCruiseActive(), vehicle.getCruiseSpeedKmh(), speedLimit, prefs,
                 template.category(), vehicle.getLocation().getY(), cfgMaxAltitudeY,
-                template.stats().liftoffSpeedKmh(), onSolidGround
+                template.stats().liftoffSpeedKmh(), onSolidGround,
+                template.isHumanPowered(), template.isElectric()
         );
         driver.sendActionBar(MM.deserialize(hud));
     }

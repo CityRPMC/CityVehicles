@@ -128,9 +128,66 @@ fuel:
       display-name: "<aqua>Aviation Jet-A1 Fuel"
       price-per-liter: 6.00
 
+audio:
+  # Minecraft SoundCategory for engine, horn, siren & alert audio (AMBIENT, PLAYERS, or MASTER)
+  # Car radio always plays on RECORDS (Jukebox / Note Blocks slider).
+  category: "AMBIENT"
+  engine-volume-scale: 0.70
+  siren-volume-scale: 0.85
+  horn-volume-scale: 0.90
+
 radio:
   enabled: true
   hearing-radius: 28.0
+  # Drop extra .nbs files into plugins/CityVehicles/radio/ to automatically add them to Arcade FM
+  stations:
+    ovo_hiphop:
+      name: "88.5 OVO & Hip-Hop FM"
+      type: NBS
+      tracks:
+        - hotline_bling
+        - gods_plan
+        - one_dance
+        - passionfruit
+        - highest_in_the_room
+        - lucid_dreams
+        - industry_baby
+        - whats_poppin
+        - rockstar
+        - redbone
+        - ransom
+    city_pop:
+      name: "94.1 City Pop & Hits"
+      type: NBS
+      tracks:
+        - blinding_lights
+        - billie_jean
+        - get_lucky
+        - take_on_me
+        - wake_me_up
+        - uptown_funk
+    arcade_nbs:
+      name: "101.9 Noteblock Arcade"
+      type: NBS
+      tracks:
+        - vice_city
+        - pigstep_nbs
+    minecraft_fm:
+      name: "106.3 Minecraft Discs FM"
+      type: DISC
+      tracks:
+        - "minecraft:music_disc.pigstep"
+        - "minecraft:music_disc.otherside"
+        - "minecraft:music_disc.relic"
+        - "minecraft:music_disc.creator"
+        - "minecraft:music_disc.cat"
+        - "minecraft:music_disc.chirp"
+        - "minecraft:music_disc.stal"
+        - "minecraft:music_disc.wait"
+    chill_lofi:
+      name: "109.7 Night Drive Lo-Fi"
+      type: SYNTH
+      tracks: []
 
 transit:
   # Block material used alongside vanilla rails for elevated monorail/gondola guideway snapping

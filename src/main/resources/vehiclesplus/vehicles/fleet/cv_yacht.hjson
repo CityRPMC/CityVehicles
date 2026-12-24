@@ -10,6 +10,7 @@
   fuelTank: { base: 190.0, max: 260.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 3.4, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
   sounds: { start: { sound: "minecraft:entity.generic.splash", volume: 0.5, pitch: 0.78, duration: 0.7 }, idle: { sound: "minecraft:entity.boat.paddle_water", volume: 0.28, pitch: 0.65, duration: 0.8 }, accelerate: { sound: "minecraft:entity.boat.paddle_water", volume: 0.58, pitch: 1.0, duration: 0.6 }, driving: { sound: "minecraft:entity.player.swim", volume: 0.45, pitch: 0.82, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.7, duration: 0.65 } }
   horn: { enabled: true, sound: { sound: "minecraft:block.note_block.bass", volume: 0.95, pitch: 0.65, duration: 0.7 } }
   hitbox: { length: 7.8, width: 3.25, height: 3.6 }

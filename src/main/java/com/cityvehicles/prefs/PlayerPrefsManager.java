@@ -37,8 +37,12 @@ public class PlayerPrefsManager {
         }
     }
 
-    public record PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted) {
-        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.KMH, HudMode.FULL, false);
+    public record PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted, boolean engineMuted) {
+        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.KMH, HudMode.FULL, false, false);
+
+        public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted) {
+            this(speedUnit, hudMode, radioMuted, false);
+        }
 
         public PlayerPrefs {
             if (speedUnit == null) speedUnit = SpeedUnit.KMH;
@@ -62,7 +66,8 @@ public class PlayerPrefsManager {
                 cache.put(row.playerUuid(), new PlayerPrefs(
                         SpeedUnit.fromString(row.speedUnit()),
                         HudMode.fromString(row.hudMode()),
-                        row.radioMuted()
+                        row.radioMuted(),
+                        row.engineMuted()
                 ));
             }
         } catch (Exception ignored) {
@@ -77,7 +82,7 @@ public class PlayerPrefsManager {
     public void setSpeedUnit(UUID playerUuid, SpeedUnit unit) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(unit != null ? unit : SpeedUnit.KMH, cur.hudMode(), cur.radioMuted()));
+        update(playerUuid, new PlayerPrefs(unit != null ? unit : SpeedUnit.KMH, cur.hudMode(), cur.radioMuted(), cur.engineMuted()));
     }
 
     public SpeedUnit cycleSpeedUnit(UUID playerUuid) {
@@ -89,7 +94,7 @@ public class PlayerPrefsManager {
     public void setHudMode(UUID playerUuid, HudMode mode) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(cur.speedUnit(), mode != null ? mode : HudMode.FULL, cur.radioMuted()));
+        update(playerUuid, new PlayerPrefs(cur.speedUnit(), mode != null ? mode : HudMode.FULL, cur.radioMuted(), cur.engineMuted()));
     }
 
     public HudMode cycleHudMode(UUID playerUuid) {
@@ -105,7 +110,7 @@ public class PlayerPrefsManager {
     public void setRadioMuted(UUID playerUuid, boolean muted) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(cur.speedUnit(), cur.hudMode(), muted));
+        update(playerUuid, new PlayerPrefs(cur.speedUnit(), cur.hudMode(), muted, cur.engineMuted()));
     }
 
     public boolean toggleRadioMuted(UUID playerUuid) {
@@ -118,11 +123,27 @@ public class PlayerPrefsManager {
         return get(playerUuid).radioMuted();
     }
 
+    public void setEngineMuted(UUID playerUuid, boolean muted) {
+        if (playerUuid == null) return;
+        PlayerPrefs cur = get(playerUuid);
+        update(playerUuid, new PlayerPrefs(cur.speedUnit(), cur.hudMode(), cur.radioMuted(), muted));
+    }
+
+    public boolean toggleEngineMuted(UUID playerUuid) {
+        boolean next = !isEngineMuted(playerUuid);
+        setEngineMuted(playerUuid, next);
+        return next;
+    }
+
+    public boolean isEngineMuted(UUID playerUuid) {
+        return get(playerUuid).engineMuted();
+    }
+
     private void update(UUID playerUuid, PlayerPrefs prefs) {
         cache.put(playerUuid, prefs);
         if (database != null) {
             database.upsertPlayerPrefsAsync(new DatabaseManager.PlayerPrefsRow(
-                    playerUuid, prefs.speedUnit().name(), prefs.hudMode().name(), prefs.radioMuted()
+                    playerUuid, prefs.speedUnit().name(), prefs.hudMode().name(), prefs.radioMuted(), prefs.engineMuted()
             ));
         }
     }

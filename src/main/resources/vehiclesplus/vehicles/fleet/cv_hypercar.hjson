@@ -10,6 +10,7 @@
   fuelTank: { base: 74.0, max: 102.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 3.2, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
   sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
   horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.78, pitch: 1.32, duration: 0.7 } }
   hitbox: { length: 4.8, width: 2.38, height: 1.65 }

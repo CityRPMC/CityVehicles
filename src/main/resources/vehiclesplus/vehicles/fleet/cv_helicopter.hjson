@@ -10,6 +10,7 @@
   fuelTank: { base: 160.0, max: 220.0, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
   fuel: { usage: 3.6, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
   sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
   horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.85, pitch: 0.95, duration: 0.7 } }
   hitbox: { length: 5.6, width: 2.85, height: 3.4 }

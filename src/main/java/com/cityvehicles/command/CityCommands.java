@@ -320,18 +320,22 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to toggle sirens."));
                     return true;
                 }
-                String role = active.getTemplate().requiredRoleGroup();
-                boolean isEmergency = "police".equals(role) || "fire".equals(role) || "hospital".equals(role);
-                if (!isEmergency && !CityPermissions.isPolice(player)) {
-                    player.sendMessage(MM.deserialize("<red>Only emergency vehicles have sirens."));
+                if (!active.getTemplate().isEmergencyVehicle()) {
+                    MessageService.sendOrFallback(messageService, player, "siren-not-emergency",
+                            Map.of(), "<red>🚨 Only emergency vehicles (Police, Fire, EMS) have sirens.");
                     return true;
                 }
-                OwnedVehicle ov = active.getOwnedVehicle();
-                ov.setSirensEnabled(!ov.isSirensEnabled());
-                active.markRenderDirty();
-                vehicleManager.saveOwnedVehicle(ov);
+                com.cityvehicles.model.SirenMode nextMode = args.length >= 2
+                        ? com.cityvehicles.model.SirenMode.fromId(args[1])
+                        : (active.getSirenMode() == com.cityvehicles.model.SirenMode.OFF
+                                ? com.cityvehicles.model.SirenMode.WAIL
+                                : com.cityvehicles.model.SirenMode.OFF);
+                active.setSirenMode(nextMode);
+                vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
                 vehicleManager.getRenderer().updateTransforms(active, 0.05);
-                player.sendMessage(MM.deserialize(ov.isSirensEnabled() ? "<aqua>🚨 Sirens ON." : "<gray>🚨 Sirens OFF."));
+                MessageService.sendOrFallback(messageService, player, "siren-mode-set",
+                        Map.of("mode", nextMode.displayName()),
+                        "<aqua>🚨 Siren mode set to <gold>%mode%</gold>.");
             }
             case "doors", "door" -> {
                 ActiveVehicle active = findTargetVehicle(player, 8.0);
@@ -1039,10 +1043,22 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("off", "30", "50", "60", "80", "100"), prefix);
             }
             if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
-                return filterPrefix(List.of("unit", "hud", "radio"), prefix);
+                return filterPrefix(List.of("unit", "hud", "radio", "engine"), prefix);
+            }
+            if ("siren".equals(sub) || "sirens".equals(sub)) {
+                return filterPrefix(com.cityvehicles.model.SirenMode.allIds(), prefix);
             }
             if ("radio".equals(sub)) {
-                return filterPrefix(List.of("synthwave_fm", "night_drive", "bass_arena", "retro_cruiser", "off", "mute"), prefix);
+                List<String> opts = new ArrayList<>();
+                if (radioManager != null) {
+                    for (var st : radioManager.getStations()) opts.add(st.id());
+                } else {
+                    opts.addAll(List.of("ovo_hiphop", "city_pop", "arcade_nbs", "minecraft_fm", "chill_lofi"));
+                }
+                opts.add("skip");
+                opts.add("off");
+                opts.add("mute");
+                return filterPrefix(opts, prefix);
             }
             if ("shared".equals(sub)) {
                 return filterPrefix(List.of("gui"), prefix);
@@ -1103,6 +1119,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 if ("unit".equals(arg1)) return filterPrefix(List.of("kmh", "mph"), prefix);
                 if ("hud".equals(arg1)) return filterPrefix(List.of("full", "compact", "minimal"), prefix);
                 if ("radio".equals(arg1)) return filterPrefix(List.of("on", "off"), prefix);
+                if ("engine".equals(arg1)) return filterPrefix(List.of("on", "off"), prefix);
             }
             if ("givefx".equals(sub)) {
                 return filterPrefix(VipFxWrap.allIds(), prefix);
@@ -1181,6 +1198,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         ActiveVehicle target = findNearestAnyVehicle(player, 6.0);
         if (target == null) {
             player.sendMessage(MM.deserialize("<yellow>Stand within 6 blocks of a vehicle to open its hood."));
+            return;
+        }
+        if (!target.getTemplate().hasEngine()) {
+            player.sendMessage(MM.deserialize("<yellow>🚲 This vehicle does not have an engine hood."));
             return;
         }
         OwnedVehicle ov = target.getOwnedVehicle();
@@ -1688,6 +1709,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<red>Sit in the driver's seat to toggle the engine."));
             return;
         }
+        if (!current.getTemplate().hasEngine()) {
+            player.sendMessage(MM.deserialize("<yellow>🚲 This bicycle is pedal-powered and has no engine."));
+            return;
+        }
         boolean next = !current.isEngineOn();
         current.setEngineOn(next);
         player.playSound(current.getLocation(), next ? Sound.BLOCK_IRON_TRAPDOOR_OPEN : Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.8f, next ? 1.2f : 0.7f);
@@ -1777,8 +1802,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             prefsManager.setRadioMuted(player.getUniqueId(), mute);
             MessageService.sendOrFallback(messageService, player, mute ? "radio-muted" : "radio-unmuted", Map.of(),
                     mute ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
+        } else if ("engine".equals(key) && args.length >= 3) {
+            boolean mute = "off".equalsIgnoreCase(args[2]) || "mute".equalsIgnoreCase(args[2]) || "muted".equalsIgnoreCase(args[2]);
+            prefsManager.setEngineMuted(player.getUniqueId(), mute);
+            MessageService.sendOrFallback(messageService, player, "prefs-engine-toggled",
+                    Map.of("state", mute ? "MUTED" : "ON"),
+                    "<aqua>🔊 Engine sounds turned <gold>%state%</gold>.");
         } else {
-            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [unit <kmh|mph> | hud <full|compact|minimal> | radio <on|off>]"));
+            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [unit <kmh|mph> | hud <full|compact|minimal> | radio <on|off> | engine <on|off>]"));
         }
     }
 
@@ -1799,6 +1830,11 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(MM.deserialize("<yellow>Sit in or stand near your vehicle (or run <white>/v radio mute</white>)."));
             return;
         }
+        if (!active.getTemplate().hasRadio()) {
+            MessageService.sendOrFallback(messageService, player, "radio-not-available", Map.of(),
+                    "<yellow>🚲 This vehicle does not have a built-in radio.");
+            return;
+        }
         if (args.length < 2) {
             if (guiManager != null) {
                 guiManager.openRadioPickerMenu(player, active);
@@ -1807,6 +1843,18 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
         if (radioManager == null) return;
         String stationArg = args[1].toLowerCase(Locale.ROOT);
+        if ("skip".equals(stationArg) || "next".equals(stationArg)) {
+            String curSt = active.getOwnedVehicle().getActiveRadioStation();
+            if (curSt == null) {
+                player.sendMessage(MM.deserialize("<yellow>Turn the radio on first with <white>/v radio</white>."));
+                return;
+            }
+            String nextTrack = radioManager.skipTrack(curSt);
+            MessageService.sendOrFallback(messageService, player, "radio-skipped",
+                    Map.of("track", nextTrack != null ? nextTrack : "Next"),
+                    "<light_purple>⏭ Now Playing: <gold>%track%</gold>");
+            return;
+        }
         if ("off".equals(stationArg) || "none".equals(stationArg)) {
             radioManager.setStation(active, null);
             vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
@@ -1814,11 +1862,13 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         } else if (radioManager.setStation(active, stationArg)) {
             vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
             var st = radioManager.getStation(stationArg);
+            String nowPlaying = radioManager.getNowPlaying(stationArg);
             MessageService.sendOrFallback(messageService, player, "radio-station-set",
-                    Map.of("station", st != null ? st.displayName() : stationArg),
+                    Map.of("station", (st != null ? st.displayName() : stationArg) + " — " + nowPlaying),
                     "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
         } else {
-            player.sendMessage(MM.deserialize("<red>Unknown station. Options: <yellow>synthwave_fm, night_drive, bass_arena, retro_cruiser, off, mute</yellow>"));
+            String names = String.join(", ", radioManager.getStations().stream().map(com.cityvehicles.interaction.RadioManager.RadioStation::id).toList());
+            player.sendMessage(MM.deserialize("<red>Unknown station. Options: <yellow>" + names + ", skip, off, mute</yellow>"));
         }
     }
 

@@ -123,10 +123,12 @@ NEW_VEHICLE_SPECS: dict[str, dict[str, Any]] = {
         "maxSpeed": (42.0, 58.0),
         "accel": (55.0, 75.0),
         "fuelTank": (80.0, 100.0),
-        "fuelUsage": 0.15,
+        "fuelUsage": 0.0,
+        "fuelTypeId": "NONE",
+        "exhaustEnabled": False,
         "hitbox": (1.85, 0.72, 1.40),
         "seats": [(0.0, 0.25, -0.05, True)],
-        "sounds": CYCLE_SOUNDS,
+        "sounds": '{ start: { sound: "minecraft:block.ladder.step", volume: 0.14, pitch: 1.35, duration: 0.3 }, idle: { sound: "minecraft:block.ladder.step", volume: 0.05, pitch: 1.2, duration: 0.9 }, accelerate: { sound: "minecraft:block.ladder.step", volume: 0.18, pitch: 1.4, duration: 0.45 }, driving: { sound: "minecraft:block.ladder.step", volume: 0.15, pitch: 1.25, duration: 0.55 }, slowingDown: { sound: "minecraft:block.ladder.step", volume: 0.12, pitch: 0.95, duration: 0.5 } }',
         "horn": ("minecraft:block.note_block.bell", 0.65, 1.65),
         "key_rgb": (64, 178, 224),
     },
@@ -1037,6 +1039,8 @@ def _write_new_hjson(hjson_path: Path, vid: str, scale: float, present_parts: li
     role_block = ""
     if "requiredRoleGroup" in spec:
         role_block = f'\n  requiredRoleGroup: "{spec["requiredRoleGroup"]}"'
+    fuel_type = spec.get("fuelTypeId", "GASOLINE")
+    exhaust_line = f'\n  exhaust: {{ enabled: {"true" if spec.get("exhaustEnabled", True) else "false"} }}'
     rig_inner = _rig_parts_block(vid, scale, present_parts, pivots, has_dump_bed=False)
     hjson = (
         "{\n"
@@ -1050,7 +1054,7 @@ def _write_new_hjson(hjson_path: Path, vid: str, scale: float, present_parts: li
         f'  acceleration: {{ base: {ac_b}, max: {ac_m}, step: 5.0, upgradeCost: 1250.0 }}\n'
         f'  fuelTank: {{ base: {ft_b}, max: {ft_m}, step: 5.0, upgradeCost: 1000.0 }}\n'
         '  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }\n'
-        f'  fuel: {{ usage: {spec["fuelUsage"]}, typeId: "GASOLINE" }}{strat_block}\n'
+        f'  fuel: {{ usage: {spec["fuelUsage"]}, typeId: "{fuel_type}" }}{strat_block}{exhaust_line}\n'
         f'  sounds: {spec["sounds"]}\n'
         f'  horn: {{ enabled: true, sound: {{ sound: "{hs}", volume: {hv}, pitch: {hp}, duration: 0.7 }} }}\n'
         f'  hitbox: {{ length: {hl}, width: {hw}, height: {hh} }}\n'
@@ -1263,6 +1267,23 @@ def apply_bbmodel_overrides(
         hjson_path = fleet_hjson_dir / f"{vid}.hjson"
         if hjson_path.exists():
             _update_existing_hjson_rig(hjson_path, vid, scale, present_parts, pivots, has_dump_bed)
+            if vid == "cv_cybertruck":
+                txt = hjson_path.read_text(encoding="utf-8")
+                txt = re.sub(
+                    r'fuel:\s*\{[^}]*\}',
+                    'fuel: { usage: 1.4, typeId: "ELECTRIC" }\n  exhaust: { enabled: false }',
+                    txt, count=1,
+                )
+                txt = re.sub(
+                    r'sounds:\s*\{[^\n]*\}',
+                    'sounds: { start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, '
+                    'idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, '
+                    'accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, '
+                    'driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, '
+                    'slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }',
+                    txt, count=1,
+                )
+                hjson_path.write_text(txt, encoding="utf-8")
         elif vid in NEW_VEHICLE_SPECS:
             _write_new_hjson(hjson_path, vid, scale, present_parts, pivots)
             added_hjson.append(f"vehicles/fleet/{vid}.hjson")

@@ -181,6 +181,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.radioManager = new RadioManager();
         this.radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
         this.radioManager.setPrefsManager(prefsManager);
+        this.radioManager.loadLibraryAndStations(getClassLoader(), dataDir, getConfig(), getLogger());
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.guiManager.setMessageService(messageService);
         this.guiManager.setPrefsManager(prefsManager);
@@ -337,6 +338,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
             commands.cleanupPlayer(uid);
             guiManager.cleanupPlayer(uid);
             mechanicInvoiceManager.cleanupPlayer(uid);
+            Player leaving = Bukkit.getPlayer(uid);
+            if (leaving != null) radioManager.stopDiscForPlayer(leaving);
         });
         for (String cmdName : List.of("cv", "cvgarage", "cvfuel", "cvadmin")) {
             PluginCommand cmd = getCommand(cmdName);
@@ -355,6 +358,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (radioManager != null) {
+            radioManager.stopAllDiscs();
+        }
         if (garageBayManager != null) {
             garageBayManager.closeAllSessions();
             garageBayManager.save();
@@ -436,6 +442,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
             trafficManager.load();
             trafficManager.setEnabled(getConfig().getBoolean("traffic.enabled", true));
         }
+        if (radioManager != null) {
+            radioManager.stopAllDiscs();
+        }
         if (garageBayManager != null) {
             garageBayManager.load();
         }
@@ -450,6 +459,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (radioManager != null) {
             radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
+            radioManager.loadLibraryAndStations(getClassLoader(), getDataFolder().toPath(), getConfig(), getLogger());
         }
         if (vehicleRenderer != null) {
             vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));

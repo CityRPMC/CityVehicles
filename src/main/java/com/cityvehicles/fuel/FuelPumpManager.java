@@ -240,8 +240,13 @@ public class FuelPumpManager {
 
         OwnedVehicle ov = target.getOwnedVehicle();
         VehicleTemplate tpl = target.getTemplate();
+        if (tpl.isHumanPowered()) {
+            com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "bicycle-no-fuel",
+                    Map.of(), "<green>🚲 This bicycle is pedal-powered and does not take fuel!");
+            return true;
+        }
         String reqGrade = tpl.stats().fuelTypeId();
-        if (!isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
+        if (!tpl.isElectric() && !isFuelGradeCompatible(reqGrade, pump.fuelType()) && !CityPermissions.isAdmin(player)) {
             com.cityvehicles.message.MessageService.sendOrFallback(messageService, player, "fuel-wrong-grade",
                     Map.of("required", reqGrade, "supplied", pump.fuelType()),
                     "<red>⛽ Wrong fuel grade! Vehicle requires <yellow>%required%</yellow>, this pump dispenses <gold>%supplied%</gold>.");

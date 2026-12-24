@@ -564,17 +564,20 @@ public class GuiManager implements Listener {
         inv.setItem(20, makeButton(ov.isLightsEnabled() ? Material.SEA_LANTERN : Material.GLASS,
                 ov.isLightsEnabled() ? "<aqua>💡 Headlights: ON" : "<gray>💡 Headlights: OFF",
                 List.of("<yellow>Click <gray>to toggle headlights")));
-        inv.setItem(21, makeButton(Material.JUKEBOX,
-                "<light_purple>📻 Car Radio: <white>" + (ov.getActiveRadioStation() != null ? ov.getActiveRadioStation() : "OFF"),
-                List.of("<yellow>Click <gray>to open Radio Station Picker")));
+        if (configSupplier.get().getBoolean("radio.enabled", true) && tpl.hasRadio()) {
+            inv.setItem(21, makeButton(Material.JUKEBOX,
+                    "<light_purple>📻 Car Radio: <white>" + (ov.getActiveRadioStation() != null ? ov.getActiveRadioStation() : "OFF"),
+                    List.of("<yellow>Click <gray>to open Radio Station Picker")));
+        }
         inv.setItem(22, makeButton(Material.ANVIL, "<green>🔧 Upgrades, Rims & Paint",
                 List.of("<gray>Upgrade engine, swap wheel rims & repaint")));
-        String role = tpl.requiredRoleGroup();
-        boolean isEmergency = "police".equals(role) || "fire".equals(role) || "hospital".equals(role);
-        if (isEmergency || CityPermissions.isPolice(player)) {
+        if (tpl.isEmergencyVehicle()) {
+            com.cityvehicles.model.SirenMode mode = active.getSirenMode();
             inv.setItem(23, makeButton(Material.REDSTONE_TORCH,
-                    ov.isSirensEnabled() ? "<red>🚨 Emergency Sirens: ON" : "<gray>🚨 Emergency Sirens: OFF",
-                    List.of("<yellow>Click <gray>to toggle emergency sirens")));
+                    mode == com.cityvehicles.model.SirenMode.OFF
+                            ? "<gray>🚨 Emergency Sirens: OFF"
+                            : "<red>🚨 Sirens: <gold>" + mode.displayName(),
+                    List.of("<yellow>Click <gray>to cycle Off → Lights → Wail → Yelp → Hi-Lo")));
         }
         double keyCost = configSupplier.get().getDouble("keys.replacement-cost", 150.0);
         inv.setItem(24, makeButton(Material.TRIPWIRE_HOOK, "<aqua>🔑 Cut Smart Vehicle Key",
@@ -586,9 +589,11 @@ public class GuiManager implements Listener {
                 List.of("<gray>When ON, this car stays parked in the world across restarts")));
         inv.setItem(26, makeButton(Material.BARRIER, "<red>⬇ Store Vehicle in Garage",
                 List.of("<gray>Despawn vehicle safely back into your garage")));
-        inv.setItem(27, makeButton(Material.IRON_TRAPDOOR,
-                active.isHoodOpen() ? "<yellow>🔧 Engine Hood: OPEN" : "<gray>🔧 Engine Hood: CLOSED",
-                List.of("<gray>Required open to perform engine repairs", "<yellow>Click <gray>to toggle hood")));
+        if (tpl.hasEngine()) {
+            inv.setItem(27, makeButton(Material.IRON_TRAPDOOR,
+                    active.isHoodOpen() ? "<yellow>🔧 Engine Hood: OPEN" : "<gray>🔧 Engine Hood: CLOSED",
+                    List.of("<gray>Required open to perform engine repairs", "<yellow>Click <gray>to toggle hood")));
+        }
         inv.setItem(28, makeButton(Material.PLAYER_HEAD, "<light_purple>🔑 Access & Keys (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
                 List.of("<gray>Shared drivers, spouse access & re-key", "<yellow>Click <gray>to manage access")));
         if (CityPermissions.isTowAuthorized(player, CityPermissions.TOW_FLATBED) || player.hasPermission(CityPermissions.TOW)) {
@@ -611,9 +616,11 @@ public class GuiManager implements Listener {
         };
         inv.setItem(31, makeButton(Material.TORCH, "<gold>🚦 Turn Signals: " + signalLabel,
                 List.of("<yellow>Click <gray>to cycle Off → Left → Right → Hazards")));
-        inv.setItem(32, makeButton(active.isEngineOn() ? Material.FLINT_AND_STEEL : Material.COAL,
-                active.isEngineOn() ? "<green>🔑 Engine: ON" : "<red>🔑 Engine: OFF",
-                List.of("<yellow>Click <gray>to toggle ignition")));
+        if (tpl.hasEngine()) {
+            inv.setItem(32, makeButton(active.isEngineOn() ? Material.FLINT_AND_STEEL : Material.COAL,
+                    active.isEngineOn() ? "<green>🔑 Engine: ON" : "<red>🔑 Engine: OFF",
+                    List.of("<yellow>Click <gray>to toggle ignition")));
+        }
         inv.setItem(33, makeButton(Material.CLOCK,
                 active.isCruiseActive()
                         ? "<aqua>⏱ Cruise Control: <white>" + com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(active.getCruiseSpeedKmh(), dPrefs.speedUnit())
@@ -693,11 +700,18 @@ public class GuiManager implements Listener {
                 String.format("<gray>Step: <green>+%.1f <dark_gray>| <gray>Cost: <gold>%s", s.accelerationUpgradeStep(), economy.format(s.accelerationUpgradeCost())),
                 ov.getAccelerationBonus() >= s.maxAccelerationBonus() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!"
         )));
-        inv.setItem(12, makeButton(Material.HOPPER, "<yellow>⛽ Upgrade Fuel Tank", List.of(
-                String.format("<gray>Current: <white>%.0fL <gray>(+%.0fL / %.0fL)", ov.getEffectiveFuelTankLiters(tpl), ov.getFuelTankBonus(), s.maxFuelTankBonusLiters()),
-                String.format("<gray>Step: <green>+%.0fL <dark_gray>| <gray>Cost: <gold>%s", s.fuelTankUpgradeStepLiters(), economy.format(s.fuelTankUpgradeCost())),
-                ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!"
-        )));
+        if (tpl.isHumanPowered()) {
+            inv.setItem(12, makeButton(Material.GRAY_DYE, "<dark_gray>⛽ Fuel Tank: <gray>N/A", List.of(
+                    "<gray>Pedal-powered bicycle (uses zero fuel)"
+            )));
+        } else {
+            String tankTitle = tpl.isElectric() ? "<aqua>🔋 Upgrade Battery Pack" : "<yellow>⛽ Upgrade Fuel Tank";
+            inv.setItem(12, makeButton(Material.HOPPER, tankTitle, List.of(
+                    String.format("<gray>Current: <white>%.0fL <gray>(+%.0fL / %.0fL)", ov.getEffectiveFuelTankLiters(tpl), ov.getFuelTankBonus(), s.maxFuelTankBonusLiters()),
+                    String.format("<gray>Step: <green>+%.0fL <dark_gray>| <gray>Cost: <gold>%s", s.fuelTankUpgradeStepLiters(), economy.format(s.fuelTankUpgradeCost())),
+                    ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!"
+            )));
+        }
         inv.setItem(13, makeButton(Material.COMPASS, "<green>🛞 Upgrade Steering / Handling", List.of(
                 String.format("<gray>Current: <white>%.1f <gray>(+%.1f / %.1f)", ov.getEffectiveTurningRadius(tpl), ov.getTurningBonus(), s.maxTurningRadiusBonus()),
                 String.format("<gray>Step: <green>+%.1f <dark_gray>| <gray>Cost: <gold>%s", s.turningUpgradeStep(), economy.format(s.turningUpgradeCost())),
@@ -1211,7 +1225,11 @@ public class GuiManager implements Listener {
                 vehicleManager.getRenderer().updateTransforms(active, 0.05);
                 openVehicleDashboard(player, active);
             }
-            case 21 -> openRadioPickerMenu(player, active);
+            case 21 -> {
+                if (configSupplier.get().getBoolean("radio.enabled", true) && active.getTemplate().hasRadio()) {
+                    openRadioPickerMenu(player, active);
+                }
+            }
             case 22 -> {
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE)) {
                     player.sendMessage(MM.deserialize("<red>You do not have permission to tune this vehicle."));
@@ -1220,11 +1238,9 @@ public class GuiManager implements Listener {
                 openUpgradeTuningMenu(player, ov);
             }
             case 23 -> {
-                String role = active.getTemplate().requiredRoleGroup();
-                boolean isEmergency = "police".equals(role) || "fire".equals(role) || "hospital".equals(role);
-                if (!isEmergency && !CityPermissions.isPolice(player)) return;
-                ov.setSirensEnabled(!ov.isSirensEnabled());
-                active.markRenderDirty();
+                if (!active.getTemplate().isEmergencyVehicle()) return;
+                com.cityvehicles.model.SirenMode nextMode = active.getSirenMode().next();
+                active.setSirenMode(nextMode);
                 vehicleManager.saveOwnedVehicle(ov);
                 vehicleManager.getRenderer().updateTransforms(active, 0.05);
                 openVehicleDashboard(player, active);
@@ -1277,6 +1293,7 @@ public class GuiManager implements Listener {
                 player.sendMessage(MM.deserialize("<yellow>Stored vehicle in garage."));
             }
             case 27 -> {
+                if (!active.getTemplate().hasEngine()) return;
                 if (ov.isLocked() && !CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.REPAIR)) {
                     player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle before opening the hood."));
                     return;
@@ -1317,6 +1334,7 @@ public class GuiManager implements Listener {
                 openVehicleDashboard(player, active);
             }
             case 32 -> {
+                if (!active.getTemplate().hasEngine()) return;
                 if (!CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.RIDE)) {
                     player.sendMessage(MM.deserialize("<red>You do not have permission to toggle this engine."));
                     return;
@@ -1403,6 +1421,7 @@ public class GuiManager implements Listener {
                 player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
             }
             case 12 -> {
+                if (tpl.isHumanPowered()) return;
                 if (ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters()) return;
                 if (!chargeOrWarn(player, s.fuelTankUpgradeCost())) return;
                 ov.setFuelTankBonus(Math.min(s.maxFuelTankBonusLiters(), ov.getFuelTankBonus() + s.fuelTankUpgradeStepLiters()));

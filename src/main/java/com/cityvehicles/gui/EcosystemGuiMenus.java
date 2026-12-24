@@ -532,14 +532,28 @@ final class EcosystemGuiMenus {
         Inventory inv = Bukkit.createInventory(holder, 27, GuiManager.noItalic("<dark_gray>📻 Car Radio Stations"));
         GuiManager.fillRange(inv, 0, 26);
 
-        int[] slots = {10, 11, 12, 13};
-        Material[] discs = {Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_CHIRP, Material.MUSIC_DISC_PIGSTEP, Material.MUSIC_DISC_MALL};
+        int[] slots = {10, 11, 12, 13, 14};
         for (int i = 0; i < stations.size() && i < slots.length; i++) {
             RadioManager.RadioStation st = stations.get(i);
             boolean selected = st.id().equalsIgnoreCase(curStation);
-            inv.setItem(slots[i], GuiManager.makeButton(discs[i % discs.length],
+            Material icon = switch (st.type()) {
+                case NBS -> Material.NOTE_BLOCK;
+                case DISC -> Material.MUSIC_DISC_PIGSTEP;
+                case SYNTH -> Material.JUKEBOX;
+            };
+            String nowPlaying = radioManager.getNowPlaying(st.id());
+            inv.setItem(slots[i], GuiManager.makeButton(icon,
                     (selected ? "<green>✔ " : "<light_purple>♪ ") + st.displayName(),
-                    List.of(selected ? "<green>Currently tuned" : "<yellow>Click <gray>to tune in")));
+                    List.of(
+                            "<gray>Now Playing: <white>" + nowPlaying,
+                            selected ? "<green>Currently tuned" : "<yellow>Click <gray>to tune in"
+                    )));
+        }
+
+        if (curStation != null) {
+            inv.setItem(20, GuiManager.makeButton(Material.SPECTRAL_ARROW, "<aqua>⏭ Skip Track",
+                    List.of("<gray>Current: <white>" + radioManager.getNowPlaying(curStation),
+                            "<yellow>Click <gray>to skip to the next track")));
         }
 
         inv.setItem(15, GuiManager.makeButton(Material.BARRIER,
@@ -549,7 +563,7 @@ final class EcosystemGuiMenus {
         PlayerPrefsManager prefs = gui.getPrefsManager();
         boolean muted = prefs != null && prefs.isRadioMuted(player.getUniqueId());
         inv.setItem(16, GuiManager.makeButton(muted ? Material.RED_DYE : Material.LIME_DYE,
-                muted ? "<yellow>🔇 Personal Audio: MUTED" : "<green>🔊 Personal Audio: ON",
+                muted ? "<yellow>🔇 Personal Radio: MUTED" : "<green>🔊 Personal Radio: ON",
                 List.of("<gray>Only affects what YOU hear", "<yellow>Click <gray>to toggle personal mute")));
 
         inv.setItem(22, GuiManager.makeButton(Material.ARROW, "<yellow>⬅ Back to Dashboard", List.of("<gray>Return")));
@@ -568,7 +582,16 @@ final class EcosystemGuiMenus {
             gui.openVehicleDashboard(player, active);
             return;
         }
-        if (slot >= 10 && slot <= 13) {
+        if (slot == 20 && ov.getActiveRadioStation() != null) {
+            String nextTrack = radioManager.skipTrack(ov.getActiveRadioStation());
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.35f);
+            MessageService.sendOrFallback(ms, player, "radio-skipped",
+                    Map.of("track", nextTrack != null ? nextTrack : "Next"),
+                    "<light_purple>⏭ Now Playing: <gold>%track%</gold>");
+            openRadioPickerMenu(player, active);
+            return;
+        }
+        if (slot >= 10 && slot <= 14) {
             int idx = slot - 10;
             if (idx < holder.slotTemplates().size()) {
                 String stId = holder.slotTemplates().get(idx);
@@ -615,21 +638,26 @@ final class EcosystemGuiMenus {
         Inventory inv = Bukkit.createInventory(holder, 27, GuiManager.noItalic("<dark_gray>⚙ Driver Preferences"));
         GuiManager.fillRange(inv, 0, 26);
 
-        inv.setItem(11, GuiManager.makeButton(Material.CLOCK,
+        inv.setItem(10, GuiManager.makeButton(Material.CLOCK,
                 "<aqua>⏱ Speed Units: <gold>" + PlayerPrefsManager.unitLabel(prefs.speedUnit()),
                 List.of(
                         "<gray>Applies to HUD, Cruise Control,",
                         "<gray>Odometer, and Speed Camera alerts.",
                         "<yellow>Click <gray>to toggle km/h ↔ mph")));
-        inv.setItem(13, GuiManager.makeButton(Material.PAINTING,
+        inv.setItem(12, GuiManager.makeButton(Material.PAINTING,
                 "<gold>📊 HUD Verbosity: <white>" + prefs.hudMode().name(),
                 List.of(
                         "<gray>Modes: FULL · COMPACT · MINIMAL",
                         "<yellow>Click <gray>to cycle HUD style")));
-        inv.setItem(15, GuiManager.makeButton(prefs.radioMuted() ? Material.RED_DYE : Material.LIME_DYE,
+        inv.setItem(14, GuiManager.makeButton(prefs.radioMuted() ? Material.RED_DYE : Material.LIME_DYE,
                 prefs.radioMuted() ? "<yellow>🔇 Car Radio Audio: MUTED" : "<green>🔊 Car Radio Audio: ON",
                 List.of(
                         "<gray>Mute or unmute all nearby vehicle radios",
+                        "<yellow>Click <gray>to toggle")));
+        inv.setItem(16, GuiManager.makeButton(prefs.engineMuted() ? Material.GRAY_DYE : Material.NOTE_BLOCK,
+                prefs.engineMuted() ? "<yellow>🔇 Engine Sounds: MUTED" : "<green>🔊 Engine Sounds: ON",
+                List.of(
+                        "<gray>Mute or unmute nearby vehicle engine audio",
                         "<yellow>Click <gray>to toggle")));
         inv.setItem(22, GuiManager.makeButton(Material.BARRIER, "<red>✖ Close", List.of("<gray>Close menu")));
         player.openInventory(inv);
@@ -643,26 +671,33 @@ final class EcosystemGuiMenus {
         }
         if (prefsMgr == null) return;
         MessageService ms = gui.getMessageService();
-        if (slot == 11) {
+        if (slot == 10 || slot == 11) {
             var next = prefsMgr.cycleSpeedUnit(player.getUniqueId());
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.25f);
             MessageService.sendOrFallback(ms, player, "prefs-updated",
                     Map.of("summary", "Speed units → " + PlayerPrefsManager.unitLabel(next)),
                     "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
             openPrefsMenu(player);
-        } else if (slot == 13) {
+        } else if (slot == 12 || slot == 13) {
             var next = prefsMgr.cycleHudMode(player.getUniqueId());
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.25f);
             MessageService.sendOrFallback(ms, player, "prefs-updated",
                     Map.of("summary", "HUD mode → " + next.name()),
                     "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
             openPrefsMenu(player);
-        } else if (slot == 15) {
+        } else if (slot == 14 || slot == 15) {
             boolean muted = prefsMgr.toggleRadioMuted(player.getUniqueId());
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, muted ? 0.8f : 1.3f);
             MessageService.sendOrFallback(ms, player,
                     muted ? "radio-muted" : "radio-unmuted", Map.of(),
                     muted ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
+            openPrefsMenu(player);
+        } else if (slot == 16) {
+            boolean muted = prefsMgr.toggleEngineMuted(player.getUniqueId());
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, muted ? 0.8f : 1.3f);
+            MessageService.sendOrFallback(ms, player, "prefs-engine-toggled",
+                    Map.of("state", muted ? "MUTED" : "ON"),
+                    "<aqua>🔊 Engine sounds turned <gold>%state%</gold>.");
             openPrefsMenu(player);
         }
     }

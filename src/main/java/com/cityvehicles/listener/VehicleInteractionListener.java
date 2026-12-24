@@ -694,13 +694,18 @@ public class VehicleInteractionListener implements Listener {
                 return false;
             }
             case JERRYCAN -> {
+                if (tpl.isHumanPowered()) {
+                    MessageService.sendOrFallback(messageService, player, "bicycle-no-fuel",
+                            Map.of(), "<green>🚲 This bicycle is pedal-powered and does not take fuel!");
+                    return true;
+                }
                 if (owned.isLocked() && !CityPermissions.hasVehicleAccess(player, owned, garage, GaragePermission.REPAIR)) {
                     player.sendMessage(MM.deserialize("<red>🔒 Unlock the vehicle first before refueling."));
                     return true;
                 }
                 String canGrade = itemManager.getJerrycanFuelType(held);
                 String reqGrade = tpl.stats().fuelTypeId();
-                if (!reqGrade.equalsIgnoreCase(canGrade) && !CityPermissions.isAdmin(player)) {
+                if (!tpl.isElectric() && !reqGrade.equalsIgnoreCase(canGrade) && !CityPermissions.isAdmin(player)) {
                     player.sendMessage(MM.deserialize("<red>⛽ Wrong fuel grade! Vehicle requires <yellow>" + reqGrade
                             + "</yellow>, Jerrycan contains <gold>" + canGrade + "</gold>."));
                     return true;

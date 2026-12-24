@@ -200,8 +200,8 @@ class V119FullStackTest {
         RadioManager rm = new RadioManager();
         VehicleTemplate tpl = makeTemplate("cv_sedan", "City Sedan", VehicleCategory.CAR, 95, 10000);
         ActiveVehicle av = new ActiveVehicle(new OwnedVehicle(UUID.randomUUID(), "cv_sedan", UUID.randomUUID()), tpl, new Location(null, 0, 64, 0));
-        assertTrue(rm.setStation(av, "synthwave_fm"));
-        assertEquals("synthwave_fm", av.getOwnedVehicle().getActiveRadioStation());
+        assertTrue(rm.setStation(av, "ovo_hiphop"));
+        assertEquals("ovo_hiphop", av.getOwnedVehicle().getActiveRadioStation());
         assertFalse(rm.setStation(av, "nonexistent_fm"));
         assertTrue(rm.setStation(av, "off"));
         assertNull(av.getOwnedVehicle().getActiveRadioStation());
@@ -385,11 +385,12 @@ class V119FullStackTest {
         Command adminCmd = mockCommand("cvadmin");
 
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).containsAll(List.of("prefs", "radio")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", ""}).containsAll(List.of("unit", "hud", "radio")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", ""}).containsAll(List.of("unit", "hud", "radio", "engine")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "unit", ""}).containsAll(List.of("kmh", "mph")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "hud", ""}).containsAll(List.of("full", "compact", "minimal")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "radio", ""}).containsAll(List.of("on", "off")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("synthwave_fm", "night_drive", "off", "mute")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "engine", ""}).containsAll(List.of("on", "off")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("ovo_hiphop", "city_pop", "minecraft_fm", "skip", "off", "mute")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).containsAll(List.of("gui", "list", "pay")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"contract", ""}).containsAll(List.of("gui", "list", "rent")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"shared", ""}).contains("gui"));

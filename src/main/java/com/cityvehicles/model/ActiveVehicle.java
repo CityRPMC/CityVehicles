@@ -59,6 +59,7 @@ public class ActiveVehicle {
     private float drillSpinDeg;
     private float forkliftHeightOffset;
     private int sirenTickCounter;
+    private SirenMode sirenMode = SirenMode.OFF;
 
     // Transit Route & Ambient Traffic state (Phases 4 & 5)
     private String activeRouteId;
@@ -138,6 +139,9 @@ public class ActiveVehicle {
         this.ownedVehicle = ownedVehicle;
         this.template = template;
         this.location = spawnLocation.clone();
+        this.sirenMode = ownedVehicle.isSirensEnabled() && template.isEmergencyVehicle()
+                ? SirenMode.LIGHTS
+                : SirenMode.OFF;
         if ((template.hasTrunk() || hasNonEmptyItems(ownedVehicle.getTrunkContents())) && Bukkit.getServer() != null) {
             int size = computeEffectiveTrunkSize(template.trunkSlots(), ownedVehicle.getTrunkContents());
             if (size > 0) {
@@ -973,6 +977,21 @@ public class ActiveVehicle {
 
     public boolean isLastBrakelightsLit() {
         return lastBrakelightsLit;
+    }
+
+    public SirenMode getSirenMode() {
+        if (sirenMode == null) return SirenMode.OFF;
+        if (!ownedVehicle.isSirensEnabled() && sirenMode != SirenMode.OFF) {
+            return SirenMode.OFF;
+        }
+        return sirenMode;
+    }
+
+    public void setSirenMode(SirenMode mode) {
+        SirenMode safe = mode != null ? mode : SirenMode.OFF;
+        this.sirenMode = safe;
+        this.ownedVehicle.setSirensEnabled(safe.hasLightbar());
+        markRenderDirty();
     }
 
     public void setLastBrakelightsLit(boolean lastBrakelightsLit) {

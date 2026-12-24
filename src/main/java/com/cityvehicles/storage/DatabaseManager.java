@@ -239,9 +239,19 @@ public class DatabaseManager {
                     player_uuid VARCHAR(36) PRIMARY KEY,
                     speed_unit VARCHAR(8) NOT NULL DEFAULT 'KMH',
                     hud_mode VARCHAR(12) NOT NULL DEFAULT 'FULL',
-                    radio_muted INTEGER NOT NULL DEFAULT 0
+                    radio_muted INTEGER NOT NULL DEFAULT 0,
+                    engine_muted INTEGER NOT NULL DEFAULT 0
                 );
             """);
+            Set<String> prefCols = new HashSet<>();
+            try (ResultSet cols = stmt.executeQuery("PRAGMA table_info(cv_player_prefs)")) {
+                while (cols.next()) {
+                    prefCols.add(cols.getString("name").toLowerCase(Locale.ROOT));
+                }
+            }
+            if (!prefCols.contains("engine_muted")) {
+                stmt.execute("ALTER TABLE cv_player_prefs ADD COLUMN engine_muted INTEGER NOT NULL DEFAULT 0;");
+            }
         }
     }
 
@@ -909,11 +919,15 @@ public class DatabaseManager {
     // v1.19: Player preferences & online hot SQLite backup
     // =========================================================================
 
-    public record PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted) {}
+    public record PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted, boolean engineMuted) {
+        public PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted) {
+            this(playerUuid, speedUnit, hudMode, radioMuted, false);
+        }
+    }
 
     public List<PlayerPrefsRow> loadAllPlayerPrefs() throws SQLException {
         List<PlayerPrefsRow> rows = new ArrayList<>();
-        String sql = "SELECT player_uuid, speed_unit, hud_mode, radio_muted FROM cv_player_prefs";
+        String sql = "SELECT player_uuid, speed_unit, hud_mode, radio_muted, engine_muted FROM cv_player_prefs";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -924,7 +938,8 @@ public class DatabaseManager {
                             uid,
                             rs.getString("speed_unit"),
                             rs.getString("hud_mode"),
-                            rs.getInt("radio_muted") != 0
+                            rs.getInt("radio_muted") != 0,
+                            rs.getInt("engine_muted") != 0
                     ));
                 } catch (IllegalArgumentException ignored) {
                 }
@@ -937,14 +952,15 @@ public class DatabaseManager {
         if (row == null || row.playerUuid() == null) return;
         asyncWriter.execute(() -> {
             String sql = """
-                INSERT OR REPLACE INTO cv_player_prefs (player_uuid, speed_unit, hud_mode, radio_muted)
-                VALUES (?, ?, ?, ?)
+                INSERT OR REPLACE INTO cv_player_prefs (player_uuid, speed_unit, hud_mode, radio_muted, engine_muted)
+                VALUES (?, ?, ?, ?, ?)
             """;
             try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, row.playerUuid().toString());
                 ps.setString(2, row.speedUnit() != null ? row.speedUnit() : "KMH");
                 ps.setString(3, row.hudMode() != null ? row.hudMode() : "FULL");
                 ps.setInt(4, row.radioMuted() ? 1 : 0);
+                ps.setInt(5, row.engineMuted() ? 1 : 0);
                 ps.executeUpdate();
             } catch (SQLException e) {
                 logger.warning("Failed to save player preferences: " + e.getMessage());

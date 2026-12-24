@@ -122,6 +122,36 @@ public record VehicleTemplate(
         return trunkSlots > 0;
     }
 
+    /** True for pedal-powered bicycles (no fuel, no engine, no radio, no exhaust). */
+    public boolean isHumanPowered() {
+        String ft = stats != null ? stats.fuelTypeId() : null;
+        return "cv_bicycle".equalsIgnoreCase(id)
+                || (ft != null && "NONE".equalsIgnoreCase(ft))
+                || (stats != null && stats.fuelConsumptionRate() <= 0.0);
+    }
+
+    /** True for battery-electric vehicles such as the Tesla Cybertruck (no exhaust, battery HUD icon). */
+    public boolean isElectric() {
+        String ft = stats != null ? stats.fuelTypeId() : null;
+        return "cv_cybertruck".equalsIgnoreCase(id)
+                || (ft != null && "ELECTRIC".equalsIgnoreCase(ft));
+    }
+
+    /** True ONLY for emergency service vehicles (police, fire, EMS/hospital). */
+    public boolean isEmergencyVehicle() {
+        return "police".equals(requiredRoleGroup)
+                || "fire".equals(requiredRoleGroup)
+                || "hospital".equals(requiredRoleGroup);
+    }
+
+    public boolean hasEngine() {
+        return !isHumanPowered();
+    }
+
+    public boolean hasRadio() {
+        return !isHumanPowered();
+    }
+
     public SeatSpec driverSeat() {
         for (SeatSpec seat : seats) {
             if (seat.driver()) {
