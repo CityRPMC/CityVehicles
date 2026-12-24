@@ -126,6 +126,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.adminOps.setMinetorioBridge(minetorioBridge);
     }
 
+    public void setCityTravelBridge(com.cityvehicles.integration.CityTravelBridge cityTravelBridge) {
+        this.adminOps.setCityTravelBridge(cityTravelBridge);
+    }
+
     public void setEcosystem(
             EnforcementManager enforcementManager,
             TransferManager transferManager,
@@ -1315,10 +1319,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("set", "style", "list"), prefix);
             }
             if ("route".equals(sub)) {
-                return filterPrefix(List.of("create", "addpoint", "addstation", "list", "spawn", "stop", "delete", "save"), prefix);
+                return filterPrefix(List.of("create", "addpoint", "addstation", "list", "spawn", "stop", "delete", "save", "synccitytravel", "importpl3xmap", "autospawn", "tpsstatus"), prefix);
             }
             if ("road".equals(sub)) {
-                return filterPrefix(List.of("wand", "node", "connect", "stop", "speed", "list", "clear", "toggle", "status"), prefix);
+                return filterPrefix(List.of("wand", "node", "connect", "stop", "speed", "list", "clear", "toggle", "status", "scan", "exportpl3xmap"), prefix);
             }
             if ("open".equals(sub) || "delete".equals(sub) || "members".equals(sub) || "addcar".equals(sub)) {
                 if (sender instanceof Player p) {

@@ -230,17 +230,44 @@ radio:
       tracks: []
 
 transit:
-  # Block material used alongside vanilla rails for elevated monorail/gondola guideway snapping
+  # Monorail kept intact but temporarily disabled
+  monorail-enabled: false
   monorail-guideway-block: "IRON_BLOCK"
+  # Live bus shuttles automatically switch to instant station travel if server TPS drops below this threshold
+  low-tps-instant-threshold: 16.5
+  low-tps-resume-threshold: 18.5
+  default-bus-template: "cv_city_bus"
+  default-bus-speed-kmh: 36.0
+  default-station-dwell-seconds: 6
+  citytravel:
+    # Networks containing these keywords stay instant/train-only (never spawned as live buses)
+    train-network-keywords:
+      - "train"
+      - "metro"
+      - "rail"
+      - "subway"
+    respect-fares: true
 
 traffic:
   enabled: true
+  # Players can eventually board ambient buses/taxis as passengers when enabled (off by default)
+  allow-player-boarding: false
   max-traffic: 20
   spawn-radius-min: 36.0
   spawn-radius-max: 88.0
   despawn-radius: 104.0
   # Automatically halve traffic cap and pause spawns if server MSPT exceeds this threshold
   mspt-throttle-threshold: 38.0
+  # Block materials detected by /cvadmin road scan for automatic road graph generation
+  road-scan-spacing: 12
+  road-scan-materials:
+    - GRAY_CONCRETE
+    - BLACK_CONCRETE
+    - CYAN_TERRACOTTA
+    - POLISHED_BLACKSTONE
+    - DEEPSLATE_TILES
+    - SMOOTH_STONE
+    - GRAY_CONCRETE_POWDER
   pool:
     - cv_sedan
     - cv_hatchback
@@ -249,6 +276,7 @@ traffic:
     - cv_luxury_suv
     - cv_sport_coupe
     - cv_muscle
+    - cv_taxi
 
 # Optional city speed-camera zones (shows [CAMERA <limit>] alert on driver HUD when speeding)
 speed-zones: []

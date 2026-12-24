@@ -5,10 +5,10 @@ import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.render.VehicleRenderer;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -16,11 +16,14 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,28 +31,35 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 /**
  * Ultra-low-CPU Ambient NPC Road Traffic engine:
  * <ul>
- *   <li>Runs at <b>10Hz</b> (every 2 ticks) with 2-tick client-side interpolation for 60 FPS motion at half the server cost.</li>
+ *   <li>Runs at <b>10Hz</b> (every 2 ticks) with cached config values refreshed on reload.</li>
  *   <li>Proximity-spawns near online players up to {@code max-traffic} and despawns beyond {@code despawn-radius}.</li>
  *   <li>Auto-throttles spawning/density when server MSPT exceeds {@code mspt-throttle-threshold}.</li>
- *   <li>Uses <b>zero</b> {@code getNearbyEntities} scans — staggered 4-tick squared-distance + forward-cone checks
- *       only against {@code world.getPlayers()} and {@code vehicleManager.getActiveVehicles()}.</li>
- *   <li>Non-stealable; ambient taxis and buses are rideable as passengers.</li>
+ *   <li>Uses <b>zero</b> {@code getNearbyEntities} scans — staggered forward-cone obstacle checks only.</li>
+ *   <li>Player boarding of ambient buses/taxis is gated by {@code traffic.allow-player-boarding} (default {@code false}).</li>
  * </ul>
  */
 public class AmbientTrafficManager {
 
-    private static final MiniMessage MM = MiniMessage.miniMessage();
-    private static final double KMH_TO_BLOCKS_PER_10HZ_TICK = 1.0 / 36.0; // 10 ticks/sec
+    private static final double KMH_TO_BLOCKS_PER_10HZ_TICK = 1.0 / 36.0;
 
+    // Verified against the current 39-vehicle manifest.json fleet
     private static final Set<String> RIDEABLE_AMBIENT_IDS = Set.of(
-            "cv_cab", "cv_london", "cv_hybrid", "cv_airport", "cv_classic", "cv_tuk",
-            "cv_coach", "cv_decker", "cv_heritage", "cv_minibus", "cv_tour", "cv_transit",
-            "ar_city_bus", "ar_school_bus", "ar_yellow_taxi"
+            "cv_city_bus", "cv_taxi", "cv_limousine"
+    );
+
+    private static final Set<String> FIXED_LIVERY_IDS = Set.of(
+            "cv_taxi", "cv_city_bus", "cv_police", "cv_ambulance", "cv_fire_truck", "cv_kitty_coupe"
+    );
+
+    private static final List<Integer> CIVILIAN_TRAFFIC_COLORS = List.of(
+            0xECEFF1, 0x263238, 0x546E7A, 0xB71C1C, 0x1565C0,
+            0x2E7D32, 0xF5F5F5, 0x424242, 0x6D4C41, 0x37474F
     );
 
     private static final class TrafficAgent {
@@ -72,25 +82,94 @@ public class AmbientTrafficManager {
 
     private final VehicleManager vehicleManager;
     private final VehicleRenderer renderer;
-    private final FileConfiguration config;
     private final Path roadsFile;
     private final Logger logger;
 
     private final RoadGraph roadGraph = new RoadGraph();
     private final Map<UUID, TrafficAgent> agents = new ConcurrentHashMap<>();
     private final Map<UUID, String> adminSelectedNode = new ConcurrentHashMap<>();
-    private boolean enabled;
+
+    // Cached config fields refreshed via reloadConfig() (zero per-tick YAML lookups)
+    private boolean enabled = true;
+    private boolean cfgAllowPlayerBoarding = false;
+    private int cfgMaxTraffic = 20;
+    private double cfgSpawnRadiusMin = 36.0;
+    private double cfgSpawnRadiusMax = 88.0;
+    private double cfgDespawnRadius = 104.0;
+    private double cfgMsptThreshold = 38.0;
+    private List<String> cfgPool = List.of(
+            "cv_sedan", "cv_hatchback", "cv_delivery_van", "cv_pickup",
+            "cv_luxury_suv", "cv_sport_coupe", "cv_muscle", "cv_taxi"
+    );
+    private Set<Material> cfgRoadScanMaterials = Set.of(
+            Material.GRAY_CONCRETE, Material.BLACK_CONCRETE, Material.CYAN_TERRACOTTA,
+            Material.POLISHED_BLACKSTONE, Material.DEEPSLATE_TILES, Material.SMOOTH_STONE,
+            Material.GRAY_CONCRETE_POWDER
+    );
+    private int cfgRoadScanSpacing = 12;
+
     private long tick10Hz;
     private int nextSlot;
+    private BukkitTask trafficTask;
+    private BukkitTask previewTask;
 
     public AmbientTrafficManager(VehicleManager vehicleManager, VehicleRenderer renderer,
                                  FileConfiguration config, Path dataFolder, Logger logger) {
         this.vehicleManager = vehicleManager;
         this.renderer = renderer;
-        this.config = config;
         this.roadsFile = dataFolder.resolve("roads.yml");
         this.logger = logger;
+        reloadConfig(config);
+    }
+
+    public void reloadConfig(FileConfiguration config) {
+        if (config == null) return;
         this.enabled = config.getBoolean("traffic.enabled", true);
+        this.cfgAllowPlayerBoarding = config.getBoolean("traffic.allow-player-boarding", false);
+        this.cfgMaxTraffic = Math.max(0, config.getInt("traffic.max-traffic", 20));
+        this.cfgSpawnRadiusMin = Math.max(8.0, config.getDouble("traffic.spawn-radius-min", 36.0));
+        this.cfgSpawnRadiusMax = Math.max(this.cfgSpawnRadiusMin + 4.0, config.getDouble("traffic.spawn-radius-max", 88.0));
+        this.cfgDespawnRadius = Math.max(this.cfgSpawnRadiusMax + 8.0, config.getDouble("traffic.despawn-radius", 104.0));
+        this.cfgMsptThreshold = Math.max(10.0, config.getDouble("traffic.mspt-throttle-threshold", 38.0));
+        List<String> pool = config.getStringList("traffic.pool");
+        if (pool != null && !pool.isEmpty()) {
+            this.cfgPool = List.copyOf(pool);
+        }
+        this.cfgRoadScanSpacing = Math.max(4, Math.min(32, config.getInt("traffic.road-scan-spacing", 12)));
+        List<String> matNames = config.getStringList("traffic.road-scan-materials");
+        if (matNames != null && !matNames.isEmpty()) {
+            Set<Material> parsed = new HashSet<>();
+            for (String m : matNames) {
+                Material mat = Material.matchMaterial(m);
+                if (mat != null) parsed.add(mat);
+            }
+            if (!parsed.isEmpty()) this.cfgRoadScanMaterials = Set.copyOf(parsed);
+        }
+        if (!enabled) {
+            despawnAll();
+        }
+    }
+
+    public void start(Plugin plugin, Predicate<ItemStack> isRoadWand) {
+        stop();
+        if (plugin == null) return;
+        if (enabled) {
+            this.trafficTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick10Hz, 4L, 2L);
+        }
+        if (isRoadWand != null) {
+            this.previewTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickWandPreview(isRoadWand), 10L, 10L);
+        }
+    }
+
+    public void stop() {
+        if (trafficTask != null) {
+            trafficTask.cancel();
+            trafficTask = null;
+        }
+        if (previewTask != null) {
+            previewTask.cancel();
+            previewTask = null;
+        }
     }
 
     public RoadGraph getRoadGraph() {
@@ -99,6 +178,18 @@ public class AmbientTrafficManager {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    public boolean isPlayerBoardingAllowed() {
+        return cfgAllowPlayerBoarding;
+    }
+
+    public Set<Material> getRoadScanMaterials() {
+        return cfgRoadScanMaterials;
+    }
+
+    public int getRoadScanSpacing() {
+        return cfgRoadScanSpacing;
     }
 
     public void setEnabled(boolean enabled) {
@@ -152,18 +243,15 @@ public class AmbientTrafficManager {
         }
     }
 
-    /** 10Hz ambient traffic loop (runs every 2 server ticks). */
+    /** 10Hz ambient traffic loop (runs every 2 server ticks with cached config). */
     public void tick10Hz() {
-        if (!enabled || roadGraph.size() < 2) return;
+        if (!enabled || roadGraph.size() < 2 || Bukkit.getServer() == null) return;
         tick10Hz++;
 
         double mspt = readServerMspt();
-        double threshold = config.getDouble("traffic.mspt-throttle-threshold", 38.0);
-        boolean throttled = mspt > threshold;
-        int maxTraffic = throttled ? Math.max(0, config.getInt("traffic.max-traffic", 20) / 2)
-                : Math.max(0, config.getInt("traffic.max-traffic", 20));
-        double despawnRadius = config.getDouble("traffic.despawn-radius", 104.0);
-        double despawnSq = despawnRadius * despawnRadius;
+        boolean throttled = mspt > cfgMsptThreshold;
+        int maxTraffic = throttled ? Math.max(0, cfgMaxTraffic / 2) : cfgMaxTraffic;
+        double despawnSq = cfgDespawnRadius * cfgDespawnRadius;
 
         Collection<? extends Player> players = Bukkit.getOnlinePlayers();
         if (players.isEmpty()) {
@@ -171,7 +259,6 @@ public class AmbientTrafficManager {
             return;
         }
 
-        // 1. Update active agents & despawn distant/excess ones
         for (TrafficAgent agent : new ArrayList<>(agents.values())) {
             ActiveVehicle v = agent.vehicle;
             Location loc = v.getLocation();
@@ -187,7 +274,6 @@ public class AmbientTrafficManager {
                 }
             }
 
-            // Staggered zero-entity-scan obstacle check (every 4th 10Hz tick per car)
             if ((tick10Hz + agent.slotIndex) % 4 == 0) {
                 agent.blocked = checkObstacleAhead(v, world, loc);
                 if (agent.blocked && tick10Hz >= agent.honkReadyTick) {
@@ -225,7 +311,7 @@ public class AmbientTrafficManager {
                 agent.toNode = next;
                 agent.segmentT = 0.0;
                 if (arrived.stopNode()) {
-                    agent.stopUntilTick = tick10Hz + 20L; // 2-second intersection stop
+                    agent.stopUntilTick = tick10Hz + 20L;
                 }
             }
 
@@ -244,15 +330,14 @@ public class AmbientTrafficManager {
             renderer.updateTransforms(v, 0.1);
         }
 
-        // 2. Proximity spawn (1 vehicle attempt every 10 ticks when below cap and MSPT is healthy)
         if (!throttled && tick10Hz % 10 == 0 && agents.size() < maxTraffic) {
             trySpawnNearRandomPlayer(players);
         }
     }
 
     /** Lightweight particle preview rendered ONLY for admins currently holding the Road Wand. */
-    public void tickWandPreview(java.util.function.Predicate<ItemStack> isRoadWand) {
-        if (roadGraph.size() == 0) return;
+    public void tickWandPreview(Predicate<ItemStack> isRoadWand) {
+        if (roadGraph.size() == 0 || Bukkit.getServer() == null) return;
         Particle.DustOptions laneDust = new Particle.DustOptions(Color.fromRGB(0x00E5FF), 0.9f);
         Particle.DustOptions stopDust = new Particle.DustOptions(Color.fromRGB(0xFF1744), 1.25f);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -290,10 +375,8 @@ public class AmbientTrafficManager {
         Player anchor = list.get(ThreadLocalRandom.current().nextInt(list.size()));
         World world = anchor.getWorld();
         Location pl = anchor.getLocation();
-        double minR = config.getDouble("traffic.spawn-radius-min", 36.0);
-        double maxR = config.getDouble("traffic.spawn-radius-max", 88.0);
-        double minSq = minR * minR;
-        double maxSq = maxR * maxR;
+        double minSq = cfgSpawnRadiusMin * cfgSpawnRadiusMin;
+        double maxSq = cfgSpawnRadiusMax * cfgSpawnRadiusMax;
 
         List<RoadNode> candidates = new ArrayList<>();
         for (RoadNode node : roadGraph.getNodes()) {
@@ -309,7 +392,6 @@ public class AmbientTrafficManager {
         RoadNode next = roadGraph.pickNextNode(start).orElse(null);
         if (next == null) return;
 
-        // Avoid stacking right on top of another active vehicle
         for (ActiveVehicle existing : vehicleManager.getActiveVehicles()) {
             Location el = existing.getLocation();
             if (el.getWorld() == world && start.distanceSquared(el.getX(), el.getY(), el.getZ()) < 64.0) {
@@ -317,11 +399,8 @@ public class AmbientTrafficManager {
             }
         }
 
-        List<String> pool = config.getStringList("traffic.pool");
-        if (pool.isEmpty()) {
-            pool = List.of("cv_sedan", "cv_hatchback", "cv_delivery_van", "cv_pickup", "cv_luxury_suv");
-        }
-        String tplId = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        if (cfgPool.isEmpty()) return;
+        String tplId = cfgPool.get(ThreadLocalRandom.current().nextInt(cfgPool.size()));
         VehicleTemplate tpl = vehicleManager.getTemplate(tplId).orElse(null);
         if (tpl == null) return;
 
@@ -331,8 +410,10 @@ public class AmbientTrafficManager {
         ov.setCustomName("City " + tpl.displayName());
         ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
         ov.setCurrentHealth(tpl.stats().maxHealth());
-        if (!tpl.showroomColors().isEmpty() && tpl.id().startsWith("ar_")) {
-            ov.setPaintRgb(tpl.showroomColors().get(ThreadLocalRandom.current().nextInt(tpl.showroomColors().size())));
+        // Apply random civilian colors to paintable cv_* fleet vehicles (skip fixed-livery taxis/buses/emergency)
+        if (!FIXED_LIVERY_IDS.contains(tpl.id().toLowerCase(Locale.ROOT))) {
+            List<Integer> palette = !tpl.showroomColors().isEmpty() ? tpl.showroomColors() : CIVILIAN_TRAFFIC_COLORS;
+            ov.setPaintRgb(palette.get(ThreadLocalRandom.current().nextInt(palette.size())));
         }
 
         ActiveVehicle v = vehicleManager.spawnTransientVehicle(ov, tpl, spawnLoc);

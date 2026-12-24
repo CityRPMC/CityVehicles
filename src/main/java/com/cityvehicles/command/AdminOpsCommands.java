@@ -91,10 +91,15 @@ final class AdminOpsCommands {
     private CityMarriageBridge marriageBridge;
     private CityHealthBridge healthBridge;
     private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
+    private com.cityvehicles.integration.CityTravelBridge cityTravelBridge;
     private MessageService messageService;
 
     void setMinetorioBridge(com.cityvehicles.integration.MinetorioBridge minetorioBridge) {
         this.minetorioBridge = minetorioBridge;
+    }
+
+    void setCityTravelBridge(com.cityvehicles.integration.CityTravelBridge cityTravelBridge) {
+        this.cityTravelBridge = cityTravelBridge;
     }
 
     AdminOpsCommands(
@@ -394,6 +399,8 @@ final class AdminOpsCommands {
         hooks.put("CityHealth", healthBridge != null && healthBridge.isAvailable());
         hooks.put("Minetorio", minetorioBridge != null && minetorioBridge.isAvailable());
         hooks.put("CityRealty", realtyBridge != null && realtyBridge.isAvailable());
+        hooks.put("CityTravel", cityTravelBridge != null && cityTravelBridge.isAvailable());
+        hooks.put("Pl3xMap", isPluginEnabled("Pl3xMap"));
 
         int openTickets = 0;
         if (ticketManager != null) {
@@ -707,7 +714,51 @@ final class AdminOpsCommands {
                 transitRouteManager.save();
                 sender.sendMessage(MM.deserialize("<green>Saved routes.yml."));
             }
-            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route <create|addpoint|addstation|list|spawn|stop|delete|save>"));
+            case "synccitytravel" -> {
+                if (cityTravelBridge == null || !cityTravelBridge.isAvailable()) {
+                    sender.sendMessage(MM.deserialize("<red>CityTravel is not installed/hooked."));
+                    return;
+                }
+                String netName = args.length >= 3 ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : null;
+                RoadGraph rg = trafficManager != null ? trafficManager.getRoadGraph() : null;
+                int count = transitRouteManager.syncFromCityTravel(cityTravelBridge, rg, netName, plugin.getConfig());
+                sender.sendMessage(MM.deserialize(count > 0
+                        ? "<green>✔ Synced <gold>" + count + "</gold> CityTravel bus network(s) into routes.yml! <gray>(Train/Metro networks stay instant.)"
+                        : "<yellow>No non-train CityTravel bus networks with >=2 stops matched."));
+            }
+            case "importpl3xmap" -> {
+                String worldName = args.length >= 3 ? args[2] : (sender instanceof Player p ? p.getWorld().getName() : "world");
+                Path jsonPath = dataFolder.getParent().resolve("Pl3xMap").resolve("markers").resolve(worldName).resolve("transit.json");
+                try {
+                    RoadGraph rg = trafficManager != null ? trafficManager.getRoadGraph() : null;
+                    int stops = transitRouteManager.importFromPl3xMap(jsonPath, worldName, rg);
+                    sender.sendMessage(MM.deserialize(stops > 0
+                            ? "<green>✔ Imported <gold>" + stops + "</gold> Pl3xMap bus stops into route <aqua>pl3x_" + worldName.toLowerCase(Locale.ROOT) + "</aqua>!"
+                            : "<yellow>No busmenu stops found at <white>" + jsonPath + "</white>."));
+                } catch (Exception e) {
+                    sender.sendMessage(MM.deserialize("<red>Failed to import Pl3xMap markers: " + MessageService.escape(e.getMessage())));
+                }
+            }
+            case "autospawn" -> {
+                if (args.length < 4) {
+                    sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route autospawn <routeId> <templateId|none> [count]"));
+                    return;
+                }
+                int count = args.length >= 5 ? (int) CityCommands.parseDouble(args[4], 1) : 1;
+                boolean ok = transitRouteManager.setAutoSpawn(args[2], args[3], count);
+                sender.sendMessage(MM.deserialize(ok
+                        ? "<green>✔ Set auto-spawn for <gold>" + args[2] + "</gold> → <white>" + args[3] + "</white> (x" + Math.max(1, count) + ")."
+                        : "<red>Route not found."));
+            }
+            case "tpsstatus" -> {
+                double tps = TransitRouteManager.readServerTps();
+                boolean instant = transitRouteManager.isLowTpsInstantMode();
+                sender.sendMessage(MM.deserialize(String.format(
+                        "<aqua>🚌 Transit TPS:</aqua> <white>%.2f</white> <dark_gray>|</dark_gray> <gray>Trigger:</gray> <gold>%.1f</gold> <dark_gray>|</dark_gray> <gray>Mode:</gray> %s",
+                        tps, transitRouteManager.getLowTpsTrigger(),
+                        instant ? "<red>INSTANT FALLBACK</red>" : "<green>LIVE BUSES</green>")));
+            }
+            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin route <create|addpoint|addstation|list|spawn|stop|delete|save|synccitytravel|importpl3xmap|autospawn|tpsstatus>"));
         }
     }
 
@@ -773,7 +824,32 @@ final class AdminOpsCommands {
                 trafficManager.save();
                 sender.sendMessage(MM.deserialize("<yellow>Cleared all road nodes and despawned ambient traffic."));
             }
-            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road <wand|node|connect|stop|speed|list|clear|toggle|status>"));
+            case "scan" -> {
+                if (!(sender instanceof Player p)) {
+                    sender.sendMessage(MM.deserialize("<red>Run /cvadmin road scan in-game."));
+                    return;
+                }
+                int radius = args.length >= 3 ? (int) CityCommands.parseDouble(args[2], 64) : 64;
+                int spacing = args.length >= 4 ? (int) CityCommands.parseDouble(args[3], trafficManager.getRoadScanSpacing()) : trafficManager.getRoadScanSpacing();
+                int added = graph.scanWorldRoadBlocks(p.getWorld(), p.getLocation(), radius, spacing, trafficManager.getRoadScanMaterials(), 38.0);
+                trafficManager.save();
+                sender.sendMessage(MM.deserialize("<green>🛣 Auto-scanned <gold>" + added + "</gold> road node(s) within <white>" + radius
+                        + "m</white> (spacing=" + spacing + "m)! Total nodes: <aqua>" + graph.size() + "</aqua>."));
+            }
+            case "exportpl3xmap" -> {
+                String worldName = args.length >= 3 ? args[2] : (sender instanceof Player p ? p.getWorld().getName() : "world");
+                String json = com.cityvehicles.transit.Pl3xMapTransitImporter.exportRoadGraphToPl3xMapJson(
+                        worldName, graph.getNodes(), transitRouteManager != null ? transitRouteManager.getRoutes() : List.of());
+                Path outPath = dataFolder.resolve("pl3xmap_roads_" + worldName + ".json");
+                try {
+                    Files.createDirectories(dataFolder);
+                    Files.writeString(outPath, json);
+                    sender.sendMessage(MM.deserialize("<green>✔ Exported Pl3xMap road/bus overlay to <white>" + outPath.getFileName() + "</white>!"));
+                } catch (Exception e) {
+                    sender.sendMessage(MM.deserialize("<red>Failed to export Pl3xMap JSON: " + MessageService.escape(e.getMessage())));
+                }
+            }
+            default -> sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin road <wand|node|connect|stop|speed|list|clear|toggle|status|scan|exportpl3xmap>"));
         }
     }
 

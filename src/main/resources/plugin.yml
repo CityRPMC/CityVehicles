@@ -18,6 +18,8 @@ softdepend:
   - MarriagePaper
   - Minetorio
   - CityRealty
+  - CityTravel
+  - Pl3xMap
 libraries:
   - org.xerial:sqlite-jdbc:3.46.0.0
 

@@ -395,14 +395,9 @@ class CityVehiclesTest {
         VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
-        VehicleTemplate cab = migrator.parseHjsonTemplateFromString(
-                "{ id: \"cv_cab\", displayName: \"Taxi\", typeId: \"car\", parts: [{ type: seat, steer: true }] }",
-                "cv_cab");
-        VehicleTemplate coach = migrator.parseHjsonTemplateFromString(
-                "{ id: \"cv_coach\", displayName: \"Coach\", typeId: \"car\", parts: [{ type: seat, steer: true }] }",
-                "cv_coach");
-        assertTrue(AmbientTrafficManager.isRideableAmbient(cab));
-        assertTrue(AmbientTrafficManager.isRideableAmbient(coach));
+        assertTrue(AmbientTrafficManager.isRideableAmbient(registry.get("cv_taxi")));
+        assertTrue(AmbientTrafficManager.isRideableAmbient(registry.get("cv_city_bus")));
+        assertTrue(AmbientTrafficManager.isRideableAmbient(registry.get("cv_limousine")));
         assertFalse(AmbientTrafficManager.isRideableAmbient(registry.get("cv_supercar")));
 
         // Performance micro-benchmark: 200 stationary sleep checks + 50 obstacle checks well under 5ms

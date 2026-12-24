@@ -575,13 +575,11 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 1b. Autonomous Transit Shuttle — passenger boarding only + CityTravel TransitBoardEvent
+        // 1b. Autonomous Transit Shuttle — passenger boarding with CityTravel fares & low-TPS instant fallback
         if (vehicle.isAutonomousTransit()) {
-            if (vehicleManager.seatAsPassengerOnly(vehicle, player)) {
-                if (transitRouteManager != null && vehicle.getActiveRouteId() != null) {
-                    transitRouteManager.getRoute(vehicle.getActiveRouteId()).ifPresent(route ->
-                            Bukkit.getPluginManager().callEvent(new TransitBoardEvent(player, vehicle, route)));
-                }
+            if (transitRouteManager != null) {
+                transitRouteManager.boardShuttle(player, vehicle);
+            } else if (vehicleManager.seatAsPassengerOnly(vehicle, player)) {
                 player.sendMessage(MM.deserialize("<aqua>🚊 Boarded <gold><name></gold>. Press Shift to exit.",
                         Placeholder.unparsed("name", tpl.displayName())));
             } else {
@@ -590,8 +588,13 @@ public class VehicleInteractionListener implements Listener {
             return;
         }
 
-        // 1c. Ambient NPC Traffic — non-stealable; taxis & buses are rideable as passengers
+        // 1c. Ambient NPC Traffic — non-stealable; boarding gated by traffic.allow-player-boarding (default false)
         if (vehicle.isAmbientTraffic()) {
+            if (trafficManager == null || !trafficManager.isPlayerBoardingAllowed()) {
+                MessageService.sendOrFallback(messageService, player, "traffic-boarding-disabled",
+                        Map.of(), "<gray>Ambient city traffic vehicle.");
+                return;
+            }
             if (AmbientTrafficManager.isRideableAmbient(tpl)) {
                 if (vehicleManager.seatAsPassengerOnly(vehicle, player)) {
                     player.sendMessage(MM.deserialize("<aqua>🚕 Riding in <gold><name></gold>. Press Shift to hop out.",
@@ -600,7 +603,7 @@ public class VehicleInteractionListener implements Listener {
                     player.sendMessage(MM.deserialize("<yellow>No open passenger seats right now."));
                 }
             } else {
-                player.sendMessage(MM.deserialize("<gray>City traffic vehicle — taxis and buses can be boarded."));
+                player.sendMessage(MM.deserialize("<gray>City traffic vehicle — taxis, limos, and buses can be boarded."));
             }
             return;
         }

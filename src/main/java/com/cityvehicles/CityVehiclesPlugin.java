@@ -94,6 +94,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private final CityHealthBridge healthBridge = new CityHealthBridge();
     private final com.cityvehicles.integration.MinetorioBridge minetorioBridge = new com.cityvehicles.integration.MinetorioBridge();
     private final CityRealtyBridge realtyBridge = new CityRealtyBridge();
+    private final com.cityvehicles.integration.CityTravelBridge cityTravelBridge = new com.cityvehicles.integration.CityTravelBridge();
 
     public MessageService getMessageService() {
         return messageService;
@@ -213,6 +214,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
         });
 
         this.transitRouteManager = new TransitRouteManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
+        this.transitRouteManager.reloadConfig(getConfig());
+        this.transitRouteManager.setIntegrations(cityTravelBridge, economyBridge, taxesBridge, messageService);
         this.transitRouteManager.load();
         Bukkit.getServicesManager().register(TransitRouteApi.class, this.transitRouteManager, this, ServicePriority.Normal);
 
@@ -300,11 +303,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         int tickRate = Math.max(1, getConfig().getInt("physics.tick-rate", 1));
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 physicsEngine.tickAll(vehicleManager.getActiveVehicles(), vehicleManager.getActiveByUuidMap()), 1L, tickRate);
-        Bukkit.getScheduler().runTaskTimer(this, () -> transitRouteManager.tickAutonomousShuttles(), 2L, 1L);
-        Bukkit.getScheduler().runTaskTimer(this, () -> trafficManager.tick10Hz(), 4L, 2L);
+        this.transitRouteManager.start(this);
+        this.trafficManager.start(this, stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND);
         Bukkit.getScheduler().runTaskTimer(this, () -> garageBayManager.tickBays(), 4L, 2L);
-        Bukkit.getScheduler().runTaskTimer(this, () ->
-                trafficManager.tickWandPreview(stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND), 10L, 10L);
         // Always schedule radio loop and check config dynamically so /cvadmin reload toggles it live
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (getConfig().getBoolean("radio.enabled", true)) {
@@ -356,6 +357,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
                     getLogger().info("Restored " + listings + " For-Sale showroom display(s) in loaded chunks.");
                 }
             }
+            if (transitRouteManager != null) {
+                int shuttles = transitRouteManager.spawnConfiguredShuttles();
+                if (shuttles > 0) {
+                    getLogger().info("Auto-spawned " + shuttles + " autonomous transit shuttle(s).");
+                }
+            }
         }, 20L);
 
         // 8. Register Commands (/cv, /cvgarage, /cvfuel, /cvadmin — zero conflict with VehiclesPlus)
@@ -373,6 +380,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setPrefsAndRadio(prefsManager, radioManager);
         commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
         commands.setMinetorioBridge(minetorioBridge);
+        commands.setCityTravelBridge(cityTravelBridge);
         interactionListener.setQuitCleanupHook(uid -> {
             commands.cleanupPlayer(uid);
             guiManager.cleanupPlayer(uid);
@@ -422,8 +430,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
             trafficManager.save();
         }
         if (transitRouteManager != null) {
+            transitRouteManager.stop();
             transitRouteManager.despawnAll();
             transitRouteManager.save();
+        }
+        if (trafficManager != null) {
+            trafficManager.stop();
         }
         if (vehicleManager != null) {
             vehicleManager.despawnAllForShutdown();
@@ -482,11 +494,14 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         economyBridge.hookVault();
         if (transitRouteManager != null) {
+            transitRouteManager.reloadConfig(getConfig());
             transitRouteManager.load();
+            transitRouteManager.start(this);
         }
         if (trafficManager != null) {
+            trafficManager.reloadConfig(getConfig());
             trafficManager.load();
-            trafficManager.setEnabled(getConfig().getBoolean("traffic.enabled", true));
+            trafficManager.start(this, stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND);
         }
         if (radioManager != null) {
             radioManager.stopAllDiscs();
