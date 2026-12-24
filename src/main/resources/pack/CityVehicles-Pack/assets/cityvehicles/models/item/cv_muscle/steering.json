@@ -1,1 +1,0 @@
-{"textures":{"0":"cityvehicles:item/cv_muscle","particle":"cityvehicles:item/cv_muscle"},"elements":[{"from":[5.75,5.75,8.0],"to":[10.25,10.25,8.0],"rotation":{"angle":-22.5,"axis":"x","origin":[8.0,8.0,8.0],"rescale":false},"faces":{"north":{"texture":"#0","uv":[10.0,6.0,12.0,8.0]},"south":{"texture":"#0","uv":[10.0,6.0,12.0,8.0]}}}]}

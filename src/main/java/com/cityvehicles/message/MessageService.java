@@ -149,6 +149,11 @@ public class MessageService {
     }
 
     /** Formats a clickable MiniMessage button that executes a command on click and shows a hover tooltip. */
+    /** Escapes MiniMessage tags in untrusted player text so names/plates/reasons cannot inject formatting. */
+    public static String escape(String raw) {
+        return raw == null ? "" : MM.escapeTags(raw);
+    }
+
     public static String clickableButton(String labelMini, String runCommand, String hoverMini) {
         String safeLabel = labelMini != null ? labelMini : "[Click]";
         String safeCmd = escapeMiniSingleQuoted(runCommand != null ? runCommand : "");

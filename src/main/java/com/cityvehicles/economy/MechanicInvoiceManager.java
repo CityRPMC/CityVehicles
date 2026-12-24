@@ -93,9 +93,9 @@ public class MechanicInvoiceManager {
                 service, price, System.currentTimeMillis() + QUOTE_TTL_MS));
         mechanic.sendMessage(MM.deserialize("<green>🧾 Sent " + service.name() + " quote (<gold>" + economy.format(price)
                 + "</gold>) to <white>" + customer.getName() + "</white> (60s)."));
-        customer.sendMessage(MM.deserialize("<aqua>🔧 Mechanic <white>" + mechanic.getName() + "</white> quoted <gold>"
+        customer.sendMessage(MM.deserialize("<aqua>🔧 Mechanic <white>" + com.cityvehicles.message.MessageService.escape(mechanic.getName()) + "</white> quoted <gold>"
                 + economy.format(price) + "</gold> for <yellow>" + service.name() + "</yellow> on <white>"
-                + ov.getLicensePlate() + "</white>. "
+                + com.cityvehicles.message.MessageService.escape(ov.getLicensePlate()) + "</white>. "
                 + com.cityvehicles.message.MessageService.clickableButton(
                         "<green><bold>[✔ Pay & Approve]</bold></green>", "/cv accept", "<green>Accept and pay mechanic invoice")
                 + " "

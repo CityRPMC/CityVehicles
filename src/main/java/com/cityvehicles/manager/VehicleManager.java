@@ -25,6 +25,7 @@ import org.bukkit.entity.Player;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +46,12 @@ public class VehicleManager implements VehiclesAPI {
     private com.cityvehicles.render.HeadlightManager headlightManager;
     private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.item.VehicleItemManager itemManager;
+    private org.bukkit.plugin.Plugin plugin;
     private int defaultActiveVehicleLimit = 2;
+
+    public void setPlugin(org.bukkit.plugin.Plugin plugin) {
+        this.plugin = plugin;
+    }
 
     public void setItemManager(com.cityvehicles.item.VehicleItemManager itemManager) {
         this.itemManager = itemManager;
@@ -122,6 +128,61 @@ public class VehicleManager implements VehiclesAPI {
                 }
             }
         }
+        int merged = mergeDuplicatePersonalGarages();
+        if (merged > 0 && plugin != null) {
+            plugin.getLogger().info("Merged " + merged + " duplicate personal garage(s) into primary owner garages.");
+        }
+    }
+
+    /**
+     * Folds any duplicate personal garages belonging to the same owner into one primary garage
+     * (most vehicles; tie-break by exact UUID garage name) and deletes the empty duplicates from SQLite.
+     */
+    public int mergeDuplicatePersonalGarages() {
+        Map<UUID, List<Garage>> byOwner = new HashMap<>();
+        for (Garage g : garages.values()) {
+            if (g.isPersonal() && g.getOwnerUuid() != null) {
+                byOwner.computeIfAbsent(g.getOwnerUuid(), k -> new ArrayList<>()).add(g);
+            }
+        }
+        int mergedCount = 0;
+        for (Map.Entry<UUID, List<Garage>> entry : byOwner.entrySet()) {
+            List<Garage> list = entry.getValue();
+            if (list.size() <= 1) continue;
+            UUID ownerId = entry.getKey();
+            String ownerName = ownerId.toString();
+            list.sort((a, b) -> {
+                int cmp = Integer.compare(b.getVehicleUuids().size(), a.getVehicleUuids().size());
+                if (cmp != 0) return cmp;
+                boolean aExact = ownerName.equalsIgnoreCase(a.getName());
+                boolean bExact = ownerName.equalsIgnoreCase(b.getName());
+                return Boolean.compare(bExact, aExact);
+            });
+            Garage primary = list.getFirst();
+            boolean primaryChanged = false;
+            for (int i = 1; i < list.size(); i++) {
+                Garage dup = list.get(i);
+                for (UUID vUuid : new ArrayList<>(dup.getVehicleUuids())) {
+                    OwnedVehicle ov = ownedVehicles.get(vUuid);
+                    if (ov != null) {
+                        ov.setGarageName(primary.getName());
+                        database.queueSaveVehicle(ov);
+                    }
+                    if (primary.getVehicleUuids().add(vUuid)) {
+                        primaryChanged = true;
+                    }
+                }
+                dup.getVehicleUuids().clear();
+                garages.remove(dup.getName().toLowerCase(Locale.ROOT));
+                database.queueDeleteGarage(dup.getName());
+                mergedCount++;
+            }
+            if (primaryChanged) {
+                database.queueSaveGarage(primary);
+            }
+            personalGarageByOwner.put(ownerId, primary);
+        }
+        return mergedCount;
     }
 
     /** Queues an async flush of all active vehicle trunks and dirty records. */
@@ -198,7 +259,7 @@ public class VehicleManager implements VehiclesAPI {
         if (removed.getOwnerUuid() != null && removed.getTrunkContents() != null) {
             deliverItemsOrQueue(removed.getOwnerUuid(), removed.getTrunkContents(), "Trunk returned from deleted vehicle " + removed.getLicensePlate());
         }
-        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, false);
+        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, false, true);
         for (Garage g : garages.values()) {
             if (g.getVehicleUuids().remove(vehicleUuid)) {
                 database.queueSaveGarage(g);
@@ -216,9 +277,14 @@ public class VehicleManager implements VehiclesAPI {
     }
 
     public long countActiveOwnedVehicles(UUID ownerUuid) {
+        return countActiveOwnedVehicles(ownerUuid, null);
+    }
+
+    public long countActiveOwnedVehicles(UUID ownerUuid, UUID excludeVehicleUuid) {
         if (ownerUuid == null) return 0L;
         return activeByVehicleUuid.values().stream()
                 .filter(av -> !av.isShowroomDisplay() && !av.isAutonomousTransit() && !av.isAmbientTraffic() && !av.isTestDrive())
+                .filter(av -> excludeVehicleUuid == null || !excludeVehicleUuid.equals(av.getVehicleUuid()))
                 .filter(av -> ownerUuid.equals(av.getOwnedVehicle().getOwnerUuid()))
                 .count();
     }
@@ -255,24 +321,45 @@ public class VehicleManager implements VehiclesAPI {
 
     public void deliverPendingItemsOnJoin(Player player) {
         if (player == null) return;
-        try {
-            List<org.bukkit.inventory.ItemStack[]> batches = database.takePendingItems(player.getUniqueId());
-            int stacks = 0;
-            for (org.bukkit.inventory.ItemStack[] batch : batches) {
-                if (batch == null) continue;
-                for (org.bukkit.inventory.ItemStack it : batch) {
-                    if (it == null || it.getType().isAir()) continue;
-                    stacks++;
-                    player.getInventory().addItem(it).values().forEach(left ->
-                            player.getWorld().dropItemNaturally(player.getLocation(), left));
+        UUID playerUuid = player.getUniqueId();
+        database.takePendingItemsAsync(playerUuid, batches -> {
+            if (batches == null || batches.isEmpty()) return;
+            Runnable deliver = () -> {
+                Player online = Bukkit.getServer() != null ? Bukkit.getPlayer(playerUuid) : player;
+                if (online == null || !online.isOnline()) {
+                    // Player logged out before async read finished — re-queue safely
+                    for (org.bukkit.inventory.ItemStack[] batch : batches) {
+                        if (batch != null && batch.length > 0) {
+                            database.addPendingItemsAsync(playerUuid, batch, "Re-queued trunk return");
+                        }
+                    }
+                    return;
                 }
+                int stacks = 0;
+                for (org.bukkit.inventory.ItemStack[] batch : batches) {
+                    if (batch == null) continue;
+                    for (org.bukkit.inventory.ItemStack it : batch) {
+                        if (it == null || it.getType().isAir()) continue;
+                        stacks++;
+                        online.getInventory().addItem(it).values().forEach(left ->
+                                online.getWorld().dropItemNaturally(online.getLocation(), left));
+                    }
+                }
+                if (stacks > 0) {
+                    online.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                            .deserialize("<green>📦 Delivered <gold>" + stacks + "</gold> returned trunk item stack(s) from your vehicles."));
+                }
+            };
+            if (plugin != null && Bukkit.getServer() != null && !Bukkit.isPrimaryThread()) {
+                Bukkit.getScheduler().runTask(plugin, deliver);
+            } else {
+                deliver.run();
             }
-            if (stacks > 0) {
-                player.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                        .deserialize("<green>📦 Delivered <gold>" + stacks + "</gold> returned trunk item stack(s) from your vehicles."));
+        }, err -> {
+            if (plugin != null) {
+                plugin.getLogger().warning("Failed to deliver pending trunk items for " + playerUuid + ": " + err.getMessage());
             }
-        } catch (Exception ignored) {
-        }
+        });
     }
 
     public Optional<Garage> createSharedGarage(String rawName, String displayName, UUID ownerUuid) {
@@ -293,13 +380,14 @@ public class VehicleManager implements VehiclesAPI {
 
         for (UUID vUuid : new ArrayList<>(g.getVehicleUuids())) {
             OwnedVehicle ov = ownedVehicles.get(vUuid);
-            if (ov != null && ov.getOwnerUuid() != null) {
-                Garage personal = getOrCreatePersonalGarage(ov.getOwnerUuid(), ov.getOwnerUuid().toString());
-                ov.setGarageName(personal.getName());
-                personal.getVehicleUuids().add(vUuid);
-                database.queueSaveVehicle(ov);
-                database.queueSaveGarage(personal);
-            }
+            if (ov == null) continue;
+            Garage target = ov.getOwnerUuid() != null
+                    ? getOrCreatePersonalGarage(ov.getOwnerUuid(), ov.getOwnerUuid().toString())
+                    : getOrCreateGarageByName(null, "server");
+            ov.setGarageName(target.getName());
+            target.getVehicleUuids().add(vUuid);
+            database.queueSaveVehicle(ov);
+            database.queueSaveGarage(target);
         }
         garages.remove(key);
         database.queueDeleteGarage(g.getName());
@@ -446,30 +534,41 @@ public class VehicleManager implements VehiclesAPI {
                     .deserialize("<red>Vehicle spawning is disabled in this region."));
             return Optional.empty();
         }
-        if (spawner != null) {
-            int limit = CityPermissions.resolveActiveVehicleLimit(spawner, defaultActiveVehicleLimit);
+        if (spawner != null && !CityPermissions.isAdmin(spawner)) {
+            UUID limitOwner = ownedVehicle.getOwnerUuid() != null ? ownedVehicle.getOwnerUuid() : spawner.getUniqueId();
+            Player ownerPlayer = Bukkit.getServer() != null ? Bukkit.getPlayer(limitOwner) : null;
+            int limit = CityPermissions.resolveActiveVehicleLimit(
+                    ownerPlayer != null ? ownerPlayer : spawner,
+                    defaultActiveVehicleLimit);
             if (limit < Integer.MAX_VALUE) {
-                UUID ownerId = spawner.getUniqueId();
-                long activeOwned = activeByVehicleUuid.values().stream()
-                        .filter(av -> !av.isShowroomDisplay() && !av.isAutonomousTransit() && !av.isAmbientTraffic())
-                        .filter(av -> !av.getVehicleUuid().equals(ownedVehicle.getVehicleUuid()))
-                        .filter(av -> ownerId.equals(av.getOwnedVehicle().getOwnerUuid()))
-                        .count();
+                long activeOwned = countActiveOwnedVehicles(limitOwner, ownedVehicle.getVehicleUuid());
                 if (activeOwned >= limit) {
+                    boolean self = limitOwner.equals(spawner.getUniqueId());
                     spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                            .deserialize("<red>You already have <yellow>" + activeOwned + "/" + limit
-                                    + "</yellow> active vehicles spawned. Return one to your garage first."));
+                            .deserialize(self
+                                    ? "<red>You already have <yellow>" + activeOwned + "/" + limit + "</yellow> active vehicles spawned. Return one to your garage first."
+                                    : "<red>The owner already has <yellow>" + activeOwned + "/" + limit + "</yellow> active vehicles spawned."));
                     return Optional.empty();
                 }
             }
         }
         if (activeByVehicleUuid.containsKey(ownedVehicle.getVehicleUuid())) {
-            despawnVehicleInternal(ownedVehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false);
+            despawnVehicleInternal(ownedVehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false, true);
         }
 
-        VehicleTemplate template = getTemplate(ownedVehicle.getTemplateId())
-                .orElseGet(() -> templates.values().stream().findFirst().orElse(null));
+        VehicleTemplate template = getTemplate(ownedVehicle.getTemplateId()).orElse(null);
         if (template == null) {
+            String missingId = ownedVehicle.getTemplateId() != null ? ownedVehicle.getTemplateId() : "null";
+            if (plugin != null) {
+                plugin.getLogger().warning("Refused to spawn orphaned vehicle " + ownedVehicle.getVehicleUuid()
+                        + " (missing template '" + missingId + "'). Run /cvadmin doctor.");
+            }
+            if (spawner != null) {
+                spawner.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                        .deserialize("<red>Cannot spawn vehicle: model template <yellow>"
+                                + com.cityvehicles.message.MessageService.escape(missingId)
+                                + "</yellow> is missing. Please contact staff (/cvadmin doctor)."));
+            }
             return Optional.empty();
         }
 
@@ -537,7 +636,14 @@ public class VehicleManager implements VehiclesAPI {
      */
     @Override
     public boolean despawnVehicle(UUID vehicleUuid) {
-        return despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
+        return despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true, false);
+    }
+
+    /**
+     * Non-cancellable internal despawn used by world unload, chunk unload, impound, P2P sales, and contract termination.
+     */
+    public boolean forceDespawnVehicle(UUID vehicleUuid, VehicleDespawnEvent.DespawnReason reason, boolean clearPersistentFlag) {
+        return despawnVehicleInternal(vehicleUuid, reason, clearPersistentFlag, true);
     }
 
     /**
@@ -545,16 +651,16 @@ public class VehicleManager implements VehiclesAPI {
      * so it respawns automatically when the chunk loads again.
      */
     public void unloadVehicleOnChunkUnload(UUID vehicleUuid) {
-        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED, false);
+        despawnVehicleInternal(vehicleUuid, VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED, false, true);
     }
 
-    private boolean despawnVehicleInternal(UUID vehicleUuid, VehicleDespawnEvent.DespawnReason reason, boolean clearPersistentFlag) {
+    private boolean despawnVehicleInternal(UUID vehicleUuid, VehicleDespawnEvent.DespawnReason reason, boolean clearPersistentFlag, boolean force) {
         ActiveVehicle active = activeByVehicleUuid.get(vehicleUuid);
         if (active == null) return false;
 
         VehicleDespawnEvent event = new VehicleDespawnEvent(active, reason);
         Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled() && reason != VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED) {
+        if (event.isCancelled() && !force && reason != VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED) {
             return false;
         }
 
@@ -788,6 +894,9 @@ public class VehicleManager implements VehiclesAPI {
             vehicle.setBraking(false);
             vehicle.clearCruiseControl();
         }
+        if (vehicle.getSeatedPlayers().isEmpty()) {
+            vehicle.getOwnedVehicle().setActiveRadioStation(null);
+        }
         renderer.playDoorAnimation(vehicle, false);
     }
 
@@ -807,7 +916,7 @@ public class VehicleManager implements VehiclesAPI {
             }
         }
         for (UUID id : toDespawn) {
-            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
+            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true, false);
         }
         return toDespawn.size();
     }
@@ -848,7 +957,7 @@ public class VehicleManager implements VehiclesAPI {
         for (UUID id : expired) {
             ActiveVehicle av = activeByVehicleUuid.get(id);
             UUID ownerId = av != null ? av.getOwnedVehicle().getOwnerUuid() : null;
-            if (despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true) && ownerId != null) {
+            if (despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true, false) && ownerId != null) {
                 autoStoredCountsByOwner.merge(ownerId, 1, Integer::sum);
             }
         }
@@ -874,7 +983,7 @@ public class VehicleManager implements VehiclesAPI {
     public int despawnVehiclesInWorld(String worldName) {
         List<UUID> ids = findVehicleUuidsInWorld(activeByVehicleUuid.values(), worldName);
         for (UUID id : ids) {
-            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, false);
+            despawnVehicleInternal(id, VehicleDespawnEvent.DespawnReason.CHUNK_UNLOADED, false, true);
         }
         return ids.size();
     }
@@ -896,7 +1005,7 @@ public class VehicleManager implements VehiclesAPI {
     }
 
     public void impoundVehicle(OwnedVehicle vehicle, String reason, long holdUntilMs, String zoneId) {
-        despawnVehicleInternal(vehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.IMPOUNDED, true);
+        forceDespawnVehicle(vehicle.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.IMPOUNDED, true);
         vehicle.setImpounded(true);
         vehicle.setImpoundReason(reason != null ? reason : "Impounded by Police");
         vehicle.setImpoundedAtMs(System.currentTimeMillis());

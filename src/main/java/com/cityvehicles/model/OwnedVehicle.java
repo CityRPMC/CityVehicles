@@ -27,6 +27,7 @@ public class OwnedVehicle {
     private double bodyHealth = 100.0;
     private double tireHealth = 100.0;
     private double batteryHealth = 100.0;
+    private double lastMaxHealth = 0.0;
     private double speedBonus;
     private double fuelTankBonus;
     private double accelerationBonus;
@@ -179,6 +180,7 @@ public class OwnedVehicle {
 
     public void setEngineHealth(double engineHealth) {
         this.engineHealth = clampPct(engineHealth);
+        if (lastMaxHealth > 0.0) syncOverallHealth(lastMaxHealth);
     }
 
     public double getBodyHealth() {
@@ -187,6 +189,7 @@ public class OwnedVehicle {
 
     public void setBodyHealth(double bodyHealth) {
         this.bodyHealth = clampPct(bodyHealth);
+        if (lastMaxHealth > 0.0) syncOverallHealth(lastMaxHealth);
     }
 
     public double getTireHealth() {
@@ -195,6 +198,7 @@ public class OwnedVehicle {
 
     public void setTireHealth(double tireHealth) {
         this.tireHealth = clampPct(tireHealth);
+        if (lastMaxHealth > 0.0) syncOverallHealth(lastMaxHealth);
     }
 
     public double getBatteryHealth() {
@@ -203,6 +207,7 @@ public class OwnedVehicle {
 
     public void setBatteryHealth(double batteryHealth) {
         this.batteryHealth = clampPct(batteryHealth);
+        if (lastMaxHealth > 0.0) syncOverallHealth(lastMaxHealth);
     }
 
     private static double clampPct(double v) {
@@ -210,15 +215,28 @@ public class OwnedVehicle {
         return Math.max(0.0, Math.min(100.0, v));
     }
 
+    /** Sets raw subsystem percentages without recomputing overall HP (used when hydrating from SQLite). */
+    public void setComponentHealthRaw(double engine, double body, double tire, double battery) {
+        this.engineHealth = clampPct(engine);
+        this.bodyHealth = clampPct(body);
+        this.tireHealth = clampPct(tire);
+        this.batteryHealth = clampPct(battery);
+    }
+
     /** Recomputes overall HP and broken flag from the 4 subsystem percentages. */
     public void syncOverallHealth(double maxHealth) {
+        if (maxHealth > 0.0) {
+            this.lastMaxHealth = maxHealth;
+        }
+        double effMax = this.lastMaxHealth > 0.0 ? this.lastMaxHealth : maxHealth;
         double weightedPct = (0.40 * engineHealth + 0.30 * bodyHealth + 0.20 * tireHealth + 0.10 * batteryHealth) / 100.0;
-        this.currentHealth = Math.max(0.0, Math.round(maxHealth * weightedPct * 100.0) / 100.0);
+        this.currentHealth = Math.max(0.0, Math.round(effMax * weightedPct * 100.0) / 100.0);
         this.broken = (engineHealth <= 0.01 || bodyHealth <= 0.01);
     }
 
     /** Restores all 4 subsystems and overall HP to 100%. */
     public void restoreAllComponents(double maxHealth) {
+        if (maxHealth > 0.0) this.lastMaxHealth = maxHealth;
         this.engineHealth = 100.0;
         this.bodyHealth = 100.0;
         this.tireHealth = 100.0;

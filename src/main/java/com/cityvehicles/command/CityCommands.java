@@ -649,8 +649,12 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<red>That vehicle is no longer available."));
                     return true;
                 }
+                if (ov.getOwnerUuid() == null || !offer.sellerUuid().equals(ov.getOwnerUuid())) {
+                    player.sendMessage(MM.deserialize("<red>That offer is no longer valid — the seller no longer owns that vehicle."));
+                    return true;
+                }
                 if (CityPermissions.isTitleLocked(ov)) {
-                    player.sendMessage(MM.deserialize("<red>" + CityPermissions.describeTitleLock(ov)));
+                    player.sendMessage(MM.deserialize("<red>" + com.cityvehicles.message.MessageService.escape(CityPermissions.describeTitleLock(ov))));
                     return true;
                 }
                 int limit = CityPermissions.resolveGarageVehicleLimit(player, plugin.getConfig().getInt("limits.default-garage-vehicles", 10));
@@ -659,13 +663,26 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     player.sendMessage(MM.deserialize("<red>Your garage is full (<yellow>" + ownedCount + "/" + limit + "</yellow>)."));
                     return true;
                 }
-                if (offer.price() > 0.0 && !economy.withdraw(player, offer.price())) {
-                    player.sendMessage(MM.deserialize("<red>You need <gold>" + economy.format(offer.price()) + "</gold> to buy this vehicle."));
+                OfflinePlayer sellerOffline = Bukkit.getOfflinePlayer(offer.sellerUuid());
+                com.cityvehicles.economy.Payments.TransferResult payment = com.cityvehicles.economy.Payments.transferPlayerToPlayer(
+                        economy, player, sellerOffline, offer.price(),
+                        auditLog, "P2P_SALE", ov,
+                        String.format("seller=%s price=%.2f", offer.sellerUuid(), offer.price()),
+                        plugin.getLogger());
+                if (!payment.success()) {
+                    if ("deposit_failed".equals(payment.failureReason())) {
+                        player.sendMessage(MM.deserialize("<red>Sale aborted: seller payout failed"
+                                + (payment.refunded() ? " and your payment was refunded." : " — contact an admin immediately.")));
+                    } else {
+                        player.sendMessage(MM.deserialize("<red>You need <gold>" + economy.format(offer.price()) + "</gold> to buy this vehicle."));
+                    }
                     return true;
                 }
-                if (offer.price() > 0.0) {
-                    economy.deposit(Bukkit.getOfflinePlayer(offer.sellerUuid()), offer.price());
-                }
+                // Cancel any competing pending sale offers for this same vehicle
+                pendingSales.values().removeIf(s -> s.vehicleUuid().equals(ov.getVehicleUuid()));
+                // Force-store the vehicle if currently spawned so no ghost/old-key car stays in world
+                vehicleManager.forceDespawnVehicle(ov.getVehicleUuid(),
+                        com.cityvehicles.api.event.VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
                 Garage oldGarage = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
                 if (oldGarage != null) {
                     oldGarage.getVehicleUuids().remove(ov.getVehicleUuid());
@@ -677,7 +694,6 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 buyerGarage.getVehicleUuids().add(ov.getVehicleUuid());
                 databaseManager.queueSaveGarage(buyerGarage);
                 vehicleManager.saveOwnedVehicle(ov);
-                if (auditLog != null) auditLog.log(player, "P2P_SALE", ov, String.format("seller=%s price=%.2f", offer.sellerUuid(), offer.price()));
                 String vName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
                 player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
                 player.sendMessage(MM.deserialize("<green>✔ Purchased title to <gold><v></gold> for <green>" + economy.format(offer.price()) + "</green>!",
@@ -1813,6 +1829,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
     }
 
     private void handleRadioCommand(Player player, String[] args) {
+        if (!plugin.getConfig().getBoolean("radio.enabled", true)) {
+            player.sendMessage(MM.deserialize("<gray>Car radio is currently disabled by server configuration."));
+            return;
+        }
         if (args.length >= 2 && "mute".equalsIgnoreCase(args[1])) {
             if (prefsManager == null) return;
             boolean muted = prefsManager.toggleRadioMuted(player.getUniqueId());

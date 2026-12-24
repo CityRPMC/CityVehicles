@@ -36,6 +36,12 @@ public class AuditLog {
         return database.queryAudit(needle, limit);
     }
 
+    public void queryAsync(String needle, int limit,
+                           java.util.function.Consumer<List<DatabaseManager.AuditRow>> onResult,
+                           java.util.function.Consumer<Throwable> onError) {
+        database.queryAuditAsync(needle, limit, onResult, onError);
+    }
+
     public static String actorName(CommandSender sender) {
         if (sender == null) return "SYSTEM";
         if (sender instanceof Player p) return p.getName();

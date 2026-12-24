@@ -102,12 +102,12 @@ public class VehicleTaxService {
             if (eligibleCount == 0) continue;
             double tax = computeFleetLuxuryTax(owned, id -> vehicleManager.getTemplate(id).orElse(null), minVal, ratePct);
             if (tax <= 0.0) continue;
-            if (!economy.withdraw(player, tax)) continue;
-            taxesBridge.depositToTreasury(player, tax, "Vehicle luxury tax (" + eligibleCount + " vehicles)");
-            if (auditLog != null) {
-                auditLog.log(player, "LUXURY_TAX_COLLECTED", null,
-                        String.format("count=%d amount=%.2f rate=%.2f%%", eligibleCount, tax, ratePct));
-            }
+            com.cityvehicles.economy.Payments.TransferResult res = com.cityvehicles.economy.Payments.transferToTreasury(
+                    economy, taxesBridge, player, tax,
+                    "Vehicle luxury tax (" + eligibleCount + " vehicles)",
+                    auditLog, "LUXURY_TAX_COLLECTED", null,
+                    null);
+            if (!res.success()) continue;
             MessageService.sendOrFallback(messageService, player, "vehicle-luxury-tax",
                     Map.of("amount", economy.format(tax), "count", eligibleCount),
                     "<gold>🏛 Vehicle luxury tax of <red>%amount%</red> collected for <yellow>%count%</yellow> vehicle(s).");

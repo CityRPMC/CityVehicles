@@ -52,13 +52,15 @@ public class CityHealthBridge {
                 getByIdMethod = regCls.getMethod("getById", String.class);
                 Class<?> diseaseCls = Class.forName("org.theannachen.cityHealth.disease.core.Disease");
                 onInfectMethod = diseaseCls.getMethod("onInfect", Player.class, String.class);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                BridgeLogger.logFailureOnce("CityHealth", "diseaseRegistry", t);
                 getByIdMethod = null;
                 onInfectMethod = null;
             }
             initialized = true;
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityHealth", "ensureHooked", t);
             initialized = false;
             return false;
         }
@@ -77,7 +79,8 @@ public class CityHealthBridge {
             if (auth == null) return false;
             Method m = canPracticeMethod != null ? canPracticeMethod : auth.getClass().getMethod("canPractice", Player.class);
             return Boolean.TRUE.equals(m.invoke(auth, player));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityHealth", "isAuthorizedMedic", t);
             return false;
         }
     }
@@ -102,7 +105,8 @@ public class CityHealthBridge {
                     onInfectMethod.invoke(disease, player, null);
                     return true;
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                BridgeLogger.logFailureOnce("CityHealth", "triggerCrashTrauma", t);
             }
             return false;
         }

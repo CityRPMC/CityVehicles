@@ -53,7 +53,8 @@ public class CityMarriageBridge {
             getPartner2Method = coupleClass.getMethod("getPartner2");
             initialized = true;
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityMarriage", "ensureHooked", t);
             initialized = false;
             return false;
         }
@@ -105,7 +106,8 @@ public class CityMarriageBridge {
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityMarriage", "refreshCache", t);
             // Leave empty snapshot on transient I/O or API errors
         }
         Map<UUID, Set<UUID>> immutable = new HashMap<>();

@@ -41,6 +41,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -806,6 +807,13 @@ public class GuiManager implements Listener {
     // =========================================================================
     // CLICK & CLOSE HANDLERS
     // =========================================================================
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof CityMenuHolder) {
+            event.setCancelled(true);
+        }
+    }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {

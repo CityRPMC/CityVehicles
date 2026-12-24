@@ -44,7 +44,8 @@ public final class FloodgateBridge {
             if (api == null) return false;
             Object result = IS_FLOODGATE_PLAYER.invoke(api, uuid);
             return Boolean.TRUE.equals(result);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("Floodgate", "isBedrockPlayer", t);
             return false;
         }
     }

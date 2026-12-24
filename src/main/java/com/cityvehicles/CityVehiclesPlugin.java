@@ -150,6 +150,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         CityPermissions.setKeysGrantDriving(getConfig().getBoolean("ownership.keys-grant-driving", false));
         applyVehiclesPlusCalibration();
         this.vehicleManager = new VehicleManager(databaseManager, vehicleRenderer);
+        this.vehicleManager.setPlugin(this);
         this.vehicleManager.setWorldGuardBridge(worldGuardBridge);
         this.vehicleManager.setActiveVehicleLimit(getConfig().getInt("limits.default-active-vehicles", 2));
         apiInstance = this.vehicleManager;
@@ -270,10 +271,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> garageBayManager.tickBays(), 4L, 2L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 trafficManager.tickWandPreview(stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND), 10L, 10L);
-        if (getConfig().getBoolean("radio.enabled", true)) {
-            Bukkit.getScheduler().runTaskTimer(this, () ->
-                    radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
-        }
+        // Always schedule radio loop and check config dynamically so /cvadmin reload toggles it live
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (getConfig().getBoolean("radio.enabled", true)) {
+                radioManager.tickRadio(vehicleManager.getActiveVehicles());
+            }
+        }, 10L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 agreementManager.tick(System.currentTimeMillis()), 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
@@ -305,7 +308,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }, 1200L, 1200L);
 
         Bukkit.getScheduler().runTaskLater(this, () -> {
-            economyBridge.hookVault();
+            if (!economyBridge.isAvailable()) {
+                economyBridge.hookVault();
+            }
             int parked = vehicleManager.spawnPersistentVehiclesInLoadedChunks();
             if (parked > 0) {
                 getLogger().info("Respawned " + parked + " persistent parked vehicles in loaded chunks.");

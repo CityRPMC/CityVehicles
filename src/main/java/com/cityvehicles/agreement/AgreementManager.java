@@ -301,7 +301,12 @@ public class AgreementManager implements VehicleAccessPolicy {
         }
         OfflinePlayer lessor = Bukkit.getOfflinePlayer(UUID.fromString(offer.lessorUuid));
         if (offer.upfrontPrice > 0.0) {
-            creditLessor(lessor, ov, offer.upfrontPrice, "Contract #" + offer.shortId());
+            PaymentKind upfrontKind = switch (offer.type) {
+                case RENTAL -> PaymentKind.RENTAL_UPFRONT;
+                case LEASE -> PaymentKind.LEASE_UPFRONT;
+                case FINANCE -> PaymentKind.FINANCE_UPFRONT;
+            };
+            creditLessor(lessor, ov, offer.upfrontPrice, "Contract #" + offer.shortId(), upfrontKind);
         }
         offer.escrowHeld = offer.depositAmount;
         offer.status = VehicleAgreement.Status.ACTIVE;
@@ -327,11 +332,11 @@ public class AgreementManager implements VehicleAccessPolicy {
 
         lessee.playSound(lessee.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.2f);
         lessee.sendMessage(MM.deserialize("<green>✔ Accepted " + offer.type.name() + " contract <gold>#" + offer.shortId()
-                + "</gold> for <white>" + ov.getLicensePlate() + "</white>!"));
+                + "</gold> for <white>" + com.cityvehicles.message.MessageService.escape(ov.getLicensePlate()) + "</white>!"));
         Player lessorOnline = lessor.getPlayer();
         if (lessorOnline != null) {
-            lessorOnline.sendMessage(MM.deserialize("<green>✔ <white>" + lessee.getName() + "</white> accepted contract <gold>#"
-                    + offer.shortId() + "</gold> (" + ov.getLicensePlate() + ")."));
+            lessorOnline.sendMessage(MM.deserialize("<green>✔ <white>" + com.cityvehicles.message.MessageService.escape(lessee.getName()) + "</white> accepted contract <gold>#"
+                    + offer.shortId() + "</gold> (" + com.cityvehicles.message.MessageService.escape(ov.getLicensePlate()) + ")."));
         }
         return true;
     }
@@ -424,7 +429,7 @@ public class AgreementManager implements VehicleAccessPolicy {
         }
         OwnedVehicle ov = vehicleManager.getOwnedVehicle(UUID.fromString(a.vehicleUuid)).orElse(null);
         OfflinePlayer lessor = Bukkit.getOfflinePlayer(UUID.fromString(a.lessorUuid));
-        creditLessor(lessor, ov, due, "Finance payment #" + a.shortId());
+        creditLessor(lessor, ov, due, "Finance payment #" + a.shortId(), PaymentKind.FINANCE_PAYMENT);
 
         a.remainingBalance = Math.max(0.0, Math.round((a.remainingBalance - due) * 100.0) / 100.0);
         a.missedPayments = 0;
@@ -482,7 +487,10 @@ public class AgreementManager implements VehicleAccessPolicy {
             return;
         }
         if (economy.withdraw(lessee, due)) {
-            creditLessor(lessor, ov, due, "Installment #" + a.shortId());
+            PaymentKind instKind = a.type == VehicleAgreement.Type.FINANCE
+                    ? PaymentKind.FINANCE_PAYMENT
+                    : PaymentKind.LEASE_INSTALLMENT;
+            creditLessor(lessor, ov, due, "Installment #" + a.shortId(), instKind);
             a.missedPayments = 0;
             a.nextDueAt = nowMs + a.intervalMs;
             if (a.type == VehicleAgreement.Type.FINANCE) {
@@ -508,7 +516,8 @@ public class AgreementManager implements VehicleAccessPolicy {
             } else {
                 if (ov != null) {
                     returnTrunkItemsSafe(ov, UUID.fromString(a.lesseeUuid), "Finance default repossession");
-                    vehicleManager.despawnVehicle(ov.getVehicleUuid());
+                    vehicleManager.forceDespawnVehicle(ov.getVehicleUuid(),
+                            com.cityvehicles.api.event.VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
                     transferTitleInternal(ov, UUID.fromString(a.lessorUuid));
                 }
                 closeAgreement(a, VehicleAgreement.Status.DEFAULTED, "Missed " + a.missedPayments + " payments; title repossessed");
@@ -543,18 +552,31 @@ public class AgreementManager implements VehicleAccessPolicy {
 
         if (ov != null) {
             returnTrunkItemsSafe(ov, lesseeId, "Contract #" + a.shortId() + " ended");
-            vehicleManager.despawnVehicle(ov.getVehicleUuid());
+            vehicleManager.forceDespawnVehicle(ov.getVehicleUuid(),
+                    com.cityvehicles.api.event.VehicleDespawnEvent.DespawnReason.RETURNED_TO_GARAGE, true);
             ov.rekey();
             vehicleManager.saveOwnedVehicle(ov);
         }
         double endHp = ov != null ? ov.getCurrentHealth() : a.startHealth;
         double[] split = computeEscrowSettlement(a.escrowHeld, a.startHealth, endHp, a.damageRatePerHp, forfeitDeposit);
-        if (split[0] > 0.0) creditLessor(lessor, ov, split[0], "Deposit deduction #" + a.shortId());
-        if (split[1] > 0.0) economy.deposit(lessee, split[1]);
-        a.escrowHeld = 0.0;
+        if (split[0] > 0.0) {
+            creditLessor(lessor, ov, split[0], "Deposit deduction #" + a.shortId(), PaymentKind.DEPOSIT_DEDUCTION);
+        }
+        boolean refundOk = true;
+        if (split[1] > 0.0) {
+            refundOk = economy.deposit(lessee, split[1]);
+            if (!refundOk && logger != null) {
+                logger.warning(String.format(
+                        "Failed to refund escrow %.2f to lessee %s for contract #%s — retaining on agreement for admin payout!",
+                        split[1], lesseeId, a.shortId()));
+            }
+        }
+        // Retain unpaid escrow refund on the agreement record so nothing silently vanishes
+        a.escrowHeld = refundOk ? 0.0 : split[1];
 
         closeAgreement(a, finalStatus, reason + String.format(" (escrow -> lessor %.2f, lessee %.2f)", split[0], split[1]));
-        notifyBoth(a, "<aqua>📄 Contract #" + a.shortId() + " (" + a.plate + ") " + finalStatus.name() + ": " + reason
+        notifyBoth(a, "<aqua>📄 Contract #" + a.shortId() + " (" + com.cityvehicles.message.MessageService.escape(a.plate) + ") " + finalStatus.name() + ": "
+                + com.cityvehicles.message.MessageService.escape(reason)
                 + (split[1] > 0.0 ? " | Deposit refunded: <green>" + economy.format(split[1]) + "</green>" : "")
                 + (split[0] > 0.0 ? " | Damage/forfeit to owner: <gold>" + economy.format(split[0]) + "</gold>" : ""));
     }
@@ -606,6 +628,15 @@ public class AgreementManager implements VehicleAccessPolicy {
 
     public enum PayoutTarget { CORP, TREASURY, PLAYER }
 
+    public enum PaymentKind {
+        RENTAL_UPFRONT,
+        LEASE_UPFRONT,
+        LEASE_INSTALLMENT,
+        FINANCE_UPFRONT,
+        FINANCE_PAYMENT,
+        DEPOSIT_DEDUCTION
+    }
+
     /** Pure testable routing decision: corp garage > CityTaxes treasury (when opted in) > player lessor. */
     public static PayoutTarget resolvePayoutTarget(
             String garageName,
@@ -613,16 +644,31 @@ public class AgreementManager implements VehicleAccessPolicy {
             boolean routeRentalsToTreasury,
             boolean taxesAvailable
     ) {
+        return resolvePayoutTarget(garageName, corpAvailable, routeRentalsToTreasury, taxesAvailable, PaymentKind.RENTAL_UPFRONT);
+    }
+
+    /**
+     * Pure testable routing decision respecting {@link PaymentKind}:
+     * {@code route-rentals-to-treasury} only redirects {@link PaymentKind#RENTAL_UPFRONT} payments,
+     * never lease installments, finance payments, or damage/deposit deductions.
+     */
+    public static PayoutTarget resolvePayoutTarget(
+            String garageName,
+            boolean corpAvailable,
+            boolean routeRentalsToTreasury,
+            boolean taxesAvailable,
+            PaymentKind kind
+    ) {
         if (garageName != null && garageName.toLowerCase(java.util.Locale.ROOT).startsWith("corp:") && corpAvailable) {
             return PayoutTarget.CORP;
         }
-        if (routeRentalsToTreasury && taxesAvailable) {
+        if (routeRentalsToTreasury && taxesAvailable && kind == PaymentKind.RENTAL_UPFRONT) {
             return PayoutTarget.TREASURY;
         }
         return PayoutTarget.PLAYER;
     }
 
-    private void creditLessor(OfflinePlayer lessor, OwnedVehicle ov, double amount, String reason) {
+    private void creditLessor(OfflinePlayer lessor, OwnedVehicle ov, double amount, String reason, PaymentKind kind) {
         FileConfiguration cfg = configSupplier != null ? configSupplier.get() : null;
         boolean routeTreasury = cfg != null && cfg.getBoolean("integrations.citytaxes.route-rentals-to-treasury", false);
         String gName = ov != null ? ov.getGarageName() : null;
@@ -630,15 +676,25 @@ public class AgreementManager implements VehicleAccessPolicy {
                 gName,
                 corpBridge != null,
                 routeTreasury,
-                taxesBridge != null && taxesBridge.isAvailable()
+                taxesBridge != null && taxesBridge.isAvailable(),
+                kind
         );
         if (target == PayoutTarget.CORP && gName != null) {
             String corp = gName.substring(5).trim();
             if (corpBridge.depositToCorporation(corp, lessor, amount, reason)) return;
+            if (logger != null) {
+                logger.warning("CityCorp deposit failed for corp=" + corp + " amount=" + amount + " reason=" + reason + "; falling back to player lessor.");
+            }
         } else if (target == PayoutTarget.TREASURY) {
             if (taxesBridge.depositToTreasury(lessor, amount, reason)) return;
+            if (logger != null) {
+                logger.warning("CityTaxes treasury deposit failed for amount=" + amount + " reason=" + reason + "; falling back to player lessor.");
+            }
         }
-        economy.deposit(lessor, amount);
+        com.cityvehicles.economy.Payments.depositOrLog(
+                economy.deposit(lessor, amount),
+                logger,
+                "creditLessor lessor=" + lessor.getUniqueId() + " amount=" + amount + " reason=" + reason);
     }
 
     private void notifyBoth(VehicleAgreement a, String msg) {

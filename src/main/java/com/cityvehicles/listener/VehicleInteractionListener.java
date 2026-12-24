@@ -666,17 +666,7 @@ public class VehicleInteractionListener implements Listener {
                 return true;
             }
             case REPAIR_KIT -> {
-                if (repairManager != null) {
-                    return repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.ALL);
-                }
-                owned.restoreAllComponents(tpl.stats().maxHealth());
-                vehicle.setWaterStalled(false);
-                vehicle.setEngineOnFire(false);
-                vehicleManager.saveOwnedVehicle(owned);
-                held.setAmount(held.getAmount() - 1);
-                player.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_ANVIL_USE, 1.0f, 1.2f);
-                player.sendMessage(MM.deserialize("<green>🔧 Repaired vehicle to 100% and cleared all faults!"));
-                return true;
+                return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.ALL);
             }
             case TIRE_KIT -> {
                 return repairManager != null && repairManager.startRepair(player, vehicle, garage, com.cityvehicles.repair.RepairManager.RepairTarget.TIRES);

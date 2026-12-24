@@ -42,7 +42,10 @@ All 39 fleet vehicles ship with seamless pixel-art atlases, curved wheel arches,
 - **Active Vehicle:** `speed`, `speed_preferred`, `odometer`, `odometer_mi`, `gear`, `cruise_speed`, `fuel`, `fuel_max`, `fuel_pct`, `health`, `health_max`, `health_pct`, `engine_health`, `body_health`, `tire_health`, `battery_health`, `name`, `plate`, `template`, `template_id`, `vipfx`, `locked`
 
 ## Building from Source
+Requires **Java 25** (Gradle toolchain) and **Python 3.10+** (pure stdlib, no pip dependencies) to rebuild the resource pack.
 ```bash
-python3 scripts/build_default_pack.py
+# Optional: rebuild src/main/resources/pack/CityVehicles-Pack.zip from assets_bbmodel/
+./gradlew buildResourcePack   # or: python3 scripts/build_default_pack.py
+
 ./gradlew clean test shadowJar
 ```

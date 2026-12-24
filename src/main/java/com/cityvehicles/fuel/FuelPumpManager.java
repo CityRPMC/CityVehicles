@@ -160,11 +160,22 @@ public class FuelPumpManager {
 
     private void routeRevenue(Player player, FuelPump pump, double cost, FileConfiguration config) {
         if (cost <= 0.0) return;
-        String reason = "Fuel pump (" + pump.fuelType() + ")";
+        String reason = "Fuel pump (" + pump.fuelType() + ") @" + pump.key();
         if (pump.corpName() != null && !pump.corpName().isBlank() && corpBridge != null) {
-            corpBridge.depositToCorporation(pump.corpName(), player, cost, reason);
-        } else if (taxesBridge != null && config.getBoolean("integrations.citytaxes.route-fuel-to-treasury", false)) {
-            taxesBridge.depositToTreasury(player, cost, reason);
+            boolean ok = corpBridge.depositToCorporation(pump.corpName(), player, cost, reason);
+            if (ok) return;
+            if (logger != null) {
+                logger.warning("Fuel pump corp deposit failed (corp=" + pump.corpName() + ", pump=" + pump.key()
+                        + ", player=" + player.getName() + ", amount=" + cost + "); attempting treasury fallback.");
+            }
+        }
+        if (taxesBridge != null && taxesBridge.isAvailable()
+                && config.getBoolean("integrations.citytaxes.route-fuel-to-treasury", false)) {
+            boolean ok = taxesBridge.depositToTreasury(player, cost, reason);
+            if (!ok && logger != null) {
+                logger.warning("Fuel pump treasury deposit failed (pump=" + pump.key()
+                        + ", player=" + player.getName() + ", amount=" + cost + ").");
+            }
         }
     }
 

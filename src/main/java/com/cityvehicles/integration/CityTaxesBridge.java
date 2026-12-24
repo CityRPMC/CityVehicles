@@ -10,6 +10,10 @@ import java.lang.reflect.Method;
  * Zero-hard-dependency reflective soft-hook bridge to {@code CityTaxes}.
  * Routes sales taxes, speed camera fines, impound buyouts, and vanity plate fees
  * directly into the city treasury ({@code TaxMan#deposit(OfflinePlayer, double)}).
+ *
+ * <p><b>Verified against CityTaxes source:</b> {@code TaxPlayer#deposit(OfflinePlayer, double)}
+ * calls {@code VaultAddon#deposit(this.getOfflinePlayer(), amount)} — it only credits the
+ * treasury account and never withdraws from the payer, so there is no double-charge risk.
  */
 public class CityTaxesBridge {
 
@@ -37,7 +41,8 @@ public class CityTaxesBridge {
             }
             initialized = true;
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityTaxes", "ensureHooked", t);
             initialized = false;
             return false;
         }
@@ -56,7 +61,8 @@ public class CityTaxesBridge {
             if (taxMan == null) return false;
             Method depM = taxManDepositMethod != null ? taxManDepositMethod : taxMan.getClass().getMethod("deposit", OfflinePlayer.class, double.class);
             return Boolean.TRUE.equals(depM.invoke(taxMan, payer, amount));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityTaxes", "depositToTreasury", t);
             return false;
         }
     }

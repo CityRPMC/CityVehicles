@@ -759,19 +759,35 @@ final class AdminOpsCommands {
             sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin audit <plate|player|uuid>"));
             return;
         }
-        try {
-            var rows = auditLog.query(args[1], 15);
-            if (rows.isEmpty()) {
-                sender.sendMessage(MM.deserialize("<gray>No audit entries found for '" + args[1] + "'."));
-                return;
+        String needle = args[1];
+        String safeNeedle = MessageService.escape(needle);
+        auditLog.queryAsync(needle, 15, rows -> {
+            Runnable send = () -> {
+                if (rows.isEmpty()) {
+                    sender.sendMessage(MM.deserialize("<gray>No audit entries found for '" + safeNeedle + "'."));
+                    return;
+                }
+                sender.sendMessage(MM.deserialize("<aqua>═══ Audit Log (" + safeNeedle + ") ═══"));
+                for (var r : rows) {
+                    sender.sendMessage(MM.deserialize("<gray>[" + MessageService.escape(r.action()) + "] <gold>"
+                            + MessageService.escape(r.plate()) + "</gold> <white>"
+                            + MessageService.escape(r.actor()) + " <gray>"
+                            + MessageService.escape(r.details())));
+                }
+            };
+            if (Bukkit.getServer() != null) {
+                Bukkit.getScheduler().runTask(plugin, send);
+            } else {
+                send.run();
             }
-            sender.sendMessage(MM.deserialize("<aqua>═══ Audit Log (" + args[1] + ") ═══"));
-            for (var r : rows) {
-                sender.sendMessage(MM.deserialize("<gray>[" + r.action() + "] <gold>" + r.plate() + "</gold> <white>" + r.actor() + " <gray>" + r.details()));
+        }, err -> {
+            Runnable send = () -> sender.sendMessage(MM.deserialize("<red>Audit query failed: " + MessageService.escape(err.getMessage())));
+            if (Bukkit.getServer() != null) {
+                Bukkit.getScheduler().runTask(plugin, send);
+            } else {
+                send.run();
             }
-        } catch (Exception e) {
-            sender.sendMessage(MM.deserialize("<red>Audit query failed: " + e.getMessage()));
-        }
+        });
     }
 
     private void handleTicketAdmin(CommandSender sender, String[] args) {

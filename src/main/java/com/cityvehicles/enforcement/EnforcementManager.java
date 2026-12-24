@@ -200,6 +200,10 @@ public class EnforcementManager {
         String key = cam.id().toLowerCase(Locale.ROOT) + ":" + vehicleUuid;
         long last = cameraCooldowns.getOrDefault(key, 0L);
         if (nowMs - last < CAMERA_COOLDOWN_MS) return false;
+        // Opportunistically prune expired cooldowns so the map stays bounded
+        if (cameraCooldowns.size() > 64) {
+            cameraCooldowns.entrySet().removeIf(e -> nowMs - e.getValue() >= CAMERA_COOLDOWN_MS);
+        }
         cameraCooldowns.put(key, nowMs);
         return true;
     }
@@ -226,30 +230,32 @@ public class EnforcementManager {
 
             double fine = cam.fineAmount();
             boolean paid = false;
-            if (driver != null && fine > 0.0 && economy != null) {
-                paid = economy.withdraw(driver, fine);
-                if (paid && taxesBridge != null) {
-                    taxesBridge.depositToTreasury(driver, fine, "Speed camera " + cam.id());
-                }
+            // Obscured drivers are never billed directly — issue an unpaid ticket to the registered owner/plate.
+            if (!obscured && driver != null && fine > 0.0 && economy != null) {
+                com.cityvehicles.economy.Payments.TransferResult res = com.cityvehicles.economy.Payments.transferToTreasury(
+                        economy, taxesBridge, driver, fine, "Speed camera " + cam.id(), null, null, owned, logger);
+                paid = res.success();
             }
             if (ticketManager != null && fine > 0.0) {
                 ticketManager.issue(owned, "SpeedCam:" + cam.id(), fine,
-                        String.format("Speeding %.0f/%.0f km/h", absSpeed, cam.limitKmh()), paid);
+                        String.format("Speeding %.0f/%.0f km/h%s", absSpeed, cam.limitKmh(), obscured ? " (obscured)" : ""), paid);
             }
             if (driver != null) {
                 driver.playSound(driver.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 0.55f);
-                String plate = owned.getLicensePlate() != null ? owned.getLicensePlate() : "UNKNOWN";
+                String plate = com.cityvehicles.message.MessageService.escape(
+                        owned.getLicensePlate() != null ? owned.getLicensePlate() : "UNKNOWN");
+                String camId = com.cityvehicles.message.MessageService.escape(cam.id());
                 if (obscured) {
                     driver.sendMessage(MM.deserialize(String.format(
-                            "<gold>📸 Speed Camera [%s]: <yellow>Plate <white>%s</white> clocked at <red>%.0f km/h</red> (limit %.0f). <gray>(Driver identity obscured)",
-                            cam.id(), plate, absSpeed, cam.limitKmh())));
+                            "<gold>📸 Speed Camera [%s]: <yellow>Plate <white>%s</white> clocked at <red>%.0f km/h</red> (limit %.0f). <gray>(Driver identity obscured — unpaid ticket mailed to owner)",
+                            camId, plate, absSpeed, cam.limitKmh())));
                 } else {
                     String feeText = fine > 0.0 && economy != null
                             ? (paid ? " Fine paid: <gold>" + economy.format(fine) + "</gold>." : " Ticket issued (unpaid): <red>" + economy.format(fine) + "</red> — pay via <yellow>/cv tickets</yellow>.")
                             : "";
                     driver.sendMessage(MM.deserialize(String.format(
                             "<red>📸 Speed Camera [%s]: <yellow>Clocked at <red>%.0f km/h</red> in a <white>%.0f km/h</white> zone!%s",
-                            cam.id(), absSpeed, cam.limitKmh(), feeText)));
+                            camId, absSpeed, cam.limitKmh(), feeText)));
                 }
             }
             break;

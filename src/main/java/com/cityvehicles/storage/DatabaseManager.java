@@ -19,6 +19,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,28 +135,32 @@ public class DatabaseManager {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_owner ON cv_vehicles(owner_uuid);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_cv_vehicles_garage ON cv_vehicles(garage_name);");
 
-            // Safe forward migration for existing databases missing newer columns
-            String[] migrations = {
-                    "ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);",
-                    "ALTER TABLE cv_vehicles ADD COLUMN shared_drivers_json TEXT;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN key_generation INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN impounded_at INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN impound_hold_until INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN impound_zone_id VARCHAR(64);",
-                    "ALTER TABLE cv_vehicles ADD COLUMN registration_expires INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN insured_until INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN insurance_claim_used INTEGER NOT NULL DEFAULT 0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN engine_health REAL NOT NULL DEFAULT 100.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN body_health REAL NOT NULL DEFAULT 100.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;",
-                    "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"
+            // Safe forward migration for existing databases using PRAGMA table_info instead of swallowing SQL errors
+            Set<String> existingCols = new HashSet<>();
+            try (ResultSet cols = stmt.executeQuery("PRAGMA table_info(cv_vehicles)")) {
+                while (cols.next()) {
+                    existingCols.add(cols.getString("name").toLowerCase(Locale.ROOT));
+                }
+            }
+            String[][] migrations = {
+                    {"vip_fx_id", "ALTER TABLE cv_vehicles ADD COLUMN vip_fx_id VARCHAR(32);"},
+                    {"shared_drivers_json", "ALTER TABLE cv_vehicles ADD COLUMN shared_drivers_json TEXT;"},
+                    {"key_generation", "ALTER TABLE cv_vehicles ADD COLUMN key_generation INTEGER NOT NULL DEFAULT 0;"},
+                    {"impounded_at", "ALTER TABLE cv_vehicles ADD COLUMN impounded_at INTEGER NOT NULL DEFAULT 0;"},
+                    {"impound_hold_until", "ALTER TABLE cv_vehicles ADD COLUMN impound_hold_until INTEGER NOT NULL DEFAULT 0;"},
+                    {"impound_zone_id", "ALTER TABLE cv_vehicles ADD COLUMN impound_zone_id VARCHAR(64);"},
+                    {"registration_expires", "ALTER TABLE cv_vehicles ADD COLUMN registration_expires INTEGER NOT NULL DEFAULT 0;"},
+                    {"insured_until", "ALTER TABLE cv_vehicles ADD COLUMN insured_until INTEGER NOT NULL DEFAULT 0;"},
+                    {"insurance_claim_used", "ALTER TABLE cv_vehicles ADD COLUMN insurance_claim_used INTEGER NOT NULL DEFAULT 0;"},
+                    {"engine_health", "ALTER TABLE cv_vehicles ADD COLUMN engine_health REAL NOT NULL DEFAULT 100.0;"},
+                    {"body_health", "ALTER TABLE cv_vehicles ADD COLUMN body_health REAL NOT NULL DEFAULT 100.0;"},
+                    {"tire_health", "ALTER TABLE cv_vehicles ADD COLUMN tire_health REAL NOT NULL DEFAULT 100.0;"},
+                    {"battery_health", "ALTER TABLE cv_vehicles ADD COLUMN battery_health REAL NOT NULL DEFAULT 100.0;"},
+                    {"odometer_km", "ALTER TABLE cv_vehicles ADD COLUMN odometer_km REAL NOT NULL DEFAULT 0.0;"}
             };
-            for (String ddl : migrations) {
-                try {
-                    stmt.execute(ddl);
-                } catch (SQLException ignored) {
-                    // Column already exists
+            for (String[] m : migrations) {
+                if (!existingCols.contains(m[0])) {
+                    stmt.execute(m[1]);
                 }
             }
 
@@ -487,10 +493,12 @@ public class DatabaseManager {
                     v.setRegistrationExpiresMs(rs.getLong("registration_expires"));
                     v.setInsuredUntilMs(rs.getLong("insured_until"));
                     v.setInsuranceClaimUsed(rs.getInt("insurance_claim_used") != 0);
-                    v.setEngineHealth(rs.getDouble("engine_health"));
-                    v.setBodyHealth(rs.getDouble("body_health"));
-                    v.setTireHealth(rs.getDouble("tire_health"));
-                    v.setBatteryHealth(rs.getDouble("battery_health"));
+                    v.setComponentHealthRaw(
+                            rs.getDouble("engine_health"),
+                            rs.getDouble("body_health"),
+                            rs.getDouble("tire_health"),
+                            rs.getDouble("battery_health")
+                    );
                     v.setOdometerKm(rs.getDouble("odometer_km"));
                 } catch (SQLException ignored) {
                 }
@@ -668,6 +676,28 @@ public class DatabaseManager {
         }
     }
 
+    /** Inserts a ticket asynchronously using a pre-allocated ID so the main thread never stalls. */
+    public void insertTicketAsync(TicketRow row) {
+        if (row == null) return;
+        asyncWriter.execute(() -> {
+            String sql = "INSERT OR REPLACE INTO cv_tickets (id, vehicle_uuid, plate, owner_uuid, issuer, amount, reason, issued_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setLong(1, row.id());
+                ps.setString(2, row.vehicleUuid() != null ? row.vehicleUuid().toString() : null);
+                ps.setString(3, row.plate());
+                ps.setString(4, row.ownerUuid() != null ? row.ownerUuid().toString() : null);
+                ps.setString(5, row.issuer());
+                ps.setDouble(6, row.amount());
+                ps.setString(7, row.reason());
+                ps.setLong(8, row.issuedAt());
+                ps.setLong(9, row.paidAt());
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.warning("Failed to insert ticket #" + row.id() + ": " + e.getMessage());
+            }
+        });
+    }
+
     public void markTicketPaidAsync(long id, long paidAt) {
         asyncWriter.execute(() -> {
             try (Connection c = getConnection();
@@ -743,6 +773,18 @@ public class DatabaseManager {
             }
         }
         return out;
+    }
+
+    /** Runs {@link #queryAudit(String, int)} on the background writer thread so admin lookups never stall a tick. */
+    public void queryAuditAsync(String needle, int limit, Consumer<List<AuditRow>> onResult, Consumer<Throwable> onError) {
+        asyncWriter.execute(() -> {
+            try {
+                List<AuditRow> rows = queryAudit(needle, limit);
+                if (onResult != null) onResult.accept(rows);
+            } catch (Throwable t) {
+                if (onError != null) onError.accept(t);
+            }
+        });
     }
 
     public void addPendingItemsAsync(UUID owner, ItemStack[] items, String reason) {
@@ -824,6 +866,22 @@ public class DatabaseManager {
             }
             return new ItemStack[27];
         }
+    }
+
+    /** Runs {@link #takePendingItems(UUID)} on the background writer thread so player joins never stall a tick. */
+    public void takePendingItemsAsync(UUID owner, Consumer<List<ItemStack[]>> onLoaded, Consumer<Throwable> onError) {
+        if (owner == null) {
+            if (onLoaded != null) onLoaded.accept(List.of());
+            return;
+        }
+        asyncWriter.execute(() -> {
+            try {
+                List<ItemStack[]> items = takePendingItems(owner);
+                if (onLoaded != null) onLoaded.accept(items);
+            } catch (Throwable t) {
+                if (onError != null) onError.accept(t);
+            }
+        });
     }
 
     // =========================================================================

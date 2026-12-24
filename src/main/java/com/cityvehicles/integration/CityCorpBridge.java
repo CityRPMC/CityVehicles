@@ -50,7 +50,8 @@ public class CityCorpBridge {
                 getCorporationByNameMethod = corpManager.getClass().getMethod("getCorporation", String.class);
                 initialized = true;
                 return true;
-            } catch (Throwable ignored2) {
+            } catch (Throwable t2) {
+                BridgeLogger.logFailureOnce("CityCorp", "ensureHooked", t2);
                 initialized = false;
                 return false;
             }
@@ -63,7 +64,8 @@ public class CityCorpBridge {
             Object corpManager = getCorpManagerMethod.invoke(null);
             if (corpManager == null) return null;
             return getCorporationByNameMethod.invoke(corpManager, corpName.trim());
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityCorp", "resolveCorporation", t);
             return null;
         }
     }
@@ -87,7 +89,8 @@ public class CityCorpBridge {
 
             Method staffM = corpGetStaffUuidMethod != null ? corpGetStaffUuidMethod : corp.getClass().getMethod("getStaff", UUID.class);
             return staffM.invoke(corp, playerId) != null;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityCorp", "isCorpMember", t);
             return false;
         }
     }
@@ -99,7 +102,8 @@ public class CityCorpBridge {
         try {
             Method depM = corpDepositMethod != null ? corpDepositMethod : corp.getClass().getMethod("deposit", OfflinePlayer.class, double.class);
             return Boolean.TRUE.equals(depM.invoke(corp, payer, amount));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityCorp", "depositToCorporation", t);
             return false;
         }
     }

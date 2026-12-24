@@ -47,7 +47,8 @@ public class WorldGuardBridge {
             if (logger != null) {
                 logger.info("Hooked WorldGuard flags: cv-allow-vehicles, cityvehicles-spawn, cityvehicles-drive");
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("WorldGuard", "hookWorldGuard", t);
             this.wgHooked = false;
         }
     }
@@ -84,7 +85,8 @@ public class WorldGuardBridge {
                 double limit = toDouble(raw.get("limit-kmh"), 60.0);
                 speedZones.add(new SpeedZone(name, world, Math.min(minX, maxX), Math.max(minX, maxX),
                         Math.min(minZ, maxZ), Math.max(minZ, maxZ), limit));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                BridgeLogger.logFailureOnce("WorldGuard", "loadSpeedZones", e);
             }
         }
     }
@@ -134,6 +136,7 @@ public class WorldGuardBridge {
             Object res = testState.invoke(query, weLoc, null, arr);
             return !(res instanceof Boolean b) || b;
         } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("WorldGuard", "testStateFlag", t);
             return true;
         }
     }

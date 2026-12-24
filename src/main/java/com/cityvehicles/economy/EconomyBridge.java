@@ -29,7 +29,7 @@ public final class EconomyBridge {
     }
 
     public void hookVault() {
-        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
+        if (Bukkit.getServer() == null || Bukkit.getPluginManager().getPlugin("Vault") == null) {
             this.vaultEconomy = null;
             return;
         }

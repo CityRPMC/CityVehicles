@@ -341,8 +341,10 @@ public class PhysicsEngine {
         if (cfgBatteryDrainEnabled) {
             if (Math.abs(vehicle.getCurrentSpeedKmh()) > 5.0 && driver != null && !immobilized) {
                 owned.setBatteryHealth(owned.getBatteryHealth() + 0.008);
+                owned.syncOverallHealth(stats.maxHealth());
             } else if ((engineOff || driver == null) && (owned.isLightsEnabled() || owned.isSirensEnabled())) {
                 owned.setBatteryHealth(owned.getBatteryHealth() - 0.003);
+                owned.syncOverallHealth(stats.maxHealth());
             }
         }
 
@@ -360,8 +362,16 @@ public class PhysicsEngine {
         if (!immobilized && driver != null) {
             if (vehicle.isCruiseActive()) {
                 boolean handbrakePressed = jump && canDrift;
+                double zoneLimit = 0.0;
+                if (worldGuardBridge != null && loc.getWorld() != null) {
+                    var zoneOpt = worldGuardBridge.findSpeedZone(loc.getWorld().getName(), loc.getX(), loc.getZ());
+                    if (zoneOpt.isPresent()) {
+                        zoneLimit = zoneOpt.get().limitKmh();
+                    }
+                }
+                double effectiveCruiseTarget = resolveEffectiveCruiseTarget(vehicle.getCruiseSpeedKmh(), zoneLimit);
                 CruiseStepResult cruiseStep = stepSpeedWithCruise(
-                        speed, vehicle.getCruiseSpeedKmh(), maxSpeedKmh, accelRate, brakeRate,
+                        speed, effectiveCruiseTarget, maxSpeedKmh, accelRate, brakeRate,
                         forward, backward, handbrakePressed
                 );
                 speed = cruiseStep.nextSpeedKmh();
@@ -647,14 +657,45 @@ public class PhysicsEngine {
 
         if (free3dCategory) {
             Location nextLoc = loc.clone().add(dx, verticalDelta, dz);
+            // Prevent flying/sailing into unloaded chunks where tickAll would freeze the vehicle mid-air
+            if (!world.isChunkLoaded(Location.locToBlock(nextLoc.getX()) >> 4, Location.locToBlock(nextLoc.getZ()) >> 4)) {
+                vehicle.setCurrentSpeedKmh(0.0);
+                vehicle.setVerticalVelocity(0.0);
+                if (driver != null && tick % 40L == 0L) {
+                    driver.sendActionBar(MM.deserialize("<yellow>⚠ Waiting for chunk to load..."));
+                }
+                return;
+            }
             if (category == VehicleCategory.PLANE || category == VehicleCategory.HELICOPTER) {
-                // Horizontal wall/mountain collision (prevent clipping through buildings/terrain)
-                Location wallProbe = nextLoc.clone().add(0, 0.8, 0);
-                Block wallBlock = wallProbe.getBlock();
-                if (!wallBlock.isPassable() && wallBlock.getType().isSolid()) {
-                    handleCollision(vehicle, Math.abs(speed), nextLoc, null);
+                double halfW = Math.max(0.4, stats.hitboxWidth() * 0.45);
+                double halfL = Math.max(0.6, stats.hitboxLength() * 0.45);
+                double bodyH = Math.max(1.4, stats.hitboxHeight());
+                boolean movingFwd = speed >= 0.0;
+                boolean climbing = verticalDelta > 0.0;
+
+                // Multi-point wall & roof probe matching hitbox width/length/height
+                boolean hitWall = false;
+                boolean hitRoof = false;
+                for (double[] off : computeAircraftProbeOffsets(halfW, halfL, bodyH, movingFwd, climbing)) {
+                    Location probe = VehicleRenderer.computeWorldOffset(nextLoc, off[0], off[1], off[2]);
+                    Block b = probe.getBlock();
+                    if (!b.isPassable() && b.getType().isSolid()) {
+                        if (off[3] > 0.5) {
+                            hitRoof = true;
+                        } else {
+                            hitWall = true;
+                            handleCollision(vehicle, Math.abs(speed), probe, null);
+                            break;
+                        }
+                    }
+                }
+                if (hitWall) {
                     nextLoc.setX(loc.getX());
                     nextLoc.setZ(loc.getZ());
+                }
+                if (hitRoof) {
+                    nextLoc.setY(loc.getY());
+                    vehicle.setVerticalVelocity(0.0);
                 }
                 // True ground / roof / helipad touchdown clamping (fixes endless descent clipping!)
                 Block groundUnder = nextLoc.clone().subtract(0, 0.05, 0).getBlock();
@@ -1046,6 +1087,11 @@ public class PhysicsEngine {
 
         double nextX = loc.getX() + dx;
         double nextZ = loc.getZ() + dz;
+        if (!world.isChunkLoaded(Location.locToBlock(nextX) >> 4, Location.locToBlock(nextZ) >> 4)) {
+            vehicle.setCurrentSpeedKmh(0.0);
+            vehicle.setVerticalVelocity(0.0);
+            return;
+        }
 
         // Hybrid vanilla rail / guideway snapping for trams, metros, streetcars, and monorails
         if (isRailOrTransitVehicle(vehicle.getTemplate())) {
@@ -1124,6 +1170,46 @@ public class PhysicsEngine {
         vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.35f);
 
         vehicle.setLocation(new Location(world, nextX, nextY, nextZ, loc.getYaw(), loc.getPitch()));
+    }
+
+    /** Caps cruise-control target speed at the active WorldGuard speed-zone limit when present. */
+    public static double resolveEffectiveCruiseTarget(double requestedCruiseKmh, double speedZoneLimitKmh) {
+        if (speedZoneLimitKmh > 0.0) {
+            return Math.min(requestedCruiseKmh, speedZoneLimitKmh);
+        }
+        return requestedCruiseKmh;
+    }
+
+    /**
+     * Generates local collision probe offsets {@code [sideX, y, forwardZ, isRoof]} for aircraft wall and ceiling checks.
+     * Ensures wingtips/tails cannot clip walls and climbing cannot clip through roofs.
+     */
+    public static List<double[]> computeAircraftProbeOffsets(
+            double halfWidth,
+            double halfLength,
+            double bodyHeight,
+            boolean movingForward,
+            boolean climbing
+    ) {
+        List<double[]> probes = new ArrayList<>();
+        double bumperZ = movingForward ? halfLength : -halfLength;
+        double lowY = 0.6;
+        double midY = Math.max(1.2, bodyHeight * 0.65);
+        for (double side : new double[]{-halfWidth, 0.0, halfWidth}) {
+            probes.add(new double[]{side, lowY, bumperZ, 0.0});
+            probes.add(new double[]{side, midY, bumperZ, 0.0});
+        }
+        // Check wingtips along mid-fuselage for lateral wall clipping
+        probes.add(new double[]{-halfWidth, midY, 0.0, 0.0});
+        probes.add(new double[]{halfWidth, midY, 0.0, 0.0});
+        if (climbing) {
+            double roofY = Math.max(1.8, bodyHeight);
+            for (double side : new double[]{-halfWidth, 0.0, halfWidth}) {
+                probes.add(new double[]{side, roofY, halfLength * 0.7, 1.0});
+                probes.add(new double[]{side, roofY, -halfLength * 0.7, 1.0});
+            }
+        }
+        return probes;
     }
 
     /** Effective surface speed multiplier (boats run at full speed on water and crawl on dry land). */

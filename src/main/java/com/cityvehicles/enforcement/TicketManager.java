@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
 /**
@@ -26,6 +27,7 @@ public class TicketManager {
     private final DatabaseManager database;
     private final Logger logger;
     private final Map<Long, TicketRow> tickets = new ConcurrentHashMap<>();
+    private final AtomicLong nextId = new AtomicLong(0L);
     private AuditLog auditLog;
 
     public TicketManager(DatabaseManager database, Logger logger) {
@@ -39,28 +41,32 @@ public class TicketManager {
 
     public void load() {
         tickets.clear();
+        long maxId = 0L;
         try {
             for (TicketRow row : database.loadTickets()) {
                 tickets.put(row.id(), row);
+                if (row.id() > maxId) maxId = row.id();
             }
         } catch (Exception e) {
             if (logger != null) logger.warning("Failed to load tickets: " + e.getMessage());
         }
+        nextId.set(maxId);
     }
 
     public TicketRow issue(OwnedVehicle vehicle, String issuer, double amount, String reason, boolean alreadyPaid) {
         long now = System.currentTimeMillis();
         UUID owner = vehicle != null ? vehicle.getOwnerUuid() : null;
-        long id = database.insertTicket(
-                vehicle != null ? vehicle.getVehicleUuid() : null,
-                vehicle != null ? vehicle.getLicensePlate() : null,
-                owner, issuer, Math.max(0.0, amount), reason, now, alreadyPaid ? now : 0L);
-        TicketRow row = new TicketRow(id, vehicle != null ? vehicle.getVehicleUuid() : null,
-                vehicle != null ? vehicle.getLicensePlate() : null, owner, issuer, Math.max(0.0, amount), reason, now, alreadyPaid ? now : 0L);
-        if (id > 0) tickets.put(id, row);
+        long id = nextId.incrementAndGet();
+        double safeAmount = Math.max(0.0, amount);
+        UUID vUuid = vehicle != null ? vehicle.getVehicleUuid() : null;
+        String plate = vehicle != null ? vehicle.getLicensePlate() : null;
+        long paidAt = alreadyPaid ? now : 0L;
+        TicketRow row = new TicketRow(id, vUuid, plate, owner, issuer, safeAmount, reason, now, paidAt);
+        tickets.put(id, row);
+        database.insertTicketAsync(row);
         if (auditLog != null) {
             auditLog.log(issuer, alreadyPaid ? "TICKET_PAID_ON_ISSUE" : "TICKET_ISSUED", vehicle,
-                    String.format("#%d $%.2f %s", id, amount, reason));
+                    String.format("#%d $%.2f %s", id, safeAmount, reason));
         }
         return row;
     }
@@ -97,19 +103,15 @@ public class TicketManager {
         return Optional.ofNullable(tickets.get(id));
     }
 
-    /** Pays a ticket from {@code payer}'s balance and routes the money to the CityTaxes treasury. */
+    /** Pays a ticket from {@code payer}'s balance and routes the money to the CityTaxes treasury (with auto-refund on failure). */
     public boolean pay(OfflinePlayer payer, long id, EconomyBridge economy, CityTaxesBridge taxes) {
         TicketRow t = tickets.get(id);
         if (t == null || t.isPaid()) return false;
-        if (t.amount() > 0.0 && !economy.withdraw(payer, t.amount())) return false;
-        if (t.amount() > 0.0 && taxes != null) {
-            taxes.depositToTreasury(payer, t.amount(), "Ticket #" + id);
-        }
+        com.cityvehicles.economy.Payments.TransferResult res = com.cityvehicles.economy.Payments.transferToTreasury(
+                economy, taxes, payer, t.amount(), "Ticket #" + id,
+                auditLog, "TICKET_PAID", null, logger);
+        if (!res.success()) return false;
         markPaid(id);
-        if (auditLog != null) {
-            auditLog.log(payer != null ? payer.getName() : "SYSTEM", "TICKET_PAID", null,
-                    String.format("#%d $%.2f plate=%s", id, t.amount(), t.plate()));
-        }
         return true;
     }
 

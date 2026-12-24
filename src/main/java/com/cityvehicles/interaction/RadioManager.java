@@ -102,6 +102,13 @@ public class RadioManager {
         return !muted && computeRadioVolume(distanceBlocks, hearingRadius) > 0f;
     }
 
+    /** Stops radio playback automatically when a vehicle has no occupants. */
+    public static boolean shouldPlayVehicleRadio(ActiveVehicle vehicle) {
+        return vehicle != null
+                && !vehicle.getSeatedPlayers().isEmpty()
+                && vehicle.getOwnedVehicle().getActiveRadioStation() != null;
+    }
+
     public void tickRadio(Collection<ActiveVehicle> activeVehicles) {
         tickCounter++;
         if (tickCounter % 6 != 0) return; // Play note beat every 6 ticks (200 BPM eighth-notes)
@@ -110,8 +117,8 @@ public class RadioManager {
         double maxDistSq = hearingRadius * hearingRadius;
 
         for (ActiveVehicle vehicle : activeVehicles) {
+            if (!shouldPlayVehicleRadio(vehicle)) continue;
             String stationId = vehicle.getOwnedVehicle().getActiveRadioStation();
-            if (stationId == null) continue;
             RadioStation station = stations.get(stationId);
             if (station == null) continue;
 

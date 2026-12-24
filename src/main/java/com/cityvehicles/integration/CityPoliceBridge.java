@@ -42,7 +42,8 @@ public class CityPoliceBridge {
             plugin = candidate;
             initialized = true;
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "ensureHooked", t);
             plugin = null;
             initialized = false;
             return false;
@@ -57,7 +58,8 @@ public class CityPoliceBridge {
         if (player == null || !ensureHooked() || isPoliceMethod == null) return false;
         try {
             return Boolean.TRUE.equals(isPoliceMethod.invoke(plugin, player));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "isPolice", t);
             return false;
         }
     }
@@ -66,7 +68,8 @@ public class CityPoliceBridge {
         if (playerId == null || !ensureHooked() || isOnDutyMethod == null) return false;
         try {
             return Boolean.TRUE.equals(isOnDutyMethod.invoke(plugin, playerId));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "isOnDuty", t);
             return false;
         }
     }
@@ -80,7 +83,8 @@ public class CityPoliceBridge {
         if (playerId == null || !ensureHooked() || isCuffedMethod == null) return false;
         try {
             return Boolean.TRUE.equals(isCuffedMethod.invoke(plugin, playerId));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "isCuffed", t);
             return false;
         }
     }
@@ -89,7 +93,8 @@ public class CityPoliceBridge {
         if (player == null || !ensureHooked() || isInStationMethod == null) return false;
         try {
             return Boolean.TRUE.equals(isInStationMethod.invoke(plugin, player));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "isInPoliceStation", t);
             return false;
         }
     }
@@ -98,7 +103,8 @@ public class CityPoliceBridge {
         if (playerId == null || !ensureHooked() || isIdentityObscuredMethod == null) return false;
         try {
             return Boolean.TRUE.equals(isIdentityObscuredMethod.invoke(plugin, playerId));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("CityPolice", "isIdentityObscured", t);
             return false;
         }
     }

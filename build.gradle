@@ -56,4 +56,11 @@ shadowJar {
     exclude 'org/sqlite/native/Linux-Musl/**'
 }
 
+tasks.register('buildResourcePack', Exec) {
+    group = 'build'
+    description = 'Rebuilds src/main/resources/pack/CityVehicles-Pack.zip via Python 3 (opt-in).'
+    workingDir = projectDir
+    commandLine 'python3', 'scripts/build_default_pack.py'
+}
+
 build.dependsOn shadowJar

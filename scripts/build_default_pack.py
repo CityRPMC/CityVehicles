@@ -97,7 +97,8 @@ def main() -> None:
 
     # 3. Generate the 10 GPU-animated VIP FX wraps across all 15 vehicles (150 body_fx models)
     fx_vehicles, fx_models = generate_vip_fx.append_vip_fx(zip_entries)
-    print(f"VIP FX wraps: 10 animated strips, {fx_vehicles} tintable vehicles, {fx_models} body_fx models")
+    from generate_vip_fx import FX_IDS
+    print(f"VIP FX wraps: {len(FX_IDS)} animated strips, {fx_vehicles} tintable vehicles, {fx_models} body_fx models")
 
     # 4. Auto-fit display.gui transforms on every body*.json model
     gui_fitted = 0
