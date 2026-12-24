@@ -258,16 +258,19 @@ traffic:
   despawn-radius: 104.0
   # Automatically halve traffic cap and pause spawns if server MSPT exceeds this threshold
   mspt-throttle-threshold: 38.0
-  # Block materials detected by /cvadmin road scan for automatic road graph generation
+  # Block materials detected by /cvadmin road scan (matched to map.cityrp.org worldpainted roads; SMOOTH_STONE excluded since it's sidewalk)
   road-scan-spacing: 12
   road-scan-materials:
+    - DEEPSLATE
+    - COBBLED_DEEPSLATE
+    - COBBLED_DEEPSLATE_SLAB
+    - BASALT
+    - YELLOW_TERRACOTTA
+    - BAMBOO_STAIRS
+    - SMOOTH_QUARTZ
+    - SMOOTH_QUARTZ_STAIRS
     - GRAY_CONCRETE
     - BLACK_CONCRETE
-    - CYAN_TERRACOTTA
-    - POLISHED_BLACKSTONE
-    - DEEPSLATE_TILES
-    - SMOOTH_STONE
-    - GRAY_CONCRETE_POWDER
   pool:
     - cv_sedan
     - cv_hatchback

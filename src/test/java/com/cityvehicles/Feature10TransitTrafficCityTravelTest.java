@@ -174,6 +174,9 @@ class Feature10TransitTrafficCityTravelTest {
             assertEquals(16.5, cfg.getDouble("transit.low-tps-instant-threshold"), 0.01);
             assertTrue(cfg.getBoolean("traffic.enabled", false));
             assertFalse(cfg.getBoolean("traffic.allow-player-boarding", true));
+            List<String> roadMats = cfg.getStringList("traffic.road-scan-materials");
+            assertTrue(roadMats.containsAll(List.of("DEEPSLATE", "COBBLED_DEEPSLATE", "YELLOW_TERRACOTTA", "SMOOTH_QUARTZ", "BAMBOO_STAIRS")));
+            assertFalse(roadMats.contains("SMOOTH_STONE"), "SMOOTH_STONE is sidewalk on map.cityrp.org and must be excluded");
             assertTrue(pl.getStringList("softdepend").contains("CityTravel"));
             assertTrue(pl.getStringList("softdepend").contains("Pl3xMap"));
         }

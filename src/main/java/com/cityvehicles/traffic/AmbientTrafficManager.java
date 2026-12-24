@@ -102,9 +102,10 @@ public class AmbientTrafficManager {
             "cv_luxury_suv", "cv_sport_coupe", "cv_muscle", "cv_taxi"
     );
     private Set<Material> cfgRoadScanMaterials = Set.of(
-            Material.GRAY_CONCRETE, Material.BLACK_CONCRETE, Material.CYAN_TERRACOTTA,
-            Material.POLISHED_BLACKSTONE, Material.DEEPSLATE_TILES, Material.SMOOTH_STONE,
-            Material.GRAY_CONCRETE_POWDER
+            Material.DEEPSLATE, Material.COBBLED_DEEPSLATE, Material.COBBLED_DEEPSLATE_SLAB,
+            Material.BASALT, Material.YELLOW_TERRACOTTA, Material.BAMBOO_STAIRS,
+            Material.SMOOTH_QUARTZ, Material.SMOOTH_QUARTZ_STAIRS,
+            Material.GRAY_CONCRETE, Material.BLACK_CONCRETE
     );
     private int cfgRoadScanSpacing = 12;
 
