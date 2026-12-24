@@ -1952,56 +1952,6 @@
       "inflate": 0
     },
     {
-      "name": "trim_hood_vent_r",
-      "parent": "trim_black",
-      "from": [
-        3.4,
-        14.12,
-        -6.8
-      ],
-      "to": [
-        5.4,
-        14.32,
-        -3.6
-      ],
-      "origin": [
-        4.4,
-        14.22,
-        -5.2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "inflate": 0
-    },
-    {
-      "name": "trim_hood_vent_l",
-      "parent": "trim_black",
-      "from": [
-        10.6,
-        14.12,
-        -6.8
-      ],
-      "to": [
-        12.6,
-        14.32,
-        -3.6
-      ],
-      "origin": [
-        11.6,
-        14.22,
-        -5.2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "inflate": 0
-    },
-    {
       "name": "paint_door_r",
       "parent": "body_paint",
       "from": [
@@ -4405,19 +4355,19 @@
       "name": "trim_kitty_hood_decal",
       "parent": "body",
       "from": [
-        4.8,
-        14.22,
-        -8.5
+        4.6,
+        14.21,
+        -8.8
       ],
       "to": [
-        11.2,
-        14.31,
-        -2.1
+        11.4,
+        14.29,
+        -2.0
       ],
       "origin": [
         8.0,
-        14.265,
-        -5.3
+        14.25,
+        -5.4
       ],
       "rotation": [
         0,

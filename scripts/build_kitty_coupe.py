@@ -206,6 +206,23 @@ def _cube(name: str, frm: list[float], to: list[float], uv: list[float], rot: li
 def main() -> None:
     DST.mkdir(parents=True, exist_ok=True)
     w, h, rows = _read_png_rgba(SRC / "texture.png")
+    raw = copy.deepcopy(json.loads((SRC / "raw_model.json").read_text()))
+    man = copy.deepcopy(json.loads((SRC / "manifest.json").read_text()))
+    man["id"] = "cv_kitty_coupe"
+
+    # Collect UV pixel bounding boxes for glass_* elements so translucent windshields stay clear
+    glass_boxes: list[tuple[int, int, int, int]] = []
+    for elem in raw.get("elements", []):
+        if elem.get("name", "").startswith("glass"):
+            for face in elem.get("faces", {}).values():
+                uv = face.get("uv")
+                if uv and len(uv) == 4:
+                    u0, v0, u1, v1 = uv
+                    x0 = max(0, int(min(u0, u1) * 16.0) - 1)
+                    y0 = max(0, int(min(v0, v1) * 16.0) - 1)
+                    x1 = min(w, int(max(u0, u1) * 16.0) + 1)
+                    y1 = min(h, int(max(v0, v1) * 16.0) + 1)
+                    glass_boxes.append((x0, y0, x1, y1))
 
     # 1. Aggressively recolor blue paint pixels -> bubblegum pink & hot pink!
     for y in range(h):
@@ -215,7 +232,9 @@ def main() -> None:
             if x >= 192 and y >= 192:
                 continue
             r, g, b, a = row[x * 4], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]
-            if a == 0:
+            if a < 250:
+                continue
+            if any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in glass_boxes):
                 continue
             # Detect blue/cyan Skyline paint pixels (b strongly exceeds r)
             if b > r + 22 and b >= g:
@@ -256,10 +275,10 @@ def main() -> None:
 
     _write_png_rgba(DST / "texture.png", w, h, rows)
 
-    # 3. Clone raw_model.json & manifest.json and add sculpted 3D Hello Kitty geometry!
-    raw = copy.deepcopy(json.loads((SRC / "raw_model.json").read_text()))
-    man = copy.deepcopy(json.loads((SRC / "manifest.json").read_text()))
-    man["id"] = "cv_kitty_coupe"
+    # 3. Remove hood vents so the show-car hood decal has zero clipping
+    removed = {"trim_hood_vent_r", "trim_hood_vent_l"}
+    raw["elements"] = [e for e in raw["elements"] if e.get("name") not in removed]
+    man["cubes"] = [c for c in man["cubes"] if c.get("name") not in removed]
 
     additions: list[tuple[dict, dict]] = []
 
@@ -297,7 +316,9 @@ def main() -> None:
     additions.append(_cube("trim_kitty_wing_stripe_l", [15.46, 17.3, 22.0], [15.58, 18.7, 24.7], UV_HOTPINK))
 
     # Crisp 32x32 Pixel-Art Hello Kitty Face Decal Plate on the Hood (flush above paint_hood y=14.2)
-    face_elem, face_mc = _cube("trim_kitty_hood_decal", [4.8, 14.22, -8.5], [11.2, 14.31, -2.1], UV_FACE)
+    face_elem, face_mc = _cube("trim_kitty_hood_decal", [4.6, 14.21, -8.8], [11.4, 14.29, -2.0], UV_FACE)
+    # Rotate 180 deg so ears/bow point back toward the windshield (+z) and chin faces the front bumper (-z)
+    face_elem["faces"]["up"]["rotation"] = 180
     # Only put the full face graphic on the `up` face so edges stay crisp pink
     for f in ("north", "east", "south", "west", "down"):
         face_elem["faces"][f]["uv"] = UV_PINK
