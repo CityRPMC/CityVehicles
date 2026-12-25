@@ -1,0 +1,320 @@
+# ==============================================================================
+# CityVehicles Domestic Minetorio Crafting Recipes (Migration-Ready Blueprint)
+# ==============================================================================
+# DO NOT DEPLOY TO PROD MINETORIO UNTIL CITYVEHICLES MIGRATION.
+#
+# Lineup: 16 domestic craftable vehicles (4 Apex, 4 Chubby, 1 Toyauto Forklift, 7 City).
+# All other brands (Fjord, Bends, Boles, Donda, Torche, Limbo, Bulgogi, GNW, Hauty,
+# G-Sun, SoobUwU, FunGuy, Mini, Land Roamer, BEEP, MOGG, Cyber, Bummer, BAD, marine,
+# and private aviation) stay dealership / import-export RP only.
+#
+# Scaling: Tier A progressive Raw BOM (computed from CityCorp Week Ending Sun 20 Dec 2026.csv
+# Avg Buy Price): ~2.3x-2.9x on entry/cheaper vehicles, ~3.6x-4.8x on nicer/heavy/air vehicles.
+#
+# Output: Each recipe outputs an unredeemed CityVehicles Smart Key via:
+#   VehicleCraftingApi#createCraftedVehicleKey("<template_id>")
+#
+# Cutover Cleanup (remove from plugins/Minetorio/Server Data/Saved/Device Recipe Data/):
+#   - custom_Vehicle Voucher_4.yml   (BEEP-Strangler)
+#   - custom_Vehicle Voucher_5.yml   (Donda-Civil)
+#   - custom_Vehicle Voucher_6.yml   (Boles-Fanum)
+#   - custom_Vehicle Voucher_8.yml   (Fjord-Raptor)
+#   - custom_Vehicle Voucher_9.yml   (Fjord-F350)
+#   - custom_Vehicle Voucher_10.yml  (Van)
+#   - custom_Vehicle Voucher_12.yml  (Postman-Car)
+# ==============================================================================
+
+recipes:
+  # ----------------------------------------------------------------------------
+  # APEX (4)
+  # ----------------------------------------------------------------------------
+  cv_bicycle:
+    display_name: "Apex Road Bicycle"
+    brand: "Apex"
+    assembler: ADVANCED
+    required_tech: "Automotive Engineering"
+    output: "cityvehicles:key:cv_bicycle"
+    legacy_slot: "custom_Vehicle Voucher_1.yml (bike)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $506.17 (2.28x baseline)
+    ingredients:
+      - "minetorio:mt_vehicle_chassis:2"
+      - "minetorio:mt_spare_parts:12"
+      - "IRON_BLOCK:4"
+
+  cv_scooter:
+    display_name: "Apex Classic Scooter"
+    brand: "Apex"
+    assembler: ADVANCED
+    required_tech: "Automotive Engineering"
+    output: "cityvehicles:key:cv_scooter"
+    legacy_slot: "custom_Vehicle Voucher_2.yml (City_Scooter)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $1,431.09 (2.42x baseline)
+    ingredients:
+      - "minetorio:mt_vehicle_chassis:2"
+      - "minetorio:mt_combustion_drivetrain:2"
+      - "minetorio:mt_vehicle_control_unit:2"
+      - "minetorio:mt_spare_parts:20"
+      - "minetorio:mt_advanced_spare_parts:8"
+      - "RESIN_BLOCK:4"
+
+  cv_atv:
+    display_name: "Apex Trail ATV"
+    brand: "Apex"
+    assembler: ADVANCED
+    required_tech: "Automotive Engineering"
+    output: "cityvehicles:key:cv_atv"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $1,833.98 (2.62x baseline)
+    ingredients:
+      - "minetorio:mt_vehicle_chassis:3"
+      - "minetorio:mt_combustion_drivetrain:2"
+      - "minetorio:mt_vehicle_control_unit:2"
+      - "minetorio:mt_spare_parts:24"
+      - "minetorio:mt_advanced_spare_parts:12"
+      - "IRON_BLOCK:24"
+
+  cv_sportbike:
+    display_name: "Apex Street Sportbike"
+    brand: "Apex"
+    assembler: ADVANCED
+    required_tech: "Automotive Engineering"
+    output: "cityvehicles:key:cv_sportbike"
+    legacy_slot: "custom_Vehicle Voucher_3.yml (Green-Motorcycle)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $2,906.93 (2.89x baseline)
+    ingredients:
+      - "minetorio:mt_vehicle_chassis:3"
+      - "minetorio:mt_combustion_drivetrain:4"
+      - "minetorio:mt_vehicle_control_unit:3"
+      - "minetorio:mt_spare_parts:32"
+      - "minetorio:mt_advanced_spare_parts:20"
+      - "minetorio:mt_low_density_structure:16"
+      - "NETHERITE_INGOT:8"
+
+  # ----------------------------------------------------------------------------
+  # CHUBBY (4)
+  # ----------------------------------------------------------------------------
+  cv_explorer:
+    display_name: "Chubby Explorer"
+    brand: "Chubby"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_explorer"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $3,862.35 (3.62x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:2"
+      - "minetorio:mt_combustion_drivetrain:3"
+      - "minetorio:mt_vehicle_control_unit:2"
+      - "minetorio:mt_spare_parts:32"
+      - "minetorio:mt_advanced_spare_parts:24"
+      - "RESIN_BLOCK:16"
+      - "EMERALD_BLOCK:16"
+
+  cv_classic_cruiser:
+    display_name: "Chubby Bel-Air"
+    brand: "Chubby"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_classic_cruiser"
+    legacy_slot: "custom_Vehicle Voucher_7.yml (Chubby-BelAir)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $5,198.93 (3.66x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:2"
+      - "minetorio:mt_combustion_drivetrain:4"
+      - "minetorio:mt_vehicle_control_unit:3"
+      - "minetorio:mt_spare_parts:48"
+      - "minetorio:mt_advanced_spare_parts:32"
+      - "GOLD_BLOCK:64"
+      - "NETHERITE_INGOT:24"
+
+  cv_lowrider:
+    display_name: "Chubby Lowrider"
+    brand: "Chubby"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_lowrider"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $6,684.11 (4.24x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:3"
+      - "minetorio:mt_combustion_drivetrain:4"
+      - "minetorio:mt_vehicle_control_unit:4"
+      - "minetorio:mt_spare_parts:48"
+      - "minetorio:mt_advanced_spare_parts:32"
+      - "GOLD_BLOCK:64"
+      - "EMERALD_BLOCK:32"
+      - "NETHERITE_BLOCK:4"
+
+  cv_corwet:
+    display_name: "Chubby Corwet"
+    brand: "Chubby"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_corwet"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $10,056.86 (4.27x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:4"
+      - "minetorio:mt_combustion_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:4"
+      - "minetorio:mt_spare_parts:64"
+      - "minetorio:mt_advanced_spare_parts:48"
+      - "minetorio:mt_low_density_structure:32"
+      - "minetorio:mt_processing_unit:24"
+      - "NETHERITE_BLOCK:8"
+      - "EMERALD_BLOCK:48"
+
+  # ----------------------------------------------------------------------------
+  # UTILITY (1)
+  # ----------------------------------------------------------------------------
+  cv_forklift:
+    display_name: "Toyauto Forklift"
+    brand: "Toyauto"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    also_requires_tech: "Electric Mobility"
+    output: "cityvehicles:key:cv_forklift"
+    legacy_slot: "custom_Vehicle Voucher_11.yml (Forklift)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $9,148.41 (4.10x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:4"
+      - "minetorio:mt_electric_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:4"
+      - "minetorio:mt_spare_parts:48"
+      - "minetorio:mt_advanced_spare_parts:32"
+      - "minetorio:mt_reinforced_turbine_blade:24"
+      - "IRON_BLOCK:128"
+      - "NETHERITE_BLOCK:4"
+
+  # ----------------------------------------------------------------------------
+  # CITY MUNICIPAL & PUBLIC FLEET (7)
+  # Note: Emergency/transit models remain role-gated to drive in CityVehicles.
+  # ----------------------------------------------------------------------------
+  cv_taxi:
+    display_name: "City Yellow Taxi"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Automotive Engineering"
+    output: "cityvehicles:key:cv_taxi"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $2,607.86 (2.65x baseline)
+    ingredients:
+      - "minetorio:mt_vehicle_chassis:4"
+      - "minetorio:mt_combustion_drivetrain:3"
+      - "minetorio:mt_vehicle_control_unit:2"
+      - "minetorio:mt_spare_parts:32"
+      - "minetorio:mt_advanced_spare_parts:16"
+      - "GOLD_BLOCK:40"
+      - "IRON_BLOCK:40"
+
+  cv_police:
+    display_name: "City Police Cruiser"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_police"
+    legacy_slot: "custom_Vehicle Voucher_13.yml (Police-Car)"
+    # Internal Raw BOM (CityCorp Dec 20 2026): $9,802.92 (4.08x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:4"
+      - "minetorio:mt_combustion_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:5"
+      - "minetorio:mt_spare_parts:64"
+      - "minetorio:mt_advanced_spare_parts:48"
+      - "minetorio:mt_processing_unit:16"
+      - "NETHERITE_BLOCK:8"
+      - "IRON_BLOCK:128"
+
+  cv_ambulance:
+    display_name: "City EMS Ambulance"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_ambulance"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $10,780.55 (4.32x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:5"
+      - "minetorio:mt_combustion_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:5"
+      - "minetorio:mt_spare_parts:64"
+      - "minetorio:mt_advanced_spare_parts:48"
+      - "minetorio:mt_processing_unit:24"
+      - "NETHERITE_BLOCK:8"
+      - "EMERALD_BLOCK:48"
+
+  cv_garbage_truck:
+    display_name: "City Garbage Compactor"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_garbage_truck"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $14,213.31 (4.31x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:8"
+      - "minetorio:mt_combustion_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:4"
+      - "minetorio:mt_spare_parts:64"
+      - "minetorio:mt_advanced_spare_parts:64"
+      - "IRON_BLOCK:256"
+      - "RESIN_BLOCK:48"
+      - "NETHERITE_BLOCK:8"
+
+  cv_fire_truck:
+    display_name: "City Fire Engine"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_fire_truck"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $15,772.83 (4.27x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:8"
+      - "minetorio:mt_combustion_drivetrain:8"
+      - "minetorio:mt_vehicle_control_unit:6"
+      - "minetorio:mt_spare_parts:80"
+      - "minetorio:mt_advanced_spare_parts:64"
+      - "minetorio:mt_low_density_structure:48"
+      - "minetorio:mt_rocket_parts:12"
+      - "NETHERITE_BLOCK:12"
+
+  cv_city_bus:
+    display_name: "City Transit Bus"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    output: "cityvehicles:key:cv_city_bus"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $17,107.93 (4.40x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:9"
+      - "minetorio:mt_combustion_drivetrain:8"
+      - "minetorio:mt_vehicle_control_unit:6"
+      - "minetorio:mt_spare_parts:96"
+      - "minetorio:mt_advanced_spare_parts:64"
+      - "minetorio:mt_low_density_structure:48"
+      - "minetorio:mt_rocket_parts:16"
+      - "NETHERITE_BLOCK:12"
+
+  cv_police_heli:
+    display_name: "City Police Air-1"
+    brand: "City"
+    assembler: ADVANCED
+    required_tech: "Heavy Vehicle Manufacturing"
+    also_requires_tech: "Electric Mobility"
+    output: "cityvehicles:key:cv_police_heli"
+    legacy_slot: null
+    # Internal Raw BOM (CityCorp Dec 20 2026): $21,918.29 (4.79x baseline)
+    ingredients:
+      - "minetorio:mt_heavy_vehicle_chassis:9"
+      - "minetorio:mt_electric_drivetrain:6"
+      - "minetorio:mt_combustion_drivetrain:6"
+      - "minetorio:mt_vehicle_control_unit:8"
+      - "minetorio:mt_spare_parts:80"
+      - "minetorio:mt_advanced_spare_parts:80"
+      - "minetorio:mt_low_density_structure:64"
+      - "minetorio:mt_reinforced_turbine_blade:48"
+      - "minetorio:mt_processing_unit:32"
+      - "minetorio:mt_rocket_parts:24"
+      - "NETHERITE_BLOCK:16"

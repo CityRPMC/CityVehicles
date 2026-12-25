@@ -5,11 +5,11 @@
   iconItemModel: "cityvehicles:cv_sportbike/body"
   price: 34000.0
   trunkSize: 9
-  maxSpeed: { base: 148.0, max: 185.0, step: 5.0, upgradeCost: 1500.0 }
-  acceleration: { base: 96.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  maxSpeed: { base: 114.0, max: 142.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 80.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
   fuelTank: { base: 26.0, max: 36.4, step: 5.0, upgradeCost: 1000.0 }
   turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
-  fuel: { usage: 2.1, typeId: "GASOLINE" }
+  fuel: { usage: 2.6, typeId: "GASOLINE" }
   sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.45, pitch: 0.65, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.45, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.25, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.85, duration: 0.55 } }
   horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.9, pitch: 1.35, duration: 0.55 } }
   hitbox: { length: 2.64, width: 1.03, height: 1.61 }
