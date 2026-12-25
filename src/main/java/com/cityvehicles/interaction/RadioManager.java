@@ -32,6 +32,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
@@ -66,9 +69,16 @@ public class RadioManager {
         }
     }
 
+    public record ListenerTarget(Player player, Location soundLoc, float baseVolume) {}
+
+    private static final long ASYNC_TICK_MS = 10L;
+    private static final double MAX_DT_SECONDS = 0.15;
+    private static final long STALE_SNAPSHOT_NANOS = 2_000_000_000L;
+
     private static final class StationPlayback {
         int trackIndex;
         double tickAccum;
+        double synthAccum;
         int currentNbsTick;
         long discEndsAtMs;
         int synthStep;
@@ -106,8 +116,13 @@ public class RadioManager {
 
     private final Map<String, NbsSong> nbsLibrary = new LinkedHashMap<>();
     private final Map<String, RadioStation> stations = new LinkedHashMap<>();
-    private final Map<String, StationPlayback> playback = new HashMap<>();
+    private final Map<String, StationPlayback> playback = new ConcurrentHashMap<>();
     private final Map<UUID, String> activeDiscPerPlayer = new ConcurrentHashMap<>();
+    private volatile Map<String, List<ListenerTarget>> asyncStationListeners = Map.of();
+    private volatile long lastSnapshotNanos = 0L;
+    private volatile long lastAsyncTickNanos = 0L;
+    private volatile boolean asyncClockRunning = false;
+    private ScheduledExecutorService asyncClock;
     private List<String> stationOrder = List.of();
     private int tickCounter = 0;
     private double hearingRadius = 28.0;
@@ -332,7 +347,145 @@ public class RadioManager {
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
         if (!enabled) {
+            asyncStationListeners = Map.of();
             stopAllDiscs();
+        }
+    }
+
+    public synchronized void startAsyncClock() {
+        stopAsyncClock();
+        lastAsyncTickNanos = System.nanoTime();
+        asyncClockRunning = true;
+        ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "CityVehicles-RadioClock");
+            t.setDaemon(true);
+            return t;
+        });
+        this.asyncClock = exec;
+        exec.scheduleAtFixedRate(() -> {
+            try {
+                tickAsyncClock(System.nanoTime());
+            } catch (Throwable ignored) {
+            }
+        }, ASYNC_TICK_MS, ASYNC_TICK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    public synchronized void stopAsyncClock() {
+        asyncClockRunning = false;
+        asyncStationListeners = Map.of();
+        if (asyncClock != null) {
+            asyncClock.shutdownNow();
+            asyncClock = null;
+        }
+    }
+
+    public boolean isAsyncClockRunning() {
+        return asyncClockRunning;
+    }
+
+    public void setAsyncSnapshotForTest(Map<String, List<ListenerTarget>> snapshot, long snapshotNanos, long prevTickNanos) {
+        this.asyncStationListeners = snapshot != null ? snapshot : Map.of();
+        this.lastSnapshotNanos = snapshotNanos;
+        this.lastAsyncTickNanos = prevTickNanos;
+    }
+
+    public int getCurrentNbsTick(String stationId) {
+        RadioStation st = getStation(stationId);
+        if (st == null) return 0;
+        StationPlayback pb = playback.get(st.id());
+        if (pb == null) return 0;
+        synchronized (pb) {
+            return pb.currentNbsTick;
+        }
+    }
+
+    /**
+     * Pure wall-clock NBS / synth stepper running at 100Hz on a daemon thread so tempo stays steady
+     * even when server TPS drops. Clamps extreme {@code dt} spikes so GC pauses never burst notes.
+     */
+    public void tickAsyncClock(long nowNanos) {
+        long prev = this.lastAsyncTickNanos;
+        this.lastAsyncTickNanos = nowNanos;
+        if (!enabled || hearingRadius <= 0.0) {
+            return;
+        }
+        Map<String, List<ListenerTarget>> snapshot = this.asyncStationListeners;
+        if (snapshot.isEmpty() || prev == 0L) {
+            return;
+        }
+        long snapAge = nowNanos - this.lastSnapshotNanos;
+        if (this.lastSnapshotNanos > 0L && snapAge > STALE_SNAPSHOT_NANOS) {
+            return;
+        }
+        double dtSeconds = Math.min(MAX_DT_SECONDS, Math.max(0.0, (nowNanos - prev) / 1_000_000_000.0));
+        if (dtSeconds <= 0.0) {
+            return;
+        }
+
+        for (Map.Entry<String, List<ListenerTarget>> entry : snapshot.entrySet()) {
+            RadioStation st = stations.get(entry.getKey());
+            List<ListenerTarget> targets = entry.getValue();
+            if (st == null || targets == null || targets.isEmpty()) continue;
+            StationPlayback pb = playback.computeIfAbsent(st.id(), k -> new StationPlayback());
+            synchronized (pb) {
+                if (st.type() == StationType.NBS && !st.tracks().isEmpty()) {
+                    NbsSong song = resolveCurrentNbsSong(st, pb);
+                    if (song != null) {
+                        pb.tickAccum += song.getTicksPerSecond() * dtSeconds;
+                        while (pb.tickAccum >= 1.0) {
+                            pb.tickAccum -= 1.0;
+                            List<NbsSong.Note> notes = song.getNotesAt(pb.currentNbsTick);
+                            if (!notes.isEmpty()) {
+                                for (ListenerTarget target : targets) {
+                                    Player listener = target.player();
+                                    if (listener == null) continue;
+                                    try {
+                                        if (!listener.isOnline()) continue;
+                                        for (NbsSong.Note note : notes) {
+                                            String soundKey = NbsSong.mapInstrumentKey(note.instrument());
+                                            float pitch = NbsSong.computePitch(note.key(), note.pitchCents());
+                                            float vol = Math.max(0.05f, Math.min(1.0f, target.baseVolume() * note.volume() * 1.15f));
+                                            listener.playSound(target.soundLoc(), soundKey, SoundCategory.RECORDS, vol, pitch);
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                            }
+                            pb.currentNbsTick++;
+                            if (pb.currentNbsTick >= song.getLengthTicks()) {
+                                pb.currentNbsTick = 0;
+                                pb.trackIndex = Math.floorMod(pb.trackIndex + 1, st.tracks().size());
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+                }
+                // SYNTH station or NBS fallback
+                pb.synthAccum += (20.0 / 6.0) * dtSeconds;
+                float[] pitches = st.synthPitches().length > 0 ? st.synthPitches() : new float[]{0.75f, 0.90f, 1.0f, 1.12f};
+                while (pb.synthAccum >= 1.0) {
+                    pb.synthAccum -= 1.0;
+                    int step = pb.synthStep++ % 8;
+                    float pitch = pitches[step % pitches.length];
+                    for (ListenerTarget target : targets) {
+                        Player listener = target.player();
+                        if (listener == null) continue;
+                        try {
+                            if (!listener.isOnline()) continue;
+                            float vol = target.baseVolume();
+                            listener.playSound(target.soundLoc(), "minecraft:block.note_block.harp", SoundCategory.RECORDS, vol, pitch);
+                            if (step % 4 == 0) {
+                                listener.playSound(target.soundLoc(), "minecraft:block.note_block.bass", SoundCategory.RECORDS, vol * 0.8f, pitch * 0.5f);
+                            }
+                            if (step % 2 == 1) {
+                                listener.playSound(target.soundLoc(), "minecraft:block.note_block.hat", SoundCategory.RECORDS, vol * 0.35f, 1.4f);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -415,7 +568,10 @@ public class RadioManager {
         if (st.tracks().isEmpty()) {
             return "No tracks loaded";
         }
-        int idx = Math.floorMod(pb.trackIndex, st.tracks().size());
+        int idx;
+        synchronized (pb) {
+            idx = Math.floorMod(pb.trackIndex, st.tracks().size());
+        }
         String trackId = st.tracks().get(idx);
         if (st.type() == StationType.DISC) {
             return DISC_DISPLAY_NAMES.getOrDefault(trackId, trackId.replace("minecraft:music_disc.", ""));
@@ -433,10 +589,13 @@ public class RadioManager {
         RadioStation st = getStation(stationId);
         if (st == null || st.tracks().isEmpty()) return null;
         StationPlayback pb = playback.computeIfAbsent(st.id(), k -> new StationPlayback());
-        pb.trackIndex = Math.floorMod(pb.trackIndex + 1, st.tracks().size());
-        pb.currentNbsTick = 0;
-        pb.tickAccum = 0.0;
-        pb.discEndsAtMs = 0L;
+        synchronized (pb) {
+            pb.trackIndex = Math.floorMod(pb.trackIndex + 1, st.tracks().size());
+            pb.currentNbsTick = 0;
+            pb.tickAccum = 0.0;
+            pb.synthAccum = 0.0;
+            pb.discEndsAtMs = 0L;
+        }
         return getNowPlaying(st.id());
     }
 
@@ -476,6 +635,7 @@ public class RadioManager {
     }
 
     public void stopAllDiscs() {
+        asyncStationListeners = Map.of();
         if (Bukkit.getServer() == null) {
             activeDiscPerPlayer.clear();
             return;
@@ -490,11 +650,8 @@ public class RadioManager {
     }
 
     public void tickRadio(Collection<ActiveVehicle> activeVehicles) {
-        if (!enabled) {
-            if (!activeDiscPerPlayer.isEmpty()) stopAllDiscs();
-            return;
-        }
-        if (hearingRadius <= 0.0) {
+        if (!enabled || hearingRadius <= 0.0) {
+            asyncStationListeners = Map.of();
             if (!activeDiscPerPlayer.isEmpty()) stopAllDiscs();
             return;
         }
@@ -511,14 +668,17 @@ public class RadioManager {
                 }
             }
         }
-        if (!anyActive && activeDiscPerPlayer.isEmpty()) {
-            return;
+        if (!anyActive) {
+            asyncStationListeners = Map.of();
+            if (activeDiscPerPlayer.isEmpty()) {
+                return;
+            }
         }
 
         long startNs = System.nanoTime();
         tickCounter++;
 
-        // Group active occupied radio vehicles by station so each station advances cleanly once per tick
+        // Group active occupied radio vehicles by station so each station advances cleanly once per cycle
         Map<String, List<ActiveVehicle>> byStation = new HashMap<>();
         if (anyActive && activeVehicles != null) {
             for (ActiveVehicle vehicle : activeVehicles) {
@@ -532,17 +692,33 @@ public class RadioManager {
         double maxDistSq = hearingRadius * hearingRadius;
         long nowMs = System.currentTimeMillis();
         Set<UUID> playersHearingDiscThisTick = new HashSet<>();
+        boolean useAsync = asyncClockRunning;
+        Map<String, List<ListenerTarget>> nextSnapshot = useAsync ? new HashMap<>() : null;
+        boolean occupantsOnly = performanceMonitor != null && performanceMonitor.shouldRestrictRadioToOccupants();
 
         for (Map.Entry<String, List<ActiveVehicle>> entry : byStation.entrySet()) {
             RadioStation st = stations.get(entry.getKey());
             List<ActiveVehicle> cars = entry.getValue();
             StationPlayback pb = playback.computeIfAbsent(st.id(), k -> new StationPlayback());
 
-            switch (st.type()) {
-                case NBS -> tickNbsStation(st, pb, cars, maxDistSq);
-                case DISC -> tickDiscStation(st, pb, cars, maxDistSq, nowMs, playersHearingDiscThisTick);
-                case SYNTH -> tickSynthStation(st, pb, cars, maxDistSq);
+            if (st.type() == StationType.DISC) {
+                tickDiscStation(st, pb, cars, maxDistSq, nowMs, playersHearingDiscThisTick);
+            } else if (useAsync) {
+                List<ListenerTarget> targets = snapshotListeners(cars, maxDistSq, occupantsOnly);
+                if (!targets.isEmpty()) {
+                    nextSnapshot.put(st.id(), targets);
+                }
+            } else {
+                synchronized (pb) {
+                    if (st.type() == StationType.NBS) tickNbsStation(st, pb, cars, maxDistSq);
+                    else tickSynthStation(st, pb, cars, maxDistSq);
+                }
             }
+        }
+
+        if (useAsync) {
+            this.asyncStationListeners = nextSnapshot.isEmpty() ? Map.of() : nextSnapshot;
+            this.lastSnapshotNanos = System.nanoTime();
         }
 
         // Cleanly stop vanilla music discs for anyone who walked out of range, muted, exited, or switched off DISC radio
@@ -558,6 +734,34 @@ public class RadioManager {
         if (performanceMonitor != null) {
             performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.RADIO, System.nanoTime() - startNs);
         }
+    }
+
+    private List<ListenerTarget> snapshotListeners(List<ActiveVehicle> cars, double maxDistSq, boolean occupantsOnly) {
+        List<ListenerTarget> out = new ArrayList<>();
+        for (ActiveVehicle vehicle : cars) {
+            Location loc = vehicle.getLocation();
+            World world = loc != null ? loc.getWorld() : null;
+            if (world == null) continue;
+            Location soundLoc = loc.clone();
+            if (occupantsOnly) {
+                for (UUID uid : vehicle.getSeatedPlayers().values()) {
+                    Player listener = Bukkit.getPlayer(uid);
+                    if (listener == null || !listener.isOnline()) continue;
+                    if (prefsManager != null && prefsManager.isRadioMuted(uid)) continue;
+                    out.add(new ListenerTarget(listener, soundLoc, 1.0f));
+                }
+                continue;
+            }
+            for (Player listener : world.getPlayers()) {
+                double dSq = listener.getLocation().distanceSquared(loc);
+                if (dSq > maxDistSq) continue;
+                boolean muted = prefsManager != null && prefsManager.isRadioMuted(listener.getUniqueId());
+                double dist = Math.sqrt(dSq);
+                if (!shouldHearRadio(dist, hearingRadius, muted)) continue;
+                out.add(new ListenerTarget(listener, soundLoc, computeRadioVolume(dist, hearingRadius)));
+            }
+        }
+        return out;
     }
 
     private void tickNbsStation(RadioStation st, StationPlayback pb, List<ActiveVehicle> cars, double maxDistSq) {

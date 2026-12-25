@@ -195,6 +195,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.radioManager.setPrefsManager(prefsManager);
         this.radioManager.setPerformanceMonitor(this.performanceMonitor);
         this.radioManager.loadLibraryAndStations(getClassLoader(), dataDir, getConfig(), getLogger());
+        this.radioManager.startAsyncClock();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.guiManager.setMessageService(messageService);
         this.guiManager.setPrefsManager(prefsManager);
@@ -321,9 +322,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.transitRouteManager.start(this);
         this.trafficManager.start(this, stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND);
         Bukkit.getScheduler().runTaskTimer(this, () -> garageBayManager.tickBays(), 4L, 2L);
-        // Zero-allocation idle short-circuit & cached enabled flag live inside RadioManager
+        // 5Hz main-thread listener snapshot refresh; async 100Hz wall-clock drives NBS/synth tempo
         Bukkit.getScheduler().runTaskTimer(this, () ->
-                radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
+                radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 4L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 performanceMonitor.tickTpsCheck(showroomListingManager), 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
@@ -425,6 +426,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (radioManager != null) {
+            radioManager.stopAsyncClock();
             radioManager.stopAllDiscs();
         }
         if (showroomListingManager != null) {
