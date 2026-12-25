@@ -367,10 +367,7 @@ public class RadioManager {
         playback.clear();
 
         List<String> arcade = new ArrayList<>(List.of(
-                "feel_good_inc", "chase_jojo", "smells_like_teen_spirit", "hotel_california", "numb",
-                "africa", "faded", "deja_vu", "sandstorm",
-                "mr_blue_sky", "seven_nation_army", "boulevard_of_broken_dreams", "vice_city",
-                "revenge", "megalovania"
+                "faded", "deja_vu", "sandstorm", "chase_jojo", "revenge"
         ));
         for (String cid : customNbsIds) {
             if (!arcade.contains(cid)) arcade.add(cid);
@@ -417,7 +414,8 @@ public class RadioManager {
                         "in_the_air_tonight", "another_one_bites_the_dust", "dont_stop_me_now", "we_are_the_champions",
                         "street_spirit", "all_star", "santeria", "eye_of_the_tiger",
                         "mad_world", "paint_it_black", "reptilia", "were_not_gonna_take_it",
-                        "hail_to_the_king", "in_the_end"
+                        "hail_to_the_king", "in_the_end", "feel_good_inc", "smells_like_teen_spirit",
+                        "hotel_california", "numb", "seven_nation_army", "boulevard_of_broken_dreams"
                 ),
                 new float[]{0.75f, 0.89f, 1.0f, 1.25f}
         ));
@@ -428,12 +426,12 @@ public class RadioManager {
                         "fly_me_to_the_moon", "put_your_head_on_my_shoulder", "cant_take_my_eyes_off_you", "dancing_queen",
                         "what_is_love", "imagine", "footloose", "blue_monday",
                         "here_comes_the_sun", "hey_jude", "i_want_to_hold_your_hand", "let_it_be",
-                        "ob_la_di_ob_la_da", "strawberry_fields_forever", "ymca"
+                        "ob_la_di_ob_la_da", "strawberry_fields_forever", "ymca", "africa", "mr_blue_sky"
                 ),
                 new float[]{0.67f, 0.80f, 1.0f, 1.12f}
         ));
         registerStation(new RadioStation(
-                "arcade_nbs", "101.9 Throwbacks, Rock & Arcade", StationType.NBS,
+                "arcade_nbs", "101.9 EDM, Anime & Custom FM", StationType.NBS,
                 arcade,
                 new float[]{0.67f, 0.84f, 1.0f, 1.33f}
         ));

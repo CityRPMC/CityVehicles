@@ -284,6 +284,12 @@ radio:
         - were_not_gonna_take_it
         - hail_to_the_king
         - in_the_end
+        - feel_good_inc
+        - smells_like_teen_spirit
+        - hotel_california
+        - numb
+        - seven_nation_army
+        - boulevard_of_broken_dreams
     golden_oldies:
       name: "99.3 Golden Oldies & Throwbacks"
       type: NBS
@@ -307,25 +313,17 @@ radio:
         - ob_la_di_ob_la_da
         - strawberry_fields_forever
         - ymca
+        - africa
+        - mr_blue_sky
     arcade_nbs:
-      name: "101.9 Throwbacks, Rock & Arcade"
+      name: "101.9 EDM, Anime & Custom FM"
       type: NBS
       tracks:
-        - feel_good_inc
-        - chase_jojo
-        - smells_like_teen_spirit
-        - hotel_california
-        - numb
-        - africa
         - faded
         - deja_vu
         - sandstorm
-        - mr_blue_sky
-        - seven_nation_army
-        - boulevard_of_broken_dreams
-        - vice_city
+        - chase_jojo
         - revenge
-        - megalovania
     video_games:
       name: "104.5 Video Game Radio"
       type: NBS
