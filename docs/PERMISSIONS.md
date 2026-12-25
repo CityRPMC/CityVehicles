@@ -27,6 +27,10 @@ Numeric limits pick the **highest** positive integer granted:
 | `cityvehicles.garage.share` | `true` | Create shared garages and invite members |
 | `cityvehicles.transfer` | `true` | Use `/v transfer` and `/v temptransfer` |
 | `cityvehicles.showroom` | `true` | List park-to-sell showrooms with `/v forsale` |
+| `cityvehicles.pump.manage` | `true` | Configure price, corp payout, trust & free toggle on owned/trusted Gas Pumps (`/v pump`) |
+| `cityvehicles.charger.manage` | `true` | Configure price, corp payout, trust & free toggle on owned/trusted EV Chargers (`/v charger`) |
+| `cityvehicles.bay` | `true` | Open the Virtual 3D Studio / Garage Bay preview (`/v bay`) |
+| `cityvehicles.plate.lookup` | `op` | Run `/v plate <PLATE>` lookups without granting full `cityvehicles.police` |
 | `cityvehicles.active.2` | `true` | Default active spawn cap (`cityvehicles.active.<n>`) |
 | `cityvehicles.garage.limit.10` | `true` | Default garage cap (`cityvehicles.garage.limit.<n>`) |
 | `cityvehicles.buy.*` / `spawn.*` / `ride.*` / `tune.*` | `true` | Civilian vehicle wildcards (does **not** grant role fleets) |
@@ -60,6 +64,9 @@ Numeric limits pick the **highest** positive integer granted:
 /lp group default permission set cityvehicles.garage.share true
 /lp group default permission set cityvehicles.transfer true
 /lp group default permission set cityvehicles.showroom true
+/lp group default permission set cityvehicles.pump.manage true
+/lp group default permission set cityvehicles.charger.manage true
+/lp group default permission set cityvehicles.bay true
 /lp group default permission set cityvehicles.active.2 true
 /lp group default permission set cityvehicles.garage.limit.10 true
 /lp group default permission set cityvehicles.buy.* true
@@ -143,4 +150,9 @@ If you negate `cityvehicles.ride.aircraft` or `cityvehicles.ride.boat` on `defau
 ### `admin`
 ```text
 /lp group admin permission set cityvehicles.admin true
+```
+
+### Optional Standalone Plate Lookup (e.g. DMV / Clerk / Investigator)
+```text
+/lp group dmv permission set cityvehicles.plate.lookup true
 ```

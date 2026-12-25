@@ -611,7 +611,7 @@ public class GuiManager implements Listener {
                         openGarageMenu(player, garage, safePage, filter, sort, query);
                     });
         }
-        if (garageBayManager != null) {
+        if (garageBayManager != null && CityPermissions.canUseBay(player)) {
             bind(inv, actions, 50,
                     makeButton(Material.END_CRYSTAL, "<aqua>🎥 Virtual 3D Studio",
                             List.of("<gray>Preview paint, FX, rims, underglow & plates", "<yellow>Click <gray>to enter spinning 3D showroom!")),
@@ -1623,7 +1623,7 @@ public class GuiManager implements Listener {
                     player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 1.25f);
                     return true;
                 }));
-        if (garageBayManager != null) {
+        if (garageBayManager != null && CityPermissions.canUseBay(player)) {
             bind(inv, actions, 33,
                     makeButton(Material.SPYGLASS, "<aqua>🎥 Virtual 3D Bay", List.of(
                             "<gray>Spin & preview all upgrades live",

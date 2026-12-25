@@ -396,6 +396,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                         "<gray>🎥 Turn-assist camera has been disabled. Steer directly with <white>A / D</white>.");
             }
             case "bay", "showroom" -> {
+                if (!CityPermissions.canUseBay(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.BAY + "<red>) to use the Virtual 3D Studio."));
+                    return true;
+                }
                 if (garageBayManager == null) return true;
                 String bayName = args.length >= 2 ? args[1] : null;
                 garageBayManager.enterBay(player, bayName);
@@ -1010,6 +1014,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             fuelPumpManager.sendPumpInfo(player, pump, economy, plugin.getConfig());
             return;
         }
+        if (!CityPermissions.canManagePump(player)) {
+            player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.PUMP_MANAGE + "<red>) to configure gas pumps."));
+            return;
+        }
         if (!com.cityvehicles.fuel.FuelPumpManager.canManagePump(player, pump)) {
             player.sendMessage(MM.deserialize("<red>Only the pump owner, a trusted player, or an admin can configure this pump."));
             return;
@@ -1067,6 +1075,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         var ch = chOpt.get();
         if (args.length < 2 || "info".equalsIgnoreCase(args[1])) {
             evChargerManager.sendChargerInfo(player, ch);
+            return;
+        }
+        if (!CityPermissions.canManageCharger(player)) {
+            player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.CHARGER_MANAGE + "<red>) to configure EV chargers."));
             return;
         }
         if (!com.cityvehicles.fuel.EvChargerManager.canManageCharger(player, ch)) {
@@ -1191,7 +1203,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "share", "unshare", "shared", "plate", "plates", "recall", "return", "transfers", "tickets", "engine", "rekey", "find", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "share", "unshare", "shared", "plate", "plates", "recall", "return", "transfers", "tickets", "engine", "rekey", "find", "accept", "decline"));
+                    if (CityPermissions.canUseBay(sender)) {
+                        vSubs.add("bay");
+                    }
                     if (CityPermissions.canTransfer(sender)) {
                         vSubs.add("transfer");
                         vSubs.add("temptransfer");

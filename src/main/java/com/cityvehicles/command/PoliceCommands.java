@@ -433,7 +433,7 @@ public final class PoliceCommands {
             return;
         }
 
-        boolean viewerIsPolice = CityPermissions.hasPoliceAction(viewer, CityPermissions.POLICE_PLATE);
+        boolean viewerIsPolice = CityPermissions.canLookupPlate(viewer);
         boolean viewerIsOwner = viewer.getUniqueId().equals(targetUuid);
 
         viewer.sendMessage(MM.deserialize("<dark_gray>━━━</dark_gray> <aqua><bold>🪪 License Plates — "
@@ -463,8 +463,8 @@ public final class PoliceCommands {
     }
 
     void handlePlateLookup(Player player, String plateQuery) {
-        if (!CityPermissions.hasPoliceAction(player, CityPermissions.POLICE_PLATE)) {
-            player.sendMessage(MM.deserialize("<red>Only police officers can run plate lookups."));
+        if (!CityPermissions.canLookupPlate(player)) {
+            player.sendMessage(MM.deserialize("<red>You do not have permission to run plate lookups."));
             return;
         }
         OwnedVehicle ov = vehicleManager.findVehicleByPlate(plateQuery).orElse(null);

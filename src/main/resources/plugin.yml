@@ -63,6 +63,18 @@ permissions:
   cityvehicles.showroom:
     description: List owned vehicles for sale as park-to-sell showrooms (/v forsale)
     default: true
+  cityvehicles.pump.manage:
+    description: Configure price, corp payout, trust & free access on owned/trusted Gas Pumps (/v pump)
+    default: true
+  cityvehicles.charger.manage:
+    description: Configure price, corp payout, trust & free access on owned/trusted EV Chargers (/v charger)
+    default: true
+  cityvehicles.bay:
+    description: Access the Virtual 3D Studio / Garage Bay preview (/v bay)
+    default: true
+  cityvehicles.plate.lookup:
+    description: Run license plate lookups (/v plate <PLATE>) without full police role
+    default: op
   cityvehicles.paint:
     description: Repaint vehicles via /cv paint, Garage swatches, or Paint Spray Gun (legacy alias for artist)
     default: op

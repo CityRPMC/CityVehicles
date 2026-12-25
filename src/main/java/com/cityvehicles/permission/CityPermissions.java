@@ -49,6 +49,10 @@ public final class CityPermissions {
     public static final String ARTIST = "cityvehicles.artist";
     public static final String TRANSFER = "cityvehicles.transfer";
     public static final String SHOWROOM = "cityvehicles.showroom";
+    public static final String PUMP_MANAGE = "cityvehicles.pump.manage";
+    public static final String CHARGER_MANAGE = "cityvehicles.charger.manage";
+    public static final String BAY = "cityvehicles.bay";
+    public static final String PLATE_LOOKUP = "cityvehicles.plate.lookup";
     public static final String PLATE_CUSTOM = "cityvehicles.plate.custom";
 
     public static final String TOW = "cityvehicles.tow";
@@ -159,6 +163,22 @@ public final class CityPermissions {
 
     public static boolean canListShowroom(CommandSender sender) {
         return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(SHOWROOM));
+    }
+
+    public static boolean canManagePump(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(PUMP_MANAGE));
+    }
+
+    public static boolean canManageCharger(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(CHARGER_MANAGE));
+    }
+
+    public static boolean canUseBay(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(BAY));
+    }
+
+    public static boolean canLookupPlate(CommandSender sender) {
+        return sender != null && (hasPoliceAction(sender, POLICE_PLATE) || sender.hasPermission(PLATE_LOOKUP));
     }
 
     public static boolean isPolice(CommandSender sender) {

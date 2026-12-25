@@ -146,6 +146,37 @@ class Feature12PermissionsLuckPermsTest {
         assertFalse(CityPermissions.canListShowroom(denied));
         assertTrue(CityPermissions.canTransfer(admin));
         assertTrue(CityPermissions.canListShowroom(admin));
+
+        // Optional granular permissions: pump.manage, charger.manage, bay, plate.lookup
+        Player granularAllow = mockPlayer(UUID.randomUUID(), Map.of(
+                CityPermissions.PUMP_MANAGE, true,
+                CityPermissions.CHARGER_MANAGE, true,
+                CityPermissions.BAY, true,
+                CityPermissions.PLATE_LOOKUP, true
+        ));
+        Player granularDeny = mockPlayer(UUID.randomUUID(), Map.of(
+                CityPermissions.PUMP_MANAGE, false,
+                CityPermissions.CHARGER_MANAGE, false,
+                CityPermissions.BAY, false,
+                CityPermissions.PLATE_LOOKUP, false
+        ));
+        Player policeOfficer = mockPlayer(UUID.randomUUID(), Map.of(CityPermissions.POLICE, true));
+
+        assertTrue(CityPermissions.canManagePump(granularAllow));
+        assertTrue(CityPermissions.canManageCharger(granularAllow));
+        assertTrue(CityPermissions.canUseBay(granularAllow));
+        assertTrue(CityPermissions.canLookupPlate(granularAllow));
+
+        assertFalse(CityPermissions.canManagePump(granularDeny));
+        assertFalse(CityPermissions.canManageCharger(granularDeny));
+        assertFalse(CityPermissions.canUseBay(granularDeny));
+        assertFalse(CityPermissions.canLookupPlate(granularDeny));
+
+        assertTrue(CityPermissions.canLookupPlate(policeOfficer));
+        assertTrue(CityPermissions.canManagePump(admin));
+        assertTrue(CityPermissions.canManageCharger(admin));
+        assertTrue(CityPermissions.canUseBay(admin));
+        assertTrue(CityPermissions.canLookupPlate(admin));
     }
 
     @Test
@@ -178,9 +209,13 @@ class Feature12PermissionsLuckPermsTest {
         assertEquals("op", pl.getString("permissions.cityvehicles.police.ticket.default"));
         assertEquals("op", pl.getString("permissions.cityvehicles.police.radar.default"));
 
-        // New transfer/showroom nodes default true
+        // New transfer/showroom + granular nodes
         assertEquals("true", pl.getString("permissions.cityvehicles.transfer.default"));
         assertEquals("true", pl.getString("permissions.cityvehicles.showroom.default"));
+        assertEquals("true", pl.getString("permissions.cityvehicles.pump.manage.default"));
+        assertEquals("true", pl.getString("permissions.cityvehicles.charger.manage.default"));
+        assertEquals("true", pl.getString("permissions.cityvehicles.bay.default"));
+        assertEquals("op", pl.getString("permissions.cityvehicles.plate.lookup.default"));
 
         // Full role-group coverage
         for (String role : List.of("police", "fire", "hospital", "transit")) {
