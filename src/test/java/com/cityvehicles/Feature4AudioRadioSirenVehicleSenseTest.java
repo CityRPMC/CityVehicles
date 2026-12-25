@@ -47,7 +47,7 @@ class Feature4AudioRadioSirenVehicleSenseTest {
             assertNotNull(in, "radio/manifest.json must exist");
             manifest = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
         }
-        assertEquals(217, manifest.size(), "Expected exactly 217 verified real NBS tracks, got " + manifest.size());
+        assertEquals(222, manifest.size(), "Expected exactly 222 verified real NBS tracks, got " + manifest.size());
 
         for (JsonElement el : manifest) {
             String file = el.getAsString();
@@ -87,9 +87,11 @@ class Feature4AudioRadioSirenVehicleSenseTest {
         RadioManager radio = new RadioManager();
         radio.loadLibraryAndStations(getClass().getClassLoader(), tempDir, null, null);
 
-        assertEquals(218, radio.getLoadedNbsCount(), "Expected 217 bundled + 1 custom NBS track");
+        assertEquals(223, radio.getLoadedNbsCount(), "Expected 222 bundled + 1 custom NBS track");
         for (String req : List.of("fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
-                "day_n_nite", "viva_la_vida", "mr_brightside", "we_are_young", "custom_city_anthem")) {
+                "day_n_nite", "viva_la_vida", "mr_brightside", "we_are_young",
+                "vg_only_thing_i_know_for_real", "vg_live_and_learn", "hail_to_the_king", "in_the_end", "chase_jojo",
+                "custom_city_anthem")) {
             assertNotNull(radio.getNbsSong(req), "Missing required track: " + req);
         }
         assertEquals("Drake & Travis Scott - Fair Trade", radio.getNowPlaying("ovo_hiphop"));

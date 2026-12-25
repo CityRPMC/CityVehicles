@@ -354,7 +354,12 @@ public class RadioManager {
             Map.entry("vg_wii_sports_resort", "Wii Sports Resort - Theme"),
             Map.entry("vg_zelda_wind_waker", "Zelda - Wind Waker Title"),
             Map.entry("vg_wow_tavern", "World of Warcraft - Tavern Theme"),
-            Map.entry("vg_yoshis_island", "Yoshi's Island - Theme")
+            Map.entry("vg_yoshis_island", "Yoshi's Island - Theme"),
+            Map.entry("vg_only_thing_i_know_for_real", "Metal Gear Rising - The Only Thing I Know For Real"),
+            Map.entry("vg_live_and_learn", "Sonic Adventure 2 - Live and Learn"),
+            Map.entry("hail_to_the_king", "Avenged Sevenfold - Hail to the King"),
+            Map.entry("in_the_end", "Linkin Park - In The End"),
+            Map.entry("chase_jojo", "batta - Chase (JoJo's Bizarre Adventure)")
     );
 
     private void registerDefaultStations(List<String> customNbsIds) {
@@ -362,7 +367,7 @@ public class RadioManager {
         playback.clear();
 
         List<String> arcade = new ArrayList<>(List.of(
-                "feel_good_inc", "smells_like_teen_spirit", "hotel_california", "numb",
+                "feel_good_inc", "chase_jojo", "smells_like_teen_spirit", "hotel_california", "numb",
                 "africa", "faded", "deja_vu", "sandstorm",
                 "mr_blue_sky", "seven_nation_army", "boulevard_of_broken_dreams", "vice_city",
                 "revenge", "megalovania"
@@ -411,7 +416,8 @@ public class RadioManager {
                         "burn_it_down", "free_bird", "float_on", "hysteria",
                         "in_the_air_tonight", "another_one_bites_the_dust", "dont_stop_me_now", "we_are_the_champions",
                         "street_spirit", "all_star", "santeria", "eye_of_the_tiger",
-                        "mad_world", "paint_it_black", "reptilia", "were_not_gonna_take_it"
+                        "mad_world", "paint_it_black", "reptilia", "were_not_gonna_take_it",
+                        "hail_to_the_king", "in_the_end"
                 ),
                 new float[]{0.75f, 0.89f, 1.0f, 1.25f}
         ));
@@ -455,7 +461,8 @@ public class RadioManager {
                         "vg_super_metroid", "vg_tf2_engineer", "vg_tetris_a", "vg_tetris_b",
                         "vg_zelda_main", "vg_witcher", "vg_mk_toads_factory", "vg_undertale_bonetrousle",
                         "vg_mk_waluigi_pinball", "vg_portal_want_you_gone", "vg_wii_sports", "vg_wii_sports_resort",
-                        "vg_zelda_wind_waker", "vg_wow_tavern", "vg_yoshis_island"
+                        "vg_zelda_wind_waker", "vg_wow_tavern", "vg_yoshis_island",
+                        "vg_only_thing_i_know_for_real", "vg_live_and_learn"
                 ),
                 new float[]{0.75f, 1.0f, 1.25f, 1.50f}
         ));

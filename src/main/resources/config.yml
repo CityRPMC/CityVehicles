@@ -282,6 +282,8 @@ radio:
         - paint_it_black
         - reptilia
         - were_not_gonna_take_it
+        - hail_to_the_king
+        - in_the_end
     golden_oldies:
       name: "99.3 Golden Oldies & Throwbacks"
       type: NBS
@@ -310,6 +312,7 @@ radio:
       type: NBS
       tracks:
         - feel_good_inc
+        - chase_jojo
         - smells_like_teen_spirit
         - hotel_california
         - numb
@@ -414,6 +417,8 @@ radio:
         - vg_zelda_wind_waker
         - vg_wow_tavern
         - vg_yoshis_island
+        - vg_only_thing_i_know_for_real
+        - vg_live_and_learn
     minecraft_fm:
       name: "106.3 Minecraft Discs FM"
       type: DISC
