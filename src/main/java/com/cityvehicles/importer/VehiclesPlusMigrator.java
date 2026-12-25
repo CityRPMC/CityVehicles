@@ -132,7 +132,7 @@ public final class VehiclesPlusMigrator {
         m.put("g-sun-centre", "cv_centre");
         m.put("funguy-geneva", "cv_geneva");
         m.put("warszawa", "cv_sedan");
-        m.put("alfa_romeo_159", "cv_sedan");
+        m.put("alfa_romeo_159", "cv_190e");
         m.put("toyota_corona_sedan_1975", "cv_sedan");
         m.put("toyota_comfort", "cv_sedan");
         m.put("mercedes_benz_190", "cv_190e");

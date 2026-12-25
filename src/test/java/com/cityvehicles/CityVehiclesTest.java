@@ -853,6 +853,7 @@ class CityVehiclesTest {
 
         // Verify newly added legacy mappings and gnw-e92 -> cv_m4 remap
         assertEquals("cv_m4", VehiclesPlusMigrator.resolveConsolidatedTemplateId("gnw-e92"));
+        assertEquals("cv_190e", VehiclesPlusMigrator.resolveConsolidatedTemplateId("alfa_romeo_159"));
         assertEquals("cv_taxi", VehiclesPlusMigrator.resolveConsolidatedTemplateId("new_york_taxi_2005"));
         assertEquals("cv_lamborghini", VehiclesPlusMigrator.resolveConsolidatedTemplateId("lamborghini_diablo_vt"));
         assertEquals("cv_crayola", VehiclesPlusMigrator.resolveConsolidatedTemplateId("toyota_ae92"));
