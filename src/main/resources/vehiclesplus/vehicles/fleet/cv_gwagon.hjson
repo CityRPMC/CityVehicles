@@ -1,6 +1,6 @@
 {
   id: "cv_gwagon"
-  displayName: "AMG G63 Luxury 4x4"
+  displayName: "Bends G550"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_gwagon/body"
   price: 98000.0

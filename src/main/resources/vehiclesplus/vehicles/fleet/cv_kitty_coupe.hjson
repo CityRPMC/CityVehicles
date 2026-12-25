@@ -1,6 +1,6 @@
 {
   id: "cv_kitty_coupe"
-  displayName: "Hello Kitty Skyline"
+  displayName: "G-Sun Kitty"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_kitty_coupe/body"
   price: 125000.0

@@ -1,6 +1,6 @@
 {
   id: "cv_lamborghini"
-  displayName: "Lamborghini Aventador SVJ"
+  displayName: "Limbo Aventura SVJ"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_lamborghini/body"
   price: 425000.0

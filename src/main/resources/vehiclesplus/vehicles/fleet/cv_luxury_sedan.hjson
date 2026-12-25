@@ -1,6 +1,6 @@
 {
   id: "cv_luxury_sedan"
-  displayName: "Royal Sovereign Sedan"
+  displayName: "Boles Fanum"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_luxury_sedan/body"
   price: 142000.0

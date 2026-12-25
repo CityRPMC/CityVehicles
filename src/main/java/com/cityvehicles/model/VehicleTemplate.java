@@ -130,7 +130,7 @@ public record VehicleTemplate(
                 || (stats != null && stats.fuelConsumptionRate() <= 0.0);
     }
 
-    /** True for battery-electric vehicles such as the Tesla Cybertruck (no exhaust, battery HUD icon). */
+    /** True for battery-electric vehicles such as the Cyber-Duck (no exhaust, battery HUD icon). */
     public boolean isElectric() {
         String ft = stats != null ? stats.fuelTypeId() : null;
         return "cv_cybertruck".equalsIgnoreCase(id)

@@ -1,6 +1,6 @@
 {
   id: "cv_cybertruck"
-  displayName: "Tesla Cybertruck"
+  displayName: "Cyber-Duck"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_cybertruck/body"
   price: 135000.0

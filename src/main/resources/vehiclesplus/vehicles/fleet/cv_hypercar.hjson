@@ -1,6 +1,6 @@
 {
   id: "cv_hypercar"
-  displayName: "Cento W16 Hypercar"
+  displayName: "Bulgogi Centodieci"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_hypercar/body"
   price: 245000.0
