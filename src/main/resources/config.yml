@@ -336,8 +336,8 @@ mechanic:
 repair:
   allow-gui-instant-service: false
   require-hood-open: true
+  non-mechanic-max-health-pct: 50.0
   mechanic-speed-multiplier: 2.0
-  mechanic-bonus-multiplier: 1.25
   tire-wear-enabled: true
   battery-drain-enabled: true
   hp-weights:
@@ -362,7 +362,79 @@ ev-charger:
 wraps:
   require-consumable-item: true
 
+upgrades:
+  # Mechanic-only resource-based upgrades. Supports vanilla Materials, minetorio:<key>, and nexo:<id>.
+  recipes:
+    speed:
+      - "REDSTONE_BLOCK:2"
+      - "GOLD_BLOCK:2"
+      - "GUNPOWDER:8"
+      - "minetorio:mt_advanced_spare_parts:2"
+    acceleration:
+      - "GOLD_BLOCK:2"
+      - "LAPIS_BLOCK:2"
+      - "GUNPOWDER:8"
+      - "minetorio:mt_spare_parts:4"
+    fuel_tank:
+      - "IRON_BLOCK:4"
+      - "REDSTONE_BLOCK:2"
+      - "RESIN_BLOCK:2"
+      - "minetorio:mt_steel_plate:4"
+    handling:
+      - "RESIN_BLOCK:3"
+      - "LAPIS_BLOCK:2"
+      - "EMERALD_BLOCK:1"
+      - "minetorio:mt_spare_parts:3"
+    armor_tier_1:
+      - "IRON_BLOCK:4"
+      - "RESIN_BLOCK:2"
+      - "minetorio:mt_steel_plate:6"
+    armor_tier_2:
+      - "IRON_BLOCK:8"
+      - "EMERALD_BLOCK:2"
+      - "RESIN_BLOCK:4"
+      - "minetorio:mt_steel_plate:12"
+      - "minetorio:mt_advanced_spare_parts:4"
+    armor_tier_3:
+      - "NETHERITE_BLOCK:2"
+      - "EMERALD_BLOCK:4"
+      - "GOLD_BLOCK:4"
+      - "minetorio:mt_steel_plate:20"
+      - "minetorio:mt_low_density_structure:4"
+
 integrations:
+  weaponmechanics:
+    enabled: true
+    # Require a driver inside the vehicle before gunfire/explosives damage it
+    require-driver-inside: true
+    # Both drivers and passengers may shoot out of vehicles (own vehicle hitbox always ignored)
+    allow-shooting-from-vehicle: true
+    damage-scale: 1.8
+    tire-hit-max-height: 0.65
+    tire-damage-multiplier: 1.5
+    explosive-radius: 6.0
+    explosive-damage-multiplier: 2.2
+    class-multipliers:
+      CAR: 1.0
+      BIKE: 1.35
+      BOAT: 0.9
+      PLANE: 1.1
+      HELICOPTER: 1.0
+      EMERGENCY: 0.65
+      COMMERCIAL: 0.75
+    armor-damage-reduction:
+      tier-1: 0.35
+      tier-2: 0.65
+      tier-3: 0.85
+    # Tier 2 and Tier 3 armor include run-flat tires
+    run-flat-tire-reduction: 0.85
+    # Tier 3 armor includes bulletproof glass protecting occupants inside enclosed vehicles
+    tier-3-occupant-damage-reduction: 0.80
+    # GTA-style visual-only explosion when a totaled vehicle keeps getting shot (remains repairable)
+    visual-explosion:
+      enabled: true
+      shots-at-zero-threshold: 3
+      cooldown-seconds: 12
   citypolice:
     # No on-duty status required by default (CityPolice has no on-duty toggle)
     require-on-duty: false

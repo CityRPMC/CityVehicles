@@ -548,11 +548,12 @@ public class PhysicsEngine {
 
             // Calibrated fuel consumption (skipped on pedal-powered bicycles!)
             if (cfgFuelEnabled && !humanPowered) {
+                double armorFuelMult = OwnedVehicle.getArmorFuelBurnMultiplier(owned.getArmorTier());
                 if (Math.abs(speed) > 0.5) {
-                    double consumed = computeFuelBurnPerTick(stats.fuelConsumptionRate(), speed, maxSpeedKmh, cfgFuelMult);
+                    double consumed = computeFuelBurnPerTick(stats.fuelConsumptionRate(), speed, maxSpeedKmh, cfgFuelMult * armorFuelMult);
                     owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
                 } else if (cfgIgnitionEnabled && vehicle.isEngineOn()) {
-                    owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - cfgIdleFuelRate * cfgFuelMult));
+                    owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - cfgIdleFuelRate * cfgFuelMult * armorFuelMult));
                 }
                 int fuelPctNow = (int) Math.round((owned.getCurrentFuel() / Math.max(1.0, owned.getEffectiveFuelTankLiters(template))) * 100.0);
                 int nextTier = evaluateLowFuelWarningTier(fuelPctNow, vehicle.getLastLowFuelWarningTier());

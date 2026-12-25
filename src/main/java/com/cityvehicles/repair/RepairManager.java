@@ -134,14 +134,24 @@ public class RepairManager {
 
     /**
      * Computes dynamic Minetorio {@code Spare Parts} / {@code Advanced Spare Parts} requirements
-     * scaled by vehicle price tier and missing subsystem health %, with 25% savings for Mechanics.
+     * scaled by vehicle price tier and missing subsystem health up to the repair cap (50% for
+     * non-mechanics, 100% for mechanics). Mechanics use the same parts rate as non-mechanics.
      */
-    public static RepairPartsCost computeRepairCost(OwnedVehicle ov, VehicleTemplate tpl, RepairTarget target, boolean isMechanic) {
-        double price = tpl != null ? tpl.buyPrice() : 25_000.0;
-        return computeRepairCost(price, ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth(), target, isMechanic);
+    public static double getRepairCapPct(boolean isMechanic, double nonMechanicCapPct) {
+        return isMechanic ? 100.0 : Math.max(1.0, Math.min(100.0, nonMechanicCapPct));
     }
 
-    /** Pure testable overload for dynamic parts calculation. */
+    public static RepairPartsCost computeRepairCost(OwnedVehicle ov, VehicleTemplate tpl, RepairTarget target, boolean isMechanic) {
+        return computeRepairCost(ov, tpl, target, isMechanic, 50.0);
+    }
+
+    public static RepairPartsCost computeRepairCost(OwnedVehicle ov, VehicleTemplate tpl, RepairTarget target, boolean isMechanic, double nonMechanicCapPct) {
+        double price = tpl != null ? tpl.buyPrice() : 25_000.0;
+        double capPct = getRepairCapPct(isMechanic, nonMechanicCapPct);
+        return computeRepairCost(price, ov.getEngineHealth(), ov.getBodyHealth(), ov.getTireHealth(), ov.getBatteryHealth(), target, capPct);
+    }
+
+    /** Pure testable overload for dynamic parts calculation (mechanics & non-mechanics pay identical parts). */
     public static RepairPartsCost computeRepairCost(
             double buyPrice,
             double engineHealth,
@@ -151,10 +161,23 @@ public class RepairManager {
             RepairTarget target,
             boolean isMechanic
     ) {
-        double missingEng = Math.max(0.0, 100.0 - engineHealth) / 100.0;
-        double missingBody = Math.max(0.0, 100.0 - bodyHealth) / 100.0;
-        double missingTires = Math.max(0.0, 100.0 - tireHealth) / 100.0;
-        double missingBat = Math.max(0.0, 100.0 - batteryHealth) / 100.0;
+        return computeRepairCost(buyPrice, engineHealth, bodyHealth, tireHealth, batteryHealth, target, getRepairCapPct(isMechanic, 50.0));
+    }
+
+    public static RepairPartsCost computeRepairCost(
+            double buyPrice,
+            double engineHealth,
+            double bodyHealth,
+            double tireHealth,
+            double batteryHealth,
+            RepairTarget target,
+            double capPct
+    ) {
+        double clampedCap = Math.max(1.0, Math.min(100.0, capPct));
+        double missingEng = Math.max(0.0, clampedCap - engineHealth) / 100.0;
+        double missingBody = Math.max(0.0, clampedCap - bodyHealth) / 100.0;
+        double missingTires = Math.max(0.0, clampedCap - tireHealth) / 100.0;
+        double missingBat = Math.max(0.0, clampedCap - batteryHealth) / 100.0;
 
         double severity = switch (target) {
             case ENGINE -> missingEng;
@@ -179,10 +202,6 @@ public class RepairManager {
         } else {
             baseBasic = (int) Math.ceil(severity * 4.0);
             baseAdv = (int) Math.ceil(severity * 6.0);
-        }
-        if (isMechanic) {
-            if (baseBasic > 0) baseBasic = Math.max(1, (int) Math.round(baseBasic * 0.75));
-            if (baseAdv > 0) baseAdv = Math.max(1, (int) Math.round(baseAdv * 0.75));
         }
         if (baseBasic == 0 && baseAdv == 0) {
             baseBasic = 1;
@@ -213,9 +232,17 @@ public class RepairManager {
                     Map.of(), "<yellow>🔧 Open the hood first (<white>Right-Click hood</white> or <white>/v hood</white>) to work on the engine.");
             return true;
         }
-        if (!needsRepair(owned, target, vehicle.isWaterStalled(), vehicle.isEngineOnFire())) {
-            MessageService.sendOrFallback(messageService, player, "repair-already-full",
-                    Map.of("part", target.label), "<green>✔ %part% is already in 100% condition!");
+        boolean isMech = CityPermissions.isMechanic(player);
+        double nonMechCap = cfg.getDouble("repair.non-mechanic-max-health-pct", 50.0);
+        double capPct = getRepairCapPct(isMech, nonMechCap);
+        if (!needsRepair(owned, target, vehicle.isWaterStalled(), vehicle.isEngineOnFire(), capPct)) {
+            if (!isMech && needsRepair(owned, target, vehicle.isWaterStalled(), vehicle.isEngineOnFire(), 100.0)) {
+                player.sendMessage(MM.deserialize(String.format(
+                        "<yellow>Non-mechanics can only repair up to %.0f%%. Visit a Mechanic to repair to 100%%.", capPct)));
+            } else {
+                MessageService.sendOrFallback(messageService, player, "repair-already-full",
+                        Map.of("part", target.label), "<green>✔ %part% is already in 100% condition!");
+            }
             return true;
         }
         if (Math.abs(vehicle.getCurrentSpeedKmh()) > 2.0) {
@@ -228,9 +255,8 @@ public class RepairManager {
             return true;
         }
 
-        boolean isMech = CityPermissions.isMechanic(player);
         RepairPartsCost cost = useDynamicParts
-                ? computeRepairCost(owned, vehicle.getTemplate(), target, isMech)
+                ? computeRepairCost(owned, vehicle.getTemplate(), target, isMech, nonMechCap)
                 : new RepairPartsCost(0, 0);
         if (useDynamicParts) {
             int haveBasic = VehicleItemManager.countMatchingItems(player, itemManager::isMinetorioSpareParts);
@@ -322,6 +348,8 @@ public class RepairManager {
     private void completeRepair(Player player, ActiveVehicle vehicle, ItemStack held, RepairSession s) {
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         double maxHp = vehicle.getTemplate().stats().maxHealth();
+        double nonMechCap = configSupplier.get().getDouble("repair.non-mechanic-max-health-pct", 50.0);
+        double capPct = getRepairCapPct(s.isMechanic, nonMechCap);
         double bonusMult = s.isMechanic ? Math.max(1.0, configSupplier.get().getDouble("repair.mechanic-bonus-multiplier", 1.25)) : 1.0;
 
         if (s.consumeDynamicParts) {
@@ -331,13 +359,9 @@ public class RepairManager {
             if (s.partsCost.advancedParts() > 0) {
                 VehicleItemManager.consumeMatchingItems(player, itemManager::isMinetorioAdvancedSpareParts, s.partsCost.advancedParts());
             }
-            if (s.target == RepairTarget.DYNAMIC_FULL || s.target == RepairTarget.ALL) {
-                owned.restoreAllComponents(maxHp);
-            } else {
-                applyRepairAmount(owned, maxHp, s.target, 100.0, 1.0);
-            }
+            applyRepairAmountCapped(owned, maxHp, s.target, 100.0, 1.0, capPct);
         } else {
-            applyRepairAmount(owned, maxHp, s.target, s.target.baseRestorePct, bonusMult);
+            applyRepairAmountCapped(owned, maxHp, s.target, s.target.baseRestorePct, bonusMult, capPct);
             held.setAmount(held.getAmount() - 1);
         }
 
@@ -360,33 +384,61 @@ public class RepairManager {
                 "<green>✔ %part% repair complete! <gray>%diag%");
     }
 
-    /** Pure testable repair application helper. */
+    /** Pure testable repair application helper (uncapped / 100% ceiling). */
     public static void applyRepairAmount(OwnedVehicle ov, double maxHealth, RepairTarget target, double baseRestorePct, double bonusMultiplier) {
+        applyRepairAmountCapped(ov, maxHealth, target, baseRestorePct, bonusMultiplier, 100.0);
+    }
+
+    /** Pure testable repair application helper honoring a ceiling (e.g. 50% for non-mechanics, 100% for mechanics). */
+    public static void applyRepairAmountCapped(
+            OwnedVehicle ov,
+            double maxHealth,
+            RepairTarget target,
+            double baseRestorePct,
+            double bonusMultiplier,
+            double capPct
+    ) {
+        double clampedCap = Math.max(1.0, Math.min(100.0, capPct));
         double gain = baseRestorePct * Math.max(1.0, bonusMultiplier);
         switch (target) {
-            case ALL, DYNAMIC_FULL -> ov.restoreAllComponents(maxHealth);
+            case ALL, DYNAMIC_FULL -> {
+                if (clampedCap >= 99.9) {
+                    ov.restoreAllComponents(maxHealth);
+                } else {
+                    ov.setEngineHealth(cappedAdd(ov.getEngineHealth(), gain, clampedCap));
+                    ov.setBodyHealth(cappedAdd(ov.getBodyHealth(), gain, clampedCap));
+                    ov.setTireHealth(cappedAdd(ov.getTireHealth(), gain, clampedCap));
+                    ov.setBatteryHealth(cappedAdd(ov.getBatteryHealth(), gain, clampedCap));
+                    ov.syncOverallHealth(maxHealth);
+                }
+            }
             case ENGINE -> {
-                ov.setEngineHealth(ov.getEngineHealth() + gain);
+                ov.setEngineHealth(cappedAdd(ov.getEngineHealth(), gain, clampedCap));
                 ov.syncOverallHealth(maxHealth);
             }
             case BODY -> {
-                ov.setBodyHealth(ov.getBodyHealth() + gain);
+                ov.setBodyHealth(cappedAdd(ov.getBodyHealth(), gain, clampedCap));
                 ov.syncOverallHealth(maxHealth);
             }
             case TIRES -> {
-                ov.setTireHealth(ov.getTireHealth() + gain);
+                ov.setTireHealth(cappedAdd(ov.getTireHealth(), gain, clampedCap));
                 ov.syncOverallHealth(maxHealth);
             }
             case BATTERY -> {
-                ov.setBatteryHealth(ov.getBatteryHealth() + gain);
+                ov.setBatteryHealth(cappedAdd(ov.getBatteryHealth(), gain, clampedCap));
                 ov.syncOverallHealth(maxHealth);
             }
             case MINETORIO_SPARE, MINETORIO_ADVANCED_SPARE -> {
-                ov.setEngineHealth(ov.getEngineHealth() + gain);
-                ov.setBodyHealth(ov.getBodyHealth() + gain * 0.7);
+                ov.setEngineHealth(cappedAdd(ov.getEngineHealth(), gain, clampedCap));
+                ov.setBodyHealth(cappedAdd(ov.getBodyHealth(), gain * 0.7, clampedCap));
                 ov.syncOverallHealth(maxHealth);
             }
         }
+    }
+
+    private static double cappedAdd(double current, double gain, double capPct) {
+        double ceiling = Math.max(current, capPct);
+        return Math.min(ceiling, Math.min(100.0, current + gain));
     }
 
     private boolean matchesTargetItem(ItemStack held, RepairTarget target) {
@@ -408,24 +460,26 @@ public class RepairManager {
         };
     }
 
-    private static boolean needsRepair(OwnedVehicle ov, RepairTarget target, boolean stalled, boolean onFire) {
+    private static boolean needsRepair(OwnedVehicle ov, RepairTarget target, boolean stalled, boolean onFire, double capPct) {
         if (stalled || onFire) return true;
+        double threshold = Math.max(1.0, Math.min(100.0, capPct)) - 0.1;
         return switch (target) {
-            case ALL, DYNAMIC_FULL -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9 || ov.getTireHealth() < 99.9 || ov.getBatteryHealth() < 99.9;
-            case ENGINE -> ov.getEngineHealth() < 99.9;
-            case BODY -> ov.getBodyHealth() < 99.9;
-            case TIRES -> ov.getTireHealth() < 99.9;
-            case BATTERY -> ov.getBatteryHealth() < 99.9;
-            case MINETORIO_SPARE, MINETORIO_ADVANCED_SPARE -> ov.getEngineHealth() < 99.9 || ov.getBodyHealth() < 99.9;
+            case ALL, DYNAMIC_FULL -> ov.getEngineHealth() < threshold || ov.getBodyHealth() < threshold || ov.getTireHealth() < threshold || ov.getBatteryHealth() < threshold;
+            case ENGINE -> ov.getEngineHealth() < threshold;
+            case BODY -> ov.getBodyHealth() < threshold;
+            case TIRES -> ov.getTireHealth() < threshold;
+            case BATTERY -> ov.getBatteryHealth() < threshold;
+            case MINETORIO_SPARE, MINETORIO_ADVANCED_SPARE -> ov.getEngineHealth() < threshold || ov.getBodyHealth() < threshold;
         };
     }
 
     public static String formatDiagnostics(OwnedVehicle ov) {
-        return String.format("%sEngine %.0f%%</%s> | %sBody %.0f%%</%s> | %sTires %.0f%%</%s> | %sBattery %.0f%%</%s>",
+        String base = String.format("%sEngine %.0f%%</%s> | %sBody %.0f%%</%s> | %sTires %.0f%%</%s> | %sBattery %.0f%%</%s>",
                 cTag(ov.getEngineHealth()), ov.getEngineHealth(), cName(ov.getEngineHealth()),
                 cTag(ov.getBodyHealth()), ov.getBodyHealth(), cName(ov.getBodyHealth()),
                 cTag(ov.getTireHealth()), ov.getTireHealth(), cName(ov.getTireHealth()),
                 cTag(ov.getBatteryHealth()), ov.getBatteryHealth(), cName(ov.getBatteryHealth()));
+        return ov.getArmorTier() > 0 ? base + " | <aqua>Armor " + OwnedVehicle.getArmorTierLabel(ov.getArmorTier()) + "</aqua>" : base;
     }
 
     private static String cName(double pct) {

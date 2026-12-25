@@ -72,22 +72,25 @@ class Feature5RepairMinetorioCollisionWrapTest {
         var none = RepairManager.computeRepairCost(250_000, 100, 100, 100, 100, RepairManager.RepairTarget.DYNAMIC_FULL, false);
         assertTrue(none.isEmpty());
 
-        // Tier 1 (<30k) -> basic spare parts only
-        var t1 = RepairManager.computeRepairCost(15_000, 50, 50, 50, 50, RepairManager.RepairTarget.DYNAMIC_FULL, false);
+        // Non-mechanic already at 50% cap -> 0 parts
+        var t1AtCap = RepairManager.computeRepairCost(15_000, 50, 50, 50, 50, RepairManager.RepairTarget.DYNAMIC_FULL, false);
+        assertTrue(t1AtCap.isEmpty());
+
+        // Tier 1 (<30k) below 50% -> basic spare parts only
+        var t1 = RepairManager.computeRepairCost(15_000, 20, 20, 20, 20, RepairManager.RepairTarget.DYNAMIC_FULL, false);
         assertTrue(t1.basicParts() > 0);
         assertEquals(0, t1.advancedParts());
 
         // Tier 2 (30k-120k) -> mix of basic + advanced
-        var t2 = RepairManager.computeRepairCost(60_000, 20, 30, 50, 60, RepairManager.RepairTarget.DYNAMIC_FULL, false);
+        var t2 = RepairManager.computeRepairCost(60_000, 10, 15, 25, 30, RepairManager.RepairTarget.DYNAMIC_FULL, false);
         assertTrue(t2.basicParts() > 0);
         assertTrue(t2.advancedParts() > 0);
 
-        // Tier 3 (>120k) -> heavier advanced spare parts & mechanic discount
-        var t3 = RepairManager.computeRepairCost(350_000, 0, 0, 0, 0, RepairManager.RepairTarget.DYNAMIC_FULL, false);
-        var t3Mech = RepairManager.computeRepairCost(350_000, 0, 0, 0, 0, RepairManager.RepairTarget.DYNAMIC_FULL, true);
+        // Tier 3 (>120k) -> heavier advanced spare parts; mechanics pay the same parts rate (speed 2x, cap 100%)
+        var t3 = RepairManager.computeRepairCost(350_000, 0, 0, 0, 0, RepairManager.RepairTarget.DYNAMIC_FULL, true);
+        var t3Same = RepairManager.computeRepairCost(350_000, 0, 0, 0, 0, RepairManager.RepairTarget.DYNAMIC_FULL, 100.0);
         assertTrue(t3.advancedParts() >= t2.advancedParts());
-        assertTrue(t3Mech.basicParts() <= t3.basicParts());
-        assertTrue(t3Mech.advancedParts() <= t3.advancedParts());
+        assertEquals(t3, t3Same);
     }
 
     @Test

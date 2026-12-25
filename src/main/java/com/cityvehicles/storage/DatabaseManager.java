@@ -135,7 +135,8 @@ public class DatabaseManager {
                     underglow_color VARCHAR(16),
                     underglow_enabled INTEGER NOT NULL DEFAULT 0,
                     plate_style VARCHAR(24) NOT NULL DEFAULT 'classic',
-                    headlight_color VARCHAR(24) NOT NULL DEFAULT 'white'
+                    headlight_color VARCHAR(24) NOT NULL DEFAULT 'white',
+                    armor_tier INTEGER NOT NULL DEFAULT 0
                 );
             """);
 
@@ -168,7 +169,8 @@ public class DatabaseManager {
                     {"underglow_color", "ALTER TABLE cv_vehicles ADD COLUMN underglow_color VARCHAR(16);"},
                     {"underglow_enabled", "ALTER TABLE cv_vehicles ADD COLUMN underglow_enabled INTEGER NOT NULL DEFAULT 0;"},
                     {"plate_style", "ALTER TABLE cv_vehicles ADD COLUMN plate_style VARCHAR(24) NOT NULL DEFAULT 'classic';"},
-                    {"headlight_color", "ALTER TABLE cv_vehicles ADD COLUMN headlight_color VARCHAR(24) NOT NULL DEFAULT 'white';"}
+                    {"headlight_color", "ALTER TABLE cv_vehicles ADD COLUMN headlight_color VARCHAR(24) NOT NULL DEFAULT 'white';"},
+                    {"armor_tier", "ALTER TABLE cv_vehicles ADD COLUMN armor_tier INTEGER NOT NULL DEFAULT 0;"}
             };
             for (String[] m : migrations) {
                 if (!existingCols.contains(m[0])) {
@@ -449,8 +451,8 @@ public class DatabaseManager {
                 shared_drivers_json, key_generation, impounded_at, impound_hold_until, impound_zone_id,
                 registration_expires, insured_until, insurance_claim_used,
                 engine_health, body_health, tire_health, battery_health, odometer_km, favorite,
-                underglow_color, underglow_enabled, plate_style, headlight_color
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                underglow_color, underglow_enabled, plate_style, headlight_color, armor_tier
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         boolean oldAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -506,6 +508,7 @@ public class DatabaseManager {
                 ps.setInt(47, v.isUnderglowEnabled() ? 1 : 0);
                 ps.setString(48, v.getPlateStyle());
                 ps.setString(49, v.getHeadlightColor());
+                ps.setInt(50, v.getArmorTier());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -591,6 +594,7 @@ public class DatabaseManager {
                     v.setUnderglowEnabled(rs.getInt("underglow_enabled") != 0);
                     v.setPlateStyle(rs.getString("plate_style"));
                     v.setHeadlightColor(rs.getString("headlight_color"));
+                    v.setArmorTier(rs.getInt("armor_tier"));
                 } catch (SQLException ignored) {
                 }
                 result.add(v);

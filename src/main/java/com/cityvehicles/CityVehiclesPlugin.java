@@ -82,6 +82,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private ShowroomListingManager showroomListingManager;
     private MechanicInvoiceManager mechanicInvoiceManager;
     private com.cityvehicles.repair.RepairManager repairManager;
+    private com.cityvehicles.upgrade.UpgradeManager upgradeManager;
+    private com.cityvehicles.integration.WeaponMechanicsBridge weaponMechanicsBridge;
     private MessageService messageService;
     private PlayerPrefsManager prefsManager;
     private VehicleTaxService vehicleTaxService;
@@ -292,13 +294,21 @@ public class CityVehiclesPlugin extends JavaPlugin {
                 vehicleManager, itemManager, auditLog, this::getConfig);
         this.repairManager.setMessageService(messageService);
 
+        this.upgradeManager = new com.cityvehicles.upgrade.UpgradeManager(
+                vehicleManager, itemManager, auditLog, this::getConfig);
+
         this.guiManager.setRepairManager(this.repairManager);
+        this.guiManager.setUpgradeManager(this.upgradeManager);
         this.showroomListingManager.setTaxesBridge(this.taxesBridge);
         this.guiManager.setShowroomListingManager(this.showroomListingManager);
         this.guiManager.setWorldGuardBridge(this.worldGuardBridge);
         this.guiManager.setIntegrations(taxesBridge, transferManager, ticketManager, mechanicInvoiceManager, auditLog, enforcementManager);
         this.physicsEngine.setTransferManager(transferManager);
         this.physicsEngine.setEcosystemBridges(enforcementManager, economyBridge, taxesBridge, policeBridge, healthBridge);
+
+        this.weaponMechanicsBridge = new com.cityvehicles.integration.WeaponMechanicsBridge(
+                vehicleManager, worldGuardBridge, showroomListingManager, this::getConfig);
+        this.weaponMechanicsBridge.registerIfPresent(this);
 
         VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
         Bukkit.getServicesManager().register(VehicleCraftingApi.class, craftingService, this, ServicePriority.Normal);

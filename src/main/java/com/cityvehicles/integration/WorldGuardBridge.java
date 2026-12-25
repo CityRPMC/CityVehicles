@@ -115,6 +115,21 @@ public class WorldGuardBridge {
         return isDriveAllowed(loc);
     }
 
+    /** Returns {@code true} when WorldGuard's {@code pvp} flag allows PvP at {@code loc} (or WG is absent). */
+    public boolean isPvpAllowed(Location loc) {
+        if (!wgHooked || loc == null || loc.getWorld() == null) {
+            return true;
+        }
+        try {
+            Class<?> flagsClass = Class.forName("com.sk89q.worldguard.protection.flags.Flags");
+            Object pvpFlag = flagsClass.getField("PVP").get(null);
+            return testStateFlag(loc, pvpFlag);
+        } catch (Throwable t) {
+            BridgeLogger.logFailureOnce("WorldGuard", "isPvpAllowed", t);
+            return true;
+        }
+    }
+
     /** Returns true when {@code loc} falls inside any named WorldGuard region (case-insensitive). */
     public boolean isInAnyRegion(Location loc, Collection<String> regionIds) {
         if (!wgHooked || loc == null || loc.getWorld() == null || regionIds == null || regionIds.isEmpty()) {

@@ -36,6 +36,7 @@ public class OwnedVehicle {
     private double fuelTankBonus;
     private double accelerationBonus;
     private double turningBonus;
+    private int armorTier = 0;
     private double odometerKm = 0.0;
 
     private boolean locked;
@@ -648,7 +649,7 @@ public class OwnedVehicle {
     }
 
     public double getEffectiveMaxSpeedKmh(VehicleTemplate template) {
-        return template.stats().baseMaxSpeedKmh() + speedBonus;
+        return (template.stats().baseMaxSpeedKmh() + speedBonus) * getArmorSpeedMultiplier(armorTier);
     }
 
     public double getEffectiveFuelTankLiters(VehicleTemplate template) {
@@ -656,10 +657,61 @@ public class OwnedVehicle {
     }
 
     public double getEffectiveAcceleration(VehicleTemplate template) {
-        return template.stats().baseAcceleration() + accelerationBonus;
+        return (template.stats().baseAcceleration() + accelerationBonus) * getArmorSpeedMultiplier(armorTier);
     }
 
     public double getEffectiveTurningRadius(VehicleTemplate template) {
         return template.stats().baseTurningRadius() + turningBonus;
+    }
+
+    public int getArmorTier() {
+        return armorTier;
+    }
+
+    public void setArmorTier(int armorTier) {
+        this.armorTier = Math.max(0, Math.min(3, armorTier));
+    }
+
+    /**
+     * Maximum bulletproof armor tier allowed for {@code template}:
+     * 0 = blocked (bikes, boats, submarines, hovercraft, pedal bicycles),
+     * 1 = Light Armor only (planes, helicopters),
+     * 3 = Full 3-tier Bulletproof Armor (cars, trucks, SUVs, vans, commercial, emergency).
+     */
+    public static int getMaxArmorTier(VehicleTemplate template) {
+        if (template == null || template.isHumanPowered()) {
+            return 0;
+        }
+        VehicleCategory cat = template.category();
+        if (cat == null) {
+            return 3;
+        }
+        return switch (cat) {
+            case BIKE, BOAT, SUBMARINE, HOVERCRAFT -> 0;
+            case PLANE, HELICOPTER -> 1;
+            default -> 3;
+        };
+    }
+
+    public static double getArmorSpeedMultiplier(int tier) {
+        return switch (Math.max(0, Math.min(3, tier))) {
+            case 1 -> 0.95;
+            case 2 -> 0.88;
+            case 3 -> 0.80;
+            default -> 1.0;
+        };
+    }
+
+    public static double getArmorFuelBurnMultiplier(int tier) {
+        return Math.max(0, Math.min(3, tier)) >= 3 ? 1.15 : 1.0;
+    }
+
+    public static String getArmorTierLabel(int tier) {
+        return switch (Math.max(0, Math.min(3, tier))) {
+            case 1 -> "Tier 1 (Light)";
+            case 2 -> "Tier 2 (Medium + Run-Flat)";
+            case 3 -> "Tier 3 (Heavy Bulletproof)";
+            default -> "None";
+        };
     }
 }

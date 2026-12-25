@@ -17,6 +17,7 @@ import com.cityvehicles.model.VehicleTemplate;
 import com.cityvehicles.permission.CityPermissions;
 import com.cityvehicles.prefs.PlayerPrefsManager;
 import com.cityvehicles.repair.RepairManager;
+import com.cityvehicles.upgrade.UpgradeManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -382,28 +383,26 @@ final class ShopAndGuideMenus {
         double gasPrice = cfg.getDouble("economy.jerrycan-gasoline-price", 90.0);
         double sprayPrice = cfg.getDouble("economy.spray-gun-price", 350.0);
         double bucketPrice = cfg.getDouble("economy.paint-bucket-price", 200.0);
-        double repairPrice = cfg.getDouble("economy.repair-kit-price", 250.0);
         double extPrice = cfg.getDouble("economy.extinguisher-price", 120.0);
 
         bindShopItem(inv, actions, 11, player, Material.BLAZE_POWDER,
-                "<gold>⛽ 25L Gasoline Jerrycan",
-                List.of("<gray>Full 25.0L portable fuel can (unified fleet fuel)", "<gray>Price: <green>" + economy.format(gasPrice), "<yellow>Click to claim"),
+                "<gold>25L Gasoline Jerrycan",
+                List.of("<gray>Full 25.0L portable fuel can", "<gray>Price: <green>" + economy.format(gasPrice), "<yellow>Click to claim"),
                 gasPrice, false, () -> itemManager.createJerrycan("GASOLINE", 25.0, 25.0));
         bindShopItem(inv, actions, 12, player, Material.LEATHER_HORSE_ARMOR,
-                "<aqua>🎨 Automotive Paint Spray Gun",
-                List.of("<gray>Spray-paint unlocked vehicles in real time", "<gray>Price: <green>" + economy.format(sprayPrice), "<yellow>Click to claim"),
+                "<aqua>Automotive Paint Spray Gun",
+                List.of("<gray>Spray-paint unlocked vehicles", "<gray>Price: <green>" + economy.format(sprayPrice), "<yellow>Click to claim"),
                 sprayPrice, true, () -> itemManager.createPaintSprayGun(0xD32F2F));
         bindShopItem(inv, actions, 13, player, Material.LEATHER_CHESTPLATE,
-                "<gold>🪣 Automotive Paint Bucket",
-                List.of("<gray>Instant full-body color coat", "<gray>Price: <green>" + economy.format(bucketPrice), "<yellow>Click to claim"),
+                "<gold>Automotive Paint Bucket",
+                List.of("<gray>Full-body color coat", "<gray>Price: <green>" + economy.format(bucketPrice), "<yellow>Click to claim"),
                 bucketPrice, true, () -> itemManager.createPaintBucket(0x1976D2));
-        bindShopItem(inv, actions, 14, player, Material.IRON_INGOT,
-                "<green>🔧 Mechanic's Engine Repair Kit",
-                List.of("<gray>Repairs engine HP & water stalls", "<gray>Price: <green>" + economy.format(repairPrice), "<yellow>Click to claim"),
-                repairPrice, false, itemManager::createRepairKit);
+        inv.setItem(14, GuiManager.makeButton(Material.CRAFTING_TABLE,
+                "<gold>Repairs Use Minetorio Parts",
+                List.of("<gray>Use <white>/v repair</white> with Spare Parts", "<gray>Non-mechanics cap at 50%; Mechanics repair to 100%")));
         bindShopItem(inv, actions, 15, player, Material.RED_CANDLE,
-                "<red>🧯 CO2 Fire Extinguisher",
-                List.of("<gray>Extinguishes critical engine fires", "<gray>Price: <green>" + economy.format(extPrice), "<yellow>Click to claim"),
+                "<red>CO2 Fire Extinguisher",
+                List.of("<gray>Extinguishes engine fires", "<gray>Price: <green>" + economy.format(extPrice), "<yellow>Click to claim"),
                 extPrice, false, itemManager::createFireExtinguisher);
 
         GuiManager.bind(inv, actions, 18,
@@ -515,108 +514,176 @@ final class ShopAndGuideMenus {
     // =========================================================================
 
     void openMechanicWorkshop(Player player, ActiveVehicle nearby) {
-        FileConfiguration cfg = configSupplier.get();
         UUID targetUuid = nearby != null ? nearby.getVehicleUuid() : null;
         Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
         CityMenuHolder holder = new CityMenuHolder(
                 MenuType.MECHANIC_WORKSHOP, targetUuid, null, null, 0, List.of(), List.of(), actions
         );
-        Inventory inv = Bukkit.createInventory(holder, 36, GuiManager.noItalic("<dark_gray>🔧 Mechanic Workshop"));
-        GuiManager.fillRange(inv, 0, 35);
+        Inventory inv = Bukkit.createInventory(holder, 45, GuiManager.noItalic("<dark_gray>Mechanic Workshop"));
+        GuiManager.fillRange(inv, 0, 44);
 
-        boolean guiCraft = cfg.getBoolean("mechanic.allow-gui-crafting", false);
-        double craftRepairCost = cfg.getDouble("mechanic.craft-repair-kit-cost", 120.0);
-        double craftSprayCost = cfg.getDouble("mechanic.craft-spray-gun-cost", 180.0);
-        double upgradeDiscount = cfg.getDouble("mechanic.upgrade-cost-multiplier", 0.85);
-
-        if (guiCraft) {
-            GuiManager.bind(inv, actions, 0,
-                    GuiManager.makeButton(Material.ANVIL, "<green>🛠 Craft Repair Kit",
-                            List.of("<gray>Cost: <gold>" + economy.format(craftRepairCost), "<yellow>Click to craft")),
-                    () -> {
-                        if (!CityPermissions.isMechanic(player)) return;
-                        if (!gui.chargeOrWarn(player, cfg.getDouble("mechanic.craft-repair-kit-cost", 120.0))) return;
-                        VehicleItemManager.giveItemOrDrop(player, itemManager.createRepairKit());
-                        player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                        player.sendMessage(GuiManager.mm("<green>✔ Crafted a Repair Kit!"));
-                    });
-            GuiManager.bind(inv, actions, 1,
-                    GuiManager.makeButton(Material.BRUSH, "<aqua>🎨 Craft Paint Spray Gun",
-                            List.of("<gray>Cost: <gold>" + economy.format(craftSprayCost), "<yellow>Click to craft")),
-                    () -> {
-                        if (!CityPermissions.isMechanic(player)) return;
-                        if (!gui.chargeOrWarn(player, cfg.getDouble("mechanic.craft-spray-gun-cost", 180.0))) return;
-                        VehicleItemManager.giveItemOrDrop(player, itemManager.createPaintSprayGun(0xD32F2F));
-                        player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.8f, 1.3f);
-                        player.sendMessage(GuiManager.mm("<green>✔ Crafted a Paint Spray Gun!"));
-                    });
-        } else {
-            inv.setItem(0, GuiManager.makeButton(Material.CRAFTING_TABLE,
-                    "<gold>⚙ Minetorio Crafting",
-                    List.of("<gray>Spare Parts & Advanced Spare Parts", "<gray>are crafted in <yellow>Minetorio</yellow> assemblers!")));
-        }
+        inv.setItem(0, GuiManager.makeButton(Material.CRAFTING_TABLE,
+                "<gold>Minetorio Parts & Upgrades",
+                List.of("<gray>Repairs use Spare Parts & Advanced Spare Parts.",
+                        "<gray>Mechanics repair 2x faster to 100% (same parts).",
+                        "<gray>Upgrades & bulletproof armor consume resources.")));
 
         if (nearby != null) {
             OwnedVehicle ov = nearby.getOwnedVehicle();
             VehicleTemplate tpl = nearby.getTemplate();
             VehicleStatSpec s = tpl.stats();
             boolean isMech = CityPermissions.isMechanic(player);
-            var engCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.ENGINE, isMech);
-            var bodyCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.BODY, isMech);
-            var tireCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.TIRES, isMech);
-            var batCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.BATTERY, isMech);
-            var fullCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.DYNAMIC_FULL, isMech);
+            double nonMechCap = configSupplier.get().getDouble("repair.non-mechanic-max-health-pct", 50.0);
+            var engCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.ENGINE, isMech, nonMechCap);
+            var bodyCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.BODY, isMech, nonMechCap);
+            var tireCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.TIRES, isMech, nonMechCap);
+            var batCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.BATTERY, isMech, nonMechCap);
+            var fullCost = RepairManager.computeRepairCost(ov, tpl, RepairManager.RepairTarget.DYNAMIC_FULL, isMech, nonMechCap);
             inv.setItem(4, GuiManager.makeButton(Material.SPYGLASS,
                     "<aqua>Diagnostics: <white>" + ov.getLicensePlate(),
                     List.of(RepairManager.formatDiagnostics(ov),
                             "<gray>Overall HP: <white>" + Math.round(ov.getCurrentHealth()) + "/" + Math.round(s.maxHealth()),
-                            isMech ? "<aqua>Mechanic Bonus: 2× speed · -25% parts" : "<gray>Use Minetorio Spare Parts to repair")));
+                            "<gray>Armor: <aqua>" + OwnedVehicle.getArmorTierLabel(ov.getArmorTier()),
+                            isMech ? "<aqua>Mechanic: 2x speed, repairs to 100%, same parts" : "<gray>Non-mechanic cap: 50%")));
 
+            // Row 2: Repairs
             bindRepairSlot(inv, actions, 10, player, targetUuid, Material.PISTON,
-                    String.format("<gold>⚙ Repair Engine (%.0f%%)", ov.getEngineHealth()),
+                    String.format("<gold>Repair Engine (%.0f%%)", ov.getEngineHealth()),
                     List.of("<gray>Requires: <gold>" + engCost.format(), "<yellow>Click to start timed repair"),
                     RepairManager.RepairTarget.ENGINE);
             bindRepairSlot(inv, actions, 11, player, targetUuid, Material.IRON_INGOT,
-                    String.format("<aqua>🔩 Repair Body (%.0f%%)", ov.getBodyHealth()),
+                    String.format("<aqua>Repair Body (%.0f%%)", ov.getBodyHealth()),
                     List.of("<gray>Requires: <gold>" + bodyCost.format(), "<yellow>Click to start timed repair"),
                     RepairManager.RepairTarget.BODY);
             bindRepairSlot(inv, actions, 12, player, targetUuid, Material.BLACK_CONCRETE,
-                    String.format("<white>🛞 Replace Tires (%.0f%%)", ov.getTireHealth()),
+                    String.format("<white>Replace Tires (%.0f%%)", ov.getTireHealth()),
                     List.of("<gray>Requires: <gold>" + tireCost.format(), "<yellow>Click to start timed repair"),
                     RepairManager.RepairTarget.TIRES);
             bindRepairSlot(inv, actions, 13, player, targetUuid, Material.COPPER_INGOT,
-                    String.format("<yellow>⚡ Charge Battery (%.0f%%)", ov.getBatteryHealth()),
+                    String.format("<yellow>Charge Battery (%.0f%%)", ov.getBatteryHealth()),
                     List.of("<gray>Requires: <gold>" + batCost.format(), "<yellow>Click to start timed repair"),
                     RepairManager.RepairTarget.BATTERY);
             bindRepairSlot(inv, actions, 14, player, targetUuid, Material.GOLDEN_APPLE,
-                    "<green>❤ Full Overhaul (<white>" + ov.getLicensePlate() + "<green>)",
+                    "<green>Full Overhaul (<white>" + ov.getLicensePlate() + "<green>)",
                     List.of("<gray>Restores all 4 subsystems to 100%", "<gray>Requires: <gold>" + fullCost.format(), "<yellow>Click to start timed repair"),
                     RepairManager.RepairTarget.DYNAMIC_FULL);
 
-            bindUpgradeQuoteSlot(inv, actions, 20, player, targetUuid, Material.PISTON,
-                    "<aqua>⚡ Install Engine Upgrade",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.maxSpeedUpgradeCost() * upgradeDiscount)),
-                    MechanicInvoiceManager.ServiceType.SPEED, s.maxSpeedUpgradeCost() * upgradeDiscount);
-            bindUpgradeQuoteSlot(inv, actions, 21, player, targetUuid, Material.BLAST_FURNACE,
-                    "<gold>🔥 Install Turbo / Accel",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.accelerationUpgradeCost() * upgradeDiscount)),
-                    MechanicInvoiceManager.ServiceType.ACCELERATION, s.accelerationUpgradeCost() * upgradeDiscount);
-            bindUpgradeQuoteSlot(inv, actions, 22, player, targetUuid, Material.COMPASS,
-                    "<green>🛞 Install Brakes / Steering",
-                    List.of("<gray>Quote: <gold>" + economy.format(s.turningUpgradeCost() * upgradeDiscount)),
-                    MechanicInvoiceManager.ServiceType.HANDLING, s.turningUpgradeCost() * upgradeDiscount);
+            // Row 3: Resource-based Performance Upgrades (Mechanic-only)
+            UpgradeManager um = gui.getUpgradeManager();
+            if (um != null) {
+                boolean spdMax = ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh() - 0.001;
+                boolean accMax = ov.getAccelerationBonus() >= s.maxAccelerationBonus() - 0.001;
+                boolean tankMax = tpl.isHumanPowered() || ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters() - 0.001;
+                boolean hndMax = ov.getTurningBonus() >= s.maxTurningRadiusBonus() - 0.001;
+
+                bindResourceUpgradeSlot(inv, actions, 19, player, targetUuid, um, UpgradeManager.UpgradeType.SPEED,
+                        Material.REDSTONE_BLOCK, "<aqua>Upgrade Max Speed",
+                        String.format("<gray>Bonus: <white>+%.0f / %.0f km/h", ov.getSpeedBonus(), s.maxSpeedUpgradeBonusKmh()), spdMax);
+                bindResourceUpgradeSlot(inv, actions, 20, player, targetUuid, um, UpgradeManager.UpgradeType.ACCELERATION,
+                        Material.GOLD_BLOCK, "<gold>Upgrade Acceleration",
+                        String.format("<gray>Bonus: <white>+%.1f / %.1f", ov.getAccelerationBonus(), s.maxAccelerationBonus()), accMax);
+                if (tpl.isHumanPowered()) {
+                    inv.setItem(21, GuiManager.makeButton(Material.GRAY_DYE, "<dark_gray>Fuel Tank: N/A",
+                            List.of("<gray>Pedal-powered bicycle")));
+                } else {
+                    bindResourceUpgradeSlot(inv, actions, 21, player, targetUuid, um, UpgradeManager.UpgradeType.FUEL_TANK,
+                            Material.HOPPER, tpl.isElectric() ? "<aqua>Upgrade Battery Pack" : "<yellow>Upgrade Fuel Tank",
+                            String.format("<gray>Bonus: <white>+%.0fL / %.0fL", ov.getFuelTankBonus(), s.maxFuelTankBonusLiters()), tankMax);
+                }
+                bindResourceUpgradeSlot(inv, actions, 22, player, targetUuid, um, UpgradeManager.UpgradeType.HANDLING,
+                        Material.COMPASS, "<green>Upgrade Handling",
+                        String.format("<gray>Bonus: <white>+%.1f / %.1f", ov.getTurningBonus(), s.maxTurningRadiusBonus()), hndMax);
+
+                // Row 4: Bulletproof Armor Install + Strip Armor
+                int maxArmor = OwnedVehicle.getMaxArmorTier(tpl);
+                int curArmor = ov.getArmorTier();
+                if (maxArmor <= 0) {
+                    inv.setItem(28, GuiManager.makeButton(Material.BARRIER, "<dark_gray>Bulletproof Armor: Blocked",
+                            List.of("<gray>Bikes, boats, and bicycles cannot equip bulletproof armor.")));
+                } else if (curArmor >= maxArmor) {
+                    inv.setItem(28, GuiManager.makeButton(Material.NETHERITE_CHESTPLATE,
+                            "<green>Bulletproof Armor: MAXED",
+                            List.of("<gray>Installed: <aqua>" + OwnedVehicle.getArmorTierLabel(curArmor),
+                                    maxArmor == 1 ? "<gray>Aircraft max: Tier 1 (Light)" : "<gray>All 3 tiers installed.")));
+                } else {
+                    UpgradeManager.UpgradeType nextType = UpgradeManager.UpgradeType.forArmorTier(curArmor + 1);
+                    String tradeoff = switch (curArmor + 1) {
+                        case 1 -> "<gray>Effect: <green>35% dmg resist <dark_gray>| <red>-5% speed/accel";
+                        case 2 -> "<gray>Effect: <green>65% resist + Run-Flat tires <dark_gray>| <red>-12% speed/accel";
+                        default -> "<gray>Effect: <green>85% resist + Bulletproof Glass <dark_gray>| <red>-20% speed/accel, +15% fuel";
+                    };
+                    List<String> lore = new java.util.ArrayList<>();
+                    lore.add("<gray>Current: <white>" + OwnedVehicle.getArmorTierLabel(curArmor));
+                    lore.add(tradeoff);
+                    if (maxArmor == 1) lore.add("<gray>Aircraft cap: Tier 1 (Light)");
+                    lore.addAll(um.formatRecipeLore(player, nextType));
+                    lore.add(um.hasAllResources(player, nextType) ? "<yellow>Click to install" : "<red>Missing resources");
+                    GuiManager.bind(inv, actions, 28,
+                            GuiManager.makeButton(Material.NETHERITE_CHESTPLATE, "<aqua>Install " + nextType.label, lore),
+                            () -> {
+                                ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                                if (target == null) return;
+                                um.installUpgrade(player, target, nextType);
+                                openMechanicWorkshop(player, target);
+                            });
+                }
+
+                if (curArmor > 0) {
+                    GuiManager.bind(inv, actions, 30,
+                            GuiManager.makeButton(Material.GRINDSTONE, "<red>Strip Bulletproof Armor",
+                                    List.of("<gray>Removes <white>" + OwnedVehicle.getArmorTierLabel(curArmor),
+                                            "<red>No resource refund.",
+                                            "<yellow>Click to strip back to stock")),
+                            () -> {
+                                ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                                if (target == null) return;
+                                um.stripArmor(player, target);
+                                openMechanicWorkshop(player, target);
+                            });
+                }
+            }
         } else {
-            inv.setItem(13, GuiManager.makeButton(Material.BARRIER, "<red>No Nearby Vehicle",
-                    List.of("<gray>Stand within 6 blocks of a customer vehicle to diagnose/service it.")));
+            inv.setItem(22, GuiManager.makeButton(Material.BARRIER, "<red>No Nearby Vehicle",
+                    List.of("<gray>Stand within 6 blocks of a vehicle to repair or upgrade it.")));
         }
 
-        GuiManager.bind(inv, actions, 27,
-                GuiManager.makeButton(Material.ARROW, "<yellow>⬅ Back to Garage", List.of("<gray>Return to your Personal Garage")),
+        GuiManager.bind(inv, actions, 36,
+                GuiManager.makeButton(Material.ARROW, "<yellow>Back to Garage", List.of("<gray>Return to your Personal Garage")),
                 () -> gui.openGarageMenu(player, vehicleManager.getOrCreatePersonalGarage(player.getUniqueId())));
-        GuiManager.bind(inv, actions, 35,
-                GuiManager.makeButton(Material.BARRIER, "<red>✖ Close", List.of("<gray>Close menu")),
+        GuiManager.bind(inv, actions, 44,
+                GuiManager.makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")),
                 player::closeInventory);
         player.openInventory(inv);
+    }
+
+    private void bindResourceUpgradeSlot(
+            Inventory inv,
+            Map<Integer, BiConsumer<Player, ClickType>> actions,
+            int slot,
+            Player player,
+            UUID targetUuid,
+            UpgradeManager um,
+            UpgradeManager.UpgradeType type,
+            Material mat,
+            String title,
+            String currentLine,
+            boolean maxed
+    ) {
+        List<String> lore = new java.util.ArrayList<>();
+        lore.add(currentLine);
+        if (maxed) {
+            lore.add("<green>MAXED");
+            inv.setItem(slot, GuiManager.makeButton(mat, title, lore));
+            return;
+        }
+        lore.addAll(um.formatRecipeLore(player, type));
+        lore.add(um.hasAllResources(player, type) ? "<yellow>Click to install" : "<red>Missing resources");
+        GuiManager.bind(inv, actions, slot, GuiManager.makeButton(mat, title, lore), () -> {
+            ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+            if (target == null) return;
+            um.installUpgrade(player, target, type);
+            openMechanicWorkshop(player, target);
+        });
     }
 
     private void bindRepairSlot(

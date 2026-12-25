@@ -174,6 +174,7 @@ public class GuiManager implements Listener {
     private com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller;
     private com.cityvehicles.showroom.GarageBayManager garageBayManager;
     private com.cityvehicles.repair.RepairManager repairManager;
+    private com.cityvehicles.upgrade.UpgradeManager upgradeManager;
 
     public void setGarageBayManager(com.cityvehicles.showroom.GarageBayManager garageBayManager) {
         this.garageBayManager = garageBayManager;
@@ -184,6 +185,12 @@ public class GuiManager implements Listener {
     }
 
     com.cityvehicles.repair.RepairManager getRepairManager() { return repairManager; }
+
+    public void setUpgradeManager(com.cityvehicles.upgrade.UpgradeManager upgradeManager) {
+        this.upgradeManager = upgradeManager;
+    }
+
+    com.cityvehicles.upgrade.UpgradeManager getUpgradeManager() { return upgradeManager; }
 
     public GuiManager(
             VehicleManager vehicleManager,
@@ -1386,60 +1393,36 @@ public class GuiManager implements Listener {
         long maxBonusMph = Math.round(PlayerPrefsManager.convertToDisplaySpeed(s.maxSpeedUpgradeBonusKmh(), PlayerPrefsManager.SpeedUnit.MPH));
         long stepMph = Math.round(PlayerPrefsManager.convertToDisplaySpeed(s.maxSpeedUpgradeStepKmh(), PlayerPrefsManager.SpeedUnit.MPH));
 
-        bind(inv, actions, 10,
-                makeButton(Material.PISTON, "<aqua>⚡ Upgrade Max Speed", List.of(
-                        String.format("<gray>Current: <white>%s <gray>(+%d / %d mph)", curSpdMph, bonusMph, maxBonusMph),
-                        String.format("<gray>Step: <green>+%d mph <dark_gray>| <gray>Cost: <gold>%s", stepMph, economy.format(s.maxSpeedUpgradeCost())),
-                        ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!")),
-                () -> mutateUpgrade(player, ovUuid, GaragePermission.UPGRADE, (cur, t, g) -> {
-                    if (cur.getSpeedBonus() >= t.stats().maxSpeedUpgradeBonusKmh()) return false;
-                    if (!chargeOrWarn(player, t.stats().maxSpeedUpgradeCost())) return false;
-                    cur.setSpeedBonus(Math.min(t.stats().maxSpeedUpgradeBonusKmh(), cur.getSpeedBonus() + t.stats().maxSpeedUpgradeStepKmh()));
-                    player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                    return true;
-                }));
-        bind(inv, actions, 11,
-                makeButton(Material.BLAST_FURNACE, "<gold>🔥 Upgrade Acceleration", List.of(
-                        String.format("<gray>Current: <white>%.1f <gray>(+%.1f / %.1f)", ov.getEffectiveAcceleration(tpl), ov.getAccelerationBonus(), s.maxAccelerationBonus()),
-                        String.format("<gray>Step: <green>+%.1f <dark_gray>| <gray>Cost: <gold>%s", s.accelerationUpgradeStep(), economy.format(s.accelerationUpgradeCost())),
-                        ov.getAccelerationBonus() >= s.maxAccelerationBonus() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!")),
-                () -> mutateUpgrade(player, ovUuid, GaragePermission.UPGRADE, (cur, t, g) -> {
-                    if (cur.getAccelerationBonus() >= t.stats().maxAccelerationBonus()) return false;
-                    if (!chargeOrWarn(player, t.stats().accelerationUpgradeCost())) return false;
-                    cur.setAccelerationBonus(Math.min(t.stats().maxAccelerationBonus(), cur.getAccelerationBonus() + t.stats().accelerationUpgradeStep()));
-                    player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                    return true;
-                }));
+        inv.setItem(10, makeButton(Material.PISTON, "<aqua>Max Speed", List.of(
+                String.format("<gray>Current: <white>%s <gray>(+%d / %d mph)", curSpdMph, bonusMph, maxBonusMph),
+                String.format("<gray>Per Tier: <green>+%d mph", stepMph),
+                ov.getSpeedBonus() >= s.maxSpeedUpgradeBonusKmh()
+                        ? "<green>MAXED"
+                        : "<yellow>Visit a Mechanic (<white>/v mechanic</white>) to upgrade with resources")));
+        inv.setItem(11, makeButton(Material.BLAST_FURNACE, "<gold>Acceleration", List.of(
+                String.format("<gray>Current: <white>%.1f <gray>(+%.1f / %.1f)", ov.getEffectiveAcceleration(tpl), ov.getAccelerationBonus(), s.maxAccelerationBonus()),
+                String.format("<gray>Per Tier: <green>+%.1f", s.accelerationUpgradeStep()),
+                ov.getAccelerationBonus() >= s.maxAccelerationBonus()
+                        ? "<green>MAXED"
+                        : "<yellow>Visit a Mechanic (<white>/v mechanic</white>) to upgrade with resources")));
         if (tpl.isHumanPowered()) {
-            inv.setItem(12, makeButton(Material.GRAY_DYE, "<dark_gray>⛽ Fuel Tank: <gray>N/A", List.of(
+            inv.setItem(12, makeButton(Material.GRAY_DYE, "<dark_gray>Fuel Tank: <gray>N/A", List.of(
                     "<gray>Pedal-powered bicycle (uses zero fuel)")));
         } else {
-            String tankTitle = tpl.isElectric() ? "<aqua>🔋 Upgrade Battery Pack" : "<yellow>⛽ Upgrade Fuel Tank";
-            bind(inv, actions, 12,
-                    makeButton(Material.HOPPER, tankTitle, List.of(
-                            String.format("<gray>Current: <white>%.0fL <gray>(+%.0fL / %.0fL)", ov.getEffectiveFuelTankLiters(tpl), ov.getFuelTankBonus(), s.maxFuelTankBonusLiters()),
-                            String.format("<gray>Step: <green>+%.0fL <dark_gray>| <gray>Cost: <gold>%s", s.fuelTankUpgradeStepLiters(), economy.format(s.fuelTankUpgradeCost())),
-                            ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!")),
-                    () -> mutateUpgrade(player, ovUuid, GaragePermission.UPGRADE, (cur, t, g) -> {
-                        if (t.isHumanPowered() || cur.getFuelTankBonus() >= t.stats().maxFuelTankBonusLiters()) return false;
-                        if (!chargeOrWarn(player, t.stats().fuelTankUpgradeCost())) return false;
-                        cur.setFuelTankBonus(Math.min(t.stats().maxFuelTankBonusLiters(), cur.getFuelTankBonus() + t.stats().fuelTankUpgradeStepLiters()));
-                        player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                        return true;
-                    }));
+            String tankTitle = tpl.isElectric() ? "<aqua>Battery Pack" : "<yellow>Fuel Tank";
+            inv.setItem(12, makeButton(Material.HOPPER, tankTitle, List.of(
+                    String.format("<gray>Current: <white>%.0fL <gray>(+%.0fL / %.0fL)", ov.getEffectiveFuelTankLiters(tpl), ov.getFuelTankBonus(), s.maxFuelTankBonusLiters()),
+                    String.format("<gray>Per Tier: <green>+%.0fL", s.fuelTankUpgradeStepLiters()),
+                    ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters()
+                            ? "<green>MAXED"
+                            : "<yellow>Visit a Mechanic (<white>/v mechanic</white>) to upgrade with resources")));
         }
-        bind(inv, actions, 13,
-                makeButton(Material.COMPASS, "<green>🛞 Upgrade Steering / Handling", List.of(
-                        String.format("<gray>Current: <white>%.1f <gray>(+%.1f / %.1f)", ov.getEffectiveTurningRadius(tpl), ov.getTurningBonus(), s.maxTurningRadiusBonus()),
-                        String.format("<gray>Step: <green>+%.1f <dark_gray>| <gray>Cost: <gold>%s", s.turningUpgradeStep(), economy.format(s.turningUpgradeCost())),
-                        ov.getTurningBonus() >= s.maxTurningRadiusBonus() ? "<green>✔ MAXED" : "<yellow>Click to purchase upgrade!")),
-                () -> mutateUpgrade(player, ovUuid, GaragePermission.UPGRADE, (cur, t, g) -> {
-                    if (cur.getTurningBonus() >= t.stats().maxTurningRadiusBonus()) return false;
-                    if (!chargeOrWarn(player, t.stats().turningUpgradeCost())) return false;
-                    cur.setTurningBonus(Math.min(t.stats().maxTurningRadiusBonus(), cur.getTurningBonus() + t.stats().turningUpgradeStep()));
-                    player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                    return true;
-                }));
+        inv.setItem(13, makeButton(Material.COMPASS, "<green>Steering / Handling", List.of(
+                String.format("<gray>Current: <white>%.1f <gray>(+%.1f / %.1f)", ov.getEffectiveTurningRadius(tpl), ov.getTurningBonus(), s.maxTurningRadiusBonus()),
+                String.format("<gray>Per Tier: <green>+%.1f", s.turningUpgradeStep()),
+                ov.getTurningBonus() >= s.maxTurningRadiusBonus()
+                        ? "<green>MAXED"
+                        : "<yellow>Visit a Mechanic (<white>/v mechanic</white>) to upgrade with resources")));
         bind(inv, actions, 14,
                 makeButton(Material.ICE, ov.isDrifted() ? "<aqua>💨 Handbrake Drift: ENABLED" : "<gray>💨 Handbrake Drift: DISABLED", List.of(
                         "<gray>Toggle Spacebar handbrake drifting physics")),
@@ -1484,41 +1467,22 @@ public class GuiManager implements Listener {
                     "<gray>This vehicle does not have swappable wheels")));
         }
 
-        boolean allowAutoRepair = cfg.getBoolean("repair.allow-gui-instant-service", false);
-        if (allowAutoRepair) {
-            bind(inv, actions, 16,
-                    makeButton(Material.ANVIL, "<green>🛠 Full Service & Refuel", List.of(
-                            "<gray>Restores Engine, Body, Tires, Battery & Fuel to 100%",
-                            com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
-                            "<gray>Service Cost: <gold>" + economy.format(overhaulCost),
-                            "<yellow>Click to service!")),
-                    () -> {
-                        OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
-                        VehicleTemplate t = cur != null ? vehicleManager.getTemplate(cur.getTemplateId()).orElse(null) : null;
-                        if (cur == null || t == null) return;
-                        if (!configSupplier.get().getBoolean("repair.allow-gui-instant-service", false)) return;
-                        double cost = configSupplier.get().getDouble("economy.overhaul-cost", 350.0);
-                        if (!chargeOrWarn(player, cost)) return;
-                        cur.restoreAllComponents(t.stats().maxHealth());
-                        cur.setCurrentFuel(cur.getEffectiveFuelTankLiters(t));
-                        vehicleManager.getActiveVehicle(cur.getVehicleUuid()).ifPresent(av -> {
-                            av.setWaterStalled(false);
-                            av.setEngineOnFire(false);
-                        });
-                        vehicleManager.saveOwnedVehicle(cur);
-                        player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 1.0f, 1.1f);
-                        openUpgradeTuningMenu(player, cur);
-                    });
+        int maxArmor = OwnedVehicle.getMaxArmorTier(tpl);
+        int curArmor = ov.getArmorTier();
+        List<String> armorLore = new ArrayList<>();
+        armorLore.add(com.cityvehicles.repair.RepairManager.formatDiagnostics(ov));
+        if (maxArmor <= 0) {
+            armorLore.add("<gray>Armor: <dark_gray>Not supported on this vehicle");
         } else {
-            var partsCost = com.cityvehicles.repair.RepairManager.computeRepairCost(
-                    ov, tpl, com.cityvehicles.repair.RepairManager.RepairTarget.DYNAMIC_FULL, CityPermissions.isMechanic(player));
-            inv.setItem(16, makeButton(Material.SPYGLASS, "<aqua>🛠 Diagnostics & Parts", List.of(
-                    com.cityvehicles.repair.RepairManager.formatDiagnostics(ov),
-                    partsCost.isEmpty()
-                            ? "<green>✔ Vehicle is in 100% condition!"
-                            : "<gray>Required: <gold>" + partsCost.format(),
-                    "<yellow>Use <white>/v repair</white> with Minetorio Spare Parts")));
+            armorLore.add("<gray>Armor: <aqua>" + OwnedVehicle.getArmorTierLabel(curArmor) + " <dark_gray>(Max Tier " + maxArmor + ")");
+            if (curArmor > 0) {
+                int spdPenalty = (int) Math.round((1.0 - OwnedVehicle.getArmorSpeedMultiplier(curArmor)) * 100.0);
+                armorLore.add("<gray>Speed/Accel Penalty: <red>-" + spdPenalty + "%");
+            }
+            armorLore.add("<yellow>Visit a Mechanic (<white>/v mechanic</white>) to install or strip armor");
         }
+        armorLore.add("<gray>Repairs: <white>/v repair</white> <gray>(non-mechanics cap at 50%)");
+        inv.setItem(16, makeButton(Material.NETHERITE_CHESTPLATE, "<aqua>Armor & Diagnostics", armorLore));
 
         bind(inv, actions, 18,
                 makeButton(Material.GLASS_BOTTLE, "<white>🔄 Factory Original Paint", List.of(

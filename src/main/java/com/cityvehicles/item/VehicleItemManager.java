@@ -674,6 +674,72 @@ public class VehicleItemManager {
         return needed - remaining;
     }
 
+    /**
+     * Matches an inventory item against a resource spec string:
+     * <ul>
+     *   <li>{@code minetorio:<key>} (e.g. {@code minetorio:mt_steel_plate}, {@code minetorio:mt_spare_parts})</li>
+     *   <li>{@code nexo:<id>} (matches {@code nexo:id} PDC string)</li>
+     *   <li>Vanilla {@link Material} name (e.g. {@code IRON_BLOCK}, {@code NETHERITE_BLOCK}, {@code RESIN_BLOCK}) —
+     *       skips custom Minetorio/Nexo/CityVehicles PDC items to avoid accidental consumption</li>
+     * </ul>
+     */
+    public boolean matchesItemSpec(ItemStack stack, String spec) {
+        if (stack == null || stack.getType().isAir() || spec == null || spec.isBlank()) {
+            return false;
+        }
+        String norm = spec.trim().toLowerCase(java.util.Locale.ROOT);
+        if (norm.startsWith("minetorio:")) {
+            if (!stack.hasItemMeta()) return false;
+            String keyPart = norm.substring("minetorio:".length()).trim();
+            if (keyPart.isEmpty()) return false;
+            PersistentDataContainer pdc = stack.getItemMeta().getPersistentDataContainer();
+            NamespacedKey nk = NamespacedKey.fromString("minetorio:" + keyPart);
+            if (nk != null && pdc.getKeys().contains(nk)) {
+                return true;
+            }
+            // Fallback for Minetorio items that only stamp mt_is_minetorio_item + display name
+            if (MINETORIO_ITEM_KEY != null && pdc.getKeys().contains(MINETORIO_ITEM_KEY) && stack.getItemMeta().hasDisplayName()) {
+                String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                        .serialize(stack.getItemMeta().displayName())
+                        .toLowerCase(java.util.Locale.ROOT)
+                        .replaceAll("[^a-z0-9]+", "_")
+                        .replaceAll("^_|_$", "");
+                String wanted = keyPart.startsWith("mt_") ? keyPart.substring(3) : keyPart;
+                return plain.equals(wanted) || plain.contains(wanted);
+            }
+            return false;
+        }
+        if (norm.startsWith("nexo:")) {
+            if (!stack.hasItemMeta() || NEXO_ID_KEY == null) return false;
+            String wanted = norm.substring("nexo:".length()).trim();
+            String id = stack.getItemMeta().getPersistentDataContainer().get(NEXO_ID_KEY, PersistentDataType.STRING);
+            return id != null && id.trim().equalsIgnoreCase(wanted);
+        }
+        // Vanilla material match — exclude tagged custom items
+        Material mat = Material.matchMaterial(norm.toUpperCase(java.util.Locale.ROOT));
+        if (mat == null || stack.getType() != mat) {
+            return false;
+        }
+        if (stack.hasItemMeta()) {
+            PersistentDataContainer pdc = stack.getItemMeta().getPersistentDataContainer();
+            if (pdc.has(kindKey, PersistentDataType.STRING)) return false;
+            if (NEXO_ID_KEY != null && pdc.has(NEXO_ID_KEY, PersistentDataType.STRING)) return false;
+            if (MINETORIO_ITEM_KEY != null && pdc.getKeys().contains(MINETORIO_ITEM_KEY)) return false;
+            for (NamespacedKey k : pdc.getKeys()) {
+                if ("minetorio".equalsIgnoreCase(k.getNamespace())) return false;
+            }
+        }
+        return true;
+    }
+
+    public int countItemSpec(Player player, String spec) {
+        return countMatchingItems(player, item -> matchesItemSpec(item, spec));
+    }
+
+    public int consumeItemSpec(Player player, String spec, int needed) {
+        return consumeMatchingItems(player, item -> matchesItemSpec(item, spec), needed);
+    }
+
     public boolean consumeWrapToken(Player player, String fxId) {
         if (player == null || fxId == null || fxId.isBlank()) return false;
         String target = fxId.trim().toLowerCase(java.util.Locale.ROOT);
