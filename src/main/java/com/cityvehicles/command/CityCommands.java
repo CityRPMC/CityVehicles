@@ -130,6 +130,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.adminOps.setCityTravelBridge(cityTravelBridge);
     }
 
+    public void setCityRadioBridge(com.cityvehicles.integration.CityRadioBridge cityRadioBridge) {
+        this.adminOps.setCityRadioBridge(cityRadioBridge);
+    }
+
     public void setEcosystem(
             EnforcementManager enforcementManager,
             TransferManager transferManager,
@@ -1254,7 +1258,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 if (radioManager != null) {
                     for (var st : radioManager.getStations()) opts.add(st.id());
                 } else {
-                    opts.addAll(List.of("ovo_hiphop", "city_pop", "classic_rock", "golden_oldies", "arcade_nbs", "video_games", "minecraft_fm", "chill_lofi"));
+                    opts.addAll(List.of("custom_nbs", "minecraft_fm", "chill_lofi"));
                 }
                 opts.add("skip");
                 opts.add("off");
@@ -1848,6 +1852,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         } else if ("radio".equals(key) && args.length >= 3) {
             boolean mute = "off".equalsIgnoreCase(args[2]) || "mute".equalsIgnoreCase(args[2]) || "muted".equalsIgnoreCase(args[2]);
             prefsManager.setRadioMuted(player.getUniqueId(), mute);
+            if (radioManager != null) radioManager.syncPlayerMute(player.getUniqueId(), mute);
             MessageService.sendOrFallback(messageService, player, mute ? "radio-muted" : "radio-unmuted", Map.of(),
                     mute ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
         } else if ("engine".equals(key) && args.length >= 3) {
@@ -1892,6 +1897,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         if (args.length >= 2 && "mute".equalsIgnoreCase(args[1])) {
             if (prefsManager == null) return;
             boolean muted = prefsManager.toggleRadioMuted(player.getUniqueId());
+            if (radioManager != null) radioManager.syncPlayerMute(player.getUniqueId(), muted);
             MessageService.sendOrFallback(messageService, player, muted ? "radio-muted" : "radio-unmuted", Map.of(),
                     muted ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
             return;

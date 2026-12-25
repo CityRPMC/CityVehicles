@@ -97,6 +97,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private final com.cityvehicles.integration.MinetorioBridge minetorioBridge = new com.cityvehicles.integration.MinetorioBridge();
     private final CityRealtyBridge realtyBridge = new CityRealtyBridge();
     private final com.cityvehicles.integration.CityTravelBridge cityTravelBridge = new com.cityvehicles.integration.CityTravelBridge();
+    private final com.cityvehicles.integration.CityRadioBridge cityRadioBridge = new com.cityvehicles.integration.CityRadioBridge();
 
     public MessageService getMessageService() {
         return messageService;
@@ -194,6 +195,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
         this.radioManager.setPrefsManager(prefsManager);
         this.radioManager.setPerformanceMonitor(this.performanceMonitor);
+        this.radioManager.setCityRadioBridge(this.cityRadioBridge);
         this.radioManager.loadLibraryAndStations(getClassLoader(), dataDir, getConfig(), getLogger());
         this.radioManager.startAsyncClock();
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
@@ -398,6 +400,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
         commands.setMinetorioBridge(minetorioBridge);
         commands.setCityTravelBridge(cityTravelBridge);
+        commands.setCityRadioBridge(cityRadioBridge);
         commands.setPerformanceMonitor(performanceMonitor);
         commands.setVisibilityCuller(visibilityCuller);
         interactionListener.setQuitCleanupHook(uid -> {
@@ -557,7 +560,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (radioManager != null) {
             radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
+            radioManager.setCityRadioBridge(this.cityRadioBridge);
             radioManager.loadLibraryAndStations(getClassLoader(), getDataFolder().toPath(), getConfig(), getLogger());
+            radioManager.startAsyncClock();
         }
         if (vehicleRenderer != null) {
             vehicleRenderer.setEnableLicensePlateDisplay(getConfig().getBoolean("rendering.enable-license-plate-display", true));

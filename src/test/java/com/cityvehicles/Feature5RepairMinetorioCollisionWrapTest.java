@@ -113,7 +113,7 @@ class Feature5RepairMinetorioCollisionWrapTest {
                 VehicleStatSpec.defaultForCategory(VehicleCategory.CAR),
                 List.of(new SeatSpec("driver", 0, true, 0, 0.5, 0, 0f)),
                 List.of(), 20_000.0, true, 27, Material.MINECART, null, null, new VisualSpec.ItemParts(List.of()));
-        ov.setActiveRadioStation("ovo_hiphop");
+        ov.setActiveRadioStation("custom_nbs");
         ActiveVehicle activeCar = new ActiveVehicle(ov, carTpl, new Location(w, 0, 64, 0));
         activeCar.getSeatedPlayers().put(0, UUID.randomUUID());
         assertFalse(RadioManager.shouldPlayVehicleRadio(activeCar), "Dead battery must kill car radio");

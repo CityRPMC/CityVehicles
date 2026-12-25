@@ -2,11 +2,9 @@ package com.cityvehicles.interaction;
 
 import com.cityvehicles.audio.NbsParser;
 import com.cityvehicles.audio.NbsSong;
+import com.cityvehicles.integration.CityRadioBridge;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.prefs.PlayerPrefsManager;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
@@ -39,14 +37,15 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
- * Multi-mode Car Radio system supporting:
+ * Dual-mode Car Radio manager:
  * <ul>
- *   <li><b>NBS Stations</b> — real OpenNBS / classic NBS note-block hits (Drake, Hip-Hop, Pop, Arcade)</li>
- *   <li><b>Minecraft Discs FM</b> — rotating vanilla Minecraft music discs with clean {@code stopSound} cleanup</li>
- *   <li><b>Lo-Fi Synth</b> — warm multi-instrument fallback groove</li>
+ *   <li><b>CityRadio Bridge Mode</b> — when the {@code CityRadio} plugin is installed, delegates stations,
+ *       now-playing, skip, mute, vanilla discs, and synchronized 100Hz playback via {@link CityRadioBridge}
+ *       so cars stay in sync with Minetorio speakers and other world-audio plugins.</li>
+ *   <li><b>Standalone Fallback Mode</b> — when {@code CityRadio} is absent (e.g. open-source/public servers),
+ *       loads any user-supplied {@code .nbs} files from {@code plugins/CityVehicles/radio/}, plus
+ *       {@code minecraft_fm} (vanilla music discs) and {@code chill_lofi} (procedural synth groove).</li>
  * </ul>
- * All radio audio plays on {@link SoundCategory#RECORDS} so players can adjust it with Minecraft's
- * Jukebox/Note Block slider, and automatically stops in empty vehicles.
  */
 public class RadioManager {
 
@@ -129,340 +128,28 @@ public class RadioManager {
     private volatile boolean enabled = true;
     private PlayerPrefsManager prefsManager;
     private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+    private CityRadioBridge cityRadioBridge;
 
     public RadioManager() {
         registerDefaultStations(List.of());
     }
 
-    private static final Map<String, String> CURATED_TRACK_TITLES = Map.ofEntries(
-            // 88.5 OVO & Hip-Hop FM
-            Map.entry("fair_trade", "Drake & Travis Scott - Fair Trade"),
-            Map.entry("hotline_bling", "Drake - Hotline Bling"),
-            Map.entry("all_of_the_lights", "Kanye West - All of the Lights"),
-            Map.entry("runaway", "Kanye West - Runaway"),
-            Map.entry("day_n_nite", "Kid Cudi - Day 'N' Nite"),
-            Map.entry("highest_in_the_room", "Travis Scott - HIGHEST IN THE ROOM"),
-            Map.entry("lucid_dreams", "Juice WRLD - Lucid Dreams"),
-            Map.entry("industry_baby", "Lil Nas X & Jack Harlow - INDUSTRY BABY"),
-            Map.entry("whats_poppin", "Jack Harlow - WHATS POPPIN"),
-            Map.entry("rockstar", "Post Malone - rockstar"),
-            Map.entry("rapstar", "Polo G - RAPSTAR"),
-            Map.entry("godzilla", "Eminem - Godzilla"),
-            Map.entry("redbone", "Childish Gambino - Redbone"),
-            Map.entry("this_is_america", "Childish Gambino - This Is America"),
-            Map.entry("ransom", "Lil Tecca - Ransom"),
-            Map.entry("ridin_dirty", "Chamillionaire - Ridin'"),
-            Map.entry("see_you_again", "Wiz Khalifa - See You Again"),
-            Map.entry("work_hard_play_hard", "Wiz Khalifa - Work Hard, Play Hard"),
-            // 94.1 City Pop & Anthems
-            Map.entry("blinding_lights", "The Weeknd - Blinding Lights"),
-            Map.entry("mr_brightside", "The Killers - Mr. Brightside"),
-            Map.entry("we_are_young", "fun. - We Are Young"),
-            Map.entry("viva_la_vida", "Coldplay - Viva La Vida"),
-            Map.entry("sweater_weather", "The Neighbourhood - Sweater Weather"),
-            Map.entry("billie_jean", "Michael Jackson - Billie Jean"),
-            Map.entry("uptown_funk", "Bruno Mars - Uptown Funk"),
-            Map.entry("get_lucky", "Daft Punk - Get Lucky"),
-            Map.entry("take_on_me", "a-ha - Take On Me"),
-            Map.entry("wake_me_up", "Avicii - Wake Me Up"),
-            Map.entry("levels", "Avicii - Levels"),
-            Map.entry("bohemian_rhapsody", "Queen - Bohemian Rhapsody"),
-            Map.entry("september", "Earth, Wind & Fire - September"),
-            Map.entry("counting_stars", "OneRepublic - Counting Stars"),
-            Map.entry("believer", "Imagine Dragons - Believer"),
-            Map.entry("party_rock_anthem", "LMFAO - Party Rock Anthem"),
-            Map.entry("somebody_that_i_used_to_know", "Gotye - Somebody That I Used to Know"),
-            Map.entry("i_gotta_feeling", "Black Eyed Peas - I Gotta Feeling"),
-            // 101.9 Throwbacks, Rock & Arcade
-            Map.entry("feel_good_inc", "Gorillaz - Feel Good Inc."),
-            Map.entry("smells_like_teen_spirit", "Nirvana - Smells Like Teen Spirit"),
-            Map.entry("hotel_california", "Eagles - Hotel California"),
-            Map.entry("numb", "Linkin Park - Numb"),
-            Map.entry("africa", "Toto - Africa"),
-            Map.entry("faded", "Alan Walker - Faded"),
-            Map.entry("deja_vu", "Initial D - Deja Vu"),
-            Map.entry("sandstorm", "Darude - Sandstorm"),
-            Map.entry("mr_blue_sky", "Electric Light Orchestra - Mr. Blue Sky"),
-            Map.entry("seven_nation_army", "The White Stripes - Seven Nation Army"),
-            Map.entry("boulevard_of_broken_dreams", "Green Day - Boulevard of Broken Dreams"),
-            Map.entry("vice_city", "GTA Vice City Theme"),
-            Map.entry("revenge", "CaptainSparklez - Revenge"),
-            Map.entry("megalovania", "Undertale - Megalovania"),
-            Map.entry("adele_hello", "Adele - Hello"),
-            Map.entry("waiting_for_love", "Avicii - Waiting For Love"),
-            Map.entry("bad_guy", "Billie Eilish - bad guy"),
-            Map.entry("grenade", "Bruno Mars - Grenade"),
-            Map.entry("the_lazy_song", "Bruno Mars - The Lazy Song"),
-            Map.entry("when_i_was_your_man", "Bruno Mars - When I Was Your Man"),
-            Map.entry("call_me_maybe", "Carly Rae Jepsen - Call Me Maybe"),
-            Map.entry("perfect", "Ed Sheeran - Perfect"),
-            Map.entry("shape_of_you", "Ed Sheeran - Shape of You"),
-            Map.entry("the_a_team", "Ed Sheeran - The A Team"),
-            Map.entry("fireflies", "Owl City - Fireflies"),
-            Map.entry("vanilla_twilight", "Owl City - Vanilla Twilight"),
-            Map.entry("demons", "Imagine Dragons - Demons"),
-            Map.entry("radioactive", "Imagine Dragons - Radioactive"),
-            Map.entry("roar", "Katy Perry - Roar"),
-            Map.entry("tik_tok", "Ke$ha - TiK ToK"),
-            Map.entry("despacito", "Luis Fonsi ft. Daddy Yankee - Despacito"),
-            Map.entry("rude", "MAGIC! - Rude"),
-            Map.entry("cold_water", "Major Lazer ft. Justin Bieber - Cold Water"),
-            Map.entry("animals", "Maroon 5 - Animals"),
-            Map.entry("moves_like_jagger", "Maroon 5 - Moves Like Jagger"),
-            Map.entry("payphone", "Maroon 5 - Payphone"),
-            Map.entry("i_took_a_pill_in_ibiza", "Mike Posner - I Took a Pill in Ibiza"),
-            Map.entry("happy", "Pharrell Williams - Happy"),
-            Map.entry("just_give_me_a_reason", "P!nk - Just Give Me a Reason"),
-            Map.entry("hey_there_delilah", "Plain White T's - Hey There Delilah"),
-            Map.entry("hips_dont_lie", "Shakira - Hips Don't Lie"),
-            Map.entry("i_knew_you_were_trouble", "Taylor Swift - I Knew You Were Trouble"),
-            Map.entry("shake_it_off", "Taylor Swift - Shake It Off"),
-            Map.entry("closer", "The Chainsmokers ft. Halsey - Closer"),
-            Map.entry("something_just_like_this", "The Chainsmokers & Coldplay - Something Just Like This"),
-            Map.entry("hall_of_fame", "The Script - Hall of Fame"),
-            Map.entry("dj_got_us_fallin_in_love", "Usher - DJ Got Us Fallin' in Love"),
-            Map.entry("a_thousand_miles", "Vanessa Carlton - A Thousand Miles"),
-            Map.entry("heart_attack", "Demi Lovato - Heart Attack"),
-            Map.entry("thunderstruck", "AC/DC - Thunderstruck"),
-            Map.entry("dream_on", "Aerosmith - Dream On"),
-            Map.entry("a_little_piece_of_heaven", "Avenged Sevenfold - A Little Piece of Heaven"),
-            Map.entry("we_didnt_start_the_fire", "Billy Joel - We Didn't Start the Fire"),
-            Map.entry("its_my_life", "Bon Jovi - It's My Life"),
-            Map.entry("uma_thurman", "Fall Out Boy - Uma Thurman"),
-            Map.entry("the_pretender", "Foo Fighters - The Pretender"),
-            Map.entry("dont_cry", "Guns N' Roses - Don't Cry"),
-            Map.entry("sweet_child_o_mine", "Guns N' Roses - Sweet Child O' Mine"),
-            Map.entry("centerfold", "J. Geils Band - Centerfold"),
-            Map.entry("rock_and_roll_all_nite", "KISS - Rock and Roll All Nite"),
-            Map.entry("stairway_to_heaven", "Led Zeppelin - Stairway to Heaven"),
-            Map.entry("burn_it_down", "Linkin Park - Burn It Down"),
-            Map.entry("free_bird", "Lynyrd Skynyrd - Free Bird"),
-            Map.entry("float_on", "Modest Mouse - Float On"),
-            Map.entry("hysteria", "Muse - Hysteria"),
-            Map.entry("in_the_air_tonight", "Phil Collins - In the Air Tonight"),
-            Map.entry("another_one_bites_the_dust", "Queen - Another One Bites the Dust"),
-            Map.entry("dont_stop_me_now", "Queen - Don't Stop Me Now"),
-            Map.entry("we_are_the_champions", "Queen - We Are the Champions"),
-            Map.entry("street_spirit", "Radiohead - Street Spirit"),
-            Map.entry("all_star", "Smash Mouth - All Star"),
-            Map.entry("santeria", "Sublime - Santeria"),
-            Map.entry("eye_of_the_tiger", "Survivor - Eye of the Tiger"),
-            Map.entry("mad_world", "Tears for Fears - Mad World"),
-            Map.entry("paint_it_black", "The Rolling Stones - Paint It Black"),
-            Map.entry("reptilia", "The Strokes - Reptilia"),
-            Map.entry("were_not_gonna_take_it", "Twisted Sister - We're Not Gonna Take It"),
-            Map.entry("beat_it", "Michael Jackson - Beat It"),
-            Map.entry("thriller", "Michael Jackson - Thriller"),
-            Map.entry("superstition", "Stevie Wonder - Superstition"),
-            Map.entry("careless_whisper", "George Michael - Careless Whisper"),
-            Map.entry("fly_me_to_the_moon", "Frank Sinatra - Fly Me to the Moon"),
-            Map.entry("put_your_head_on_my_shoulder", "Paul Anka - Put Your Head on My Shoulder"),
-            Map.entry("cant_take_my_eyes_off_you", "Frankie Valli - Can't Take My Eyes Off You"),
-            Map.entry("dancing_queen", "ABBA - Dancing Queen"),
-            Map.entry("what_is_love", "Haddaway - What Is Love"),
-            Map.entry("imagine", "John Lennon - Imagine"),
-            Map.entry("footloose", "Kenny Loggins - Footloose"),
-            Map.entry("blue_monday", "New Order - Blue Monday"),
-            Map.entry("here_comes_the_sun", "The Beatles - Here Comes the Sun"),
-            Map.entry("hey_jude", "The Beatles - Hey Jude"),
-            Map.entry("i_want_to_hold_your_hand", "The Beatles - I Want to Hold Your Hand"),
-            Map.entry("let_it_be", "The Beatles - Let It Be"),
-            Map.entry("ob_la_di_ob_la_da", "The Beatles - Ob-La-Di, Ob-La-Da"),
-            Map.entry("strawberry_fields_forever", "The Beatles - Strawberry Fields Forever"),
-            Map.entry("ymca", "Village People - Y.M.C.A."),
-            Map.entry("vg_bowsers_castle", "Super Mario - Bowser's Castle"),
-            Map.entry("vg_castle_crashers_shop", "Castle Crashers - Shop & Blacksmith"),
-            Map.entry("vg_castle_crashers_snow", "Castle Crashers - Snow World Winterbliss"),
-            Map.entry("vg_castle_crashers_necro", "Castle Crashers - The Necromancer"),
-            Map.entry("vg_civ1", "Civilization I - Main Theme"),
-            Map.entry("vg_zelda_clock_tower", "Zelda - Clock Tower"),
-            Map.entry("vg_crash_warped", "Crash Bandicoot - Warped"),
-            Map.entry("vg_mk_delfino_square", "Mario Kart - Delfino Square"),
-            Map.entry("vg_fnaf_die_in_a_fire", "FNAF - Die in a Fire"),
-            Map.entry("vg_mk_dk_summit", "Mario Kart Wii - DK Summit"),
-            Map.entry("vg_doom", "DOOM - E1M1"),
-            Map.entry("vg_dr_mario", "Dr. Mario - Fever Theme"),
-            Map.entry("vg_dwarf_fortress", "Dwarf Fortress - Main Theme"),
-            Map.entry("vg_mk_figure8", "Mario Kart DS - Figure-8 Circuit"),
-            Map.entry("vg_fnaf_song", "FNAF - Five Nights at Freddy's Song"),
-            Map.entry("vg_zelda_gerudo_valley", "Zelda - Gerudo Valley"),
-            Map.entry("vg_goldeneye", "GoldenEye 007 - Theme"),
-            Map.entry("vg_homm3", "Heroes of Might & Magic III - Theme"),
-            Map.entry("vg_fnaf_no_time", "FNAF - I Got No Time"),
-            Map.entry("vg_fnaf_been_so_long", "FNAF - It's Been So Long"),
-            Map.entry("vg_fnaf4", "FNAF 4 - Main Theme"),
-            Map.entry("vg_kid_icarus", "Kid Icarus - Overworld Theme"),
-            Map.entry("vg_kirby_dreamland", "Kirby's Dream Land - Green Greens"),
-            Map.entry("vg_zelda_lost_woods", "Zelda - Lost Woods"),
-            Map.entry("vg_luigis_mansion", "Luigi's Mansion - Theme"),
-            Map.entry("vg_mk_luigi_circuit", "Mario Kart - Luigi Circuit"),
-            Map.entry("vg_mk_maple_treeway", "Mario Kart Wii - Maple Treeway"),
-            Map.entry("vg_mario_overworld", "Super Mario Bros. - Overworld"),
-            Map.entry("vg_mk64_raceway", "Mario Kart 64 - Raceway"),
-            Map.entry("vg_mk64_theme", "Mario Kart 64 - Title Theme"),
-            Map.entry("vg_mario_party_1", "Mario Party 1 - Theme"),
-            Map.entry("vg_mario_party_3", "Mario Party 3 - Good Luck"),
-            Map.entry("vg_mario_rap", "Super Mario Bros. - Rap Theme"),
-            Map.entry("vg_mk_mario_circuit", "Mario Kart - Mario Circuit"),
-            Map.entry("vg_mk_course_select", "Mario Kart - Course Select"),
-            Map.entry("vg_metal_slug_4", "Metal Slug - Mission 4"),
-            Map.entry("vg_mii_channel", "Wii - Mii Channel Theme"),
-            Map.entry("vg_mk_moo_moo_meadows", "Mario Kart Wii - Moo Moo Meadows"),
-            Map.entry("vg_morrowind", "Morrowind - Main Theme"),
-            Map.entry("vg_mortal_kombat_2", "Mortal Kombat II - Theme"),
-            Map.entry("vg_mortal_kombat", "Mortal Kombat - Main Theme"),
-            Map.entry("vg_mk_mushroom_gorge", "Mario Kart Wii - Mushroom Gorge"),
-            Map.entry("vg_zelda_oot", "Zelda - Ocarina of Time Theme"),
-            Map.entry("vg_zelda_outset", "Zelda - Outset Island"),
-            Map.entry("vg_pokemon_pallet_town", "Pokemon - Pallet Town"),
-            Map.entry("vg_papers_please", "Papers, Please - Main Theme"),
-            Map.entry("vg_pvz_night_water", "Plants vs. Zombies - Night Water"),
-            Map.entry("vg_pokemon_battle", "Pokemon - Battle Theme"),
-            Map.entry("vg_pokemon_center", "Pokemon - Pokemon Center"),
-            Map.entry("vg_pokemon_gym", "Pokemon - Gym Theme"),
-            Map.entry("vg_pokemon_gym_battle", "Pokemon - Gym Battle Theme"),
-            Map.entry("vg_pokemon_rb_title", "Pokemon - Red/Blue Title"),
-            Map.entry("vg_pokemon_route_1", "Pokemon - Route 1"),
-            Map.entry("vg_pokemon_snap", "Pokemon Snap - Theme"),
-            Map.entry("vg_pokemon_theme", "Pokemon - Theme Song"),
-            Map.entry("vg_vvvvvv_positive", "VVVVVV - Positive Force"),
-            Map.entry("vg_vvvvvv_pushing", "VVVVVV - Pushing Onwards"),
-            Map.entry("vg_mk_rainbow_road", "Mario Kart - Rainbow Road"),
-            Map.entry("vg_runescape_1", "RuneScape - Classic Theme 1"),
-            Map.entry("vg_runescape_2", "RuneScape - Classic Theme 2"),
-            Map.entry("vg_isaac_sacrificial", "The Binding of Isaac - Sacrificial"),
-            Map.entry("vg_zelda_song_of_storms", "Zelda - Song of Storms"),
-            Map.entry("vg_sonic", "Sonic the Hedgehog - Green Hill"),
-            Map.entry("vg_stalker_guitar", "S.T.A.L.K.E.R. - Campfire Guitar"),
-            Map.entry("vg_starfox_64", "Star Fox 64 - Main Theme"),
-            Map.entry("vg_portal_still_alive", "Portal - Still Alive"),
-            Map.entry("vg_stronghold", "Stronghold - Castle Jam"),
-            Map.entry("vg_smb2", "Super Mario Bros. 2 - Theme"),
-            Map.entry("vg_smb3_athletic", "Super Mario Bros. 3 - Athletic"),
-            Map.entry("vg_smw", "Super Mario World - Theme"),
-            Map.entry("vg_super_metroid", "Super Metroid - Main Theme"),
-            Map.entry("vg_tf2_engineer", "Team Fortress 2 - Engineer Theme"),
-            Map.entry("vg_tetris_a", "Tetris - Theme A (Korobeiniki)"),
-            Map.entry("vg_tetris_b", "Tetris - Theme B"),
-            Map.entry("vg_zelda_main", "Zelda - Main Theme"),
-            Map.entry("vg_witcher", "The Witcher - Main Theme"),
-            Map.entry("vg_mk_toads_factory", "Mario Kart Wii - Toad's Factory"),
-            Map.entry("vg_undertale_bonetrousle", "Undertale - Bonetrousle"),
-            Map.entry("vg_mk_waluigi_pinball", "Mario Kart - Waluigi Pinball"),
-            Map.entry("vg_portal_want_you_gone", "Portal 2 - Want You Gone"),
-            Map.entry("vg_wii_sports", "Wii Sports - Theme"),
-            Map.entry("vg_wii_sports_resort", "Wii Sports Resort - Theme"),
-            Map.entry("vg_zelda_wind_waker", "Zelda - Wind Waker Title"),
-            Map.entry("vg_wow_tavern", "World of Warcraft - Tavern Theme"),
-            Map.entry("vg_yoshis_island", "Yoshi's Island - Theme"),
-            Map.entry("vg_only_thing_i_know_for_real", "Metal Gear Rising - The Only Thing I Know For Real"),
-            Map.entry("vg_live_and_learn", "Sonic Adventure 2 - Live and Learn"),
-            Map.entry("hail_to_the_king", "Avenged Sevenfold - Hail to the King"),
-            Map.entry("in_the_end", "Linkin Park - In The End"),
-            Map.entry("chase_jojo", "batta - Chase (JoJo's Bizarre Adventure)")
-    );
+    public void setCityRadioBridge(CityRadioBridge cityRadioBridge) {
+        this.cityRadioBridge = cityRadioBridge;
+    }
+
+    public boolean isUsingCityRadio() {
+        return cityRadioBridge != null && cityRadioBridge.isAvailable();
+    }
 
     private void registerDefaultStations(List<String> customNbsIds) {
         stations.clear();
         playback.clear();
 
-        List<String> arcade = new ArrayList<>(List.of(
-                "faded", "deja_vu", "sandstorm", "chase_jojo", "revenge"
-        ));
-        for (String cid : customNbsIds) {
-            if (!arcade.contains(cid)) arcade.add(cid);
-        }
-
         registerStation(new RadioStation(
-                "ovo_hiphop", "88.5 OVO & Hip-Hop FM", StationType.NBS,
-                List.of(
-                        "fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
-                        "day_n_nite", "highest_in_the_room", "lucid_dreams", "industry_baby",
-                        "whats_poppin", "rockstar", "rapstar", "godzilla",
-                        "redbone", "this_is_america", "ransom", "ridin_dirty",
-                        "see_you_again", "work_hard_play_hard"
-                ),
-                new float[]{0.60f, 0.75f, 0.90f, 1.0f}
-        ));
-        registerStation(new RadioStation(
-                "city_pop", "94.1 City Pop & Anthems", StationType.NBS,
-                List.of(
-                        "blinding_lights", "mr_brightside", "we_are_young", "viva_la_vida",
-                        "sweater_weather", "billie_jean", "uptown_funk", "get_lucky",
-                        "take_on_me", "wake_me_up", "levels", "bohemian_rhapsody",
-                        "september", "counting_stars", "believer", "party_rock_anthem",
-                        "somebody_that_i_used_to_know", "i_gotta_feeling", "adele_hello", "waiting_for_love",
-                        "bad_guy", "grenade", "the_lazy_song", "when_i_was_your_man",
-                        "call_me_maybe", "perfect", "shape_of_you", "the_a_team",
-                        "fireflies", "vanilla_twilight", "demons", "radioactive",
-                        "roar", "tik_tok", "despacito", "rude",
-                        "cold_water", "animals", "moves_like_jagger", "payphone",
-                        "i_took_a_pill_in_ibiza", "happy", "just_give_me_a_reason", "hey_there_delilah",
-                        "hips_dont_lie", "i_knew_you_were_trouble", "shake_it_off", "closer",
-                        "something_just_like_this", "hall_of_fame", "dj_got_us_fallin_in_love", "a_thousand_miles",
-                        "heart_attack"
-                ),
-                new float[]{0.75f, 0.90f, 1.0f, 1.12f}
-        ));
-        registerStation(new RadioStation(
-                "classic_rock", "97.5 Classic Rock & Anthems", StationType.NBS,
-                List.of(
-                        "thunderstruck", "dream_on", "a_little_piece_of_heaven", "we_didnt_start_the_fire",
-                        "its_my_life", "uma_thurman", "the_pretender", "dont_cry",
-                        "sweet_child_o_mine", "centerfold", "rock_and_roll_all_nite", "stairway_to_heaven",
-                        "burn_it_down", "free_bird", "float_on", "hysteria",
-                        "in_the_air_tonight", "another_one_bites_the_dust", "dont_stop_me_now", "we_are_the_champions",
-                        "street_spirit", "all_star", "santeria", "eye_of_the_tiger",
-                        "mad_world", "paint_it_black", "reptilia", "were_not_gonna_take_it",
-                        "hail_to_the_king", "in_the_end", "feel_good_inc", "smells_like_teen_spirit",
-                        "hotel_california", "numb", "seven_nation_army", "boulevard_of_broken_dreams"
-                ),
-                new float[]{0.75f, 0.89f, 1.0f, 1.25f}
-        ));
-        registerStation(new RadioStation(
-                "golden_oldies", "99.3 Golden Oldies & Throwbacks", StationType.NBS,
-                List.of(
-                        "beat_it", "thriller", "superstition", "careless_whisper",
-                        "fly_me_to_the_moon", "put_your_head_on_my_shoulder", "cant_take_my_eyes_off_you", "dancing_queen",
-                        "what_is_love", "imagine", "footloose", "blue_monday",
-                        "here_comes_the_sun", "hey_jude", "i_want_to_hold_your_hand", "let_it_be",
-                        "ob_la_di_ob_la_da", "strawberry_fields_forever", "ymca", "africa", "mr_blue_sky"
-                ),
-                new float[]{0.67f, 0.80f, 1.0f, 1.12f}
-        ));
-        registerStation(new RadioStation(
-                "arcade_nbs", "101.9 EDM, Anime & Custom FM", StationType.NBS,
-                arcade,
+                "custom_nbs", "101.9 Custom NoteBlock FM", StationType.NBS,
+                List.copyOf(customNbsIds),
                 new float[]{0.67f, 0.84f, 1.0f, 1.33f}
-        ));
-        registerStation(new RadioStation(
-                "video_games", "104.5 Video Game Radio", StationType.NBS,
-                List.of(
-                        "megalovania", "vice_city", "vg_bowsers_castle", "vg_castle_crashers_shop",
-                        "vg_castle_crashers_snow", "vg_castle_crashers_necro", "vg_civ1", "vg_zelda_clock_tower",
-                        "vg_crash_warped", "vg_mk_delfino_square", "vg_fnaf_die_in_a_fire", "vg_mk_dk_summit",
-                        "vg_doom", "vg_dr_mario", "vg_dwarf_fortress", "vg_mk_figure8",
-                        "vg_fnaf_song", "vg_zelda_gerudo_valley", "vg_goldeneye", "vg_homm3",
-                        "vg_fnaf_no_time", "vg_fnaf_been_so_long", "vg_fnaf4", "vg_kid_icarus",
-                        "vg_kirby_dreamland", "vg_zelda_lost_woods", "vg_luigis_mansion", "vg_mk_luigi_circuit",
-                        "vg_mk_maple_treeway", "vg_mario_overworld", "vg_mk64_raceway", "vg_mk64_theme",
-                        "vg_mario_party_1", "vg_mario_party_3", "vg_mario_rap", "vg_mk_mario_circuit",
-                        "vg_mk_course_select", "vg_metal_slug_4", "vg_mii_channel", "vg_mk_moo_moo_meadows",
-                        "vg_morrowind", "vg_mortal_kombat_2", "vg_mortal_kombat", "vg_mk_mushroom_gorge",
-                        "vg_zelda_oot", "vg_zelda_outset", "vg_pokemon_pallet_town", "vg_papers_please",
-                        "vg_pvz_night_water", "vg_pokemon_battle", "vg_pokemon_center", "vg_pokemon_gym",
-                        "vg_pokemon_gym_battle", "vg_pokemon_rb_title", "vg_pokemon_route_1", "vg_pokemon_snap",
-                        "vg_pokemon_theme", "vg_vvvvvv_positive", "vg_vvvvvv_pushing", "vg_mk_rainbow_road",
-                        "vg_runescape_1", "vg_runescape_2", "vg_isaac_sacrificial", "vg_zelda_song_of_storms",
-                        "vg_sonic", "vg_stalker_guitar", "vg_starfox_64", "vg_portal_still_alive",
-                        "vg_stronghold", "vg_smb2", "vg_smb3_athletic", "vg_smw",
-                        "vg_super_metroid", "vg_tf2_engineer", "vg_tetris_a", "vg_tetris_b",
-                        "vg_zelda_main", "vg_witcher", "vg_mk_toads_factory", "vg_undertale_bonetrousle",
-                        "vg_mk_waluigi_pinball", "vg_portal_want_you_gone", "vg_wii_sports", "vg_wii_sports_resort",
-                        "vg_zelda_wind_waker", "vg_wow_tavern", "vg_yoshis_island",
-                        "vg_only_thing_i_know_for_real", "vg_live_and_learn"
-                ),
-                new float[]{0.75f, 1.0f, 1.25f, 1.50f}
         ));
         registerStation(new RadioStation(
                 "minecraft_fm", "106.3 Minecraft Discs FM", StationType.DISC,
@@ -482,57 +169,61 @@ public class RadioManager {
     }
 
     /**
-     * Loads all bundled OpenNBS tracks from {@code radio/manifest.json}, scans {@code plugins/CityVehicles/radio/*.nbs}
-     * for custom server tracks, and loads station definitions from {@code config.yml} ({@code radio.stations}).
+     * Loads radio stations from {@code CityRadio} when available, or falls back cleanly to standalone mode
+     * scanning {@code plugins/CityVehicles/radio/*.nbs} for custom server tracks plus built-in vanilla disc
+     * and procedural synth stations.
      */
     public void loadLibraryAndStations(ClassLoader classLoader, Path pluginDataDir, FileConfiguration config, Logger logger) {
         stopAllDiscs();
         nbsLibrary.clear();
-        List<String> customIds = new ArrayList<>();
-
-        // 1. Bundled NBS library
-        try (InputStream manifestIn = classLoader.getResourceAsStream("radio/manifest.json")) {
-            if (manifestIn != null) {
-                JsonArray arr = JsonParser.parseString(new String(manifestIn.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
-                for (JsonElement el : arr) {
-                    if (!el.isJsonPrimitive()) continue;
-                    String fileName = el.getAsString();
-                    String id = fileName.replace(".nbs", "").toLowerCase(Locale.ROOT);
-                    try (InputStream songIn = classLoader.getResourceAsStream("radio/nbs/" + fileName)) {
-                        if (songIn != null) {
-                            nbsLibrary.put(id, NbsParser.parse(songIn, id));
-                        }
-                    } catch (Exception e) {
-                        if (logger != null) logger.warning("Failed to parse bundled NBS track " + fileName + ": " + e.getMessage());
-                    }
-                }
-            }
-        } catch (Exception e) {
-            if (logger != null) logger.warning("Could not read radio/manifest.json: " + e.getMessage());
+        if (config != null) {
+            this.enabled = config.getBoolean("radio.enabled", true);
         }
 
-        // 2. Server-added custom .nbs tracks in plugins/CityVehicles/radio/
+        // Always ensure plugins/CityVehicles/radio/ exists with a helpful README for server admins
+        List<String> customIds = new ArrayList<>();
         if (pluginDataDir != null) {
             Path customDir = pluginDataDir.resolve("radio");
             try {
                 Files.createDirectories(customDir);
-                try (Stream<Path> files = Files.walk(customDir, 2)) {
-                    for (Path f : files.filter(p -> p.toString().toLowerCase(Locale.ROOT).endsWith(".nbs")).sorted().toList()) {
-                        String id = f.getFileName().toString().toLowerCase(Locale.ROOT).replace(".nbs", "");
-                        try (InputStream in = Files.newInputStream(f)) {
-                            nbsLibrary.put(id, NbsParser.parse(in, id));
-                            customIds.add(id);
-                        } catch (Exception e) {
-                            if (logger != null) logger.warning("Failed to parse custom NBS track " + f.getFileName() + ": " + e.getMessage());
+                Path readme = customDir.resolve("README.txt");
+                if (!Files.exists(readme)) {
+                    Files.writeString(readme,
+                            "Drop OpenNBS (.nbs) files into this folder to add custom tracks to your car radio!\n"
+                                    + "They will automatically appear on the custom_nbs station (101.9 Custom NoteBlock FM).\n"
+                                    + "If the CityRadio plugin is installed, CityVehicles automatically bridges to CityRadio instead.\n",
+                            StandardCharsets.UTF_8);
+                }
+                if (!isUsingCityRadio()) {
+                    try (Stream<Path> files = Files.walk(customDir, 2)) {
+                        for (Path f : files.filter(p -> p.toString().toLowerCase(Locale.ROOT).endsWith(".nbs")).sorted().toList()) {
+                            String id = f.getFileName().toString().toLowerCase(Locale.ROOT).replace(".nbs", "");
+                            try (InputStream in = Files.newInputStream(f)) {
+                                nbsLibrary.put(id, NbsParser.parse(in, id));
+                                customIds.add(id);
+                            } catch (Exception e) {
+                                if (logger != null) logger.warning("Failed to parse custom NBS track " + f.getFileName() + ": " + e.getMessage());
+                            }
                         }
                     }
                 }
             } catch (Exception e) {
-                if (logger != null) logger.warning("Could not scan custom radio folder: " + e.getMessage());
+                if (logger != null) logger.warning("Could not prepare custom radio folder: " + e.getMessage());
             }
         }
 
-        // 3. Stations from config.yml (or curated defaults if section missing/empty)
+        // Mode 1: Bridged to CityRadio
+        if (isUsingCityRadio()) {
+            stopAsyncClock();
+            syncStationsFromCityRadio();
+            if (logger != null) {
+                logger.info("Car Radio bridged to CityRadio (" + cityRadioBridge.getLoadedNbsCount()
+                        + " NBS tracks across " + stations.size() + " stations).");
+            }
+            return;
+        }
+
+        // Mode 2: Standalone fallback (config.yml or copyright-free defaults)
         ConfigurationSection section = config != null ? config.getConfigurationSection("radio.stations") : null;
         if (section != null && !section.getKeys(false).isEmpty()) {
             stations.clear();
@@ -551,10 +242,10 @@ public class RadioManager {
                 List<String> tracks = new ArrayList<>();
                 for (String t : st.getStringList("tracks")) {
                     if (t != null && !t.isBlank()) {
-                        tracks.add(type == StationType.NBS ? t.trim().toLowerCase(Locale.ROOT) : t.trim().toLowerCase(Locale.ROOT));
+                        tracks.add(t.trim().toLowerCase(Locale.ROOT));
                     }
                 }
-                if (type == StationType.NBS && "arcade_nbs".equals(id)) {
+                if (type == StationType.NBS && ("custom_nbs".equals(id) || "arcade_nbs".equals(id))) {
                     for (String cid : customIds) {
                         if (!tracks.contains(cid)) tracks.add(cid);
                     }
@@ -569,12 +260,26 @@ public class RadioManager {
             registerDefaultStations(customIds);
         }
 
-        if (config != null) {
-            this.enabled = config.getBoolean("radio.enabled", true);
-        }
         if (logger != null) {
-            logger.info("Car Radio loaded " + nbsLibrary.size() + " NBS tracks (" + customIds.size() + " custom) across " + stations.size() + " stations.");
+            logger.info("Car Radio standalone mode: loaded " + nbsLibrary.size()
+                    + " custom .nbs tracks from plugins/CityVehicles/radio/ across " + stations.size() + " stations.");
         }
+    }
+
+    private void syncStationsFromCityRadio() {
+        List<CityRadioBridge.StationDescriptor> descs = cityRadioBridge.getStationDescriptors();
+        if (descs.isEmpty()) return;
+        stations.clear();
+        playback.clear();
+        for (CityRadioBridge.StationDescriptor d : descs) {
+            StationType type = switch (d.type()) {
+                case "DISC" -> StationType.DISC;
+                case "SYNTH" -> StationType.SYNTH;
+                default -> StationType.NBS;
+            };
+            registerStation(new RadioStation(d.id(), d.displayName(), type, List.of(), new float[]{1.0f}));
+        }
+        this.stationOrder = List.copyOf(stations.keySet());
     }
 
     public boolean isEnabled() {
@@ -589,7 +294,17 @@ public class RadioManager {
         }
     }
 
+    public void syncPlayerMute(UUID playerId, boolean muted) {
+        if (isUsingCityRadio()) {
+            cityRadioBridge.setPlayerMuted(playerId, muted);
+        }
+    }
+
     public synchronized void startAsyncClock() {
+        if (isUsingCityRadio()) {
+            stopAsyncClock();
+            return;
+        }
         stopAsyncClock();
         lastAsyncTickNanos = System.nanoTime();
         asyncClockRunning = true;
@@ -637,13 +352,12 @@ public class RadioManager {
     }
 
     /**
-     * Pure wall-clock NBS / synth stepper running at 100Hz on a daemon thread so tempo stays steady
-     * even when server TPS drops. Clamps extreme {@code dt} spikes so GC pauses never burst notes.
+     * Pure wall-clock NBS / synth stepper running at 100Hz on a daemon thread (used in standalone mode).
      */
     public void tickAsyncClock(long nowNanos) {
         long prev = this.lastAsyncTickNanos;
         this.lastAsyncTickNanos = nowNanos;
-        if (!enabled || hearingRadius <= 0.0) {
+        if (!enabled || hearingRadius <= 0.0 || isUsingCityRadio()) {
             return;
         }
         Map<String, List<ListenerTarget>> snapshot = this.asyncStationListeners;
@@ -731,7 +445,7 @@ public class RadioManager {
     }
 
     public int getLoadedNbsCount() {
-        return nbsLibrary.size();
+        return isUsingCityRadio() ? cityRadioBridge.getLoadedNbsCount() : nbsLibrary.size();
     }
 
     public NbsSong getNbsSong(String id) {
@@ -756,11 +470,18 @@ public class RadioManager {
     }
 
     public Collection<RadioStation> getStations() {
+        if (isUsingCityRadio()) {
+            syncStationsFromCityRadio();
+        }
         return Collections.unmodifiableCollection(stations.values());
     }
 
     public RadioStation getStation(String id) {
-        return id != null ? stations.get(id.toLowerCase(Locale.ROOT)) : null;
+        if (id == null) return null;
+        if (isUsingCityRadio()) {
+            syncStationsFromCityRadio();
+        }
+        return stations.get(id.toLowerCase(Locale.ROOT));
     }
 
     public boolean setStation(ActiveVehicle vehicle, String stationId) {
@@ -768,6 +489,9 @@ public class RadioManager {
         if (stationId == null || stationId.isBlank() || "off".equalsIgnoreCase(stationId)) {
             vehicle.getOwnedVehicle().setActiveRadioStation(null);
             return true;
+        }
+        if (isUsingCityRadio()) {
+            syncStationsFromCityRadio();
         }
         String key = stationId.toLowerCase(Locale.ROOT);
         if (!stations.containsKey(key)) {
@@ -778,6 +502,10 @@ public class RadioManager {
     }
 
     public String cycleNextStation(ActiveVehicle vehicle) {
+        if (isUsingCityRadio()) {
+            syncStationsFromCityRadio();
+        }
+        if (stationOrder.isEmpty()) return "OFF";
         String current = vehicle.getOwnedVehicle().getActiveRadioStation();
         if (current == null || current.isBlank()) {
             String first = stationOrder.getFirst();
@@ -796,6 +524,9 @@ public class RadioManager {
 
     /** Returns the human-readable title of the track currently playing on a station. */
     public String getNowPlaying(String stationId) {
+        if (isUsingCityRadio()) {
+            return cityRadioBridge.getNowPlaying(stationId);
+        }
         RadioStation st = getStation(stationId);
         if (st == null) return "Off";
         StationPlayback pb = playback.computeIfAbsent(st.id(), k -> new StationPlayback());
@@ -803,7 +534,7 @@ public class RadioManager {
             return "Chill Lo-Fi Loop";
         }
         if (st.tracks().isEmpty()) {
-            return "No tracks loaded";
+            return "Drop .nbs files in plugins/CityVehicles/radio/";
         }
         int idx;
         synchronized (pb) {
@@ -813,16 +544,15 @@ public class RadioManager {
         if (st.type() == StationType.DISC) {
             return DISC_DISPLAY_NAMES.getOrDefault(trackId, trackId.replace("minecraft:music_disc.", ""));
         }
-        String curated = CURATED_TRACK_TITLES.get(trackId);
-        if (curated != null) {
-            return curated;
-        }
         NbsSong song = nbsLibrary.get(trackId);
         return song != null ? song.getDisplayLabel() : NbsSong.prettifyId(trackId);
     }
 
     /** Advances a station to the next track in its playlist and returns the new track's display name. */
     public String skipTrack(String stationId) {
+        if (isUsingCityRadio()) {
+            return cityRadioBridge.skipTrack(stationId);
+        }
         RadioStation st = getStation(stationId);
         if (st == null || st.tracks().isEmpty()) return null;
         StationPlayback pb = playback.computeIfAbsent(st.id(), k -> new StationPlayback());
@@ -836,7 +566,7 @@ public class RadioManager {
         return getNowPlaying(st.id());
     }
 
-    /** Linear distance attenuation from {@code 0.65f} at 0m down to {@code 0.10f} at {@code hearingRadius}; {@code 0f} beyond. */
+    /** Linear distance attenuation from {@code 0.60f} at 0m down to {@code 0.10f} at {@code hearingRadius}; {@code 0f} beyond. */
     public static float computeRadioVolume(double distanceBlocks, double hearingRadius) {
         if (hearingRadius <= 0.0 || distanceBlocks < 0.0 || distanceBlocks > hearingRadius) {
             return 0f;
@@ -858,13 +588,15 @@ public class RadioManager {
         if (vehicle.getTemplate() != null && !vehicle.getTemplate().hasRadio()) {
             return false;
         }
-        boolean powered = (vehicle.getTemplate() != null && vehicle.getTemplate().isHumanPowered())
+        return (vehicle.getTemplate() != null && vehicle.getTemplate().isHumanPowered())
                 || vehicle.getOwnedVehicle().getBatteryHealth() > 0.1;
-        return powered;
     }
 
     public void stopDiscForPlayer(Player player) {
         if (player == null) return;
+        if (isUsingCityRadio()) {
+            cityRadioBridge.stopDiscForPlayer(player);
+        }
         String active = activeDiscPerPlayer.remove(player.getUniqueId());
         if (active != null) {
             player.stopSound(active, SoundCategory.RECORDS);
@@ -873,6 +605,9 @@ public class RadioManager {
 
     public void stopAllDiscs() {
         asyncStationListeners = Map.of();
+        if (cityRadioBridge != null && cityRadioBridge.isAvailable()) {
+            cityRadioBridge.clearExternalSources();
+        }
         if (Bukkit.getServer() == null) {
             activeDiscPerPlayer.clear();
             return;
@@ -889,11 +624,45 @@ public class RadioManager {
     public void tickRadio(Collection<ActiveVehicle> activeVehicles) {
         if (!enabled || hearingRadius <= 0.0) {
             asyncStationListeners = Map.of();
+            if (isUsingCityRadio()) {
+                cityRadioBridge.clearExternalSources();
+            }
             if (!activeDiscPerPlayer.isEmpty()) stopAllDiscs();
             return;
         }
 
-        // Zero-allocation idle short-circuit when no occupied vehicle has a radio station active
+        // Bridged mode: push active vehicle sources to CityRadio's shared 100Hz clock
+        if (isUsingCityRadio()) {
+            long startNs = System.nanoTime();
+            boolean occupantsOnly = performanceMonitor != null && performanceMonitor.shouldRestrictRadioToOccupants();
+            List<Map<String, Object>> sources = new ArrayList<>();
+            if (activeVehicles != null) {
+                for (ActiveVehicle v : activeVehicles) {
+                    if (!shouldPlayVehicleRadio(v)) continue;
+                    Location loc = v.getLocation();
+                    if (loc == null) continue;
+                    Map<String, Object> src = new HashMap<>(4);
+                    src.put("station", v.getOwnedVehicle().getActiveRadioStation().toLowerCase(Locale.ROOT));
+                    src.put("location", loc.clone());
+                    src.put("radius", hearingRadius);
+                    if (occupantsOnly) {
+                        src.put("occupants", new ArrayList<>(v.getSeatedPlayers().values()));
+                    }
+                    sources.add(src);
+                }
+            }
+            if (sources.isEmpty()) {
+                cityRadioBridge.clearExternalSources();
+            } else {
+                cityRadioBridge.syncExternalStationSources(sources);
+            }
+            if (performanceMonitor != null) {
+                performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.RADIO, System.nanoTime() - startNs);
+            }
+            return;
+        }
+
+        // Standalone fallback mode
         boolean anyActive = false;
         if (activeVehicles != null) {
             for (ActiveVehicle vehicle : activeVehicles) {
@@ -915,7 +684,6 @@ public class RadioManager {
         long startNs = System.nanoTime();
         tickCounter++;
 
-        // Group active occupied radio vehicles by station so each station advances cleanly once per cycle
         Map<String, List<ActiveVehicle>> byStation = new HashMap<>();
         if (anyActive && activeVehicles != null) {
             for (ActiveVehicle vehicle : activeVehicles) {
@@ -958,7 +726,6 @@ public class RadioManager {
             this.lastSnapshotNanos = System.nanoTime();
         }
 
-        // Cleanly stop vanilla music discs for anyone who walked out of range, muted, exited, or switched off DISC radio
         for (UUID uid : new ArrayList<>(activeDiscPerPlayer.keySet())) {
             if (!playersHearingDiscThisTick.contains(uid)) {
                 String oldDisc = activeDiscPerPlayer.remove(uid);

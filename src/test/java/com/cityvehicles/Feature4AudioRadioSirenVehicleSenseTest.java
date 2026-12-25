@@ -34,34 +34,78 @@ import static org.junit.jupiter.api.Assertions.*;
  * Verifies Feature 4: OpenNBS parser + 19 bundled songs, multi-mode car radio (NBS + Minecraft discs + custom),
  * emergency-only multi-mode sirens, EV/bicycle vehicle-sense guardrails, and engine_muted SQLite migration.
  */
-class Feature4AudioRadioSirenVehicleSenseTest {
+public class Feature4AudioRadioSirenVehicleSenseTest {
 
     @TempDir
     Path tempDir;
 
-    @Test
-    void allBundledNbsSongsParseCleanlyAndMapInstruments() throws Exception {
-        ClassLoader cl = getClass().getClassLoader();
-        JsonArray manifest;
-        try (InputStream in = cl.getResourceAsStream("radio/manifest.json")) {
-            assertNotNull(in, "radio/manifest.json must exist");
-            manifest = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
-        }
-        assertEquals(222, manifest.size(), "Expected exactly 222 verified real NBS tracks, got " + manifest.size());
-
-        for (JsonElement el : manifest) {
-            String file = el.getAsString();
-            try (InputStream songIn = cl.getResourceAsStream("radio/nbs/" + file)) {
-                assertNotNull(songIn, "Missing bundled NBS track: " + file);
-                NbsSong song = NbsParser.parse(songIn, file.replace(".nbs", ""));
-                assertFalse(song.getTitle().isBlank(), "Empty title for " + file);
-                assertTrue(song.getTicksPerSecond() >= 2.0, "Invalid TPS for " + file);
-                assertTrue(song.getNoteCount() > 100, "Too few notes parsed in " + file + ": " + song.getNoteCount());
-                double durSec = song.getLengthTicks() / song.getTicksPerSecond();
-                assertTrue(durSec >= 15.0 && durSec <= 1800.0,
-                        "Unrealistic duration for " + file + ": " + durSec + "s");
+    private static byte[] buildMinimalOpenNbsV5(String title, String author, int ticks) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            // Header: marker=0, version=5, vanillaInsts=16, length, layers=1
+            writeUShort(out, 0);
+            out.write(5);
+            out.write(16);
+            writeUShort(out, ticks);
+            writeUShort(out, 1);
+            writeNbsStr(out, title);
+            writeNbsStr(out, author);
+            writeNbsStr(out, "");
+            writeNbsStr(out, "Test track");
+            writeUShort(out, 1000); // 10.0 TPS
+            out.write(new byte[]{0, 10, 4});
+            out.write(new byte[20]); // 5 ints
+            writeNbsStr(out, "test.mid");
+            out.write(new byte[]{0, 0, 0, 0}); // loop fields
+            // Write one note per tick
+            for (int t = 0; t < ticks; t++) {
+                writeUShort(out, 1); // tick jump
+                writeUShort(out, 1); // layer jump
+                out.write(0);        // harp
+                out.write(45 + (t % 5));
+                out.write(100);      // velocity
+                out.write(100);      // pan
+                writeUShort(out, 0); // pitch
+                writeUShort(out, 0); // end layer
             }
+            writeUShort(out, 0);     // end notes
+            writeNbsStr(out, "Layer 1");
+            out.write(new byte[]{0, 100, 100});
+            out.write(0);            // custom inst count
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
+        return out.toByteArray();
+    }
+
+    private static void writeUShort(java.io.ByteArrayOutputStream out, int v) {
+        out.write(v & 0xFF);
+        out.write((v >>> 8) & 0xFF);
+    }
+
+    private static void writeNbsStr(java.io.ByteArrayOutputStream out, String s) throws Exception {
+        byte[] b = s.getBytes(StandardCharsets.UTF_8);
+        int n = b.length;
+        out.write(n & 0xFF);
+        out.write((n >>> 8) & 0xFF);
+        out.write((n >>> 16) & 0xFF);
+        out.write((n >>> 24) & 0xFF);
+        out.write(b);
+    }
+
+    @Test
+    void noCopyrightedNbsManifestBundledAndInstrumentMappingWorks() throws Exception {
+        ClassLoader cl = getClass().getClassLoader();
+        try (InputStream in = cl.getResourceAsStream("radio/manifest.json")) {
+            assertNull(in, "CityVehicles must NOT bundle copyrighted radio/manifest.json — songs live in private CityRadio");
+        }
+
+        // Verify NbsParser parses standalone OpenNBS v5 cleanly
+        byte[] raw = buildMinimalOpenNbsV5("City Anthem", "CityRP", 200);
+        NbsSong song = NbsParser.parse(new java.io.ByteArrayInputStream(raw), "city_anthem");
+        assertEquals("City Anthem", song.getTitle());
+        assertEquals(200, song.getNoteCount());
+        assertEquals(10.0, song.getTicksPerSecond(), 1e-4);
 
         // Verify all 16 OpenNBS vanilla instruments map without errors and pitch folding stays in [0.5, 2.0]
         for (int i = 0; i < 16; i++) {
@@ -75,38 +119,68 @@ class Feature4AudioRadioSirenVehicleSenseTest {
     }
 
     @Test
-    void radioManagerLoadsStationsCustomNbsAndSupportsSkip() throws Exception {
-        // Copy one bundled NBS file into temp radio/ as a custom server track
+    void radioManagerStandaloneFolderAndCityRadioBridgeWork() throws Exception {
+        // 1. Standalone fallback scans plugins/CityVehicles/radio/*.nbs and creates README.txt
         Path customDir = tempDir.resolve("radio");
         Files.createDirectories(customDir);
-        try (InputStream in = getClass().getClassLoader().getResourceAsStream("radio/nbs/fair_trade.nbs")) {
-            assertNotNull(in);
-            Files.write(customDir.resolve("custom_city_anthem.nbs"), in.readAllBytes());
-        }
+        Files.write(customDir.resolve("custom_city_anthem.nbs"), buildMinimalOpenNbsV5("Custom Anthem", "Tester", 200));
 
         RadioManager radio = new RadioManager();
         radio.loadLibraryAndStations(getClass().getClassLoader(), tempDir, null, null);
 
-        assertEquals(223, radio.getLoadedNbsCount(), "Expected 222 bundled + 1 custom NBS track");
-        for (String req : List.of("fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
-                "day_n_nite", "viva_la_vida", "mr_brightside", "we_are_young",
-                "vg_only_thing_i_know_for_real", "vg_live_and_learn", "hail_to_the_king", "in_the_end", "chase_jojo",
-                "custom_city_anthem")) {
-            assertNotNull(radio.getNbsSong(req), "Missing required track: " + req);
-        }
-        assertEquals("Drake & Travis Scott - Fair Trade", radio.getNowPlaying("ovo_hiphop"));
-
-        for (String stId : List.of("ovo_hiphop", "city_pop", "classic_rock", "golden_oldies", "arcade_nbs", "video_games", "minecraft_fm", "chill_lofi")) {
-            assertNotNull(radio.getStation(stId), "Missing default station: " + stId);
-        }
+        assertFalse(radio.isUsingCityRadio());
+        assertEquals(1, radio.getLoadedNbsCount(), "Expected 1 custom NBS track in standalone mode");
+        assertNotNull(radio.getNbsSong("custom_city_anthem"));
+        assertTrue(Files.exists(customDir.resolve("README.txt")));
+        assertTrue(radio.getStation("custom_nbs").tracks().contains("custom_city_anthem"));
         assertEquals(RadioManager.StationType.DISC, radio.getStation("minecraft_fm").type());
-        assertTrue(radio.getStation("arcade_nbs").tracks().contains("custom_city_anthem"));
+        assertEquals(RadioManager.StationType.SYNTH, radio.getStation("chill_lofi").type());
 
-        String first = radio.getNowPlaying("ovo_hiphop");
-        String second = radio.skipTrack("ovo_hiphop");
-        assertNotNull(first);
-        assertNotNull(second);
-        assertNotEquals(first, second, "Skipping track should advance to the next song");
+        FakeCityRadioApi fakeApi = new FakeCityRadioApi();
+
+        RadioManager bridged = new RadioManager();
+        bridged.setCityRadioBridge(new com.cityvehicles.integration.CityRadioBridge(fakeApi));
+        bridged.loadLibraryAndStations(getClass().getClassLoader(), tempDir, null, null);
+        assertTrue(bridged.isUsingCityRadio());
+        assertEquals(239, bridged.getLoadedNbsCount());
+        assertNotNull(bridged.getStation("ovo_hiphop"));
+        assertEquals("Track One", bridged.getNowPlaying("ovo_hiphop"));
+        assertEquals("Track Two", bridged.skipTrack("ovo_hiphop"));
+
+        // Verify active car pushes external source into CityRadio
+        Map<String, VehicleTemplate> templates = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), templates);
+        VehicleTemplate tpl = templates.getOrDefault("cv_luxury_sedan", templates.values().iterator().next());
+        com.cityvehicles.model.OwnedVehicle ov = new com.cityvehicles.model.OwnedVehicle(java.util.UUID.randomUUID(), tpl.id(), java.util.UUID.randomUUID());
+        ov.setBatteryHealth(100.0);
+        ov.setActiveRadioStation("ovo_hiphop");
+        com.cityvehicles.model.ActiveVehicle av = new com.cityvehicles.model.ActiveVehicle(ov, tpl, new org.bukkit.Location(null, 5, 64, 5));
+        av.getSeatedPlayers().put(0, java.util.UUID.randomUUID());
+        bridged.tickRadio(List.of(av));
+        assertEquals(1, fakeApi.synced.size());
+        assertEquals("ovo_hiphop", fakeApi.synced.getFirst().get("station"));
+    }
+
+    public static class FakeCityRadioApi {
+        public List<java.util.Map<String, Object>> synced = List.of();
+        private int trackIdx = 0;
+        private final List<String> fakeSongs = List.of("Track One", "Track Two");
+
+        public List<java.util.Map<String, String>> getStationDescriptors() {
+            return List.of(
+                    java.util.Map.of("id", "ovo_hiphop", "name", "88.5 OVO & Hip-Hop FM", "type", "NBS"),
+                    java.util.Map.of("id", "minecraft_fm", "name", "106.3 Minecraft Discs FM", "type", "DISC")
+            );
+        }
+
+        public String getNowPlaying(String st) { return fakeSongs.get(trackIdx % fakeSongs.size()); }
+        public String skipTrack(String st) { return fakeSongs.get(++trackIdx % fakeSongs.size()); }
+        public int getLoadedNbsCount() { return 239; }
+        public void syncExternalStationSources(String providerId, List<java.util.Map<String, Object>> sources) { this.synced = sources; }
+        public void clearExternalSources(String providerId) { this.synced = List.of(); }
+        public boolean isPlayerMuted(java.util.UUID uid) { return false; }
+        public void setPlayerMuted(java.util.UUID uid, boolean muted) {}
+        public void stopDiscForPlayer(org.bukkit.entity.Player p) {}
     }
 
     @Test

@@ -92,6 +92,7 @@ final class AdminOpsCommands {
     private CityHealthBridge healthBridge;
     private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
     private com.cityvehicles.integration.CityTravelBridge cityTravelBridge;
+    private com.cityvehicles.integration.CityRadioBridge cityRadioBridge;
     private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
     private MessageService messageService;
 
@@ -105,6 +106,10 @@ final class AdminOpsCommands {
 
     void setCityTravelBridge(com.cityvehicles.integration.CityTravelBridge cityTravelBridge) {
         this.cityTravelBridge = cityTravelBridge;
+    }
+
+    void setCityRadioBridge(com.cityvehicles.integration.CityRadioBridge cityRadioBridge) {
+        this.cityRadioBridge = cityRadioBridge;
     }
 
     AdminOpsCommands(
@@ -491,6 +496,7 @@ final class AdminOpsCommands {
         recordHook(hooks, details, "Minetorio", isPluginEnabled("Minetorio"), minetorioBridge != null && minetorioBridge.isAvailable(), "Minetorio");
         recordHook(hooks, details, "CityRealty", isPluginEnabled("CityRealty"), realtyBridge != null && realtyBridge.isAvailable(), "CityRealty");
         recordHook(hooks, details, "CityTravel", isPluginEnabled("CityTravel"), cityTravelBridge != null && cityTravelBridge.isAvailable(), "CityTravel");
+        recordHook(hooks, details, "CityRadio", isPluginEnabled("CityRadio"), cityRadioBridge != null && cityRadioBridge.isAvailable(), "CityRadio");
         recordHook(hooks, details, "Pl3xMap", isPluginEnabled("Pl3xMap"), isPluginEnabled("Pl3xMap"), "Pl3xMap");
 
         int openTickets = 0;
