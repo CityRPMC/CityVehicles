@@ -15,8 +15,11 @@ import java.util.Locale;
 
 /**
  * LuckPerms-friendly permission checks for CityVehicles ({@code cityvehicles.*}) with optional
- * soft-hook integration to {@code CityPolice} (on-duty officer sync) and {@code CityCorp}
- * (corporate fleet garages prefixed {@code corp:<name>}).
+ * soft-hook integration to {@code CityPolice}, {@code CityCorp} (corporate fleet garages prefixed
+ * {@code corp:<name>}), and {@code MarriagePaper}.
+ *
+ * <p>Runtime bridges and policy flags live in one immutable {@link PermissionContext} snapshot so
+ * concurrent updates are atomic and tests can isolate state cleanly via {@link #resetDefaults()}.
  *
  * <p>Per-vehicle precedence (highest to lowest):
  * <ol>
@@ -35,7 +38,6 @@ public final class CityPermissions {
     public static final String POLICE_RELEASE = "cityvehicles.police.release";
     public static final String POLICE_CLAMP = "cityvehicles.police.clamp";
     public static final String POLICE_PLATE = "cityvehicles.police.plate";
-    public static final String POLICE_SIREN = "cityvehicles.police.siren";
     public static final String POLICE_TICKET = "cityvehicles.police.ticket";
     public static final String POLICE_RADAR = "cityvehicles.police.radar";
 
@@ -43,108 +45,135 @@ public final class CityPermissions {
     public static final String DEALERSHIP = "cityvehicles.dealership";
     public static final String GARAGE = "cityvehicles.garage";
     public static final String GARAGE_SHARE = "cityvehicles.garage.share";
-    public static final String FUEL = "cityvehicles.fuel";
     public static final String PAINT = "cityvehicles.paint";
     public static final String ARTIST = "cityvehicles.artist";
-    public static final String RENT = "cityvehicles.rent";
-    public static final String LEASE = "cityvehicles.lease";
+    public static final String TRANSFER = "cityvehicles.transfer";
+    public static final String SHOWROOM = "cityvehicles.showroom";
     public static final String PLATE_CUSTOM = "cityvehicles.plate.custom";
 
     public static final String TOW = "cityvehicles.tow";
     public static final String TOW_FLATBED = "cityvehicles.tow.flatbed";
     public static final String TOW_IMPOUND_DROPOFF = "cityvehicles.tow.impound_dropoff";
-    public static final String TOW_REPO = "cityvehicles.tow.repo";
 
     public static final String MECHANIC = "cityvehicles.mechanic";
-    public static final String MECHANIC_CRAFT = "cityvehicles.mechanic.craft";
-    public static final String MECHANIC_INSTALL = "cityvehicles.mechanic.install";
-    public static final String MECHANIC_REPAIR = "cityvehicles.mechanic.repair";
 
-    public static final String CORP_FLEET = "cityvehicles.corp.fleet";
-    public static final String CORP_DEALERSHIP = "cityvehicles.corp.dealership";
-    public static final String CORP_RENTAL = "cityvehicles.corp.rental";
+    /** Immutable snapshot of all external bridge hooks and ownership policy toggles. */
+    public record PermissionContext(
+            CityPoliceBridge policeBridge,
+            CityCorpBridge corpBridge,
+            CityMarriageBridge marriageBridge,
+            boolean requirePoliceOnDuty,
+            boolean shareWithSpouse,
+            VehicleAccessPolicy accessPolicy,
+            boolean keysGrantDriving
+    ) {
+        public static final PermissionContext EMPTY =
+                new PermissionContext(null, null, null, false, false, null, false);
+    }
 
-    private static volatile CityPoliceBridge policeBridge;
-    private static volatile CityCorpBridge corpBridge;
-    private static volatile CityMarriageBridge marriageBridge;
-    private static volatile boolean requirePoliceOnDuty = false;
-    private static volatile boolean shareWithSpouse = false;
-    private static volatile VehicleAccessPolicy accessPolicy;
-    private static volatile boolean keysGrantDriving = false;
+    private static volatile PermissionContext context = PermissionContext.EMPTY;
 
     private CityPermissions() {}
 
-    public static void configureBridges(CityPoliceBridge police, CityCorpBridge corp, boolean requireOnDuty) {
-        policeBridge = police;
-        corpBridge = corp;
-        requirePoliceOnDuty = requireOnDuty;
+    public static PermissionContext getContext() {
+        return context;
     }
 
-    public static void configureMarriageBridge(CityMarriageBridge bridge, boolean enabled) {
-        marriageBridge = bridge;
-        shareWithSpouse = enabled;
+    public static synchronized void setContext(PermissionContext newContext) {
+        context = newContext != null ? newContext : PermissionContext.EMPTY;
+    }
+
+    public static synchronized void resetDefaults() {
+        context = PermissionContext.EMPTY;
+    }
+
+    public static synchronized void configureBridges(CityPoliceBridge police, CityCorpBridge corp, boolean requireOnDuty) {
+        PermissionContext c = context;
+        context = new PermissionContext(
+                police, corp, c.marriageBridge(), requireOnDuty, c.shareWithSpouse(), c.accessPolicy(), c.keysGrantDriving());
+    }
+
+    public static synchronized void configureMarriageBridge(CityMarriageBridge bridge, boolean enabled) {
+        PermissionContext c = context;
+        context = new PermissionContext(
+                c.policeBridge(), c.corpBridge(), bridge, c.requirePoliceOnDuty(), enabled, c.accessPolicy(), c.keysGrantDriving());
     }
 
     public static boolean isShareWithSpouse() {
-        return shareWithSpouse;
+        return context.shareWithSpouse();
     }
 
     public static boolean isSpouseOfOwner(Player player, OwnedVehicle vehicle) {
-        if (!shareWithSpouse || marriageBridge == null || player == null || vehicle == null || vehicle.getOwnerUuid() == null) {
+        PermissionContext c = context;
+        if (!c.shareWithSpouse() || c.marriageBridge() == null || player == null || vehicle == null || vehicle.getOwnerUuid() == null) {
             return false;
         }
-        return marriageBridge.areSpouses(player.getUniqueId(), vehicle.getOwnerUuid());
+        return c.marriageBridge().areSpouses(player.getUniqueId(), vehicle.getOwnerUuid());
     }
 
-    public static void setAccessPolicy(VehicleAccessPolicy policy) {
-        accessPolicy = policy;
+    public static synchronized void setAccessPolicy(VehicleAccessPolicy policy) {
+        PermissionContext c = context;
+        context = new PermissionContext(
+                c.policeBridge(), c.corpBridge(), c.marriageBridge(), c.requirePoliceOnDuty(), c.shareWithSpouse(), policy, c.keysGrantDriving());
     }
 
     public static VehicleAccessPolicy getAccessPolicy() {
-        return accessPolicy;
+        return context.accessPolicy();
     }
 
-    public static void setKeysGrantDriving(boolean enabled) {
-        keysGrantDriving = enabled;
+    public static synchronized void setKeysGrantDriving(boolean enabled) {
+        PermissionContext c = context;
+        context = new PermissionContext(
+                c.policeBridge(), c.corpBridge(), c.marriageBridge(), c.requirePoliceOnDuty(), c.shareWithSpouse(), c.accessPolicy(), enabled);
     }
 
     public static boolean isKeysGrantDriving() {
-        return keysGrantDriving;
+        return context.keysGrantDriving();
     }
 
     public static boolean isTitleLocked(OwnedVehicle vehicle) {
-        VehicleAccessPolicy p = accessPolicy;
+        VehicleAccessPolicy p = context.accessPolicy();
         return p != null && p.isTitleLocked(vehicle);
     }
 
     public static String describeTitleLock(OwnedVehicle vehicle) {
-        VehicleAccessPolicy p = accessPolicy;
-        return p != null ? p.describeLock(vehicle) : "Vehicle is locked by a contract.";
+        VehicleAccessPolicy p = context.accessPolicy();
+        return p != null ? p.describeLock(vehicle) : "Vehicle is locked by a rental.";
     }
 
     public static CityPoliceBridge getPoliceBridge() {
-        return policeBridge;
+        return context.policeBridge();
     }
 
     public static CityCorpBridge getCorpBridge() {
-        return corpBridge;
+        return context.corpBridge();
     }
 
     public static boolean isAdmin(CommandSender sender) {
         return sender != null && sender.hasPermission(ADMIN);
     }
 
+    public static boolean canTransfer(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(TRANSFER));
+    }
+
+    public static boolean canListShowroom(CommandSender sender) {
+        return sender != null && (sender.hasPermission(ADMIN) || sender.hasPermission(SHOWROOM));
+    }
+
     public static boolean isPolice(CommandSender sender) {
         if (sender == null) return false;
         if (sender.hasPermission(ADMIN)) return true;
+        PermissionContext c = context;
         if (sender.hasPermission(POLICE)) {
-            if (requirePoliceOnDuty && sender instanceof Player p && policeBridge != null && policeBridge.isAvailable() && policeBridge.isPolice(p)) {
-                return policeBridge.isOnDuty(p.getUniqueId());
+            if (c.requirePoliceOnDuty() && sender instanceof Player p && c.policeBridge() != null
+                    && c.policeBridge().isAvailable() && c.policeBridge().isPolice(p)) {
+                return c.policeBridge().isOnDuty(p.getUniqueId());
             }
             return true;
         }
-        if (sender instanceof Player p && policeBridge != null) {
-            return policeBridge.isAuthorizedOfficer(p, requirePoliceOnDuty);
+        if (sender instanceof Player p && c.policeBridge() != null) {
+            return c.policeBridge().isAuthorizedOfficer(p, c.requirePoliceOnDuty());
         }
         return false;
     }
@@ -152,10 +181,12 @@ public final class CityPermissions {
     public static boolean hasPoliceAction(CommandSender sender, String subNode) {
         if (sender == null) return false;
         if (sender.hasPermission(ADMIN)) return true;
+        PermissionContext c = context;
         if (subNode != null && sender.isPermissionSet(subNode)) {
             if (!sender.hasPermission(subNode)) return false;
-            if (requirePoliceOnDuty && sender instanceof Player p && policeBridge != null && policeBridge.isAvailable() && policeBridge.isPolice(p)) {
-                return policeBridge.isOnDuty(p.getUniqueId());
+            if (c.requirePoliceOnDuty() && sender instanceof Player p && c.policeBridge() != null
+                    && c.policeBridge().isAvailable() && c.policeBridge().isPolice(p)) {
+                return c.policeBridge().isOnDuty(p.getUniqueId());
             }
             return true;
         }
@@ -212,10 +243,6 @@ public final class CityPermissions {
         return resolveNumericLimit(player, "cityvehicles.garage.limit.", defaultLimit);
     }
 
-    public static int resolveLeaseLimit(Player player, int defaultLimit) {
-        return resolveNumericLimit(player, "cityvehicles.lease.limit.", defaultLimit);
-    }
-
     public static boolean canBuyVehicle(Player player, VehicleTemplate template) {
         return checkVehicleNode(player, "buy", template);
     }
@@ -229,14 +256,14 @@ public final class CityPermissions {
     }
 
     /**
-     * Strict per-vehicle ownership check: only the owner, explicitly shared drivers,
-     * garage members with {@link GaragePermission#RIDE}, or members of a {@code corp:<name>}
-     * corporate fleet garage (or admins) may operate the driver's seat.
+     * Strict per-vehicle ownership check: only the owner, explicitly shared drivers, spouses
+     * (when enabled), garage members with {@link GaragePermission#RIDE}, members of a
+     * {@code corp:<name>} corporate fleet garage, active rental overrides, or admins may drive.
      */
     public static boolean canDriveOwnedVehicle(Player player, OwnedVehicle vehicle, Garage garage) {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;
-        VehicleAccessPolicy policy = accessPolicy;
+        VehicleAccessPolicy policy = context.accessPolicy();
         if (policy != null) {
             Boolean override = policy.overrideDrive(player, vehicle);
             if (override != null) return override;
@@ -291,7 +318,7 @@ public final class CityPermissions {
     public static boolean hasVehicleAccess(Player player, OwnedVehicle vehicle, Garage garage, GaragePermission perm) {
         if (player == null || vehicle == null) return false;
         if (isAdmin(player)) return true;
-        VehicleAccessPolicy policy = accessPolicy;
+        VehicleAccessPolicy policy = context.accessPolicy();
         if (policy != null) {
             Boolean override = policy.overrideAccess(player, vehicle, perm);
             if (override != null) return override;
@@ -314,8 +341,9 @@ public final class CityPermissions {
         String trimmed = garageName.trim();
         if (!trimmed.toLowerCase(Locale.ROOT).startsWith("corp:")) return false;
         String corpName = trimmed.substring(5).trim();
-        if (corpName.isEmpty() || corpBridge == null) return false;
-        return corpBridge.isCorpMember(player.getUniqueId(), corpName);
+        CityCorpBridge bridge = context.corpBridge();
+        if (corpName.isEmpty() || bridge == null) return false;
+        return bridge.isCorpMember(player.getUniqueId(), corpName);
     }
 
     public static String nodeFor(String action, String templateId) {

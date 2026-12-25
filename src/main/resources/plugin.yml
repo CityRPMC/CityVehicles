@@ -45,14 +45,11 @@ permissions:
   cityvehicles.admin:
     description: Full administrative access to /cvadmin and all vehicle/garage overrides
     default: op
-  cityvehicles.police:
-    description: Police enforcement permissions (wheel clamps, sirens, impounding)
-    default: op
   cityvehicles.use:
     description: Access to /cv and basic vehicle interactions
     default: true
   cityvehicles.dealership:
-    description: Access to browse the Vehicle Dealership GUI
+    description: Access to browse the Vehicle Dealership / Catalog GUI
     default: true
   cityvehicles.garage:
     description: Access to /cvgarage and personal garages
@@ -60,44 +57,155 @@ permissions:
   cityvehicles.garage.share:
     description: Create shared garages and invite members
     default: true
-  cityvehicles.fuel:
-    description: Access to /cvfuel and the admin Fuel & Utility Shop
-    default: op
+  cityvehicles.transfer:
+    description: Offer permanent (/v transfer) and timed (/v temptransfer) vehicle transfers
+    default: true
+  cityvehicles.showroom:
+    description: List owned vehicles for sale as park-to-sell showrooms (/v forsale)
+    default: true
   cityvehicles.paint:
     description: Repaint vehicles via /cv paint, Garage swatches, or Paint Spray Gun (legacy alias for artist)
     default: op
   cityvehicles.artist:
     description: Authorized automotive artist allowed to repaint any unlocked vehicle
     default: op
+  cityvehicles.plate.custom:
+    description: Set custom vanity license plates with /cv plate set
+    default: op
+  cityvehicles.mechanic:
+    description: Access /cv mechanic Workshop GUI with faster repairs and reduced parts cost
+    default: op
   cityvehicles.tow:
-    description: Hitch and tow vehicles with /cv hitch
-    default: true
+    description: Hitch and tow vehicles with /cv hitch and /cv unhitch (assign via LuckPerms)
+    default: op
+  cityvehicles.tow.flatbed:
+    description: Operate flatbed winch loading and unloading (/cv load, /cv unload)
+    default: op
+  cityvehicles.tow.impound_dropoff:
+    description: Earn payouts for unloading towed vehicles in impound dropoff zones
+    default: op
+  cityvehicles.police:
+    description: Base police enforcement permissions (grants sub-nodes unless negated)
+    default: op
+  cityvehicles.police.impound:
+    description: Police impound vehicles with /cv impound
+    default: op
+  cityvehicles.police.release:
+    description: Police release impounded vehicles with /cv release
+    default: op
+  cityvehicles.police.clamp:
+    description: Police apply and remove wheel clamps with /cv clamp
+    default: op
+  cityvehicles.police.plate:
+    description: Police lookup license plates with /cv plate
+    default: op
+  cityvehicles.police.ticket:
+    description: Police issue manual vehicle citations with /cv ticket
+    default: op
+  cityvehicles.police.radar:
+    description: Police toggle cruiser speed radar with /cv radar
+    default: op
   cityvehicles.active.2:
     description: Default max active vehicles spawned at once (override via cityvehicles.active.<n>)
     default: true
+  cityvehicles.garage.limit.10:
+    description: Default max owned vehicles in garage (override via cityvehicles.garage.limit.<n>)
+    default: true
   cityvehicles.buy.*:
-    description: Wildcard permission to purchase vehicles (override per model via cityvehicles.buy.<id>)
+    description: Wildcard permission to purchase civilian vehicles (override per model via cityvehicles.buy.<id>)
     default: true
   cityvehicles.spawn.*:
-    description: Wildcard permission to spawn owned vehicles (override per model via cityvehicles.spawn.<id>)
+    description: Wildcard permission to spawn owned civilian vehicles (override per model via cityvehicles.spawn.<id>)
     default: true
   cityvehicles.ride.*:
-    description: Wildcard permission to drive vehicles (override per model via cityvehicles.ride.<id>)
+    description: Wildcard permission to drive civilian vehicles (override per model via cityvehicles.ride.<id>)
     default: true
   cityvehicles.tune.*:
-    description: Wildcard permission to upgrade/tune vehicles (override per model via cityvehicles.tune.<id>)
+    description: Wildcard permission to upgrade/tune civilian vehicles (override per model via cityvehicles.tune.<id>)
     default: true
+  cityvehicles.buy.car:
+    description: Category permission to buy cars (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.buy.bike:
+    description: Category permission to buy bikes/motorcycles (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.buy.aircraft:
+    description: Category permission to buy planes & helicopters (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.buy.boat:
+    description: Category permission to buy boats, submarines & hovercraft (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.spawn.car:
+    description: Category permission to spawn cars (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.spawn.bike:
+    description: Category permission to spawn bikes/motorcycles (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.spawn.aircraft:
+    description: Category permission to spawn planes & helicopters (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.spawn.boat:
+    description: Category permission to spawn boats, submarines & hovercraft (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.ride.car:
+    description: Category permission to drive cars (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.ride.bike:
+    description: Category permission to ride bikes/motorcycles (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.ride.aircraft:
+    description: Category permission to pilot planes & helicopters (declared for LuckPerms autocomplete)
+    default: op
+  cityvehicles.ride.boat:
+    description: Category permission to pilot boats, submarines & hovercraft (declared for LuckPerms autocomplete)
+    default: op
   cityvehicles.buy.police:
-    description: Purchase police fleet vehicles (not granted by cityvehicles.buy.*)
+    description: Purchase police fleet vehicles (isolated from cityvehicles.buy.*)
+    default: op
+  cityvehicles.spawn.police:
+    description: Spawn police fleet vehicles (isolated from cityvehicles.spawn.*)
+    default: op
+  cityvehicles.ride.police:
+    description: Drive police fleet vehicles (isolated from cityvehicles.ride.*)
+    default: op
+  cityvehicles.tune.police:
+    description: Tune police fleet vehicles (isolated from cityvehicles.tune.*)
     default: op
   cityvehicles.buy.fire:
-    description: Purchase fire fleet vehicles (not granted by cityvehicles.buy.*)
+    description: Purchase fire fleet vehicles (isolated from cityvehicles.buy.*)
+    default: op
+  cityvehicles.spawn.fire:
+    description: Spawn fire fleet vehicles (isolated from cityvehicles.spawn.*)
+    default: op
+  cityvehicles.ride.fire:
+    description: Drive fire fleet vehicles (isolated from cityvehicles.ride.*)
+    default: op
+  cityvehicles.tune.fire:
+    description: Tune fire fleet vehicles (isolated from cityvehicles.tune.*)
     default: op
   cityvehicles.buy.hospital:
-    description: Purchase EMS/hospital fleet vehicles (not granted by cityvehicles.buy.*)
+    description: Purchase EMS/hospital fleet vehicles (isolated from cityvehicles.buy.*)
+    default: op
+  cityvehicles.spawn.hospital:
+    description: Spawn EMS/hospital fleet vehicles (isolated from cityvehicles.spawn.*)
+    default: op
+  cityvehicles.ride.hospital:
+    description: Drive EMS/hospital fleet vehicles (isolated from cityvehicles.ride.*)
+    default: op
+  cityvehicles.tune.hospital:
+    description: Tune EMS/hospital fleet vehicles (isolated from cityvehicles.tune.*)
     default: op
   cityvehicles.buy.transit:
-    description: Purchase bus/tram/metro/transit fleet vehicles (not granted by cityvehicles.buy.*)
+    description: Purchase bus/tram/metro/transit fleet vehicles (isolated from cityvehicles.buy.*)
+    default: op
+  cityvehicles.spawn.transit:
+    description: Spawn bus/tram/metro/transit fleet vehicles (isolated from cityvehicles.spawn.*)
+    default: op
+  cityvehicles.ride.transit:
+    description: Drive bus/tram/metro/transit fleet vehicles (isolated from cityvehicles.ride.*)
+    default: op
+  cityvehicles.tune.transit:
+    description: Tune bus/tram/metro/transit fleet vehicles (isolated from cityvehicles.tune.*)
     default: op
   cityvehicles.vipfx.*:
     description: Equip all 11 GPU-animated VIP FX vehicle wraps incl. kitty (override per wrap via cityvehicles.vipfx.<id>)
@@ -135,69 +243,3 @@ permissions:
   cityvehicles.wrap.research.kitty:
     description: Research unlock for the Hello Kitty animated vehicle wrap
     default: false
-  cityvehicles.rent:
-    description: Rent short-term vehicles via /cv rent
-    default: true
-  cityvehicles.lease:
-    description: Lease/finance vehicles via /cv lease
-    default: true
-  cityvehicles.garage.limit.10:
-    description: Default max owned vehicles in garage (override via cityvehicles.garage.limit.<n>)
-    default: true
-  cityvehicles.lease.limit.2:
-    description: Default max active vehicle leases (override via cityvehicles.lease.limit.<n>)
-    default: true
-  cityvehicles.police.impound:
-    description: Police impound vehicles with /cv impound
-    default: op
-  cityvehicles.police.release:
-    description: Police release impounded vehicles with /cv release
-    default: op
-  cityvehicles.police.clamp:
-    description: Police apply/remove wheel clamps
-    default: op
-  cityvehicles.police.plate:
-    description: Police lookup license plates with /cv plate
-    default: op
-  cityvehicles.police.siren:
-    description: Police operate emergency sirens
-    default: op
-  cityvehicles.police.ticket:
-    description: Police issue manual vehicle citations with /cv ticket
-    default: false
-  cityvehicles.police.radar:
-    description: Police toggle cruiser speed radar with /cv radar
-    default: false
-  cityvehicles.tow.flatbed:
-    description: Operate flatbed winch loading/unloading
-    default: true
-  cityvehicles.tow.impound_dropoff:
-    description: Earn payouts for unloading towed vehicles in impound dropoff zones
-    default: true
-  cityvehicles.tow.repo:
-    description: Repossess default-flagged leased vehicles for a repo bounty
-    default: op
-  cityvehicles.mechanic:
-    description: Access /cv mechanic Workshop GUI
-    default: op
-  cityvehicles.mechanic.craft:
-    description: Craft repair kits and automotive tools in Mechanic Workshop
-    default: op
-  cityvehicles.mechanic.install:
-    description: Install performance upgrades on customer vehicles
-    default: op
-  cityvehicles.mechanic.repair:
-    description: Repair customer vehicles
-    default: op
-  cityvehicles.corp.fleet:
-    description: Manage corporate fleet garages
-    default: op
-  cityvehicles.corp.dealership:
-    description: Bind dealerships to a CityCorp corporation
-    default: op
-  cityvehicles.corp.rental:
-    description: Bind rental kiosks to a CityCorp corporation
-    default: op
-  cityvehicles.plate.custom:
-    description: Set custom vanity license plates with /cv plate set
-    default: op

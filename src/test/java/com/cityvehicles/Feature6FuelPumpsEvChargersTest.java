@@ -161,7 +161,7 @@ class Feature6FuelPumpsEvChargersTest {
         assertTrue(cfg.getBoolean("ev-charger.require-minetorio-battery-below", false));
 
         String pluginYmlRaw = Files.readString(Path.of("src/main/resources/plugin.yml"));
-        assertTrue(pluginYmlRaw.contains("cityvehicles.fuel:\n    description: Access to /cvfuel and the admin Fuel & Utility Shop\n    default: op"));
+        assertFalse(pluginYmlRaw.contains("cityvehicles.fuel:"), "Admin-only /v fuel no longer needs dead cityvehicles.fuel node");
 
         assertTrue(VehicleItemManager.allToolItemIds().containsAll(List.of("gas_pump", "ev_charger")));
         assertFalse(VehicleItemManager.GAS_PUMP_TEXTURE.isBlank());

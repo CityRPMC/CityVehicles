@@ -99,7 +99,7 @@ class V115EcosystemAndOwnershipTest {
                 "cityvehicles.ride.*", false,
                 "cityvehicles.ride.aircraft", true,
                 "cityvehicles.garage.limit.25", true,
-                "cityvehicles.lease.limit.4", true
+                "cityvehicles.active.5", true
         ));
         Player citizen = mockPlayer(UUID.randomUUID(), Map.of(
                 "cityvehicles.ride.*", true,
@@ -112,7 +112,7 @@ class V115EcosystemAndOwnershipTest {
         assertTrue(CityPermissions.canDriveVehicle(citizen, car));
 
         assertEquals(25, CityPermissions.resolveGarageVehicleLimit(pilot, 10));
-        assertEquals(4, CityPermissions.resolveLeaseLimit(pilot, 2));
+        assertEquals(5, CityPermissions.resolveActiveVehicleLimit(pilot, 2));
         assertEquals(10, CityPermissions.resolveGarageVehicleLimit(citizen, 10));
     }
 

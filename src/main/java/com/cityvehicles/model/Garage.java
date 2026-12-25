@@ -32,7 +32,7 @@ public class Garage {
     }
 
     private void initDefaultRoles() {
-        roles.put("default", EnumSet.of(GaragePermission.RIDE));
+        roles.put("default", EnumSet.noneOf(GaragePermission.class));
         roles.put("member", EnumSet.of(
                 GaragePermission.RIDE,
                 GaragePermission.OPEN_TRUNK,

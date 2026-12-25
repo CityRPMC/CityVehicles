@@ -721,6 +721,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(MM.deserialize(next ? "<gold>▲ Raising dump bed..." : "<gray>▼ Lowering dump bed..."));
             }
             case "transfer" -> {
+                if (!CityPermissions.canTransfer(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.TRANSFER + "<red>) to transfer vehicles."));
+                    return true;
+                }
                 if (transferManager == null) {
                     player.sendMessage(MM.deserialize("<red>Transfers are currently disabled."));
                     return true;
@@ -746,6 +750,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 transferManager.offerTransfer(player, recipient, target.getOwnedVehicle());
             }
             case "temptransfer", "lend", "rentout" -> {
+                if (!CityPermissions.canTransfer(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.TRANSFER + "<red>) to transfer vehicles."));
+                    return true;
+                }
                 if (transferManager == null) {
                     player.sendMessage(MM.deserialize("<red>Temporary transfers are currently disabled."));
                     return true;
@@ -813,6 +821,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
             }
             case "forsale" -> {
+                if (!CityPermissions.canListShowroom(player)) {
+                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.SHOWROOM + "<red>) to list showroom vehicles."));
+                    return true;
+                }
                 if (showroomListingManager == null) {
                     player.sendMessage(MM.deserialize("<red>Showroom listings are currently disabled."));
                     return true;
@@ -1179,7 +1191,21 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "hitch", "unhitch", "load", "unload", "share", "unshare", "shared", "plate", "plates", "transfer", "temptransfer", "recall", "return", "transfers", "forsale", "tickets", "engine", "rekey", "find", "accept", "decline"));
+                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "bay", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "share", "unshare", "shared", "plate", "plates", "recall", "return", "transfers", "tickets", "engine", "rekey", "find", "accept", "decline"));
+                    if (CityPermissions.canTransfer(sender)) {
+                        vSubs.add("transfer");
+                        vSubs.add("temptransfer");
+                    }
+                    if (CityPermissions.canListShowroom(sender)) {
+                        vSubs.add("forsale");
+                    }
+                    if (CityPermissions.isTowAuthorized(sender, CityPermissions.TOW)
+                            || CityPermissions.isTowAuthorized(sender, CityPermissions.TOW_FLATBED)) {
+                        vSubs.add("hitch");
+                        vSubs.add("unhitch");
+                        vSubs.add("load");
+                        vSubs.add("unload");
+                    }
                     if (CityPermissions.isMechanic(sender)) {
                         vSubs.add("mechanic");
                     }
