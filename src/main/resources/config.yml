@@ -36,8 +36,8 @@ rendering:
   enable-license-plate-display: true
   interpolation-duration-ticks: 2
   teleport-duration-ticks: 2
-  view-distance-blocks: 96
-  detail-view-distance-blocks: 48
+  view-distance-blocks: 72
+  detail-view-distance-blocks: 32
   enable-exhaust-particles: true
   enable-tire-smoke: true
   enable-underglow: true
@@ -57,6 +57,17 @@ performance:
   sleep-stationary-vehicles: true
   # ActionBar driver HUD & police radar refresh interval (4 ticks = 5Hz / 200ms)
   hud-update-interval-ticks: 4
+  # Hologram-style per-player Display culling (uses hideEntity/showEntity on transitions + nearest-N parked cap)
+  culling:
+    enabled: true
+    max-view-distance-blocks: 72
+    detail-distance-blocks: 32
+    sign-distance-blocks: 20
+    max-visible-parked-vehicles: 30
+    low-fps-view-distance-blocks: 40
+    low-fps-detail-distance-blocks: 16
+    low-fps-sign-distance-blocks: 12
+    low-fps-max-visible-parked: 12
   # Automatic 2-stage low-TPS lag mitigation ladder
   auto-degrade:
     enabled: true

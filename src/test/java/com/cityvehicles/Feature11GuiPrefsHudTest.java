@@ -213,7 +213,7 @@ class Feature11GuiPrefsHudTest {
 
         assertEquals(List.of("off", "20", "30", "45", "60", "75"),
                 cmds.onTabComplete(player, vCmd, "v", new String[]{"cruise", ""}));
-        assertEquals(List.of("hud", "radio", "engine", "hints", "lowfuel"),
+        assertEquals(List.of("hud", "radio", "engine", "hints", "lowfuel", "lowfps"),
                 cmds.onTabComplete(player, vCmd, "v", new String[]{"prefs", ""}));
         assertEquals(List.of("full", "compact", "minimal", "off"),
                 cmds.onTabComplete(player, vCmd, "v", new String[]{"prefs", "hud", ""}));
@@ -221,6 +221,8 @@ class Feature11GuiPrefsHudTest {
                 cmds.onTabComplete(player, vCmd, "v", new String[]{"prefs", "hints", ""}));
         assertEquals(List.of("on", "off"),
                 cmds.onTabComplete(player, vCmd, "v", new String[]{"prefs", "lowfuel", ""}));
+        assertEquals(List.of("on", "off"),
+                cmds.onTabComplete(player, vCmd, "v", new String[]{"prefs", "lowfps", ""}));
         db.shutdownAndFlush(List.of(), List.of());
     }
 

@@ -171,6 +171,7 @@ public class GuiManager implements Listener {
     private MessageService messageService;
     private PlayerPrefsManager prefsManager;
     private com.cityvehicles.integration.CityMarriageBridge marriageBridge;
+    private com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller;
     private com.cityvehicles.showroom.GarageBayManager garageBayManager;
     private com.cityvehicles.repair.RepairManager repairManager;
 
@@ -234,6 +235,16 @@ public class GuiManager implements Listener {
 
     public void setMarriageBridge(com.cityvehicles.integration.CityMarriageBridge marriageBridge) {
         this.marriageBridge = marriageBridge;
+    }
+
+    public void setVisibilityCuller(com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller) {
+        this.visibilityCuller = visibilityCuller;
+    }
+
+    void refreshVisibilityForPlayer(Player player) {
+        if (visibilityCuller != null && player != null) {
+            visibilityCuller.refreshPlayer(player, vehicleManager.getActiveVehicles(), showroomListingManager);
+        }
     }
 
     public void cleanupPlayer(UUID playerUuid) {

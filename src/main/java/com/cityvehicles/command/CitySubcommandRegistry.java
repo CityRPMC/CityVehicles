@@ -55,7 +55,7 @@ public final class CitySubcommandRegistry {
 
             // Driving & Controls
             new SubcommandEntry("cruise", List.of("limiter"), "cruise [mph|off]", "Set cruise control / speed limiter", ALWAYS),
-            new SubcommandEntry("prefs", List.of("preferences", "settings"), "prefs [hud|radio|engine|hints|lowfuel]", "HUD, hints, fuel alerts & audio settings", ALWAYS),
+            new SubcommandEntry("prefs", List.of("preferences", "settings"), "prefs [hud|radio|engine|hints|lowfuel|lowfps]", "HUD, hints, fuel alerts, low-FPS & audio", ALWAYS),
             new SubcommandEntry("radio", List.of(), "radio [station|skip|off|mute]", "Control the vehicle radio", ALWAYS),
             new SubcommandEntry("horn", List.of(), "horn", "Honk the horn", ALWAYS),
             new SubcommandEntry("lock", List.of(), "lock", "Lock or unlock vehicle doors and trunk", ALWAYS),

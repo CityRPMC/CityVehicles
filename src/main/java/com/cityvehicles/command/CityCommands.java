@@ -182,6 +182,12 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.adminOps.setPerformanceMonitor(performanceMonitor);
     }
 
+    private com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller;
+
+    public void setVisibilityCuller(com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller) {
+        this.visibilityCuller = visibilityCuller;
+    }
+
     public void cleanupPlayer(UUID playerUuid) {
         if (playerUuid == null) return;
         recoverCooldowns.remove(playerUuid);
@@ -1238,7 +1244,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(List.of("off", "20", "30", "45", "60", "75"), prefix);
             }
             if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
-                return filterPrefix(List.of("hud", "radio", "engine", "hints", "lowfuel"), prefix);
+                return filterPrefix(List.of("hud", "radio", "engine", "hints", "lowfuel", "lowfps"), prefix);
             }
             if ("siren".equals(sub) || "sirens".equals(sub)) {
                 return filterPrefix(com.cityvehicles.model.SirenMode.allIds(), prefix);
@@ -1345,7 +1351,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             String arg1 = args[1].toLowerCase(Locale.ROOT);
             if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
                 if ("hud".equals(arg1)) return filterPrefix(List.of("full", "compact", "minimal", "off"), prefix);
-                if ("radio".equals(arg1) || "engine".equals(arg1) || "hints".equals(arg1) || "lowfuel".equals(arg1)) {
+                if ("radio".equals(arg1) || "engine".equals(arg1) || "hints".equals(arg1) || "lowfuel".equals(arg1) || "lowfps".equals(arg1)) {
                     return filterPrefix(List.of("on", "off"), prefix);
                 }
             }
@@ -1862,8 +1868,19 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             MessageService.sendOrFallback(messageService, player, "prefs-updated",
                     Map.of("summary", "Low-fuel warnings → " + (enabled ? "ON" : "OFF")),
                     "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+        } else if ("lowfps".equals(key) || "fps".equals(key) || "perfmode".equals(key)) {
+            boolean enabled = args.length >= 3
+                    ? ("on".equalsIgnoreCase(args[2]) || "true".equalsIgnoreCase(args[2]) || "enable".equalsIgnoreCase(args[2]))
+                    : !prefsManager.isLowFpsMode(player.getUniqueId());
+            prefsManager.setLowFpsMode(player.getUniqueId(), enabled);
+            if (visibilityCuller != null) {
+                visibilityCuller.refreshPlayer(player, vehicleManager.getActiveVehicles(), showroomListingManager);
+            }
+            MessageService.sendOrFallback(messageService, player, "prefs-updated",
+                    Map.of("summary", "Low-FPS mode → " + (enabled ? "ON" : "OFF")),
+                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
         } else {
-            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [hud <full|compact|minimal|off> | radio <on|off> | engine <on|off> | hints <on|off> | lowfuel <on|off>]"));
+            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [hud <full|compact|minimal|off> | radio <on|off> | engine <on|off> | hints <on|off> | lowfuel <on|off> | lowfps <on|off>]"));
         }
     }
 

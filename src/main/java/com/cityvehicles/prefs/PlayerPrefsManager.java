@@ -45,16 +45,22 @@ public class PlayerPrefsManager {
             boolean radioMuted,
             boolean engineMuted,
             boolean showControlHints,
-            boolean lowFuelWarnings
+            boolean lowFuelWarnings,
+            boolean lowFpsMode
     ) {
-        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.MPH, HudMode.FULL, false, false, true, true);
+        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.MPH, HudMode.FULL, false, false, true, true, false);
 
         public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted) {
-            this(speedUnit, hudMode, radioMuted, false, true, true);
+            this(speedUnit, hudMode, radioMuted, false, true, true, false);
         }
 
         public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted, boolean engineMuted) {
-            this(speedUnit, hudMode, radioMuted, engineMuted, true, true);
+            this(speedUnit, hudMode, radioMuted, engineMuted, true, true, false);
+        }
+
+        public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted, boolean engineMuted,
+                           boolean showControlHints, boolean lowFuelWarnings) {
+            this(speedUnit, hudMode, radioMuted, engineMuted, showControlHints, lowFuelWarnings, false);
         }
 
         public PlayerPrefs {
@@ -88,7 +94,8 @@ public class PlayerPrefsManager {
                         row.radioMuted(),
                         row.engineMuted(),
                         row.showControlHints(),
-                        row.lowFuelWarnings()
+                        row.lowFuelWarnings(),
+                        row.lowFpsMode()
                 ));
             }
         } catch (Exception e) {
@@ -105,7 +112,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
-                cur.showControlHints(), cur.lowFuelWarnings()));
+                cur.showControlHints(), cur.lowFuelWarnings(), cur.lowFpsMode()));
     }
 
     public SpeedUnit cycleSpeedUnit(UUID playerUuid) {
@@ -117,7 +124,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, mode != null ? mode : HudMode.FULL, cur.radioMuted(),
-                cur.engineMuted(), cur.showControlHints(), cur.lowFuelWarnings()));
+                cur.engineMuted(), cur.showControlHints(), cur.lowFuelWarnings(), cur.lowFpsMode()));
     }
 
     public HudMode cycleHudMode(UUID playerUuid) {
@@ -135,7 +142,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), muted, cur.engineMuted(),
-                cur.showControlHints(), cur.lowFuelWarnings()));
+                cur.showControlHints(), cur.lowFuelWarnings(), cur.lowFpsMode()));
     }
 
     public boolean toggleRadioMuted(UUID playerUuid) {
@@ -152,7 +159,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), muted,
-                cur.showControlHints(), cur.lowFuelWarnings()));
+                cur.showControlHints(), cur.lowFuelWarnings(), cur.lowFpsMode()));
     }
 
     public boolean toggleEngineMuted(UUID playerUuid) {
@@ -169,7 +176,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
-                show, cur.lowFuelWarnings()));
+                show, cur.lowFuelWarnings(), cur.lowFpsMode()));
     }
 
     public boolean toggleShowControlHints(UUID playerUuid) {
@@ -186,7 +193,7 @@ public class PlayerPrefsManager {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
         update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
-                cur.showControlHints(), enabled));
+                cur.showControlHints(), enabled, cur.lowFpsMode()));
     }
 
     public boolean toggleLowFuelWarnings(UUID playerUuid) {
@@ -199,12 +206,29 @@ public class PlayerPrefsManager {
         return get(playerUuid).lowFuelWarnings();
     }
 
+    public void setLowFpsMode(UUID playerUuid, boolean enabled) {
+        if (playerUuid == null) return;
+        PlayerPrefs cur = get(playerUuid);
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
+                cur.showControlHints(), cur.lowFuelWarnings(), enabled));
+    }
+
+    public boolean toggleLowFpsMode(UUID playerUuid) {
+        boolean next = !isLowFpsMode(playerUuid);
+        setLowFpsMode(playerUuid, next);
+        return next;
+    }
+
+    public boolean isLowFpsMode(UUID playerUuid) {
+        return get(playerUuid).lowFpsMode();
+    }
+
     private void update(UUID playerUuid, PlayerPrefs prefs) {
         cache.put(playerUuid, prefs);
         if (database != null) {
             database.upsertPlayerPrefsAsync(new DatabaseManager.PlayerPrefsRow(
                     playerUuid, SpeedUnit.MPH.name(), prefs.hudMode().name(), prefs.radioMuted(), prefs.engineMuted(),
-                    prefs.showControlHints(), prefs.lowFuelWarnings()
+                    prefs.showControlHints(), prefs.lowFuelWarnings(), prefs.lowFpsMode()
             ));
         }
     }

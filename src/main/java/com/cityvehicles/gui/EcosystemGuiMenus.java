@@ -727,6 +727,26 @@ final class EcosystemGuiMenus {
                     openPrefsMenu(player, returnVehicleUuid);
                 });
 
+        GuiManager.bind(inv, actions, 16,
+                GuiManager.makeButton(prefs.lowFpsMode() ? Material.FEATHER : Material.IRON_INGOT,
+                        prefs.lowFpsMode() ? "<green>⚡ Low-FPS Mode: ON" : "<gray>⚡ Low-FPS Mode: OFF",
+                        List.of(
+                                "<gray>Shorter draw/detail/sign culling,",
+                                "<gray>tighter parked car cap, and hides",
+                                "<gray>bystander underglow & headlight beams",
+                                "<yellow>Click <gray>to toggle"
+                        )),
+                () -> {
+                    if (prefsMgr == null) return;
+                    boolean on = prefsMgr.toggleLowFpsMode(player.getUniqueId());
+                    gui.refreshVisibilityForPlayer(player);
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, on ? 1.3f : 0.8f);
+                    MessageService.sendOrFallback(ms, player, "prefs-updated",
+                            Map.of("summary", "Low-FPS mode → " + (on ? "ON" : "OFF")),
+                            "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+                    openPrefsMenu(player, returnVehicleUuid);
+                });
+
         GuiManager.bind(inv, actions, 18,
                 GuiManager.makeButton(Material.ARROW,
                         returnVehicleUuid != null ? "<yellow>⬅ Back to Dashboard" : "<yellow>⬅ Back to Garage",

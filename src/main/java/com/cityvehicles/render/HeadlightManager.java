@@ -42,6 +42,7 @@ public class HeadlightManager {
 
     private FileConfiguration config;
     private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+    private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private volatile boolean cfgDaytimeHeadlights;
     private volatile boolean cfgTintParticles = true;
     private volatile boolean cfgUnderglowEnabled = true;
@@ -69,6 +70,10 @@ public class HeadlightManager {
 
     public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
         this.performanceMonitor = performanceMonitor;
+    }
+
+    public void setPrefsManager(com.cityvehicles.prefs.PlayerPrefsManager prefsManager) {
+        this.prefsManager = prefsManager;
     }
 
     private BlockData getLightBlockData(int level) {
@@ -152,14 +157,19 @@ public class HeadlightManager {
         activeBeams.put(vehicle.getVehicleUuid(), target);
         Set<UUID> viewers = ConcurrentHashMap.newKeySet();
         int[] levels = {tint.nearLightLevel(), tint.farLightLevel()};
+        UUID driverUuid = vehicle.getDriverUuid();
         for (int i = 0; i < target.size(); i++) {
             Location cell = target.get(i);
             BlockData data = getLightBlockData(levels[Math.min(i, levels.length - 1)]);
             for (Player p : world.getPlayers()) {
-                if (p.getLocation().distanceSquared(cell) <= RANGE_SQ) {
-                    p.sendBlockChange(cell, data);
-                    viewers.add(p.getUniqueId());
+                if (p.getLocation().distanceSquared(cell) > RANGE_SQ) continue;
+                // Skip chunk-light rebuilds for bystanders who enabled Low-FPS mode (driver always keeps headlights)
+                if (prefsManager != null && !p.getUniqueId().equals(driverUuid)
+                        && prefsManager.isLowFpsMode(p.getUniqueId())) {
+                    continue;
                 }
+                p.sendBlockChange(cell, data);
+                viewers.add(p.getUniqueId());
             }
         }
         beamViewers.put(vehicle.getVehicleUuid(), viewers);
@@ -183,20 +193,23 @@ public class HeadlightManager {
         World world = loc.getWorld();
         if (world == null) return;
 
-        // Skip completely if no players are close enough to see it
-        boolean anyoneNear = false;
+        // Collect nearby non-Low-FPS viewers in one pass
+        List<Player> viewers = null;
         for (Player p : world.getPlayers()) {
-            if (p.getLocation().distanceSquared(loc) <= UNDERGLOW_RANGE_SQ) {
-                anyoneNear = true;
-                break;
-            }
+            if (p.getLocation().distanceSquared(loc) > UNDERGLOW_RANGE_SQ) continue;
+            if (prefsManager != null && prefsManager.isLowFpsMode(p.getUniqueId())) continue;
+            if (viewers == null) viewers = new ArrayList<>(4);
+            viewers.add(p);
         }
-        if (!anyoneNear) return;
+        if (viewers == null) return;
 
         Color color = UnderglowPreset.resolveBukkitColor(spec, tick);
         Particle.DustOptions dust = new Particle.DustOptions(color, 1.0f);
-        for (Location pt : computeUnderglowPoints(vehicle, loc)) {
-            world.spawnParticle(Particle.DUST, pt, 1, 0.04, 0.01, 0.04, 0.0, dust);
+        List<Location> pts = computeUnderglowPoints(vehicle, loc);
+        for (Player viewer : viewers) {
+            for (Location pt : pts) {
+                viewer.spawnParticle(Particle.DUST, pt, 1, 0.04, 0.01, 0.04, 0.0, dust);
+            }
         }
     }
 

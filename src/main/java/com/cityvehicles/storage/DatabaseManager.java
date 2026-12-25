@@ -244,7 +244,8 @@ public class DatabaseManager {
                     radio_muted INTEGER NOT NULL DEFAULT 0,
                     engine_muted INTEGER NOT NULL DEFAULT 0,
                     show_control_hints INTEGER NOT NULL DEFAULT 1,
-                    low_fuel_warnings INTEGER NOT NULL DEFAULT 1
+                    low_fuel_warnings INTEGER NOT NULL DEFAULT 1,
+                    low_fps_mode INTEGER NOT NULL DEFAULT 0
                 );
             """);
             Set<String> prefCols = new HashSet<>();
@@ -261,6 +262,9 @@ public class DatabaseManager {
             }
             if (!prefCols.contains("low_fuel_warnings")) {
                 stmt.execute("ALTER TABLE cv_player_prefs ADD COLUMN low_fuel_warnings INTEGER NOT NULL DEFAULT 1;");
+            }
+            if (!prefCols.contains("low_fps_mode")) {
+                stmt.execute("ALTER TABLE cv_player_prefs ADD COLUMN low_fps_mode INTEGER NOT NULL DEFAULT 0;");
             }
 
             // Schema version metadata for safe forward upgrades & /cvadmin doctor reporting
@@ -982,20 +986,26 @@ public class DatabaseManager {
             boolean radioMuted,
             boolean engineMuted,
             boolean showControlHints,
-            boolean lowFuelWarnings
+            boolean lowFuelWarnings,
+            boolean lowFpsMode
     ) {
         public PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted) {
-            this(playerUuid, speedUnit, hudMode, radioMuted, false, true, true);
+            this(playerUuid, speedUnit, hudMode, radioMuted, false, true, true, false);
         }
 
         public PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted, boolean engineMuted) {
-            this(playerUuid, speedUnit, hudMode, radioMuted, engineMuted, true, true);
+            this(playerUuid, speedUnit, hudMode, radioMuted, engineMuted, true, true, false);
+        }
+
+        public PlayerPrefsRow(UUID playerUuid, String speedUnit, String hudMode, boolean radioMuted,
+                              boolean engineMuted, boolean showControlHints, boolean lowFuelWarnings) {
+            this(playerUuid, speedUnit, hudMode, radioMuted, engineMuted, showControlHints, lowFuelWarnings, false);
         }
     }
 
     public List<PlayerPrefsRow> loadAllPlayerPrefs() throws SQLException {
         List<PlayerPrefsRow> rows = new ArrayList<>();
-        String sql = "SELECT player_uuid, speed_unit, hud_mode, radio_muted, engine_muted, show_control_hints, low_fuel_warnings FROM cv_player_prefs";
+        String sql = "SELECT player_uuid, speed_unit, hud_mode, radio_muted, engine_muted, show_control_hints, low_fuel_warnings, low_fps_mode FROM cv_player_prefs";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -1009,7 +1019,8 @@ public class DatabaseManager {
                             rs.getInt("radio_muted") != 0,
                             rs.getInt("engine_muted") != 0,
                             rs.getInt("show_control_hints") != 0,
-                            rs.getInt("low_fuel_warnings") != 0
+                            rs.getInt("low_fuel_warnings") != 0,
+                            rs.getInt("low_fps_mode") != 0
                     ));
                 } catch (IllegalArgumentException ignored) {
                 }
@@ -1022,8 +1033,8 @@ public class DatabaseManager {
         if (row == null || row.playerUuid() == null) return;
         asyncWriter.execute(() -> {
             String sql = """
-                INSERT OR REPLACE INTO cv_player_prefs (player_uuid, speed_unit, hud_mode, radio_muted, engine_muted, show_control_hints, low_fuel_warnings)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO cv_player_prefs (player_uuid, speed_unit, hud_mode, radio_muted, engine_muted, show_control_hints, low_fuel_warnings, low_fps_mode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
             try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, row.playerUuid().toString());
@@ -1033,6 +1044,7 @@ public class DatabaseManager {
                 ps.setInt(5, row.engineMuted() ? 1 : 0);
                 ps.setInt(6, row.showControlHints() ? 1 : 0);
                 ps.setInt(7, row.lowFuelWarnings() ? 1 : 0);
+                ps.setInt(8, row.lowFpsMode() ? 1 : 0);
                 ps.executeUpdate();
             } catch (SQLException e) {
                 logger.warning("Failed to save player preferences: " + e.getMessage());

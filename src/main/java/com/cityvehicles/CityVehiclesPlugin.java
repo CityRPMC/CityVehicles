@@ -86,6 +86,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private PlayerPrefsManager prefsManager;
     private VehicleTaxService vehicleTaxService;
     private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+    private com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller;
     private long lastTaxRunMs = 0L;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
@@ -144,12 +145,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.vehicleRenderer = new VehicleRenderer(
                 getConfig().getInt("rendering.interpolation-duration-ticks", 1),
                 getConfig().getInt("rendering.teleport-duration-ticks", 1),
-                getConfig().getInt("rendering.view-distance-blocks", 96),
+                getConfig().getInt("rendering.view-distance-blocks", 72),
                 getLogger(),
                 getConfig().getBoolean("rendering.modelengine-enabled", true)
         );
         this.vehicleRenderer.setPerformanceOptions(
-                getConfig().getInt("rendering.detail-view-distance-blocks", 48),
+                getConfig().getInt("rendering.detail-view-distance-blocks", 32),
                 getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
         );
         this.vehicleRenderer.setPlugin(this);
@@ -204,6 +205,10 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.physicsEngine.setMessageService(messageService);
         this.headlightManager = new HeadlightManager(getConfig());
         this.headlightManager.setPerformanceMonitor(this.performanceMonitor);
+        this.headlightManager.setPrefsManager(this.prefsManager);
+        this.visibilityCuller = new com.cityvehicles.render.VehicleVisibilityCuller(this, this.prefsManager, getConfig());
+        this.vehicleManager.setVisibilityCuller(this.visibilityCuller);
+        this.guiManager.setVisibilityCuller(this.visibilityCuller);
         this.vehicleManager.setHeadlightManager(headlightManager);
         this.worldGuardBridge.loadSpeedZones(getConfig());
         this.physicsEngine.setHeadlightAndWorldGuard(headlightManager, worldGuardBridge);
@@ -322,6 +327,8 @@ public class CityVehiclesPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 performanceMonitor.tickTpsCheck(showroomListingManager), 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
+                visibilityCuller.tickAll(vehicleManager.getActiveVehicles(), showroomListingManager), 10L, 10L);
+        Bukkit.getScheduler().runTaskTimer(this, () ->
                 transferManager.tick(System.currentTimeMillis()), 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
         Bukkit.getScheduler().runTaskTimer(this, () -> evChargerManager.tickChargers(vehicleManager, getConfig()), 40L, 20L);
@@ -391,10 +398,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setMinetorioBridge(minetorioBridge);
         commands.setCityTravelBridge(cityTravelBridge);
         commands.setPerformanceMonitor(performanceMonitor);
+        commands.setVisibilityCuller(visibilityCuller);
         interactionListener.setQuitCleanupHook(uid -> {
             commands.cleanupPlayer(uid);
             guiManager.cleanupPlayer(uid);
             mechanicInvoiceManager.cleanupPlayer(uid);
+            visibilityCuller.clearPlayer(uid);
             Player leaving = Bukkit.getPlayer(uid);
             if (leaving != null) radioManager.stopDiscForPlayer(leaving);
         });
@@ -541,6 +550,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         if (headlightManager != null) {
             headlightManager.reloadConfig(getConfig());
         }
+        if (visibilityCuller != null) {
+            visibilityCuller.reloadConfig(getConfig());
+        }
         if (radioManager != null) {
             radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
             radioManager.loadLibraryAndStations(getClassLoader(), getDataFolder().toPath(), getConfig(), getLogger());
@@ -600,7 +612,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
     public void applyRenderingOptions() {
         vehicleRenderer.setPerformanceOptions(
-                getConfig().getInt("rendering.detail-view-distance-blocks", 48),
+                getConfig().getInt("rendering.detail-view-distance-blocks", 32),
                 getConfig().getBoolean("performance.sleep-stationary-vehicles", true)
         );
     }

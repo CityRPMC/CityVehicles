@@ -627,6 +627,9 @@ public class ShowroomListingManager {
             d.setBillboard(Display.Billboard.CENTER);
             d.setBackgroundColor(Color.fromARGB(185, 16, 20, 28));
             d.setAlignment(TextDisplay.TextAlignment.CENTER);
+            d.setDisplayWidth(2.8f);
+            d.setDisplayHeight(2.0f);
+            d.setViewRange(0.32f);
             d.text(MM.deserialize(signText));
         });
         Interaction hit = world.spawn(signLoc.clone().subtract(0, 0.45, 0), Interaction.class, inter -> {
@@ -654,6 +657,10 @@ public class ShowroomListingManager {
                 if (e != null) e.remove();
             }
         }
+    }
+
+    public java.util.Map<UUID, UUID> getSignDisplayMapView() {
+        return Collections.unmodifiableMap(signDisplayByVehicle);
     }
 
     public void cleanupEntities() {

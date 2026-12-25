@@ -44,6 +44,7 @@ public class VehicleManager implements VehiclesAPI {
     private final DatabaseManager database;
     private final VehicleRenderer renderer;
     private com.cityvehicles.render.HeadlightManager headlightManager;
+    private com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller;
     private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.item.VehicleItemManager itemManager;
     private com.cityvehicles.message.MessageService messageService;
@@ -69,6 +70,10 @@ public class VehicleManager implements VehiclesAPI {
 
     public void setHeadlightManager(com.cityvehicles.render.HeadlightManager headlightManager) {
         this.headlightManager = headlightManager;
+    }
+
+    public void setVisibilityCuller(com.cityvehicles.render.VehicleVisibilityCuller visibilityCuller) {
+        this.visibilityCuller = visibilityCuller;
     }
 
     public com.cityvehicles.render.HeadlightManager getHeadlightManager() {
@@ -741,6 +746,9 @@ public class VehicleManager implements VehiclesAPI {
         if (headlightManager != null) {
             headlightManager.clearHeadlights(vehicleUuid);
         }
+        if (visibilityCuller != null) {
+            visibilityCuller.clearVehicle(vehicleUuid);
+        }
         renderer.destroy(active);
         active.removeAllEntities();
     }
@@ -814,6 +822,9 @@ public class VehicleManager implements VehiclesAPI {
         }
         for (UUID entityUuid : active.getAllSpawnedEntityUuids()) {
             activeByEntityUuid.remove(entityUuid);
+        }
+        if (visibilityCuller != null) {
+            visibilityCuller.clearVehicle(vehicleUuid);
         }
         renderer.destroy(active);
         active.removeAllEntities();
@@ -1013,10 +1024,9 @@ public class VehicleManager implements VehiclesAPI {
         Bukkit.getPluginManager().callEvent(enterEvent);
         if (enterEvent.isCancelled()) return false;
 
-        UUID mountUuid = vehicle.getSeatMountUuids().get(seatIndex);
-        if (mountUuid == null) return false;
-        Entity mount = Bukkit.getEntity(mountUuid);
+        Entity mount = targetSeat != null ? renderer.ensureSeatMount(vehicle, targetSeat) : null;
         if (mount == null) return false;
+        activeByEntityUuid.put(mount.getUniqueId(), vehicle);
 
         renderer.playDoorAnimation(vehicle, true);
         passenger.getWorld().playSound(vehicle.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 1.2f);
@@ -1128,7 +1138,20 @@ public class VehicleManager implements VehiclesAPI {
 
     public void handlePassengerDismount(ActiveVehicle vehicle, Player passenger) {
         activeByPlayerUuid.remove(passenger.getUniqueId());
-        vehicle.getSeatedPlayers().entrySet().removeIf(e -> e.getValue().equals(passenger.getUniqueId()));
+        List<Integer> vacatedSeats = new ArrayList<>();
+        vehicle.getSeatedPlayers().entrySet().removeIf(e -> {
+            if (e.getValue().equals(passenger.getUniqueId())) {
+                vacatedSeats.add(e.getKey());
+                return true;
+            }
+            return false;
+        });
+        for (int seatIndex : vacatedSeats) {
+            UUID removedMountId = renderer.removeSeatMount(vehicle, seatIndex);
+            if (removedMountId != null) {
+                activeByEntityUuid.remove(removedMountId);
+            }
+        }
         vehicle.touchOccupied();
         if (vehicle.getDriverUuid() == null) {
             vehicle.setBraking(false);

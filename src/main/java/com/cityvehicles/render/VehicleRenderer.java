@@ -174,20 +174,7 @@ public class VehicleRenderer {
             spawnItemParts(vehicle, fallback);
         }
 
-        // 4. Spawn Seat mounts (invisible TextDisplay mounts with client-side teleportDuration interpolation)
-        for (SeatSpec seat : template.seats()) {
-            Location seatLoc = resolveSeatLocation(vehicle, baseLoc, seat);
-            TextDisplay seatMount = world.spawn(seatLoc, TextDisplay.class, disp -> {
-                disp.setPersistent(false);
-                disp.text(Component.empty());
-                disp.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-                disp.setTeleportDuration(teleportDurationTicks);
-                disp.setInvulnerable(true);
-                disp.setSilent(true);
-            });
-            vehicle.getSeatMountUuids().put(seat.index(), seatMount.getUniqueId());
-            vehicle.getCachedSeatMounts().put(seat.index(), seatMount);
-        }
+        // 4. Seats are spawned lazily inside ensureSeatMount() when a player actually boards (zero entities on parked cars!)
 
         // 5. Optional in-world rear bumper TextDisplay license plate (road vehicles only — no floating plates on boats/aircraft)
         VehicleCategory cat = template.category();
@@ -205,7 +192,9 @@ public class VehicleRenderer {
                     disp.setBackgroundColor(style.argbColor());
                     disp.setShadowed(true);
                     disp.setSeeThrough(false);
-                    disp.setViewRange(Math.min(0.45f, viewRange));
+                    disp.setDisplayWidth(1.4f);
+                    disp.setDisplayHeight(0.7f);
+                    disp.setViewRange(Math.min(0.32f, viewRange));
                     disp.setTeleportDuration(teleportDurationTicks);
                     disp.setTransformation(new Transformation(
                             new Vector3f(0f, 0f, 0f),
@@ -260,7 +249,9 @@ public class VehicleRenderer {
             disp.setBackgroundColor(Color.fromARGB(200, 48, 12, 12));
             disp.setShadowed(true);
             disp.setSeeThrough(false);
-            disp.setViewRange(Math.min(0.4f, viewRange));
+            disp.setDisplayWidth(2.4f);
+            disp.setDisplayHeight(1.2f);
+            disp.setViewRange(Math.min(0.35f, viewRange));
             disp.setTeleportDuration(teleportDurationTicks);
             disp.setTransformation(new Transformation(
                     new Vector3f(0f, 0f, 0f),
@@ -422,9 +413,16 @@ public class VehicleRenderer {
         Location origin = baseLoc.clone();
         origin.setYaw(0f);
         origin.setPitch(0f);
+        double hbWidth = Math.max(1.1, vehicle.getTemplate().stats().hitboxWidth());
+        double hbLength = Math.max(1.4, vehicle.getTemplate().stats().hitboxLength());
+        double hbHeight = Math.max(1.3, vehicle.getTemplate().stats().hitboxHeight());
+        float[] bodyBounds = computePartDisplayBounds(BoneRole.CHASSIS, hbWidth, hbLength, hbHeight);
+
         ItemDisplay carrier = world.spawn(origin, ItemDisplay.class, disp -> {
             disp.setPersistent(false);
             disp.setTeleportDuration(teleportDurationTicks);
+            disp.setDisplayWidth(bodyBounds[0]);
+            disp.setDisplayHeight(bodyBounds[1]);
             disp.setViewRange(viewRange);
             disp.setShadowRadius(0f);
             disp.setShadowStrength(0f);
@@ -445,11 +443,14 @@ public class VehicleRenderer {
                     ? ItemDisplay.ItemDisplayTransform.NONE
                     : ItemDisplay.ItemDisplayTransform.HEAD;
             float partViewRange = isDetailSubPart(part.role()) ? detailViewRange : viewRange;
+            float[] partBounds = computePartDisplayBounds(part.role(), hbWidth, hbLength, hbHeight);
             boolean glowPart = emissiveFx && part.paintable();
             ItemDisplay display = world.spawn(origin, ItemDisplay.class, disp -> {
                 disp.setPersistent(false);
                 disp.setItemStack(stack);
                 disp.setItemDisplayTransform(displayTransform);
+                disp.setDisplayWidth(partBounds[0]);
+                disp.setDisplayHeight(partBounds[1]);
                 disp.setViewRange(partViewRange);
                 disp.setShadowRadius(0f);
                 disp.setShadowStrength(0f);
@@ -480,6 +481,8 @@ public class VehicleRenderer {
                 disp.setPersistent(false);
                 disp.setItemStack(new ItemStack(fallbackMat));
                 disp.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                disp.setDisplayWidth(2.6f);
+                disp.setDisplayHeight(2.2f);
                 disp.setViewRange(viewRange);
                 disp.setShadowRadius(0f);
                 disp.setShadowStrength(0f);
@@ -529,7 +532,63 @@ public class VehicleRenderer {
         }
     }
 
-    private static boolean isDetailSubPart(BoneRole role) {
+    /**
+     * Computes positive, non-zero Minecraft {@code Display} frustum culling bounds {@code [width, height]}
+     * so clients skip rendering off-screen vehicles completely.
+     */
+    public static float[] computePartDisplayBounds(BoneRole role, double hbWidth, double hbLength, double hbHeight) {
+        if (role != null && isDetailSubPart(role)) {
+            return new float[]{1.6f, 1.6f};
+        }
+        float width = (float) Math.max(1.5, Math.max(hbWidth, hbLength) + 0.8);
+        float height = (float) Math.max(1.5, hbHeight + 0.6);
+        return new float[]{width, height};
+    }
+
+    /** Lazily spawns an invisible {@link TextDisplay} seat mount only when a player boards that seat. */
+    public Entity ensureSeatMount(ActiveVehicle vehicle, SeatSpec seat) {
+        if (vehicle == null || seat == null) return null;
+        UUID existingId = vehicle.getSeatMountUuids().get(seat.index());
+        Entity existing = resolveEntity(existingId, vehicle.getCachedSeatMounts().get(seat.index()));
+        if (existing != null && existing.isValid()) {
+            vehicle.getCachedSeatMounts().put(seat.index(), existing);
+            return existing;
+        }
+        Location baseLoc = vehicle.getLocation();
+        World world = baseLoc != null ? baseLoc.getWorld() : null;
+        if (world == null) return null;
+        Location seatLoc = resolveSeatLocation(vehicle, baseLoc, seat);
+        TextDisplay seatMount = world.spawn(seatLoc, TextDisplay.class, disp -> {
+            disp.setPersistent(false);
+            disp.text(Component.empty());
+            disp.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            disp.setDisplayWidth(0.5f);
+            disp.setDisplayHeight(0.5f);
+            disp.setViewRange(0.25f);
+            disp.setTeleportDuration(teleportDurationTicks);
+            disp.setInvulnerable(true);
+            disp.setSilent(true);
+        });
+        vehicle.getSeatMountUuids().put(seat.index(), seatMount.getUniqueId());
+        vehicle.getCachedSeatMounts().put(seat.index(), seatMount);
+        return seatMount;
+    }
+
+    /** Removes a lazily-spawned seat mount when its passenger exits, returning its removed UUID if any. */
+    public UUID removeSeatMount(ActiveVehicle vehicle, int seatIndex) {
+        if (vehicle == null) return null;
+        UUID removedId = vehicle.getSeatMountUuids().remove(seatIndex);
+        Entity cached = vehicle.getCachedSeatMounts().remove(seatIndex);
+        if (cached != null && cached.isValid()) {
+            cached.remove();
+        } else if (removedId != null && Bukkit.getServer() != null) {
+            Entity ent = Bukkit.getEntity(removedId);
+            if (ent != null) ent.remove();
+        }
+        return removedId;
+    }
+
+    public static boolean isDetailSubPart(BoneRole role) {
         return switch (role) {
             case STEERING_WHEEL, FRONT_WHEEL, REAR_WHEEL, SIREN_RED, SIREN_BLUE, SIREN_LIGHT,
                  THROTTLE_LEVER, ROOF_SIGN, HEADLIGHT, BRAKELIGHT -> true;
@@ -900,16 +959,24 @@ public class VehicleRenderer {
             positionHitboxes(vehicle, loc);
         }
 
-        // Update Seat Mount locations using cached entity references
-        for (SeatSpec seat : template.seats()) {
-            UUID seatEntityId = vehicle.getSeatMountUuids().get(seat.index());
-            if (seatEntityId != null) {
-                Entity seatEnt = resolveEntity(seatEntityId, vehicle.getCachedSeatMounts().get(seat.index()));
-                if (seatEnt != null) {
-                    vehicle.getCachedSeatMounts().put(seat.index(), seatEnt);
-                    Location seatWorldLoc = resolveSeatLocation(vehicle, loc, seat);
-                    teleportIfMoved(seatEnt, seatWorldLoc);
+        // Update only actively occupied / lazily-spawned seat mounts (zero work on empty parked cars)
+        if (!vehicle.getSeatMountUuids().isEmpty()) {
+            for (var entry : vehicle.getSeatMountUuids().entrySet()) {
+                int seatIndex = entry.getKey();
+                UUID seatEntityId = entry.getValue();
+                Entity seatEnt = resolveEntity(seatEntityId, vehicle.getCachedSeatMounts().get(seatIndex));
+                if (seatEnt == null) continue;
+                SeatSpec seat = null;
+                for (SeatSpec s : template.seats()) {
+                    if (s.index() == seatIndex) {
+                        seat = s;
+                        break;
+                    }
                 }
+                if (seat == null) continue;
+                vehicle.getCachedSeatMounts().put(seatIndex, seatEnt);
+                Location seatWorldLoc = resolveSeatLocation(vehicle, loc, seat);
+                teleportIfMoved(seatEnt, seatWorldLoc);
             }
         }
         vehicle.snapshotRenderedState(loc);
