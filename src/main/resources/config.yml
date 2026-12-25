@@ -215,8 +215,98 @@ radio:
         - party_rock_anthem
         - somebody_that_i_used_to_know
         - i_gotta_feeling
+        - adele_hello
+        - waiting_for_love
+        - bad_guy
+        - grenade
+        - the_lazy_song
+        - when_i_was_your_man
+        - call_me_maybe
+        - perfect
+        - shape_of_you
+        - the_a_team
+        - fireflies
+        - vanilla_twilight
+        - demons
+        - radioactive
+        - roar
+        - tik_tok
+        - despacito
+        - rude
+        - cold_water
+        - animals
+        - moves_like_jagger
+        - payphone
+        - i_took_a_pill_in_ibiza
+        - happy
+        - just_give_me_a_reason
+        - hey_there_delilah
+        - hips_dont_lie
+        - i_knew_you_were_trouble
+        - shake_it_off
+        - closer
+        - something_just_like_this
+        - hall_of_fame
+        - dj_got_us_fallin_in_love
+        - a_thousand_miles
+        - heart_attack
+    classic_rock:
+      name: "97.5 Classic Rock & Anthems"
+      type: NBS
+      tracks:
+        - thunderstruck
+        - dream_on
+        - a_little_piece_of_heaven
+        - we_didnt_start_the_fire
+        - its_my_life
+        - uma_thurman
+        - the_pretender
+        - dont_cry
+        - sweet_child_o_mine
+        - centerfold
+        - rock_and_roll_all_nite
+        - stairway_to_heaven
+        - burn_it_down
+        - free_bird
+        - float_on
+        - hysteria
+        - in_the_air_tonight
+        - another_one_bites_the_dust
+        - dont_stop_me_now
+        - we_are_the_champions
+        - street_spirit
+        - all_star
+        - santeria
+        - eye_of_the_tiger
+        - mad_world
+        - paint_it_black
+        - reptilia
+        - were_not_gonna_take_it
+    golden_oldies:
+      name: "99.3 Golden Oldies & Throwbacks"
+      type: NBS
+      tracks:
+        - beat_it
+        - thriller
+        - superstition
+        - careless_whisper
+        - fly_me_to_the_moon
+        - put_your_head_on_my_shoulder
+        - cant_take_my_eyes_off_you
+        - dancing_queen
+        - what_is_love
+        - imagine
+        - footloose
+        - blue_monday
+        - here_comes_the_sun
+        - hey_jude
+        - i_want_to_hold_your_hand
+        - let_it_be
+        - ob_la_di_ob_la_da
+        - strawberry_fields_forever
+        - ymca
     arcade_nbs:
-      name: "101.9 Rock, Throwbacks & Arcade"
+      name: "101.9 Throwbacks, Rock & Arcade"
       type: NBS
       tracks:
         - feel_good_inc
@@ -233,6 +323,97 @@ radio:
         - vice_city
         - revenge
         - megalovania
+    video_games:
+      name: "104.5 Video Game Radio"
+      type: NBS
+      tracks:
+        - megalovania
+        - vice_city
+        - vg_bowsers_castle
+        - vg_castle_crashers_shop
+        - vg_castle_crashers_snow
+        - vg_castle_crashers_necro
+        - vg_civ1
+        - vg_zelda_clock_tower
+        - vg_crash_warped
+        - vg_mk_delfino_square
+        - vg_fnaf_die_in_a_fire
+        - vg_mk_dk_summit
+        - vg_doom
+        - vg_dr_mario
+        - vg_dwarf_fortress
+        - vg_mk_figure8
+        - vg_fnaf_song
+        - vg_zelda_gerudo_valley
+        - vg_goldeneye
+        - vg_homm3
+        - vg_fnaf_no_time
+        - vg_fnaf_been_so_long
+        - vg_fnaf4
+        - vg_kid_icarus
+        - vg_kirby_dreamland
+        - vg_zelda_lost_woods
+        - vg_luigis_mansion
+        - vg_mk_luigi_circuit
+        - vg_mk_maple_treeway
+        - vg_mario_overworld
+        - vg_mk64_raceway
+        - vg_mk64_theme
+        - vg_mario_party_1
+        - vg_mario_party_3
+        - vg_mario_rap
+        - vg_mk_mario_circuit
+        - vg_mk_course_select
+        - vg_metal_slug_4
+        - vg_mii_channel
+        - vg_mk_moo_moo_meadows
+        - vg_morrowind
+        - vg_mortal_kombat_2
+        - vg_mortal_kombat
+        - vg_mk_mushroom_gorge
+        - vg_zelda_oot
+        - vg_zelda_outset
+        - vg_pokemon_pallet_town
+        - vg_papers_please
+        - vg_pvz_night_water
+        - vg_pokemon_battle
+        - vg_pokemon_center
+        - vg_pokemon_gym
+        - vg_pokemon_gym_battle
+        - vg_pokemon_rb_title
+        - vg_pokemon_route_1
+        - vg_pokemon_snap
+        - vg_pokemon_theme
+        - vg_vvvvvv_positive
+        - vg_vvvvvv_pushing
+        - vg_mk_rainbow_road
+        - vg_runescape_1
+        - vg_runescape_2
+        - vg_isaac_sacrificial
+        - vg_zelda_song_of_storms
+        - vg_sonic
+        - vg_stalker_guitar
+        - vg_starfox_64
+        - vg_portal_still_alive
+        - vg_stronghold
+        - vg_smb2
+        - vg_smb3_athletic
+        - vg_smw
+        - vg_super_metroid
+        - vg_tf2_engineer
+        - vg_tetris_a
+        - vg_tetris_b
+        - vg_zelda_main
+        - vg_witcher
+        - vg_mk_toads_factory
+        - vg_undertale_bonetrousle
+        - vg_mk_waluigi_pinball
+        - vg_portal_want_you_gone
+        - vg_wii_sports
+        - vg_wii_sports_resort
+        - vg_zelda_wind_waker
+        - vg_wow_tavern
+        - vg_yoshis_island
     minecraft_fm:
       name: "106.3 Minecraft Discs FM"
       type: DISC

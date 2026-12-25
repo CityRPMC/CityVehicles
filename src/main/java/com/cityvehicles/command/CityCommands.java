@@ -1254,7 +1254,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 if (radioManager != null) {
                     for (var st : radioManager.getStations()) opts.add(st.id());
                 } else {
-                    opts.addAll(List.of("ovo_hiphop", "city_pop", "arcade_nbs", "minecraft_fm", "chill_lofi"));
+                    opts.addAll(List.of("ovo_hiphop", "city_pop", "classic_rock", "golden_oldies", "arcade_nbs", "video_games", "minecraft_fm", "chill_lofi"));
                 }
                 opts.add("skip");
                 opts.add("off");

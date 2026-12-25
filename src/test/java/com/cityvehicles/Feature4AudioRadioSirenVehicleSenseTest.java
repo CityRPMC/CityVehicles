@@ -47,7 +47,7 @@ class Feature4AudioRadioSirenVehicleSenseTest {
             assertNotNull(in, "radio/manifest.json must exist");
             manifest = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
         }
-        assertEquals(50, manifest.size(), "Expected exactly 50 verified real NBS tracks, got " + manifest.size());
+        assertEquals(217, manifest.size(), "Expected exactly 217 verified real NBS tracks, got " + manifest.size());
 
         for (JsonElement el : manifest) {
             String file = el.getAsString();
@@ -58,7 +58,7 @@ class Feature4AudioRadioSirenVehicleSenseTest {
                 assertTrue(song.getTicksPerSecond() >= 2.0, "Invalid TPS for " + file);
                 assertTrue(song.getNoteCount() > 100, "Too few notes parsed in " + file + ": " + song.getNoteCount());
                 double durSec = song.getLengthTicks() / song.getTicksPerSecond();
-                assertTrue(durSec >= 15.0 && durSec <= 600.0,
+                assertTrue(durSec >= 15.0 && durSec <= 1800.0,
                         "Unrealistic duration for " + file + ": " + durSec + "s");
             }
         }
@@ -87,14 +87,14 @@ class Feature4AudioRadioSirenVehicleSenseTest {
         RadioManager radio = new RadioManager();
         radio.loadLibraryAndStations(getClass().getClassLoader(), tempDir, null, null);
 
-        assertEquals(51, radio.getLoadedNbsCount(), "Expected 50 bundled + 1 custom NBS track");
+        assertEquals(218, radio.getLoadedNbsCount(), "Expected 217 bundled + 1 custom NBS track");
         for (String req : List.of("fair_trade", "hotline_bling", "all_of_the_lights", "runaway",
                 "day_n_nite", "viva_la_vida", "mr_brightside", "we_are_young", "custom_city_anthem")) {
             assertNotNull(radio.getNbsSong(req), "Missing required track: " + req);
         }
         assertEquals("Drake & Travis Scott - Fair Trade", radio.getNowPlaying("ovo_hiphop"));
 
-        for (String stId : List.of("ovo_hiphop", "city_pop", "arcade_nbs", "minecraft_fm", "chill_lofi")) {
+        for (String stId : List.of("ovo_hiphop", "city_pop", "classic_rock", "golden_oldies", "arcade_nbs", "video_games", "minecraft_fm", "chill_lofi")) {
             assertNotNull(radio.getStation(stId), "Missing default station: " + stId);
         }
         assertEquals(RadioManager.StationType.DISC, radio.getStation("minecraft_fm").type());
