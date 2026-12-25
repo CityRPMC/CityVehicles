@@ -56,7 +56,7 @@ class Feature10TransitTrafficCityTravelTest {
                     fleetIds.add(path.substring("vehicles/fleet/".length(), path.length() - ".hjson".length()));
                 }
             }
-            assertEquals(39, fleetIds.size());
+            assertEquals(69, fleetIds.size());
 
             YamlConfiguration cfg = YamlConfiguration.loadConfiguration(new InputStreamReader(cfgIn, StandardCharsets.UTF_8));
             List<String> pool = cfg.getStringList("traffic.pool");

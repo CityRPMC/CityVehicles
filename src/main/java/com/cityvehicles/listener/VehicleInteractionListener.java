@@ -199,7 +199,7 @@ public class VehicleInteractionListener implements Listener {
             }
         }
 
-        // 3. Vehicle Voucher redemption
+        // 3. Legacy Vehicle Voucher -> convert to unified unredeemed Smart Key
         if (kind == VehicleItemManager.ItemKind.VOUCHER && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
             event.setCancelled(true);
             String tplId = itemManager.getVoucherTemplateId(held);
@@ -210,21 +210,13 @@ public class VehicleInteractionListener implements Listener {
                 return;
             }
             VehicleTemplate tpl = tplOpt.get();
-            int garageLimit = CityPermissions.resolveGarageVehicleLimit(player, plugin.getConfig().getInt("limits.default-garage-vehicles", 10));
-            long ownedCount = vehicleManager.countOwnedVehicles(player.getUniqueId());
-            if (ownedCount >= garageLimit) {
-                player.sendMessage(MM.deserialize("<red>Your garage is full (<yellow>" + ownedCount + "/" + garageLimit + "</yellow>)."));
-                return;
-            }
-            OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
-            ov.setCustomName(tpl.displayName());
-            ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
-            ov.setCurrentHealth(tpl.stats().maxHealth());
-            vehicleManager.registerOwnedVehicle(ov);
-
             held.setAmount(held.getAmount() - 1);
-            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-            player.sendMessage(MM.deserialize("<green>🎟 Redeemed voucher for <gold><name></gold>! Open <yellow>/garage</yellow> to spawn it.",
+            ItemStack unredeemedKey = itemManager.createVehicleKey(tpl, null, tpl.displayName());
+            VehicleItemManager.giveItemOrDrop(player, unredeemedKey);
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.25f);
+            player.sendMessage(MM.deserialize(
+                    "<#82f094>Converted legacy voucher into an unredeemed Smart Key for <white><name></white>.</#82f094> "
+                            + "<gray>Right-click the ground to claim & spawn it, or sell it in a CityCorp ChestShop.</gray>",
                     Placeholder.unparsed("name", tpl.displayName())));
             return;
         }

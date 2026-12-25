@@ -1,0 +1,31 @@
+{
+  id: "cv_minisub"
+  displayName: "Tryton Mini-Sub"
+  typeId: "submarine"
+  iconItemModel: "cityvehicles:cv_minisub/body"
+  price: 210000.0
+  trunkSize: 18
+  maxSpeed: { base: 61.0, max: 82.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 64.0, max: 88.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 110.0, max: 148.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.4, typeId: "ELECTRIC" }
+  exhaust: { enabled: false }
+  sounds: { start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.85, pitch: 0.72, duration: 0.7 } }
+  hitbox: { length: 4.2, width: 2.65, height: 2.35 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.34, yoffset: 0.38, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: -0.34, yoffset: 0.38, zoffset: 0.12 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.35
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minisub/body", tintableItemModel: "cityvehicles:cv_minisub/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.35, nativeTransform: true, paintable: true }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minisub/steering", xoffset: 0.3084, yoffset: 0.8519, zoffset: 1.3512, rotationOffset: 0.0, scale: 2.35, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_minisub/propeller", xoffset: 0.0, yoffset: 0.8225, zoffset: -2.4969, rotationOffset: 0.0, scale: 2.35, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  id: "cv_paprika"
+  displayName: "Torche Paprika"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_paprika/body"
+  price: 114000.0
+  trunkSize: 36
+  maxSpeed: { base: 143.0, max: 168.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 86.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 88.0, max: 120.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.8, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.78, pitch: 1.04, duration: 0.7 } }
+  hitbox: { length: 5.05, width: 2.38, height: 2.32 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.6, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.6, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.6, zoffset: -0.86 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.6, zoffset: -0.86 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.22
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/body", tintableItemModel: "cityvehicles:cv_paprika/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/wheel_fl", tintableItemModel: "cityvehicles:cv_paprika/wheel_fl_tint", xoffset: 1.0046, yoffset: 0.4371, zoffset: 1.7483, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/wheel_fr", tintableItemModel: "cityvehicles:cv_paprika/wheel_fr_tint", xoffset: -1.0046, yoffset: 0.4371, zoffset: 1.7483, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/wheel_rl", tintableItemModel: "cityvehicles:cv_paprika/wheel_rl_tint", xoffset: 1.0046, yoffset: 0.4371, zoffset: -1.5263, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/wheel_rr", tintableItemModel: "cityvehicles:cv_paprika/wheel_rr_tint", xoffset: -1.0046, yoffset: 0.4371, zoffset: -1.5263, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_paprika/steering", xoffset: 0.3677, yoffset: 1.0892, zoffset: 0.7215, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+    ]
+  }
+}

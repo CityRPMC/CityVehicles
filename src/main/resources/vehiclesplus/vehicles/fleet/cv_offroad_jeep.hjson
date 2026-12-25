@@ -1,6 +1,6 @@
 {
   id: "cv_offroad_jeep"
-  displayName: "Trail Offroad Jeep"
+  displayName: "BEEP Strangler"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_offroad_jeep/body"
   price: 36000.0
@@ -26,11 +26,11 @@
     scale: 2.15
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/body", tintableItemModel: "cityvehicles:cv_offroad_jeep/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_fl", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_fl_tint", xoffset: 1.0481, yoffset: 0.4837, zoffset: 1.5587, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_fr", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_fr_tint", xoffset: -1.0481, yoffset: 0.4837, zoffset: 1.5587, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_rl", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_rl_tint", xoffset: 1.0481, yoffset: 0.4837, zoffset: -1.3975, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_rr", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_rr_tint", xoffset: -1.0481, yoffset: 0.4837, zoffset: -1.3975, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/steering", xoffset: 0.4031, yoffset: 1.1287, zoffset: 0.6987, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_fl", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_fl_tint", xoffset: 0.9191, yoffset: 0.4502, zoffset: 1.6663, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_fr", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_fr_tint", xoffset: -0.9191, yoffset: 0.4502, zoffset: 1.6663, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_rl", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_rl_tint", xoffset: 0.9191, yoffset: 0.4502, zoffset: -1.3438, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/wheel_rr", tintableItemModel: "cityvehicles:cv_offroad_jeep/wheel_rr_tint", xoffset: -0.9191, yoffset: 0.4502, zoffset: -1.3438, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_offroad_jeep/steering", xoffset: 0.3561, yoffset: 1.243, zoffset: 0.6987, rotationOffset: 0.0, scale: 2.15, nativeTransform: true, paintable: false }
     ]
   }
 }

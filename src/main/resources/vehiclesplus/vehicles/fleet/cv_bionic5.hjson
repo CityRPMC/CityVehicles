@@ -1,0 +1,36 @@
+{
+  id: "cv_bionic5"
+  displayName: "FunGuy Bionic5"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_bionic5/body"
+  price: 62000.0
+  trunkSize: 36
+  maxSpeed: { base: 129.0, max: 154.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 84.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 82.0, max: 112.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.2, typeId: "ELECTRIC" }
+  exhaust: { enabled: false }
+  sounds: { start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.78, pitch: 1.25, duration: 0.7 } }
+  hitbox: { length: 4.85, width: 2.34, height: 2.18 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.4, yoffset: 0.46, zoffset: 0.16 }
+    { type: seat, steer: false, xoffset: -0.4, yoffset: 0.46, zoffset: 0.16 }
+    { type: seat, steer: false, xoffset: 0.4, yoffset: 0.46, zoffset: -0.88 }
+    { type: seat, steer: false, xoffset: -0.4, yoffset: 0.46, zoffset: -0.88 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.02
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/body", tintableItemModel: "cityvehicles:cv_bionic5/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/wheel_fl", tintableItemModel: "cityvehicles:cv_bionic5/wheel_fl_tint", xoffset: 0.9292, yoffset: 0.3472, zoffset: 1.616, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/wheel_fr", tintableItemModel: "cityvehicles:cv_bionic5/wheel_fr_tint", xoffset: -0.9292, yoffset: 0.3472, zoffset: 1.616, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/wheel_rl", tintableItemModel: "cityvehicles:cv_bionic5/wheel_rl_tint", xoffset: 0.9292, yoffset: 0.3472, zoffset: -1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/wheel_rr", tintableItemModel: "cityvehicles:cv_bionic5/wheel_rr_tint", xoffset: -0.9292, yoffset: 0.3472, zoffset: -1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bionic5/steering", xoffset: 0.3346, yoffset: 0.9027, zoffset: 0.7828, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+    ]
+  }
+}

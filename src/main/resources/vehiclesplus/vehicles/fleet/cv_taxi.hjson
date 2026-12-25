@@ -1,6 +1,6 @@
 {
   id: "cv_taxi"
-  displayName: "Yellow City Taxi"
+  displayName: "City Yellow Taxi"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_taxi/body"
   price: 26000.0

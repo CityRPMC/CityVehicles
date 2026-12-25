@@ -1,0 +1,36 @@
+{
+  id: "cv_e30"
+  displayName: "GNW E30"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_e30/body"
+  price: 44000.0
+  trunkSize: 27
+  maxSpeed: { base: 119.0, max: 144.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 78.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 60.0, max: 85.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.2, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.74, pitch: 1.08, duration: 0.7 } }
+  hitbox: { length: 4.68, width: 2.2, height: 2.06 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.37, yoffset: 0.42, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: -0.37, yoffset: 0.42, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: 0.37, yoffset: 0.42, zoffset: -0.82 }
+    { type: seat, steer: false, xoffset: -0.37, yoffset: 0.42, zoffset: -0.82 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 1.94
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/body", tintableItemModel: "cityvehicles:cv_e30/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/wheel_fl", tintableItemModel: "cityvehicles:cv_e30/wheel_fl_tint", xoffset: 0.8293, yoffset: 0.3334, zoffset: 1.4792, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/wheel_fr", tintableItemModel: "cityvehicles:cv_e30/wheel_fr_tint", xoffset: -0.8293, yoffset: 0.3334, zoffset: 1.4792, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/wheel_rl", tintableItemModel: "cityvehicles:cv_e30/wheel_rl_tint", xoffset: 0.8293, yoffset: 0.3334, zoffset: -1.2367, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/wheel_rr", tintableItemModel: "cityvehicles:cv_e30/wheel_rr_tint", xoffset: -0.8293, yoffset: 0.3334, zoffset: -1.2367, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_e30/steering", xoffset: 0.3213, yoffset: 0.8063, zoffset: 0.6548, rotationOffset: 0.0, scale: 1.94, nativeTransform: true, paintable: false }
+    ]
+  }
+}

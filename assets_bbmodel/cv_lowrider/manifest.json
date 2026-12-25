@@ -1,0 +1,5593 @@
+{
+  "id": "cv_lowrider",
+  "groups": [
+    {
+      "name": "body",
+      "origin": [
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "name": "chassis_lower",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "body_paint",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "trim_black",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "chrome_trim",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "glass_pillars",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "lights",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "interior",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "parent": "body"
+    },
+    {
+      "name": "wheel_fl",
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ]
+    },
+    {
+      "name": "wheel_fr",
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ]
+    },
+    {
+      "name": "wheel_rl",
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ]
+    },
+    {
+      "name": "wheel_rr",
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ]
+    },
+    {
+      "name": "steering",
+      "origin": [
+        10.2,
+        14.2,
+        -3.8
+      ]
+    }
+  ],
+  "cubes": [
+    {
+      "name": "tire_wheel_fl_t0",
+      "parent": "wheel_fl",
+      "from": [
+        13.23,
+        11.91,
+        -10.2
+      ],
+      "to": [
+        14.78,
+        12.45,
+        -8.2
+      ],
+      "origin": [
+        14.01,
+        12.18,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t1",
+      "parent": "wheel_fl",
+      "from": [
+        13.26,
+        11.33,
+        -8.8
+      ],
+      "to": [
+        14.74,
+        11.87,
+        -6.8
+      ],
+      "origin": [
+        14,
+        11.6,
+        -7.8
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t2",
+      "parent": "wheel_fl",
+      "from": [
+        13.24,
+        9.2,
+        -7.49
+      ],
+      "to": [
+        14.76,
+        11.2,
+        -6.95
+      ],
+      "origin": [
+        14,
+        10.2,
+        -7.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t3",
+      "parent": "wheel_fl",
+      "from": [
+        13.26,
+        8.53,
+        -8.8
+      ],
+      "to": [
+        14.74,
+        9.07,
+        -6.8
+      ],
+      "origin": [
+        14,
+        8.8,
+        -7.8
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t4",
+      "parent": "wheel_fl",
+      "from": [
+        13.23,
+        7.95,
+        -10.2
+      ],
+      "to": [
+        14.78,
+        8.49,
+        -8.2
+      ],
+      "origin": [
+        14.01,
+        8.22,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t5",
+      "parent": "wheel_fl",
+      "from": [
+        13.26,
+        8.53,
+        -11.6
+      ],
+      "to": [
+        14.74,
+        9.07,
+        -9.6
+      ],
+      "origin": [
+        14,
+        8.8,
+        -10.6
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t6",
+      "parent": "wheel_fl",
+      "from": [
+        13.24,
+        9.2,
+        -11.45
+      ],
+      "to": [
+        14.76,
+        11.2,
+        -10.91
+      ],
+      "origin": [
+        14,
+        10.2,
+        -11.18
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_t7",
+      "parent": "wheel_fl",
+      "from": [
+        13.26,
+        11.33,
+        -11.6
+      ],
+      "to": [
+        14.74,
+        11.87,
+        -9.6
+      ],
+      "origin": [
+        14,
+        11.6,
+        -10.6
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fl_sw",
+      "parent": "wheel_fl",
+      "from": [
+        13.35,
+        8.54,
+        -10.86
+      ],
+      "to": [
+        14.66,
+        11.86,
+        -7.53
+      ],
+      "origin": [
+        14.01,
+        10.2,
+        -9.19
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "whitewall_wheel_fl",
+      "parent": "wheel_fl",
+      "from": [
+        14.67,
+        8.6,
+        -10.8
+      ],
+      "to": [
+        14.71,
+        11.8,
+        -7.6
+      ],
+      "origin": [
+        14.69,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rotor_wheel_fl",
+      "parent": "wheel_fl",
+      "from": [
+        14.69,
+        9.44,
+        -9.96
+      ],
+      "to": [
+        14.74,
+        10.96,
+        -8.44
+      ],
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "caliper_wheel_fl",
+      "parent": "wheel_fl",
+      "from": [
+        14.75,
+        10.34,
+        -10.05
+      ],
+      "to": [
+        14.82,
+        11.06,
+        -9.33
+      ],
+      "origin": [
+        14.79,
+        10.7,
+        -9.69
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_disc",
+      "parent": "wheel_fl",
+      "from": [
+        14.71,
+        9.12,
+        -10.28
+      ],
+      "to": [
+        14.78,
+        11.28,
+        -8.12
+      ],
+      "origin": [
+        14.75,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_sp_0",
+      "parent": "wheel_fl",
+      "from": [
+        14.82,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        14.86,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_sp_1",
+      "parent": "wheel_fl",
+      "from": [
+        14.85,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        14.89,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_sp_2",
+      "parent": "wheel_fl",
+      "from": [
+        14.88,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        14.92,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        -22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_sp_3",
+      "parent": "wheel_fl",
+      "from": [
+        14.91,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        14.95,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        14,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fl_hub",
+      "parent": "wheel_fl",
+      "from": [
+        14.96,
+        9.84,
+        -9.56
+      ],
+      "to": [
+        15.05,
+        10.56,
+        -8.84
+      ],
+      "origin": [
+        15.01,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spin_wheel_fl",
+      "parent": "wheel_fl",
+      "from": [
+        15.05,
+        10.06,
+        -9.75
+      ],
+      "to": [
+        15.13,
+        10.34,
+        -8.65
+      ],
+      "origin": [
+        15.09,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "tire_wheel_fr_t0",
+      "parent": "wheel_fr",
+      "from": [
+        1.23,
+        11.91,
+        -10.2
+      ],
+      "to": [
+        2.78,
+        12.45,
+        -8.2
+      ],
+      "origin": [
+        2.01,
+        12.18,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t1",
+      "parent": "wheel_fr",
+      "from": [
+        1.26,
+        11.33,
+        -8.8
+      ],
+      "to": [
+        2.74,
+        11.87,
+        -6.8
+      ],
+      "origin": [
+        2,
+        11.6,
+        -7.8
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t2",
+      "parent": "wheel_fr",
+      "from": [
+        1.24,
+        9.2,
+        -7.49
+      ],
+      "to": [
+        2.76,
+        11.2,
+        -6.95
+      ],
+      "origin": [
+        2,
+        10.2,
+        -7.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t3",
+      "parent": "wheel_fr",
+      "from": [
+        1.26,
+        8.53,
+        -8.8
+      ],
+      "to": [
+        2.74,
+        9.07,
+        -6.8
+      ],
+      "origin": [
+        2,
+        8.8,
+        -7.8
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t4",
+      "parent": "wheel_fr",
+      "from": [
+        1.23,
+        7.95,
+        -10.2
+      ],
+      "to": [
+        2.78,
+        8.49,
+        -8.2
+      ],
+      "origin": [
+        2.01,
+        8.22,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t5",
+      "parent": "wheel_fr",
+      "from": [
+        1.26,
+        8.53,
+        -11.6
+      ],
+      "to": [
+        2.74,
+        9.07,
+        -9.6
+      ],
+      "origin": [
+        2,
+        8.8,
+        -10.6
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t6",
+      "parent": "wheel_fr",
+      "from": [
+        1.24,
+        9.2,
+        -11.45
+      ],
+      "to": [
+        2.76,
+        11.2,
+        -10.91
+      ],
+      "origin": [
+        2,
+        10.2,
+        -11.18
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_t7",
+      "parent": "wheel_fr",
+      "from": [
+        1.26,
+        11.33,
+        -11.6
+      ],
+      "to": [
+        2.74,
+        11.87,
+        -9.6
+      ],
+      "origin": [
+        2,
+        11.6,
+        -10.6
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_fr_sw",
+      "parent": "wheel_fr",
+      "from": [
+        1.35,
+        8.54,
+        -10.86
+      ],
+      "to": [
+        2.66,
+        11.86,
+        -7.53
+      ],
+      "origin": [
+        2.01,
+        10.2,
+        -9.19
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "whitewall_wheel_fr",
+      "parent": "wheel_fr",
+      "from": [
+        1.29,
+        8.6,
+        -10.8
+      ],
+      "to": [
+        1.34,
+        11.8,
+        -7.6
+      ],
+      "origin": [
+        1.32,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rotor_wheel_fr",
+      "parent": "wheel_fr",
+      "from": [
+        1.26,
+        9.44,
+        -9.96
+      ],
+      "to": [
+        1.32,
+        10.96,
+        -8.44
+      ],
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "caliper_wheel_fr",
+      "parent": "wheel_fr",
+      "from": [
+        1.19,
+        10.34,
+        -10.05
+      ],
+      "to": [
+        1.25,
+        11.06,
+        -9.33
+      ],
+      "origin": [
+        1.22,
+        10.7,
+        -9.69
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_disc",
+      "parent": "wheel_fr",
+      "from": [
+        1.22,
+        9.12,
+        -10.28
+      ],
+      "to": [
+        1.3,
+        11.28,
+        -8.12
+      ],
+      "origin": [
+        1.26,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_sp_0",
+      "parent": "wheel_fr",
+      "from": [
+        1.16,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        1.2,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_sp_1",
+      "parent": "wheel_fr",
+      "from": [
+        1.13,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        1.17,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_sp_2",
+      "parent": "wheel_fr",
+      "from": [
+        1.1,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        1.14,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        -22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_sp_3",
+      "parent": "wheel_fr",
+      "from": [
+        1.07,
+        10.09,
+        -10.45
+      ],
+      "to": [
+        1.11,
+        10.31,
+        -7.95
+      ],
+      "origin": [
+        2,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_fr_hub",
+      "parent": "wheel_fr",
+      "from": [
+        0.96,
+        9.84,
+        -9.56
+      ],
+      "to": [
+        1.05,
+        10.56,
+        -8.84
+      ],
+      "origin": [
+        1,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spin_wheel_fr",
+      "parent": "wheel_fr",
+      "from": [
+        0.88,
+        10.06,
+        -9.75
+      ],
+      "to": [
+        0.96,
+        10.34,
+        -8.65
+      ],
+      "origin": [
+        0.92,
+        10.2,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "tire_wheel_rl_t0",
+      "parent": "wheel_rl",
+      "from": [
+        13.23,
+        11.91,
+        10.2
+      ],
+      "to": [
+        14.78,
+        12.45,
+        12.2
+      ],
+      "origin": [
+        14.01,
+        12.18,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t1",
+      "parent": "wheel_rl",
+      "from": [
+        13.26,
+        11.33,
+        11.6
+      ],
+      "to": [
+        14.74,
+        11.87,
+        13.6
+      ],
+      "origin": [
+        14,
+        11.6,
+        12.6
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t2",
+      "parent": "wheel_rl",
+      "from": [
+        13.24,
+        9.2,
+        12.91
+      ],
+      "to": [
+        14.76,
+        11.2,
+        13.45
+      ],
+      "origin": [
+        14,
+        10.2,
+        13.18
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t3",
+      "parent": "wheel_rl",
+      "from": [
+        13.26,
+        8.53,
+        11.6
+      ],
+      "to": [
+        14.74,
+        9.07,
+        13.6
+      ],
+      "origin": [
+        14,
+        8.8,
+        12.6
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t4",
+      "parent": "wheel_rl",
+      "from": [
+        13.23,
+        7.95,
+        10.2
+      ],
+      "to": [
+        14.78,
+        8.49,
+        12.2
+      ],
+      "origin": [
+        14.01,
+        8.22,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t5",
+      "parent": "wheel_rl",
+      "from": [
+        13.26,
+        8.53,
+        8.8
+      ],
+      "to": [
+        14.74,
+        9.07,
+        10.8
+      ],
+      "origin": [
+        14,
+        8.8,
+        9.8
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t6",
+      "parent": "wheel_rl",
+      "from": [
+        13.24,
+        9.2,
+        8.95
+      ],
+      "to": [
+        14.76,
+        11.2,
+        9.49
+      ],
+      "origin": [
+        14,
+        10.2,
+        9.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_t7",
+      "parent": "wheel_rl",
+      "from": [
+        13.26,
+        11.33,
+        8.8
+      ],
+      "to": [
+        14.74,
+        11.87,
+        10.8
+      ],
+      "origin": [
+        14,
+        11.6,
+        9.8
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rl_sw",
+      "parent": "wheel_rl",
+      "from": [
+        13.35,
+        8.54,
+        9.54
+      ],
+      "to": [
+        14.66,
+        11.86,
+        12.86
+      ],
+      "origin": [
+        14.01,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "whitewall_wheel_rl",
+      "parent": "wheel_rl",
+      "from": [
+        14.67,
+        8.6,
+        9.6
+      ],
+      "to": [
+        14.71,
+        11.8,
+        12.8
+      ],
+      "origin": [
+        14.69,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rotor_wheel_rl",
+      "parent": "wheel_rl",
+      "from": [
+        14.69,
+        9.44,
+        10.44
+      ],
+      "to": [
+        14.74,
+        10.96,
+        11.96
+      ],
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "caliper_wheel_rl",
+      "parent": "wheel_rl",
+      "from": [
+        14.75,
+        10.34,
+        10.35
+      ],
+      "to": [
+        14.82,
+        11.06,
+        11.07
+      ],
+      "origin": [
+        14.79,
+        10.7,
+        10.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_disc",
+      "parent": "wheel_rl",
+      "from": [
+        14.71,
+        9.12,
+        10.12
+      ],
+      "to": [
+        14.78,
+        11.28,
+        12.28
+      ],
+      "origin": [
+        14.75,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_sp_0",
+      "parent": "wheel_rl",
+      "from": [
+        14.82,
+        10.09,
+        9.95
+      ],
+      "to": [
+        14.86,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_sp_1",
+      "parent": "wheel_rl",
+      "from": [
+        14.85,
+        10.09,
+        9.95
+      ],
+      "to": [
+        14.89,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_sp_2",
+      "parent": "wheel_rl",
+      "from": [
+        14.88,
+        10.09,
+        9.95
+      ],
+      "to": [
+        14.92,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        -22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_sp_3",
+      "parent": "wheel_rl",
+      "from": [
+        14.91,
+        10.09,
+        9.95
+      ],
+      "to": [
+        14.95,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        14,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rl_hub",
+      "parent": "wheel_rl",
+      "from": [
+        14.96,
+        9.84,
+        10.84
+      ],
+      "to": [
+        15.05,
+        10.56,
+        11.56
+      ],
+      "origin": [
+        15.01,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spin_wheel_rl",
+      "parent": "wheel_rl",
+      "from": [
+        15.05,
+        10.06,
+        10.65
+      ],
+      "to": [
+        15.13,
+        10.34,
+        11.75
+      ],
+      "origin": [
+        15.09,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "tire_wheel_rr_t0",
+      "parent": "wheel_rr",
+      "from": [
+        1.23,
+        11.91,
+        10.2
+      ],
+      "to": [
+        2.78,
+        12.45,
+        12.2
+      ],
+      "origin": [
+        2.01,
+        12.18,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t1",
+      "parent": "wheel_rr",
+      "from": [
+        1.26,
+        11.33,
+        11.6
+      ],
+      "to": [
+        2.74,
+        11.87,
+        13.6
+      ],
+      "origin": [
+        2,
+        11.6,
+        12.6
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t2",
+      "parent": "wheel_rr",
+      "from": [
+        1.24,
+        9.2,
+        12.91
+      ],
+      "to": [
+        2.76,
+        11.2,
+        13.45
+      ],
+      "origin": [
+        2,
+        10.2,
+        13.18
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t3",
+      "parent": "wheel_rr",
+      "from": [
+        1.26,
+        8.53,
+        11.6
+      ],
+      "to": [
+        2.74,
+        9.07,
+        13.6
+      ],
+      "origin": [
+        2,
+        8.8,
+        12.6
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t4",
+      "parent": "wheel_rr",
+      "from": [
+        1.23,
+        7.95,
+        10.2
+      ],
+      "to": [
+        2.78,
+        8.49,
+        12.2
+      ],
+      "origin": [
+        2.01,
+        8.22,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t5",
+      "parent": "wheel_rr",
+      "from": [
+        1.26,
+        8.53,
+        8.8
+      ],
+      "to": [
+        2.74,
+        9.07,
+        10.8
+      ],
+      "origin": [
+        2,
+        8.8,
+        9.8
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t6",
+      "parent": "wheel_rr",
+      "from": [
+        1.24,
+        9.2,
+        8.95
+      ],
+      "to": [
+        2.76,
+        11.2,
+        9.49
+      ],
+      "origin": [
+        2,
+        10.2,
+        9.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_t7",
+      "parent": "wheel_rr",
+      "from": [
+        1.26,
+        11.33,
+        8.8
+      ],
+      "to": [
+        2.74,
+        11.87,
+        10.8
+      ],
+      "origin": [
+        2,
+        11.6,
+        9.8
+      ],
+      "rotation": [
+        -45,
+        0,
+        0
+      ],
+      "inflate": 0.02
+    },
+    {
+      "name": "tire_wheel_rr_sw",
+      "parent": "wheel_rr",
+      "from": [
+        1.35,
+        8.54,
+        9.54
+      ],
+      "to": [
+        2.66,
+        11.86,
+        12.86
+      ],
+      "origin": [
+        2.01,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "whitewall_wheel_rr",
+      "parent": "wheel_rr",
+      "from": [
+        1.29,
+        8.6,
+        9.6
+      ],
+      "to": [
+        1.34,
+        11.8,
+        12.8
+      ],
+      "origin": [
+        1.32,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rotor_wheel_rr",
+      "parent": "wheel_rr",
+      "from": [
+        1.26,
+        9.44,
+        10.44
+      ],
+      "to": [
+        1.32,
+        10.96,
+        11.96
+      ],
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "caliper_wheel_rr",
+      "parent": "wheel_rr",
+      "from": [
+        1.19,
+        10.34,
+        10.35
+      ],
+      "to": [
+        1.25,
+        11.06,
+        11.07
+      ],
+      "origin": [
+        1.22,
+        10.7,
+        10.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_disc",
+      "parent": "wheel_rr",
+      "from": [
+        1.22,
+        9.12,
+        10.12
+      ],
+      "to": [
+        1.3,
+        11.28,
+        12.28
+      ],
+      "origin": [
+        1.26,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_sp_0",
+      "parent": "wheel_rr",
+      "from": [
+        1.16,
+        10.09,
+        9.95
+      ],
+      "to": [
+        1.2,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_sp_1",
+      "parent": "wheel_rr",
+      "from": [
+        1.13,
+        10.09,
+        9.95
+      ],
+      "to": [
+        1.17,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_sp_2",
+      "parent": "wheel_rr",
+      "from": [
+        1.1,
+        10.09,
+        9.95
+      ],
+      "to": [
+        1.14,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        -22.5,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_sp_3",
+      "parent": "wheel_rr",
+      "from": [
+        1.07,
+        10.09,
+        9.95
+      ],
+      "to": [
+        1.11,
+        10.31,
+        12.45
+      ],
+      "origin": [
+        2,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        45,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "rim_wheel_rr_hub",
+      "parent": "wheel_rr",
+      "from": [
+        0.96,
+        9.84,
+        10.84
+      ],
+      "to": [
+        1.05,
+        10.56,
+        11.56
+      ],
+      "origin": [
+        1,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spin_wheel_rr",
+      "parent": "wheel_rr",
+      "from": [
+        0.88,
+        10.06,
+        10.65
+      ],
+      "to": [
+        0.96,
+        10.34,
+        11.75
+      ],
+      "origin": [
+        0.92,
+        10.2,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chassis_floor",
+      "parent": "chassis_lower",
+      "from": [
+        1.6,
+        8.95,
+        -14.8
+      ],
+      "to": [
+        14.4,
+        9.95,
+        20.6
+      ],
+      "origin": [
+        8,
+        9.45,
+        2.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_ww_fr",
+      "parent": "trim_black",
+      "from": [
+        11.8,
+        9.1,
+        -12
+      ],
+      "to": [
+        13,
+        13,
+        -6.4
+      ],
+      "origin": [
+        12.4,
+        11.05,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_ww_fl",
+      "parent": "trim_black",
+      "from": [
+        3,
+        9.1,
+        -12
+      ],
+      "to": [
+        4.2,
+        13,
+        -6.4
+      ],
+      "origin": [
+        3.6,
+        11.05,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_ww_rr",
+      "parent": "trim_black",
+      "from": [
+        11.8,
+        9.1,
+        8.4
+      ],
+      "to": [
+        13,
+        13,
+        14
+      ],
+      "origin": [
+        12.4,
+        11.05,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_ww_rl",
+      "parent": "trim_black",
+      "from": [
+        3,
+        9.1,
+        8.4
+      ],
+      "to": [
+        4.2,
+        13,
+        14
+      ],
+      "origin": [
+        3.6,
+        11.05,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rocker_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.45,
+        9,
+        -6.5
+      ],
+      "to": [
+        14.95,
+        9.65,
+        8.6
+      ],
+      "origin": [
+        14.7,
+        9.32,
+        1.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rocker_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.05,
+        9,
+        -6.5
+      ],
+      "to": [
+        1.55,
+        9.65,
+        8.6
+      ],
+      "origin": [
+        1.3,
+        9.32,
+        1.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_ffend_f_r",
+      "parent": "body_paint",
+      "from": [
+        13,
+        9.3,
+        -15.2
+      ],
+      "to": [
+        14.9,
+        13.65,
+        -11.75
+      ],
+      "origin": [
+        13.95,
+        11.48,
+        -13.47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_farch_sp_r",
+      "parent": "body_paint",
+      "from": [
+        13,
+        12.6,
+        -11.8
+      ],
+      "to": [
+        14.9,
+        13.9,
+        -6.6
+      ],
+      "origin": [
+        13.95,
+        13.25,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_farch_lip_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.78,
+        12.45,
+        -11.6
+      ],
+      "to": [
+        14.98,
+        12.78,
+        -6.8
+      ],
+      "origin": [
+        14.88,
+        12.61,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_door_r",
+      "parent": "body_paint",
+      "from": [
+        13,
+        9.3,
+        -6.65
+      ],
+      "to": [
+        14.9,
+        14.1,
+        8.55
+      ],
+      "origin": [
+        13.95,
+        11.7,
+        0.95
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_rqtr_f_r",
+      "parent": "body_paint",
+      "from": [
+        13,
+        9.3,
+        8.5
+      ],
+      "to": [
+        14.9,
+        14.1,
+        8.75
+      ],
+      "origin": [
+        13.95,
+        11.7,
+        11.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_fskirt_r",
+      "parent": "body_paint",
+      "from": [
+        13.1,
+        10.85,
+        8.65
+      ],
+      "to": [
+        15,
+        13.9,
+        13.75
+      ],
+      "origin": [
+        14.8,
+        11.88,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_fskirt_lip_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.68,
+        10.72,
+        8.7
+      ],
+      "to": [
+        15.04,
+        11,
+        13.7
+      ],
+      "origin": [
+        14.86,
+        10.79,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_rqtr_aft_r",
+      "parent": "body_paint",
+      "from": [
+        13,
+        9.5,
+        13.6
+      ],
+      "to": [
+        14.9,
+        13.85,
+        21
+      ],
+      "origin": [
+        13.95,
+        11.68,
+        17.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_blade_r",
+      "parent": "body_paint",
+      "from": [
+        13.2,
+        13.75,
+        -15
+      ],
+      "to": [
+        14.98,
+        14.22,
+        21.1
+      ],
+      "origin": [
+        14.09,
+        13.99,
+        3.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spear_t_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.82,
+        12.55,
+        -14.8
+      ],
+      "to": [
+        15.1,
+        12.78,
+        20.8
+      ],
+      "origin": [
+        14.96,
+        12.67,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spear_b_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.82,
+        11.98,
+        -14.8
+      ],
+      "to": [
+        15.1,
+        12.2,
+        20.8
+      ],
+      "origin": [
+        14.96,
+        12.09,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "white_spear_in_r",
+      "parent": "body_paint",
+      "from": [
+        14.86,
+        12.18,
+        -14.4
+      ],
+      "to": [
+        15.06,
+        12.58,
+        20.4
+      ],
+      "origin": [
+        14.96,
+        12.38,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hpocket_r",
+      "parent": "trim_black",
+      "from": [
+        14.86,
+        13.1,
+        1.8
+      ],
+      "to": [
+        15.06,
+        13.45,
+        3.3
+      ],
+      "origin": [
+        14.96,
+        13.27,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_handle_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.78,
+        13.18,
+        1.9
+      ],
+      "to": [
+        15.14,
+        13.4,
+        3.2
+      ],
+      "origin": [
+        14.96,
+        13.29,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_mir_stalk_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.96,
+        13.9,
+        -4.6
+      ],
+      "to": [
+        15.65,
+        14.18,
+        -4.3
+      ],
+      "origin": [
+        15.31,
+        14.04,
+        -4.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_mir_cap_r",
+      "parent": "chrome_trim",
+      "from": [
+        15.23,
+        14,
+        -4.85
+      ],
+      "to": [
+        16.07,
+        14.82,
+        -4.1
+      ],
+      "origin": [
+        15.65,
+        14.41,
+        -4.47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_mirror_r",
+      "parent": "glass_pillars",
+      "from": [
+        15.35,
+        14.12,
+        -4.12
+      ],
+      "to": [
+        15.95,
+        14.7,
+        -4.02
+      ],
+      "origin": [
+        15.65,
+        14.41,
+        -4.07
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ss_badge_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.32,
+        15.4,
+        8.2
+      ],
+      "to": [
+        14.48,
+        16.1,
+        9
+      ],
+      "origin": [
+        13.8,
+        15.95,
+        9.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_ffend_f_l",
+      "parent": "body_paint",
+      "from": [
+        1.1,
+        9.3,
+        -15.2
+      ],
+      "to": [
+        3,
+        13.65,
+        -11.75
+      ],
+      "origin": [
+        2.05,
+        11.48,
+        -13.47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_farch_sp_l",
+      "parent": "body_paint",
+      "from": [
+        1.1,
+        12.6,
+        -11.8
+      ],
+      "to": [
+        3,
+        13.9,
+        -6.6
+      ],
+      "origin": [
+        2.05,
+        13.25,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_farch_lip_l",
+      "parent": "chrome_trim",
+      "from": [
+        1,
+        12.45,
+        -11.6
+      ],
+      "to": [
+        1.2,
+        12.78,
+        -6.8
+      ],
+      "origin": [
+        1.1,
+        12.61,
+        -9.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_door_l",
+      "parent": "body_paint",
+      "from": [
+        1.1,
+        9.3,
+        -6.65
+      ],
+      "to": [
+        3,
+        14.1,
+        8.55
+      ],
+      "origin": [
+        2.05,
+        11.7,
+        0.95
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_rqtr_f_l",
+      "parent": "body_paint",
+      "from": [
+        1.1,
+        9.3,
+        8.5
+      ],
+      "to": [
+        3,
+        14.1,
+        8.75
+      ],
+      "origin": [
+        2.05,
+        11.7,
+        11.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_fskirt_l",
+      "parent": "body_paint",
+      "from": [
+        1,
+        10.85,
+        8.65
+      ],
+      "to": [
+        2.9,
+        13.9,
+        13.75
+      ],
+      "origin": [
+        1.2,
+        11.88,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_fskirt_lip_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.95,
+        10.72,
+        8.7
+      ],
+      "to": [
+        1.32,
+        11,
+        13.7
+      ],
+      "origin": [
+        1.14,
+        10.79,
+        11.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_rqtr_aft_l",
+      "parent": "body_paint",
+      "from": [
+        1.1,
+        9.5,
+        13.6
+      ],
+      "to": [
+        3,
+        13.85,
+        21
+      ],
+      "origin": [
+        2.05,
+        11.68,
+        17.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_blade_l",
+      "parent": "body_paint",
+      "from": [
+        1.02,
+        13.75,
+        -15
+      ],
+      "to": [
+        2.8,
+        14.22,
+        21.1
+      ],
+      "origin": [
+        1.91,
+        13.99,
+        3.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spear_t_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.9,
+        12.55,
+        -14.8
+      ],
+      "to": [
+        1.18,
+        12.78,
+        20.8
+      ],
+      "origin": [
+        1.04,
+        12.67,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_spear_b_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.9,
+        11.98,
+        -14.8
+      ],
+      "to": [
+        1.18,
+        12.2,
+        20.8
+      ],
+      "origin": [
+        1.04,
+        12.09,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "white_spear_in_l",
+      "parent": "body_paint",
+      "from": [
+        0.94,
+        12.18,
+        -14.4
+      ],
+      "to": [
+        1.14,
+        12.58,
+        20.4
+      ],
+      "origin": [
+        1.04,
+        12.38,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hpocket_l",
+      "parent": "trim_black",
+      "from": [
+        0.94,
+        13.1,
+        1.8
+      ],
+      "to": [
+        1.14,
+        13.45,
+        3.3
+      ],
+      "origin": [
+        1.04,
+        13.27,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_handle_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.86,
+        13.18,
+        1.9
+      ],
+      "to": [
+        1.22,
+        13.4,
+        3.2
+      ],
+      "origin": [
+        1.04,
+        13.29,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_mir_stalk_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.35,
+        13.9,
+        -4.6
+      ],
+      "to": [
+        1.04,
+        14.18,
+        -4.3
+      ],
+      "origin": [
+        0.7,
+        14.04,
+        -4.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_mir_cap_l",
+      "parent": "chrome_trim",
+      "from": [
+        -0.07,
+        14,
+        -4.85
+      ],
+      "to": [
+        0.77,
+        14.82,
+        -4.1
+      ],
+      "origin": [
+        0.35,
+        14.41,
+        -4.47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_mirror_l",
+      "parent": "glass_pillars",
+      "from": [
+        0.05,
+        14.12,
+        -4.12
+      ],
+      "to": [
+        0.65,
+        14.7,
+        -4.02
+      ],
+      "origin": [
+        0.35,
+        14.41,
+        -4.07
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ss_badge_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.52,
+        15.4,
+        8.2
+      ],
+      "to": [
+        1.68,
+        16.1,
+        9
+      ],
+      "origin": [
+        2.22,
+        15.95,
+        9.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_hood_core",
+      "parent": "body_paint",
+      "from": [
+        1.4,
+        12.4,
+        -15.3
+      ],
+      "to": [
+        14.6,
+        13.75,
+        -5.2
+      ],
+      "origin": [
+        8,
+        13.08,
+        -10.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_hood_top",
+      "parent": "body_paint",
+      "from": [
+        2.2,
+        13.75,
+        -15.21
+      ],
+      "to": [
+        13.8,
+        14.2,
+        -5.19
+      ],
+      "origin": [
+        8,
+        13.98,
+        -10.2
+      ],
+      "rotation": [
+        -3.72,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_hood_spear",
+      "parent": "chrome_trim",
+      "from": [
+        7.72,
+        13.98,
+        -14.8
+      ],
+      "to": [
+        8.28,
+        14.32,
+        -5.4
+      ],
+      "origin": [
+        8,
+        14.15,
+        -10.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_grille_bg",
+      "parent": "trim_black",
+      "from": [
+        1.45,
+        10.6,
+        -15.35
+      ],
+      "to": [
+        14.55,
+        13.45,
+        -14.6
+      ],
+      "origin": [
+        8,
+        12.02,
+        -14.97
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_grille_bar_0",
+      "parent": "chrome_trim",
+      "from": [
+        1.5,
+        12.85,
+        -15.46
+      ],
+      "to": [
+        14.5,
+        13.15,
+        -15.1
+      ],
+      "origin": [
+        8,
+        13,
+        -15.28
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_grille_bar_1",
+      "parent": "chrome_trim",
+      "from": [
+        1.5,
+        11.95,
+        -15.46
+      ],
+      "to": [
+        14.5,
+        12.22,
+        -15.1
+      ],
+      "origin": [
+        8,
+        12.09,
+        -15.28
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_grille_bar_2",
+      "parent": "chrome_trim",
+      "from": [
+        1.5,
+        11.05,
+        -15.46
+      ],
+      "to": [
+        14.5,
+        11.32,
+        -15.1
+      ],
+      "origin": [
+        8,
+        11.19,
+        -15.28
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bow_emblem",
+      "parent": "chrome_trim",
+      "from": [
+        7.1,
+        11.82,
+        -15.56
+      ],
+      "to": [
+        8.9,
+        12.42,
+        -15.3
+      ],
+      "origin": [
+        8,
+        12.12,
+        -15.43
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_hl_ring_r_in",
+      "parent": "chrome_trim",
+      "from": [
+        10.1,
+        11.35,
+        -15.52
+      ],
+      "to": [
+        11.8,
+        13.05,
+        -14.95
+      ],
+      "origin": [
+        10.95,
+        12.2,
+        -15.23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hl_hous_r_in",
+      "parent": "lights",
+      "from": [
+        10.27,
+        11.52,
+        -15.56
+      ],
+      "to": [
+        11.63,
+        12.88,
+        -15.1
+      ],
+      "origin": [
+        10.95,
+        12.2,
+        -15.33
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "headlight_core_r_in",
+      "parent": "lights",
+      "from": [
+        10.45,
+        11.7,
+        -15.62
+      ],
+      "to": [
+        11.45,
+        12.7,
+        -15.22
+      ],
+      "origin": [
+        10.95,
+        12.2,
+        -15.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_hl_ring_r_out",
+      "parent": "chrome_trim",
+      "from": [
+        12.2,
+        11.35,
+        -15.52
+      ],
+      "to": [
+        13.9,
+        13.05,
+        -14.95
+      ],
+      "origin": [
+        13.05,
+        12.2,
+        -15.23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hl_hous_r_out",
+      "parent": "lights",
+      "from": [
+        12.37,
+        11.52,
+        -15.56
+      ],
+      "to": [
+        13.73,
+        12.88,
+        -15.1
+      ],
+      "origin": [
+        13.05,
+        12.2,
+        -15.33
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "headlight_core_r_out",
+      "parent": "lights",
+      "from": [
+        12.55,
+        11.7,
+        -15.62
+      ],
+      "to": [
+        13.55,
+        12.7,
+        -15.22
+      ],
+      "origin": [
+        13.05,
+        12.2,
+        -15.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_hl_ring_l_in",
+      "parent": "chrome_trim",
+      "from": [
+        4.2,
+        11.35,
+        -15.52
+      ],
+      "to": [
+        5.9,
+        13.05,
+        -14.95
+      ],
+      "origin": [
+        5.05,
+        12.2,
+        -15.23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hl_hous_l_in",
+      "parent": "lights",
+      "from": [
+        4.37,
+        11.52,
+        -15.56
+      ],
+      "to": [
+        5.73,
+        12.88,
+        -15.1
+      ],
+      "origin": [
+        5.05,
+        12.2,
+        -15.33
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "headlight_core_l_in",
+      "parent": "lights",
+      "from": [
+        4.55,
+        11.7,
+        -15.62
+      ],
+      "to": [
+        5.55,
+        12.7,
+        -15.22
+      ],
+      "origin": [
+        5.05,
+        12.2,
+        -15.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_hl_ring_l_out",
+      "parent": "chrome_trim",
+      "from": [
+        2.1,
+        11.35,
+        -15.52
+      ],
+      "to": [
+        3.8,
+        13.05,
+        -14.95
+      ],
+      "origin": [
+        2.95,
+        12.2,
+        -15.23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_hl_hous_l_out",
+      "parent": "lights",
+      "from": [
+        2.27,
+        11.52,
+        -15.56
+      ],
+      "to": [
+        3.63,
+        12.88,
+        -15.1
+      ],
+      "origin": [
+        2.95,
+        12.2,
+        -15.33
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "headlight_core_l_out",
+      "parent": "lights",
+      "from": [
+        2.45,
+        11.7,
+        -15.62
+      ],
+      "to": [
+        3.45,
+        12.7,
+        -15.22
+      ],
+      "origin": [
+        2.95,
+        12.2,
+        -15.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bumper_f",
+      "parent": "chrome_trim",
+      "from": [
+        0.95,
+        9.25,
+        -15.8
+      ],
+      "to": [
+        15.05,
+        10.75,
+        -14.8
+      ],
+      "origin": [
+        8,
+        10,
+        -15.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bf_cor_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.2,
+        9.25,
+        -15.6
+      ],
+      "to": [
+        15.25,
+        10.75,
+        -13.6
+      ],
+      "origin": [
+        14.7,
+        10,
+        -15.2
+      ],
+      "rotation": [
+        0,
+        -18,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bf_cor_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.75,
+        9.25,
+        -15.6
+      ],
+      "to": [
+        1.8,
+        10.75,
+        -13.6
+      ],
+      "origin": [
+        1.3,
+        10,
+        -15.2
+      ],
+      "rotation": [
+        0,
+        18,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_fguard_r",
+      "parent": "chrome_trim",
+      "from": [
+        10.4,
+        9.1,
+        -15.8
+      ],
+      "to": [
+        11.1,
+        11.2,
+        -15.7
+      ],
+      "origin": [
+        10.75,
+        10.15,
+        -15.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_fguard_l",
+      "parent": "chrome_trim",
+      "from": [
+        4.9,
+        9.1,
+        -15.8
+      ],
+      "to": [
+        5.6,
+        11.2,
+        -15.7
+      ],
+      "origin": [
+        5.25,
+        10.15,
+        -15.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "amber_led_core_park_r",
+      "parent": "lights",
+      "from": [
+        11.4,
+        9.75,
+        -15.8
+      ],
+      "to": [
+        13.2,
+        10.28,
+        -15.76
+      ],
+      "origin": [
+        12.3,
+        10.02,
+        -15.78
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "amber_led_core_park_l",
+      "parent": "lights",
+      "from": [
+        2.8,
+        9.75,
+        -15.8
+      ],
+      "to": [
+        4.6,
+        10.28,
+        -15.76
+      ],
+      "origin": [
+        3.7,
+        10.02,
+        -15.78
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "plate_front",
+      "parent": "lights",
+      "from": [
+        6.4,
+        9.5,
+        -15.8
+      ],
+      "to": [
+        9.6,
+        10.45,
+        -15.76
+      ],
+      "origin": [
+        8,
+        9.98,
+        -15.78
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_cowl",
+      "parent": "trim_black",
+      "from": [
+        1.8,
+        13.85,
+        -6.2
+      ],
+      "to": [
+        14.2,
+        14.3,
+        -4.9
+      ],
+      "origin": [
+        8,
+        14.08,
+        -5.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_wiper_r",
+      "parent": "trim_black",
+      "from": [
+        8.4,
+        14.22,
+        -5.8
+      ],
+      "to": [
+        12.6,
+        14.42,
+        -5.58
+      ],
+      "origin": [
+        8.5,
+        14.32,
+        -5.69
+      ],
+      "rotation": [
+        0,
+        0,
+        6
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_wiper_l",
+      "parent": "trim_black",
+      "from": [
+        3,
+        14.22,
+        -5.8
+      ],
+      "to": [
+        7.2,
+        14.42,
+        -5.58
+      ],
+      "origin": [
+        3.1,
+        14.32,
+        -5.69
+      ],
+      "rotation": [
+        0,
+        0,
+        6
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_windshield_main",
+      "parent": "glass_pillars",
+      "from": [
+        2.25,
+        14.1,
+        -4.2
+      ],
+      "to": [
+        13.75,
+        19.35,
+        -3.9
+      ],
+      "origin": [
+        8,
+        16.72,
+        -4.05
+      ],
+      "rotation": [
+        32,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_apillar_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.56,
+        14.08,
+        -4.26
+      ],
+      "to": [
+        14.04,
+        19.4,
+        -3.84
+      ],
+      "origin": [
+        13.8,
+        16.72,
+        -4.05
+      ],
+      "rotation": [
+        32,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_vent_bar_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.66,
+        14.15,
+        -2.5
+      ],
+      "to": [
+        13.94,
+        18.95,
+        -2.25
+      ],
+      "origin": [
+        13.8,
+        16.55,
+        -2.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_vent_r",
+      "parent": "glass_pillars",
+      "from": [
+        13.7,
+        14.25,
+        -3.6
+      ],
+      "to": [
+        13.9,
+        18,
+        -2.4
+      ],
+      "origin": [
+        13.8,
+        16.13,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_side_f_r",
+      "parent": "glass_pillars",
+      "from": [
+        13.7,
+        14.2,
+        -2.25
+      ],
+      "to": [
+        13.9,
+        18.95,
+        7.4
+      ],
+      "origin": [
+        13.8,
+        16.58,
+        2.58
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bpillar_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.66,
+        14.2,
+        2.3
+      ],
+      "to": [
+        13.94,
+        19.05,
+        2.55
+      ],
+      "origin": [
+        13.8,
+        16.63,
+        2.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_drip_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.58,
+        18.88,
+        -2.9
+      ],
+      "to": [
+        14.02,
+        19.22,
+        8.8
+      ],
+      "origin": [
+        13.8,
+        19.05,
+        2.95
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_apillar_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.96,
+        14.08,
+        -4.26
+      ],
+      "to": [
+        2.44,
+        19.4,
+        -3.84
+      ],
+      "origin": [
+        2.2,
+        16.72,
+        -4.05
+      ],
+      "rotation": [
+        32,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_vent_bar_l",
+      "parent": "chrome_trim",
+      "from": [
+        2.06,
+        14.15,
+        -2.5
+      ],
+      "to": [
+        2.34,
+        18.95,
+        -2.25
+      ],
+      "origin": [
+        2.2,
+        16.55,
+        -2.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_vent_l",
+      "parent": "glass_pillars",
+      "from": [
+        2.1,
+        14.25,
+        -3.6
+      ],
+      "to": [
+        2.3,
+        18,
+        -2.4
+      ],
+      "origin": [
+        2.2,
+        16.13,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_side_f_l",
+      "parent": "glass_pillars",
+      "from": [
+        2.1,
+        14.2,
+        -2.25
+      ],
+      "to": [
+        2.3,
+        18.95,
+        7.4
+      ],
+      "origin": [
+        2.2,
+        16.58,
+        2.58
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bpillar_l",
+      "parent": "chrome_trim",
+      "from": [
+        2.06,
+        14.2,
+        2.3
+      ],
+      "to": [
+        2.34,
+        19.05,
+        2.55
+      ],
+      "origin": [
+        2.2,
+        16.63,
+        2.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_drip_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.98,
+        18.88,
+        -2.9
+      ],
+      "to": [
+        2.42,
+        19.22,
+        8.8
+      ],
+      "origin": [
+        2.2,
+        19.05,
+        2.95
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_roof_main",
+      "parent": "body_paint",
+      "from": [
+        1.85,
+        18.9,
+        -2.8
+      ],
+      "to": [
+        14.15,
+        19.65,
+        9
+      ],
+      "origin": [
+        8,
+        19.27,
+        3.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_roof_crest",
+      "parent": "body_paint",
+      "from": [
+        2.4,
+        19.55,
+        -2.2
+      ],
+      "to": [
+        13.6,
+        19.95,
+        8.4
+      ],
+      "origin": [
+        8,
+        19.75,
+        3.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "glass_rear_main",
+      "parent": "glass_pillars",
+      "from": [
+        2.4,
+        14.2,
+        9.8
+      ],
+      "to": [
+        13.6,
+        19.2,
+        10.1
+      ],
+      "origin": [
+        8,
+        16.7,
+        9.95
+      ],
+      "rotation": [
+        -26,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rear_wtrim",
+      "parent": "chrome_trim",
+      "from": [
+        2.2,
+        14.12,
+        10.7
+      ],
+      "to": [
+        13.8,
+        14.38,
+        11.15
+      ],
+      "origin": [
+        8,
+        14.25,
+        10.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_dash",
+      "parent": "interior",
+      "from": [
+        2.2,
+        12.6,
+        -5.2
+      ],
+      "to": [
+        13.8,
+        14.05,
+        -3.2
+      ],
+      "origin": [
+        8,
+        13.33,
+        -4.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_dash_strip",
+      "parent": "chrome_trim",
+      "from": [
+        2.3,
+        13.1,
+        -3.26
+      ],
+      "to": [
+        13.7,
+        13.65,
+        -3.05
+      ],
+      "origin": [
+        8,
+        13.38,
+        -3.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "tft_core_gauges",
+      "parent": "lights",
+      "from": [
+        9,
+        13.15,
+        -3.22
+      ],
+      "to": [
+        11.6,
+        13.62,
+        -3.02
+      ],
+      "origin": [
+        10.3,
+        13.39,
+        -3.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "seat_bench_fc",
+      "parent": "interior",
+      "from": [
+        2.5,
+        9.95,
+        -2.4
+      ],
+      "to": [
+        13.5,
+        11.4,
+        0.8
+      ],
+      "origin": [
+        8,
+        10.68,
+        -0.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "seat_bench_fb",
+      "parent": "interior",
+      "from": [
+        2.5,
+        11.2,
+        0.4
+      ],
+      "to": [
+        13.5,
+        14.8,
+        1.35
+      ],
+      "origin": [
+        8,
+        13,
+        0.88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "seat_bench_rc",
+      "parent": "interior",
+      "from": [
+        2.5,
+        9.95,
+        3.6
+      ],
+      "to": [
+        13.5,
+        11.4,
+        6.8
+      ],
+      "origin": [
+        8,
+        10.68,
+        5.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "seat_bench_rb",
+      "parent": "interior",
+      "from": [
+        2.5,
+        11.2,
+        6.4
+      ],
+      "to": [
+        13.5,
+        14.8,
+        7.35
+      ],
+      "origin": [
+        8,
+        13,
+        6.88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_col",
+      "parent": "steering",
+      "from": [
+        10.02,
+        13.6,
+        -4.9
+      ],
+      "to": [
+        10.38,
+        14.2,
+        -3.8
+      ],
+      "origin": [
+        10.2,
+        13.9,
+        -4.35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_hub",
+      "parent": "steering",
+      "from": [
+        9.92,
+        13.92,
+        -3.92
+      ],
+      "to": [
+        10.48,
+        14.48,
+        -3.68
+      ],
+      "origin": [
+        10.2,
+        14.2,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_rim_t",
+      "parent": "steering",
+      "from": [
+        9.55,
+        14.78,
+        -3.9
+      ],
+      "to": [
+        10.85,
+        15.02,
+        -3.7
+      ],
+      "origin": [
+        10.2,
+        14.9,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_rim_b",
+      "parent": "steering",
+      "from": [
+        9.55,
+        13.38,
+        -3.9
+      ],
+      "to": [
+        10.85,
+        13.62,
+        -3.7
+      ],
+      "origin": [
+        10.2,
+        13.5,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_rim_r",
+      "parent": "steering",
+      "from": [
+        10.68,
+        13.5,
+        -3.9
+      ],
+      "to": [
+        10.92,
+        14.9,
+        -3.7
+      ],
+      "origin": [
+        10.8,
+        14.2,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "steer_rim_l",
+      "parent": "steering",
+      "from": [
+        9.48,
+        13.5,
+        -3.9
+      ],
+      "to": [
+        9.72,
+        14.9,
+        -3.7
+      ],
+      "origin": [
+        9.6,
+        14.2,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_trunk_deck",
+      "parent": "body_paint",
+      "from": [
+        1.4,
+        12.6,
+        9.8
+      ],
+      "to": [
+        14.6,
+        13.85,
+        21.1
+      ],
+      "origin": [
+        8,
+        13.23,
+        15.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_trunk_crest",
+      "parent": "body_paint",
+      "from": [
+        2.2,
+        13.65,
+        10.2
+      ],
+      "to": [
+        13.8,
+        14.08,
+        21
+      ],
+      "origin": [
+        8,
+        13.87,
+        15.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rear_cove",
+      "parent": "chrome_trim",
+      "from": [
+        1.55,
+        10.65,
+        20.6
+      ],
+      "to": [
+        14.45,
+        13.35,
+        21.18
+      ],
+      "origin": [
+        8,
+        12,
+        20.89
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_cove_in",
+      "parent": "trim_black",
+      "from": [
+        1.75,
+        10.85,
+        20.85
+      ],
+      "to": [
+        14.25,
+        13.15,
+        21.24
+      ],
+      "origin": [
+        8,
+        12,
+        21.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_r_0",
+      "parent": "chrome_trim",
+      "from": [
+        9.7,
+        11.35,
+        21.1
+      ],
+      "to": [
+        11,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        10.35,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_r_0",
+      "parent": "lights",
+      "from": [
+        9.87,
+        11.52,
+        21.25
+      ],
+      "to": [
+        10.83,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        10.35,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "revlight_core_r",
+      "parent": "lights",
+      "from": [
+        10.11,
+        11.76,
+        21.4
+      ],
+      "to": [
+        10.59,
+        12.24,
+        21.56
+      ],
+      "origin": [
+        10.35,
+        12,
+        21.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_r_1",
+      "parent": "chrome_trim",
+      "from": [
+        11.25,
+        11.35,
+        21.1
+      ],
+      "to": [
+        12.55,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        11.9,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_r_1",
+      "parent": "lights",
+      "from": [
+        11.42,
+        11.52,
+        21.25
+      ],
+      "to": [
+        12.38,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        11.9,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_r_2",
+      "parent": "chrome_trim",
+      "from": [
+        12.8,
+        11.35,
+        21.1
+      ],
+      "to": [
+        14.1,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        13.45,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_r_2",
+      "parent": "lights",
+      "from": [
+        12.97,
+        11.52,
+        21.25
+      ],
+      "to": [
+        13.93,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        13.45,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_l_0",
+      "parent": "chrome_trim",
+      "from": [
+        5,
+        11.35,
+        21.1
+      ],
+      "to": [
+        6.3,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        5.65,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_l_0",
+      "parent": "lights",
+      "from": [
+        5.17,
+        11.52,
+        21.25
+      ],
+      "to": [
+        6.13,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        5.65,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "revlight_core_l",
+      "parent": "lights",
+      "from": [
+        5.41,
+        11.76,
+        21.4
+      ],
+      "to": [
+        5.89,
+        12.24,
+        21.56
+      ],
+      "origin": [
+        5.65,
+        12,
+        21.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_l_1",
+      "parent": "chrome_trim",
+      "from": [
+        3.45,
+        11.35,
+        21.1
+      ],
+      "to": [
+        4.75,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        4.1,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_l_1",
+      "parent": "lights",
+      "from": [
+        3.62,
+        11.52,
+        21.25
+      ],
+      "to": [
+        4.58,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        4.1,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_tl_r_l_2",
+      "parent": "chrome_trim",
+      "from": [
+        1.9,
+        11.35,
+        21.1
+      ],
+      "to": [
+        3.2,
+        12.65,
+        21.4
+      ],
+      "origin": [
+        2.55,
+        12,
+        21.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "taillight_core_l_2",
+      "parent": "lights",
+      "from": [
+        2.07,
+        11.52,
+        21.25
+      ],
+      "to": [
+        3.03,
+        12.48,
+        21.48
+      ],
+      "origin": [
+        2.55,
+        12,
+        21.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_bumper_r",
+      "parent": "chrome_trim",
+      "from": [
+        0.95,
+        9.35,
+        20.4
+      ],
+      "to": [
+        15.05,
+        10.75,
+        21.85
+      ],
+      "origin": [
+        8,
+        10.05,
+        21.13
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_br_cor_r",
+      "parent": "chrome_trim",
+      "from": [
+        14.2,
+        9.35,
+        19.2
+      ],
+      "to": [
+        15.25,
+        10.75,
+        21.3
+      ],
+      "origin": [
+        14.7,
+        10.05,
+        20.9
+      ],
+      "rotation": [
+        0,
+        18,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_br_cor_l",
+      "parent": "chrome_trim",
+      "from": [
+        0.75,
+        9.35,
+        19.2
+      ],
+      "to": [
+        1.8,
+        10.75,
+        21.3
+      ],
+      "origin": [
+        1.3,
+        10.05,
+        20.9
+      ],
+      "rotation": [
+        0,
+        -18,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rguard_r",
+      "parent": "chrome_trim",
+      "from": [
+        10.4,
+        9.15,
+        21.45
+      ],
+      "to": [
+        11.1,
+        11.2,
+        22.05
+      ],
+      "origin": [
+        10.75,
+        10.18,
+        21.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_rguard_l",
+      "parent": "chrome_trim",
+      "from": [
+        4.9,
+        9.15,
+        21.45
+      ],
+      "to": [
+        5.6,
+        11.2,
+        22.05
+      ],
+      "origin": [
+        5.25,
+        10.18,
+        21.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "plate_rear",
+      "parent": "lights",
+      "from": [
+        6.4,
+        9.55,
+        21.75
+      ],
+      "to": [
+        9.6,
+        10.5,
+        21.95
+      ],
+      "origin": [
+        8,
+        10.03,
+        21.85
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "bowtie_gold_plaque",
+      "parent": "chrome_trim",
+      "from": [
+        7.3,
+        11.75,
+        21.22
+      ],
+      "to": [
+        8.7,
+        12.28,
+        21.42
+      ],
+      "origin": [
+        8,
+        12.02,
+        21.32
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_exh_r",
+      "parent": "chrome_trim",
+      "from": [
+        11.8,
+        8.95,
+        19.6
+      ],
+      "to": [
+        12.6,
+        9.65,
+        22.15
+      ],
+      "origin": [
+        12.2,
+        9.3,
+        20.2
+      ],
+      "rotation": [
+        0,
+        -8,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_exh_bore_r",
+      "parent": "trim_black",
+      "from": [
+        11.95,
+        9.1,
+        21.95
+      ],
+      "to": [
+        12.45,
+        9.5,
+        22.25
+      ],
+      "origin": [
+        12.2,
+        9.3,
+        20.2
+      ],
+      "rotation": [
+        0,
+        -8,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_exh_l",
+      "parent": "chrome_trim",
+      "from": [
+        3.4,
+        8.95,
+        19.6
+      ],
+      "to": [
+        4.2,
+        9.65,
+        22.15
+      ],
+      "origin": [
+        3.8,
+        9.3,
+        20.2
+      ],
+      "rotation": [
+        0,
+        8,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "trim_exh_bore_l",
+      "parent": "trim_black",
+      "from": [
+        3.55,
+        9.1,
+        21.95
+      ],
+      "to": [
+        4.05,
+        9.5,
+        22.25
+      ],
+      "origin": [
+        3.8,
+        9.3,
+        20.2
+      ],
+      "rotation": [
+        0,
+        8,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ant_base_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.75,
+        13.7,
+        18.8
+      ],
+      "to": [
+        14.3,
+        14.2,
+        19.35
+      ],
+      "origin": [
+        14.03,
+        13.95,
+        19.08
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ant_r",
+      "parent": "chrome_trim",
+      "from": [
+        13.94,
+        14,
+        18.98
+      ],
+      "to": [
+        14.12,
+        22.6,
+        19.16
+      ],
+      "origin": [
+        14.03,
+        14,
+        19.07
+      ],
+      "rotation": [
+        18,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ant_base_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.7,
+        13.7,
+        18.8
+      ],
+      "to": [
+        2.25,
+        14.2,
+        19.35
+      ],
+      "origin": [
+        1.98,
+        13.95,
+        19.08
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "chrome_ant_l",
+      "parent": "chrome_trim",
+      "from": [
+        1.88,
+        14,
+        18.98
+      ],
+      "to": [
+        2.06,
+        22.6,
+        19.16
+      ],
+      "origin": [
+        1.97,
+        14,
+        19.07
+      ],
+      "rotation": [
+        18,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_cpillar_r",
+      "parent": "body_paint",
+      "from": [
+        13.25,
+        14,
+        8.7
+      ],
+      "to": [
+        14.35,
+        19.22,
+        10.14
+      ],
+      "origin": [
+        13.8,
+        16.7,
+        9.95
+      ],
+      "rotation": [
+        -26,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_csail_top_r",
+      "parent": "body_paint",
+      "from": [
+        13.25,
+        14,
+        7.38
+      ],
+      "to": [
+        14.35,
+        19.05,
+        9.02
+      ],
+      "origin": [
+        13.8,
+        16.52,
+        8.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_csail_low_r",
+      "parent": "body_paint",
+      "from": [
+        13.25,
+        14,
+        8.95
+      ],
+      "to": [
+        14.35,
+        17.25,
+        10.35
+      ],
+      "origin": [
+        13.8,
+        15.38,
+        9.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_cpillar_l",
+      "parent": "body_paint",
+      "from": [
+        1.65,
+        14,
+        8.7
+      ],
+      "to": [
+        2.75,
+        19.22,
+        10.14
+      ],
+      "origin": [
+        2.2,
+        16.7,
+        9.95
+      ],
+      "rotation": [
+        -26,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_csail_top_l",
+      "parent": "body_paint",
+      "from": [
+        1.65,
+        14,
+        7.38
+      ],
+      "to": [
+        2.75,
+        19.05,
+        9.02
+      ],
+      "origin": [
+        2.2,
+        16.52,
+        8.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    },
+    {
+      "name": "paint_csail_low_l",
+      "parent": "body_paint",
+      "from": [
+        1.65,
+        14,
+        8.95
+      ],
+      "to": [
+        2.75,
+        17.25,
+        10.35
+      ],
+      "origin": [
+        2.2,
+        15.38,
+        9.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "inflate": 0
+    }
+  ]
+}

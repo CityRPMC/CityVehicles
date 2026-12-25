@@ -1,0 +1,36 @@
+{
+  id: "cv_vestra"
+  displayName: "Vestra Twin-Jet"
+  typeId: "plane"
+  iconItemModel: "cityvehicles:cv_vestra/body"
+  price: 280000.0
+  trunkSize: 18
+  maxSpeed: { base: 164.0, max: 206.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 90.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 360.0, max: 480.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.6, typeId: "GASOLINE" }
+  typeStrategies: [
+    { liftoffSpeed: 52.0 }
+  ]
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.88, pitch: 1.18, duration: 0.7 } }
+  hitbox: { length: 6.4, width: 3.9, height: 2.7 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.36, yoffset: 0.58, zoffset: 0.55 }
+    { type: seat, steer: false, xoffset: -0.36, yoffset: 0.58, zoffset: 0.55 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.85
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_vestra/body", tintableItemModel: "cityvehicles:cv_vestra/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_vestra/wheel_fl", tintableItemModel: "cityvehicles:cv_vestra/wheel_fl_tint", xoffset: 0.7125, yoffset: 0.2672, zoffset: 0.2494, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_vestra/wheel_fr", tintableItemModel: "cityvehicles:cv_vestra/wheel_fr_tint", xoffset: -0.7125, yoffset: 0.2672, zoffset: 0.2494, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_vestra/wheel_rl", tintableItemModel: "cityvehicles:cv_vestra/wheel_rl_tint", xoffset: 0.0, yoffset: 0.2494, zoffset: 2.8856, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_vestra/steering", xoffset: 0.3206, yoffset: 1.0331, zoffset: 1.8525, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+    ]
+  }
+}

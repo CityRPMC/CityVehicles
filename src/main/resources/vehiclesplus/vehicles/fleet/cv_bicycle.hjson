@@ -1,6 +1,6 @@
 {
   id: "cv_bicycle"
-  displayName: "City Road Bicycle"
+  displayName: "Apex Road Bicycle"
   typeId: "bike"
   iconItemModel: "cityvehicles:cv_bicycle/body"
   price: 1800.0
@@ -23,9 +23,9 @@
     scale: 1.25
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/body", tintableItemModel: "cityvehicles:cv_bicycle/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_fl", tintableItemModel: "cityvehicles:cv_bicycle/wheel_fl_tint", xoffset: 0.0, yoffset: 0.3281, zoffset: 0.9062, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_rl", tintableItemModel: "cityvehicles:cv_bicycle/wheel_rl_tint", xoffset: 0.0, yoffset: 0.3281, zoffset: -0.9063, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/steering", xoffset: 0.0, yoffset: 0.9531, zoffset: 0.6562, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_fl", tintableItemModel: "cityvehicles:cv_bicycle/wheel_fl_tint", xoffset: 0.0, yoffset: 0.3125, zoffset: 0.9219, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/wheel_rl", tintableItemModel: "cityvehicles:cv_bicycle/wheel_rl_tint", xoffset: 0.0, yoffset: 0.3125, zoffset: -0.8906, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bicycle/steering", xoffset: 0.0, yoffset: 0.9063, zoffset: 0.7031, rotationOffset: 0.0, scale: 1.25, nativeTransform: true, paintable: false }
     ]
   }
 }

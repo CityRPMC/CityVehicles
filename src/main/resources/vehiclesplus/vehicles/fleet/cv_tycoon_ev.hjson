@@ -1,0 +1,36 @@
+{
+  id: "cv_tycoon_ev"
+  displayName: "Torche Tycoon EV"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_tycoon_ev/body"
+  price: 148000.0
+  trunkSize: 27
+  maxSpeed: { base: 167.0, max: 202.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 96.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 96.0, max: 130.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.5, typeId: "ELECTRIC" }
+  exhaust: { enabled: false }
+  sounds: { start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.8, pitch: 1.32, duration: 0.7 } }
+  hitbox: { length: 5.04, width: 2.36, height: 1.84 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.38, yoffset: 0.32, zoffset: 0.16 }
+    { type: seat, steer: false, xoffset: -0.38, yoffset: 0.32, zoffset: 0.16 }
+    { type: seat, steer: false, xoffset: 0.38, yoffset: 0.32, zoffset: -0.84 }
+    { type: seat, steer: false, xoffset: -0.38, yoffset: 0.32, zoffset: -0.84 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.06
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/body", tintableItemModel: "cityvehicles:cv_tycoon_ev/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/wheel_fl", tintableItemModel: "cityvehicles:cv_tycoon_ev/wheel_fl_tint", xoffset: 0.945, yoffset: 0.3541, zoffset: 1.648, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/wheel_fr", tintableItemModel: "cityvehicles:cv_tycoon_ev/wheel_fr_tint", xoffset: -0.945, yoffset: 0.3541, zoffset: 1.648, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/wheel_rl", tintableItemModel: "cityvehicles:cv_tycoon_ev/wheel_rl_tint", xoffset: 0.945, yoffset: 0.3541, zoffset: -1.4163, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/wheel_rr", tintableItemModel: "cityvehicles:cv_tycoon_ev/wheel_rr_tint", xoffset: -0.945, yoffset: 0.3541, zoffset: -1.4163, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_tycoon_ev/steering", xoffset: 0.3412, yoffset: 0.7661, zoffset: 0.7468, rotationOffset: 0.0, scale: 2.06, nativeTransform: true, paintable: false }
+    ]
+  }
+}

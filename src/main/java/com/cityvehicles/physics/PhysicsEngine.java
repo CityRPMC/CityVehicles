@@ -96,6 +96,8 @@ public class PhysicsEngine {
     private double cfgSteerMult;
     private double cfgDriftYawBoost;
     private double cfgStepHeight;
+    private double cfgWorldSpeedScale = 0.58;
+    private double cfgFullBlockClimbSpeedRetain = 0.85;
     private double cfgGravity;
     private double cfgReverseMaxKmh;
     private double cfgReverseRatio;
@@ -165,11 +167,13 @@ public class PhysicsEngine {
         this.cfgAccelMult = config.getDouble("physics.acceleration-multiplier", 1.0);
         this.cfgBrakeMult = config.getDouble("physics.brake-multiplier", 1.0);
         this.cfgFuelEnabled = config.getBoolean("fuel.enabled", true);
-        this.cfgFuelMult = config.getDouble("fuel.consumption-multiplier", 1.0);
+        this.cfgFuelMult = config.getDouble("fuel.consumption-multiplier", 3.2);
         this.cfgTireSmoke = config.getBoolean("rendering.enable-tire-smoke", true);
         this.cfgSteerMult = config.getDouble("physics.steering-multiplier", 1.0);
         this.cfgDriftYawBoost = config.getDouble("physics.handbrake.drift-yaw-boost", 1.65);
-        this.cfgStepHeight = config.getDouble("physics.step-height", 0.6);
+        this.cfgStepHeight = config.getDouble("physics.step-height", 1.05);
+        this.cfgWorldSpeedScale = Math.max(0.15, Math.min(2.0, config.getDouble("physics.world-speed-scale", 0.58)));
+        this.cfgFullBlockClimbSpeedRetain = Math.max(0.25, Math.min(1.0, config.getDouble("physics.full-block-climb-speed-retain", 0.85)));
         this.cfgGravity = config.getDouble("physics.gravity", 0.08);
         this.cfgReverseMaxKmh = config.getDouble("physics.handling.reverse-max-speed-kmh", 38.0);
         this.cfgReverseRatio = config.getDouble("physics.handling.reverse-speed-ratio", 0.35);
@@ -545,8 +549,7 @@ public class PhysicsEngine {
             // Calibrated fuel consumption (skipped on pedal-powered bicycles!)
             if (cfgFuelEnabled && !humanPowered) {
                 if (Math.abs(speed) > 0.5) {
-                    double consumed = (stats.fuelConsumptionRate() * 0.00035 * cfgFuelMult)
-                            * (0.35 + Math.abs(speed) / Math.max(40.0, maxSpeedKmh));
+                    double consumed = computeFuelBurnPerTick(stats.fuelConsumptionRate(), speed, maxSpeedKmh, cfgFuelMult);
                     owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - consumed));
                 } else if (cfgIgnitionEnabled && vehicle.isEngineOn()) {
                     owned.setCurrentFuel(Math.max(0.0, owned.getCurrentFuel() - cfgIdleFuelRate * cfgFuelMult));
@@ -806,7 +809,7 @@ public class PhysicsEngine {
         // 5. Advance Forward Vector & Bounding-Box Ground Snapping / Step-Up / Slope Pitching
         double beforeX = loc.getX();
         double beforeZ = loc.getZ();
-        double blocksPerTick = speed * KMH_TO_BLOCKS_PER_TICK;
+        double blocksPerTick = computeWorldBlocksPerTick(speed, cfgWorldSpeedScale);
         vehicle.setWheelSpinAngleDeg(vehicle.getWheelSpinAngleDeg() + (float) (blocksPerTick * 48.0));
 
         double yawRad = Math.toRadians(-loc.getYaw());
@@ -1200,7 +1203,7 @@ public class PhysicsEngine {
             if (railBlock != null) {
                 float snappedYaw = snapYawToRail(railBlock, loc.getYaw());
                 double railYawRad = Math.toRadians(-snappedYaw);
-                double railSpeed = speed * KMH_TO_BLOCKS_PER_TICK;
+                double railSpeed = computeWorldBlocksPerTick(speed, cfgWorldSpeedScale);
                 nextX = loc.getX() + Math.sin(railYawRad) * railSpeed;
                 nextZ = loc.getZ() + Math.cos(railYawRad) * railSpeed;
                 // Center gently onto rail centerline
@@ -1246,6 +1249,11 @@ public class PhysicsEngine {
         double prevVy = vy;
         double nextY;
         if (!Double.isNaN(supportTopY) && supportTopY >= currentY - 0.06) {
+            double climbDelta = supportTopY - currentY;
+            if (climbDelta > 0.6) {
+                vehicle.setCurrentSpeedKmh(applyFullBlockClimbScrub(
+                        vehicle.getCurrentSpeedKmh(), climbDelta, cfgFullBlockClimbSpeedRetain));
+            }
             nextY = supportTopY;
             vy = 0.0;
         } else {
@@ -1506,6 +1514,18 @@ public class PhysicsEngine {
             if ("SMOKE_LARGE".equalsIgnoreCase(name)) return Particle.LARGE_SMOKE;
             return Particle.SMOKE;
         }
+    }
+
+    public static double computeWorldBlocksPerTick(double speedKmh, double worldSpeedScale) {
+        return speedKmh * KMH_TO_BLOCKS_PER_TICK * worldSpeedScale;
+    }
+
+    public static double computeFuelBurnPerTick(double fuelUsageRate, double speedKmh, double maxSpeedKmh, double fuelMult) {
+        return (fuelUsageRate * 0.00035 * fuelMult) * (0.35 + Math.abs(speedKmh) / Math.max(40.0, maxSpeedKmh));
+    }
+
+    public static double applyFullBlockClimbScrub(double speedKmh, double climbDeltaY, double retainFactor) {
+        return climbDeltaY > 0.6 ? speedKmh * retainFactor : speedKmh;
     }
 
     public static double computeCrashDamage(double impactSpeedKmh, boolean damageEnabled, double minSpeedKmh) {

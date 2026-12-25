@@ -1,6 +1,6 @@
 {
   id: "cv_police"
-  displayName: "Police Interceptor Cruiser"
+  displayName: "City Police Cruiser"
   typeId: "car"
   requiredRoleGroup: "police"
   iconItemModel: "cityvehicles:cv_police/body"

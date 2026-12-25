@@ -3238,10 +3238,10 @@ def make_roof_sign_json(tex_ref: str) -> dict:
 
 CUSTOM_15 = [
     {
-        "id": "cv_supercar", "name": "Apex GT Supercar", "cat": "car", "price": 185000.0,
+        "id": "cv_supercar", "name": "Fjord GT", "cat": "car", "price": 185000.0,
         "scale": 1.95, "sound_profile": "exotic",
         "speed": 160.0, "accel": 94.0, "tank": 65.0, "usage": 3.4, "trunk": 9,
-        "primary": (212, 32, 36), "secondary": (24, 26, 32), "interior": (42, 38, 40),
+        "primary": (31, 95, 209), "secondary": (244, 247, 251), "interior": (42, 38, 40),
         "caliper": (244, 198, 28), "rim_style": "yspoke", "grille_style": "honeycomb",
         "hb": (4.8, 1.9, 2.4), "wheel_r": 3.4, "wheel_w": 3.1,
         "wheels_m": {"wheel_fl": (-0.2, 11.4, -5.0), "wheel_fr": (16.2, 11.4, -5.0), "wheel_rl": (-0.2, 11.4, 20.5), "wheel_rr": (16.2, 11.4, 20.5)},
@@ -3249,10 +3249,10 @@ CUSTOM_15 = [
         "body": _build_supercar,
     },
     {
-        "id": "cv_muscle", "name": "V8 Muscle Fastback", "cat": "car", "price": 62000.0,
+        "id": "cv_muscle", "name": "Fjord Musty", "cat": "car", "price": 62000.0,
         "scale": 2.0, "sound_profile": "muscle",
         "speed": 136.0, "accel": 86.0, "tank": 72.0, "usage": 3.6, "trunk": 18,
-        "primary": (224, 108, 20), "secondary": (22, 24, 28), "interior": (46, 38, 34),
+        "primary": (217, 37, 37), "secondary": (22, 24, 28), "interior": (46, 38, 34),
         "caliper": (220, 42, 36), "rim_style": "5spoke", "grille_style": "slat",
         "hb": (4.9, 2.05, 2.4), "wheel_r": 3.5, "wheel_w": 3.0,
         "wheels_m": {"wheel_fl": (-0.1, 11.5, -5.2), "wheel_fr": (16.1, 11.5, -5.2), "wheel_rl": (-0.2, 11.5, 20.6), "wheel_rr": (16.2, 11.5, 20.6)},
@@ -3260,7 +3260,7 @@ CUSTOM_15 = [
         "body": _build_muscle,
     },
     {
-        "id": "cv_sport_coupe", "name": "Turbo Drift Coupe", "cat": "car", "price": 78000.0,
+        "id": "cv_sport_coupe", "name": "Toyauto Souper", "cat": "car", "price": 78000.0,
         "scale": 1.95, "sound_profile": "exotic",
         "speed": 142.0, "accel": 88.0, "tank": 64.0, "usage": 2.9, "trunk": 18,
         "primary": (28, 118, 224), "secondary": (26, 30, 38), "interior": (38, 42, 48),
@@ -3271,7 +3271,7 @@ CUSTOM_15 = [
         "body": _build_sport_coupe,
     },
     {
-        "id": "cv_sedan", "name": "City Touring Sedan", "cat": "car", "price": 24000.0,
+        "id": "cv_sedan", "name": "Donda Accordian", "cat": "car", "price": 24000.0,
         "scale": 2.0, "sound_profile": "street",
         "speed": 104.0, "accel": 68.0, "tank": 60.0, "usage": 2.0, "trunk": 27,
         "primary": (146, 162, 178), "secondary": (36, 40, 48), "interior": (118, 84, 58),
@@ -3282,7 +3282,7 @@ CUSTOM_15 = [
         "body": _build_sedan,
     },
     {
-        "id": "cv_hatchback", "name": "Compact Hatchback", "cat": "car", "price": 14000.0,
+        "id": "cv_hatchback", "name": "Hauty C3", "cat": "car", "price": 14000.0,
         "scale": 1.75, "sound_profile": "street",
         "speed": 92.0, "accel": 72.0, "tank": 48.0, "usage": 1.6, "trunk": 18,
         "primary": (64, 172, 86), "secondary": (32, 36, 42), "interior": (42, 44, 48),
@@ -3293,10 +3293,10 @@ CUSTOM_15 = [
         "body": _build_hatchback,
     },
     {
-        "id": "cv_luxury_suv", "name": "Executive Luxury SUV", "cat": "car", "price": 74000.0,
+        "id": "cv_luxury_suv", "name": "Land Roamer", "cat": "car", "price": 74000.0,
         "scale": 2.25, "sound_profile": "utility",
         "speed": 114.0, "accel": 68.0, "tank": 85.0, "usage": 3.0, "trunk": 36,
-        "primary": (58, 70, 88), "secondary": (166, 174, 186), "interior": (152, 102, 64),
+        "primary": (45, 79, 62), "secondary": (166, 174, 186), "interior": (152, 102, 64),
         "caliper": (224, 42, 34), "rim_style": "black", "grille_style": "vertical_chrome",
         "hb": (5.0, 2.65, 2.55), "wheel_r": 3.9, "wheel_w": 3.1,
         "wheels_m": {"wheel_fl": (-0.4, 11.9, -5.2), "wheel_fr": (16.4, 11.9, -5.2), "wheel_rl": (-0.4, 11.9, 20.6), "wheel_rr": (16.4, 11.9, 20.6)},
@@ -3304,10 +3304,10 @@ CUSTOM_15 = [
         "body": _build_luxury_suv,
     },
     {
-        "id": "cv_pickup", "name": "Utility Pickup Truck", "cat": "car", "price": 32000.0,
+        "id": "cv_pickup", "name": "Fjord F-350", "cat": "car", "price": 32000.0,
         "scale": 2.3, "sound_profile": "utility",
         "speed": 106.0, "accel": 66.0, "tank": 82.0, "usage": 2.9, "trunk": 45,
-        "primary": (182, 46, 42), "secondary": (36, 38, 44), "interior": (52, 48, 46), "bed": (62, 66, 72),
+        "primary": (31, 86, 168), "secondary": (36, 38, 44), "interior": (52, 48, 46), "bed": (62, 66, 72),
         "caliper": (236, 152, 24), "rim_style": "beadlock", "grille_style": "honeycomb",
         "hb": (5.1, 2.55, 2.55), "wheel_r": 3.9, "wheel_w": 3.2,
         "wheels_m": {"wheel_fl": (-0.4, 11.9, -5.2), "wheel_fr": (16.4, 11.9, -5.2), "wheel_rl": (-0.4, 11.9, 21.6), "wheel_rr": (16.4, 11.9, 21.6)},
@@ -3315,9 +3315,9 @@ CUSTOM_15 = [
         "body": _build_pickup,
     },
     {
-        "id": "cv_delivery_van", "name": "Cargo Delivery Van", "cat": "car", "price": 29000.0,
+        "id": "cv_delivery_van", "name": "Bends Sprinter", "cat": "car", "price": 29000.0,
         "scale": 2.35, "sound_profile": "utility",
-        "speed": 96.0, "accel": 58.0, "tank": 78.0, "usage": 2.7, "trunk": 54,
+        "speed": 96.0, "accel": 58.0, "tank": 120.0, "tank_max": 165.0, "usage": 2.7, "trunk": 54,
         "primary": (236, 238, 242), "secondary": (46, 114, 198), "interior": (52, 56, 62), "bed": (96, 100, 108),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.1, 2.75, 2.4), "wheel_r": 3.5, "wheel_w": 2.9,
@@ -3326,10 +3326,10 @@ CUSTOM_15 = [
         "body": _build_delivery_van,
     },
     {
-        "id": "cv_tow_truck", "name": "Flatbed Tow Truck", "cat": "car", "price": 56000.0,
+        "id": "cv_tow_truck", "name": "Fjord F-550 Flatbed", "cat": "car", "price": 56000.0,
         "scale": 3.1, "sound_profile": "diesel",
         "flatbed": {"deckY": 1.32, "deckZ": -1.85, "rampEndZ": -5.4, "maxVehicleLength": 5.8},
-        "speed": 94.0, "accel": 56.0, "tank": 95.0, "usage": 3.2, "trunk": 36,
+        "speed": 94.0, "accel": 56.0, "tank": 160.0, "tank_max": 220.0, "usage": 3.2, "trunk": 36,
         "primary": (238, 178, 26), "secondary": (38, 42, 48), "interior": (48, 48, 52), "bed": (86, 90, 96),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.5, 2.55, 2.55), "wheel_r": 3.8, "wheel_w": 3.2, "beacon_m": (8.0, 26.8, 3.4),
@@ -3338,9 +3338,9 @@ CUSTOM_15 = [
         "body": _build_tow_truck,
     },
     {
-        "id": "cv_box_truck", "name": "Commercial Box Truck", "cat": "car", "price": 64000.0,
+        "id": "cv_box_truck", "name": "Fjord F-650 Box Truck", "cat": "car", "price": 64000.0,
         "scale": 2.75, "sound_profile": "diesel",
-        "speed": 84.0, "accel": 48.0, "tank": 115.0, "usage": 3.6, "trunk": 54,
+        "speed": 84.0, "accel": 48.0, "tank": 180.0, "tank_max": 250.0, "usage": 3.6, "trunk": 54,
         "primary": (52, 108, 178), "secondary": (236, 238, 242), "interior": (52, 56, 62), "bed": (168, 174, 182),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.4, 3.0, 2.65), "wheel_r": 3.8, "wheel_w": 3.2,
@@ -3349,7 +3349,7 @@ CUSTOM_15 = [
         "body": _build_box_truck,
     },
     {
-        "id": "cv_limousine", "name": "Stretch VIP Limousine", "cat": "car", "price": 125000.0,
+        "id": "cv_limousine", "name": "Fjord Stretch", "cat": "car", "price": 125000.0,
         "scale": 2.45, "sound_profile": "street",
         "speed": 108.0, "accel": 60.0, "tank": 85.0, "usage": 3.3, "trunk": 27,
         "primary": (40, 44, 54), "secondary": (208, 214, 224), "interior": (164, 138, 112),
@@ -3374,7 +3374,7 @@ CUSTOM_15 = [
     {
         "id": "cv_garbage_truck", "name": "City Garbage Compactor", "cat": "car", "price": 72000.0,
         "scale": 2.8, "sound_profile": "diesel",
-        "speed": 78.0, "accel": 44.0, "tank": 125.0, "usage": 3.8, "trunk": 54,
+        "speed": 78.0, "accel": 44.0, "tank": 220.0, "tank_max": 300.0, "usage": 3.8, "trunk": 54,
         "primary": (46, 134, 72), "secondary": (238, 188, 28), "interior": (52, 54, 58), "bed": (64, 70, 72),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.5, 2.95, 2.6), "wheel_r": 3.9, "wheel_w": 3.2, "beacon_m": (8.0, 27.6, -5.0),
@@ -3383,11 +3383,11 @@ CUSTOM_15 = [
         "body": _build_garbage_truck,
     },
     {
-        "id": "cv_dump_truck", "name": "Heavy 6x6 Dump Truck", "cat": "car", "price": 78000.0,
-        "scale": 2.85, "sound_profile": "diesel",
+        "id": "cv_dump_truck", "name": "BAD Dumpy", "cat": "car", "price": 78000.0,
+        "scale": 2.85, "sound_profile": "ev", "fuel_type": "ELECTRIC",
         "dump_bed_m": (8.0, 13.8, 26.5),
-        "speed": 76.0, "accel": 42.0, "tank": 135.0, "usage": 4.0, "trunk": 54,
-        "primary": (224, 148, 24), "secondary": (52, 56, 62), "interior": (56, 50, 46), "bed": (78, 82, 88),
+        "speed": 76.0, "accel": 42.0, "tank": 240.0, "tank_max": 320.0, "usage": 2.2, "trunk": 54,
+        "primary": (30, 120, 214), "secondary": (52, 56, 62), "interior": (56, 50, 46), "bed": (78, 82, 88),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "vertical_chrome",
         "hb": (5.6, 2.9, 2.6), "wheel_r": 4.0, "wheel_w": 3.3,
         "wheels_m": {"wheel_fl": (-0.2, 12.0, -8.8), "wheel_fr": (16.2, 12.0, -8.8), "wheel_ml": (-0.2, 12.0, 17.5), "wheel_mr": (16.2, 12.0, 17.5), "wheel_rl": (-0.2, 12.0, 25.5), "wheel_rr": (16.2, 12.0, 25.5)},
@@ -3395,17 +3395,17 @@ CUSTOM_15 = [
         "body": _build_dump_truck,
     },
     {
-        "id": "cv_speedboat", "name": "VIP Offshore Speedboat", "cat": "boat", "price": 68000.0,
+        "id": "cv_speedboat", "name": "SeaBae 32 Offshore", "cat": "boat", "price": 68000.0,
         "scale": 2.45, "sound_profile": "boat",
         "speed": 88.0, "accel": 76.0, "tank": 95.0, "usage": 2.6, "trunk": 27,
-        "primary": (240, 242, 246), "secondary": (24, 88, 168), "interior": (224, 212, 192), "bed": (156, 92, 44),
+        "primary": (32, 114, 206), "secondary": (24, 88, 168), "interior": (224, 212, 192), "bed": (156, 92, 44),
         "caliper": (24, 88, 168), "rim_style": "chrome", "grille_style": "slat",
         "hb": (5.0, 1.85, 2.35), "wheels_m": {}, "propeller_m": (8.0, 6.8, 28.6),
         "steering_m": (4.6, 16.0, 5.0), "seats_m": [(4.6, 13.4, 9.6), (11.4, 13.4, 9.6), (4.6, 13.4, 19.6), (11.4, 13.4, 19.6)],
         "body": _build_speedboat,
     },
     {
-        "id": "cv_lamborghini", "name": "Lamborghini Aventador SVJ", "cat": "car", "price": 425000.0,
+        "id": "cv_lamborghini", "name": "Limbo Aventura SVJ", "cat": "car", "price": 425000.0,
         "scale": 2.05, "sound_profile": "exotic",
         "speed": 192.0, "accel": 86.0, "tank": 75.0, "usage": 2.8, "trunk": 18,
         "primary": (244, 196, 18), "secondary": (22, 24, 28), "interior": (34, 34, 38),
@@ -3416,9 +3416,9 @@ CUSTOM_15 = [
         "body": _build_lamborghini,
     },
     {
-        "id": "cv_cybertruck", "name": "Tesla Cybertruck", "cat": "car", "price": 135000.0,
-        "scale": 2.38, "sound_profile": "street",
-        "speed": 162.0, "accel": 84.0, "tank": 95.0, "usage": 1.8, "trunk": 45,
+        "id": "cv_cybertruck", "name": "Cyber Duck", "cat": "car", "price": 135000.0,
+        "scale": 2.38, "sound_profile": "ev", "fuel_type": "ELECTRIC",
+        "speed": 162.0, "accel": 84.0, "tank": 95.0, "usage": 1.4, "trunk": 45,
         "primary": (196, 204, 212), "secondary": (26, 28, 32), "interior": (42, 44, 48),
         "caliper": (212, 42, 36), "rim_style": "black", "grille_style": "slat",
         "hb": (5.05, 2.35, 2.55), "wheel_r": 3.85, "wheel_w": 2.65,
@@ -3427,7 +3427,7 @@ CUSTOM_15 = [
         "body": _build_cybertruck,
     },
     {
-        "id": "cv_police", "name": "Police Interceptor Cruiser", "cat": "car", "price": 48000.0,
+        "id": "cv_police", "name": "City Police Cruiser", "cat": "car", "price": 48000.0,
         "role_group": "police", "scale": 2.02, "sound_profile": "exotic",
         "speed": 158.0, "accel": 86.0, "tank": 72.0, "usage": 2.6, "trunk": 27,
         "primary": (26, 30, 38), "secondary": (242, 245, 248), "interior": (40, 42, 48),
@@ -3440,7 +3440,7 @@ CUSTOM_15 = [
     {
         "id": "cv_ambulance", "name": "City EMS Ambulance", "cat": "car", "price": 68000.0,
         "role_group": "hospital", "scale": 2.45, "sound_profile": "diesel",
-        "speed": 122.0, "accel": 68.0, "tank": 95.0, "usage": 3.0, "trunk": 45,
+        "speed": 122.0, "accel": 68.0, "tank": 160.0, "tank_max": 220.0, "usage": 3.0, "trunk": 45,
         "primary": (242, 244, 248), "secondary": (214, 34, 34), "interior": (48, 52, 58), "bed": (180, 186, 194),
         "caliper": (214, 34, 34), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.2, 2.8, 2.55), "wheel_r": 3.7, "wheel_w": 3.0, "siren_bar_m": (8.0, 28.1, 6.4),
@@ -3451,7 +3451,7 @@ CUSTOM_15 = [
     {
         "id": "cv_fire_truck", "name": "City Fire Engine", "cat": "car", "price": 92000.0,
         "role_group": "fire", "scale": 2.85, "sound_profile": "diesel",
-        "speed": 108.0, "accel": 58.0, "tank": 125.0, "usage": 3.8, "trunk": 54,
+        "speed": 108.0, "accel": 58.0, "tank": 220.0, "tank_max": 300.0, "usage": 3.8, "trunk": 54,
         "primary": (198, 28, 28), "secondary": (248, 206, 46), "interior": (46, 48, 52), "bed": (168, 174, 182),
         "caliper": (248, 206, 46), "rim_style": "commercial", "grille_style": "vertical_chrome",
         "hb": (5.5, 2.85, 2.6), "wheel_r": 3.9, "wheel_w": 3.2, "siren_bar_m": (8.0, 27.6, -6.8),
@@ -3460,7 +3460,7 @@ CUSTOM_15 = [
         "body": _build_fire_truck,
     },
     {
-        "id": "cv_taxi", "name": "Yellow City Taxi", "cat": "car", "price": 26000.0,
+        "id": "cv_taxi", "name": "City Yellow Taxi", "cat": "car", "price": 26000.0,
         "scale": 2.0, "sound_profile": "street",
         "speed": 112.0, "accel": 70.0, "tank": 65.0, "usage": 2.1, "trunk": 27,
         "primary": (246, 198, 22), "secondary": (24, 26, 30), "interior": (52, 48, 46),
@@ -3473,7 +3473,7 @@ CUSTOM_15 = [
     {
         "id": "cv_city_bus", "name": "City Transit Bus", "cat": "car", "price": 115000.0,
         "role_group": "transit", "scale": 2.95, "sound_profile": "diesel",
-        "speed": 92.0, "accel": 46.0, "tank": 150.0, "usage": 4.2, "trunk": 36,
+        "speed": 92.0, "accel": 46.0, "tank": 260.0, "tank_max": 350.0, "usage": 4.2, "trunk": 36,
         "primary": (240, 244, 248), "secondary": (32, 108, 198), "interior": (48, 56, 68), "bed": (92, 98, 106),
         "caliper": (140, 146, 154), "rim_style": "commercial", "grille_style": "slat",
         "hb": (5.8, 2.95, 2.6), "wheel_r": 3.7, "wheel_w": 3.1,
@@ -3533,6 +3533,14 @@ VANILLA_SOUND_PROFILES = {
         'driving: { sound: "minecraft:entity.player.swim", volume: 0.4, pitch: 0.95, duration: 0.65 }, '
         'slowingDown: { sound: "minecraft:entity.boat.paddle_water", volume: 0.35, pitch: 0.75, duration: 0.6 } }',
         '{ enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.9, pitch: 0.85, duration: 0.9 } }',
+    ),
+    "ev": (
+        '{ start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, '
+        'idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, '
+        'accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, '
+        'driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, '
+        'slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }',
+        '{ enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.75, pitch: 1.10, duration: 0.9 } }',
     ),
 }
 
@@ -3713,7 +3721,9 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
 
         role_line = f'  requiredRoleGroup: "{spec["role_group"]}"\n' if spec.get("role_group") else ""
         sounds_str, horn_str = VANILLA_SOUND_PROFILES[spec.get("sound_profile", "street")]
-        fuel_type = "DIESEL" if spec["id"] in ("cv_tow_truck", "cv_box_truck", "cv_garbage_truck", "cv_dump_truck", "cv_delivery_van", "cv_ambulance", "cv_fire_truck", "cv_city_bus") else "GASOLINE"
+        fuel_type = spec.get("fuel_type", "GASOLINE")
+        tank_max = spec.get("tank_max", round(spec["tank"] * 1.4, 1))
+        exhaust_line = "  exhaust: { enabled: false }\n" if fuel_type == "ELECTRIC" else ""
         hjson_text = (
             "{\n"
             f'  id: "{mid}"\n'
@@ -3725,9 +3735,10 @@ def append_custom_15(zip_entries: dict[str, bytes], fleet_hjson_dir: Path) -> li
             f'  trunkSize: {spec["trunk"]}\n'
             f'  maxSpeed: {{ base: {spec["speed"]}, max: {round(spec["speed"] * 1.25, 1)}, step: 5.0, upgradeCost: 1500.0 }}\n'
             f'  acceleration: {{ base: {spec["accel"]}, max: {round(min(100.0, spec["accel"] + 25.0), 1)}, step: 5.0, upgradeCost: 1250.0 }}\n'
-            f'  fuelTank: {{ base: {spec["tank"]}, max: {round(spec["tank"] * 1.4, 1)}, step: 5.0, upgradeCost: 1000.0 }}\n'
+            f'  fuelTank: {{ base: {spec["tank"]}, max: {tank_max}, step: 5.0, upgradeCost: 1000.0 }}\n'
             '  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }\n'
             f'  fuel: {{ usage: {spec["usage"]}, typeId: "{fuel_type}" }}\n'
+            + exhaust_line +
             f'  sounds: {sounds_str}\n'
             f'  horn: {horn_str}\n'
             f'  hitbox: {{ length: {hb_l}, width: {hb_w}, height: {hb_h} }}\n'

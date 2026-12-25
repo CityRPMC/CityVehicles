@@ -291,8 +291,9 @@ final class AdminOpsCommands {
                     sender.sendMessage(MM.deserialize("<red>Invalid online player or unknown templateId."));
                     return true;
                 }
-                VehicleItemManager.giveItemOrDrop(target, itemManager.createVoucher(tpl.id(), tpl.displayName()));
-                sender.sendMessage(MM.deserialize("<green>✔ Given voucher for <gold><name></gold> to <aqua><p></aqua>.",
+                // Vouchers are retired into unredeemed Smart Keys (alias kept for backwards compatibility)
+                VehicleItemManager.giveItemOrDrop(target, itemManager.createVehicleKey(tpl, null, tpl.displayName()));
+                sender.sendMessage(MM.deserialize("<green>Given unredeemed Smart Key for <gold><name></gold> to <aqua><p></aqua> <gray>(givevoucher alias).</gray>",
                         Placeholder.unparsed("name", tpl.displayName()), Placeholder.unparsed("p", target.getName())));
             }
             case "migrate" -> {

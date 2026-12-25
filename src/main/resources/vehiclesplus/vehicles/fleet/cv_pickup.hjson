@@ -1,6 +1,6 @@
 {
   id: "cv_pickup"
-  displayName: "Utility Pickup Truck"
+  displayName: "Fjord F-350"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_pickup/body"
   price: 32000.0
@@ -23,11 +23,11 @@
     scale: 2.3
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/body", tintableItemModel: "cityvehicles:cv_pickup/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fl", tintableItemModel: "cityvehicles:cv_pickup/wheel_fl_tint", xoffset: 1.1787, yoffset: 0.5175, zoffset: 1.7825, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fr", tintableItemModel: "cityvehicles:cv_pickup/wheel_fr_tint", xoffset: -1.1787, yoffset: 0.5175, zoffset: 1.7825, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rl", tintableItemModel: "cityvehicles:cv_pickup/wheel_rl_tint", xoffset: 1.1787, yoffset: 0.5175, zoffset: -1.6963, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rr", tintableItemModel: "cityvehicles:cv_pickup/wheel_rr_tint", xoffset: -1.1787, yoffset: 0.5175, zoffset: -1.6963, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/steering", xoffset: 0.4312, yoffset: 1.2075, zoffset: 0.8912, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fl", tintableItemModel: "cityvehicles:cv_pickup/wheel_fl_tint", xoffset: 1.0997, yoffset: 0.4773, zoffset: 1.8975, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_fr", tintableItemModel: "cityvehicles:cv_pickup/wheel_fr_tint", xoffset: -1.0997, yoffset: 0.4773, zoffset: 1.8975, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rl", tintableItemModel: "cityvehicles:cv_pickup/wheel_rl_tint", xoffset: 1.0997, yoffset: 0.4773, zoffset: -1.7825, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/wheel_rr", tintableItemModel: "cityvehicles:cv_pickup/wheel_rr_tint", xoffset: -1.0997, yoffset: 0.4773, zoffset: -1.7825, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_pickup/steering", xoffset: 0.3809, yoffset: 1.2722, zoffset: 0.7188, rotationOffset: 0.0, scale: 2.3, nativeTransform: true, paintable: false }
     ]
   }
 }

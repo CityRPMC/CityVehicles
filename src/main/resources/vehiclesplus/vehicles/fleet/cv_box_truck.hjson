@@ -1,6 +1,6 @@
 {
   id: "cv_box_truck"
-  displayName: "Commercial Box Truck"
+  displayName: "Fjord F-650 Box Truck"
   typeId: "car"
   iconItemModel: "cityvehicles:cv_box_truck/body"
   price: 64000.0
@@ -23,11 +23,11 @@
     scale: 2.75
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/body", tintableItemModel: "cityvehicles:cv_box_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_box_truck/wheel_fl_tint", xoffset: 1.2719, yoffset: 0.6187, zoffset: 2.3031, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_box_truck/wheel_fr_tint", xoffset: -1.2719, yoffset: 0.6187, zoffset: 2.3031, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_box_truck/wheel_rl_tint", xoffset: 1.2719, yoffset: 0.6187, zoffset: -2.1312, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_box_truck/wheel_rr_tint", xoffset: -1.2719, yoffset: 0.6187, zoffset: -2.1312, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/steering", xoffset: 0.5156, yoffset: 1.5812, zoffset: 2.2687, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_box_truck/wheel_fl_tint", xoffset: 1.2994, yoffset: 0.593, zoffset: 2.3031, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_box_truck/wheel_fr_tint", xoffset: -1.2994, yoffset: 0.593, zoffset: 2.3031, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_box_truck/wheel_rl_tint", xoffset: 1.2994, yoffset: 0.593, zoffset: -2.1312, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_box_truck/wheel_rr_tint", xoffset: -1.2994, yoffset: 0.593, zoffset: -2.1312, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_box_truck/steering", xoffset: 0.4555, yoffset: 1.4867, zoffset: 1.3062, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
     ]
   }
 }

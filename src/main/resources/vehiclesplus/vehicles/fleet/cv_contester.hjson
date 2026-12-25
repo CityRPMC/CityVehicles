@@ -1,0 +1,34 @@
+{
+  id: "cv_contester"
+  displayName: "MOGG Contester"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_contester/body"
+  price: 68000.0
+  trunkSize: 18
+  maxSpeed: { base: 142.0, max: 172.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 86.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 72.0, max: 100.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.4, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.82, pitch: 0.86, duration: 0.7 } }
+  hitbox: { length: 5.05, width: 2.34, height: 1.92 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.38, yoffset: 0.36, zoffset: 0.14 }
+    { type: seat, steer: false, xoffset: -0.38, yoffset: 0.36, zoffset: 0.14 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.04
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/body", tintableItemModel: "cityvehicles:cv_contester/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/wheel_fl", tintableItemModel: "cityvehicles:cv_contester/wheel_fl_tint", xoffset: 0.9231, yoffset: 0.3506, zoffset: 1.6065, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/wheel_fr", tintableItemModel: "cityvehicles:cv_contester/wheel_fr_tint", xoffset: -0.9231, yoffset: 0.3506, zoffset: 1.6065, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/wheel_rl", tintableItemModel: "cityvehicles:cv_contester/wheel_rl_tint", xoffset: 0.9231, yoffset: 0.3506, zoffset: -1.377, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/wheel_rr", tintableItemModel: "cityvehicles:cv_contester/wheel_rr_tint", xoffset: -0.9231, yoffset: 0.3506, zoffset: -1.377, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_contester/steering", xoffset: 0.3379, yoffset: 0.8224, zoffset: 0.714, rotationOffset: 0.0, scale: 2.04, nativeTransform: true, paintable: false }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  id: "cv_biplane"
+  displayName: "Boing Stearman"
+  typeId: "plane"
+  iconItemModel: "cityvehicles:cv_biplane/body"
+  price: 145000.0
+  trunkSize: 9
+  maxSpeed: { base: 126.0, max: 160.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 74.0, max: 96.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 220.0, max: 300.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.6, typeId: "GASOLINE" }
+  typeStrategies: [
+    { liftoffSpeed: 42.0 }
+  ]
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.elytra.flying", volume: 0.45, pitch: 0.8, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.3, pitch: 0.6, duration: 0.5 }, accelerate: { sound: "minecraft:entity.elytra.flying", volume: 0.6, pitch: 1.15, duration: 0.6 }, driving: { sound: "minecraft:entity.elytra.flying", volume: 0.55, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.elytra.flying", volume: 0.4, pitch: 0.75, duration: 0.6 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.85, pitch: 1.05, duration: 0.7 } }
+  hitbox: { length: 5.9, width: 3.8, height: 2.75 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.62, zoffset: 0.25 }
+    { type: seat, steer: false, xoffset: 0.0, yoffset: 0.62, zoffset: -0.78 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.7
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/body", tintableItemModel: "cityvehicles:cv_biplane/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/wheel_fl", tintableItemModel: "cityvehicles:cv_biplane/wheel_fl_tint", xoffset: 0.7425, yoffset: 0.3038, zoffset: 2.2275, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/wheel_fr", tintableItemModel: "cityvehicles:cv_biplane/wheel_fr_tint", xoffset: -0.7425, yoffset: 0.3038, zoffset: 2.2275, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/wheel_rl", tintableItemModel: "cityvehicles:cv_biplane/wheel_rl_tint", xoffset: 0.0, yoffset: 0.2025, zoffset: -2.3625, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/steering", xoffset: 0.0, yoffset: 1.1475, zoffset: 0.7425, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_biplane/propeller", xoffset: 0.0, yoffset: 1.215, zoffset: 3.3075, rotationOffset: 0.0, scale: 2.7, nativeTransform: true, paintable: false }
+    ]
+  }
+}

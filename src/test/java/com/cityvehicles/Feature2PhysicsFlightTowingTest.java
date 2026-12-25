@@ -144,5 +144,33 @@ class Feature2PhysicsFlightTowingTest {
         assertTrue(cfg.getBoolean("physics.collisions.pedestrian-players-only", false));
         assertFalse(cfg.getBoolean("physics.collisions.block-break-for-drills", true));
         assertEquals(38.0, cfg.getDouble("physics.handling.reverse-max-speed-kmh"), 1e-6);
+        assertEquals(1.05, cfg.getDouble("physics.step-height"), 1e-6);
+        assertEquals(0.85, cfg.getDouble("physics.full-block-climb-speed-retain"), 1e-6);
+        assertEquals(0.58, cfg.getDouble("physics.world-speed-scale"), 1e-6);
+        assertEquals(3.2, cfg.getDouble("fuel.consumption-multiplier"), 1e-6);
+    }
+
+    @Test
+    void testWorldSpeedScaleFuelBurnAndFullBlockClimbScrub() {
+        // 192 km/h supercar moves ~30.9 blocks/sec at 0.58x world scale instead of 53.3
+        double superBps = PhysicsEngine.computeWorldBlocksPerTick(192.0, 0.58) * 20.0;
+        assertEquals(30.933, superBps, 0.05);
+        // 104 km/h sedan moves ~16.8 blocks/sec at 0.58x world scale
+        double sedanBps = PhysicsEngine.computeWorldBlocksPerTick(104.0, 0.58) * 20.0;
+        assertEquals(16.756, sedanBps, 0.05);
+
+        // 60L sedan (usage 2.0) at 3.2x lasts ~16.5 minutes at full throttle
+        double sedanPerTick = PhysicsEngine.computeFuelBurnPerTick(2.0, 104.0, 104.0, 3.2);
+        double sedanMinutes = (60.0 / sedanPerTick) / (20.0 * 60.0);
+        assertEquals(16.53, sedanMinutes, 0.15);
+
+        // 75L supercar (usage 3.4) at 3.2x lasts ~12.2 minutes at full throttle
+        double superPerTick = PhysicsEngine.computeFuelBurnPerTick(3.4, 192.0, 192.0, 3.2);
+        double superMinutes = (75.0 / superPerTick) / (20.0 * 60.0);
+        assertEquals(12.16, superMinutes, 0.15);
+
+        // Slabs (0.5) retain 100% speed; full blocks (1.0) scrub to 85%
+        assertEquals(60.0, PhysicsEngine.applyFullBlockClimbScrub(60.0, 0.5, 0.85), 1e-6);
+        assertEquals(51.0, PhysicsEngine.applyFullBlockClimbScrub(60.0, 1.0, 0.85), 1e-6);
     }
 }

@@ -5,7 +5,7 @@
 
 storage:
   file: data.db
-  # Disabled by default now that the 39 Blockbench studio fleet vehicles are the standard.
+  # Disabled by default now that the 69 Blockbench studio fleet vehicles are the standard.
   # Run /cvadmin migrate manually if you ever need to import legacy VehiclesPlus/data.db records.
   auto-migrate-vehiclesplus: false
   vehiclesplus-directory: "../VehiclesPlus"
@@ -96,11 +96,15 @@ keys:
 
 physics:
   tick-rate: 1
+  # Decouples physical world speed (blocks/sec) from realistic HUD MPH readout for smooth city driving
+  world-speed-scale: 0.58
   acceleration-multiplier: 1.0
   brake-multiplier: 1.0
   steering-multiplier: 1.0
-  # 0.6 climbs slabs (0.5) and stairs cleanly while stopping at full 1.0-block curbs/walls
-  step-height: 0.6
+  # 1.05 climbs full 1-block steps, slabs, and stairs cleanly while stopping at 2-block walls and fences
+  step-height: 1.05
+  # Speed multiplier applied when stepping up a full block (> 0.6 height) so curbs feel weighted
+  full-block-climb-speed-retain: 0.85
   gravity: 0.08
   handling:
     reverse-max-speed-kmh: 38.0
@@ -141,7 +145,8 @@ physics:
 
 fuel:
   enabled: true
-  consumption-multiplier: 1.0
+  # 3.2 calibrates tanks to ~8-13 min on sports/supercars, ~15-22 min on commuters/trucks, and ~25-35 min on EVs
+  consumption-multiplier: 3.2
   require-minetorio-gasoline: true
   price-per-liter: 3.50
   pump:

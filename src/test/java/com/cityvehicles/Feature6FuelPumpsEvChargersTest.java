@@ -25,10 +25,10 @@ class Feature6FuelPumpsEvChargersTest {
     Path tempDir;
 
     @Test
-    void testAll39VehiclesFuelTypesAndBoostedHeavyAviationTanks() {
+    void testAll69VehiclesFuelTypesAndBoostedHeavyAviationTanks() {
         Map<String, VehicleTemplate> templates = new LinkedHashMap<>();
         new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), templates);
-        assertEquals(39, templates.size());
+        assertEquals(69, templates.size());
 
         for (VehicleTemplate tpl : templates.values()) {
             String ft = tpl.stats().fuelTypeId();
@@ -36,12 +36,21 @@ class Feature6FuelPumpsEvChargersTest {
                 assertEquals("NONE", ft);
                 assertEquals(0.0, tpl.stats().baseFuelTankLiters(), 1e-6);
                 assertEquals(0.0, tpl.stats().fuelConsumptionRate(), 1e-6);
-            } else if ("cv_cybertruck".equals(tpl.id())) {
+            } else if ("cv_cybertruck".equals(tpl.id()) || "cv_bionic5".equals(tpl.id())
+                    || "cv_bummer_ev".equals(tpl.id()) || "cv_tycoon_ev".equals(tpl.id())
+                    || "cv_minisub".equals(tpl.id()) || "cv_dump_truck".equals(tpl.id())) {
                 assertEquals("ELECTRIC", ft);
             } else {
                 assertEquals("GASOLINE", ft, "Expected unified GASOLINE on " + tpl.id());
             }
         }
+
+        assertEquals(82.0, templates.get("cv_bionic5").stats().baseFuelTankLiters(), 1e-6);
+        assertEquals(115.0, templates.get("cv_bummer_ev").stats().baseFuelTankLiters(), 1e-6);
+        assertEquals(96.0, templates.get("cv_tycoon_ev").stats().baseFuelTankLiters(), 1e-6);
+        assertEquals(110.0, templates.get("cv_minisub").stats().baseFuelTankLiters(), 1e-6);
+        assertEquals(220.0, templates.get("cv_biplane").stats().baseFuelTankLiters(), 1e-6);
+        assertEquals(360.0, templates.get("cv_vestra").stats().baseFuelTankLiters(), 1e-6);
 
         // Verify boosted heavy & aviation tank sizes
         assertEquals(120.0, templates.get("cv_delivery_van").stats().baseFuelTankLiters(), 1e-6);

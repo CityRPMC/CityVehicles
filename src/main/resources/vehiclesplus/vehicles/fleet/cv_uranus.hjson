@@ -1,0 +1,36 @@
+{
+  id: "cv_uranus"
+  displayName: "Limbo Uranus"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_uranus/body"
+  price: 215000.0
+  trunkSize: 36
+  maxSpeed: { base: 166.0, max: 196.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 92.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 86.0, max: 118.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.1, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.8, pitch: 1.24, duration: 0.7 } }
+  hitbox: { length: 5.18, width: 2.44, height: 2.24 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.58, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.58, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.58, zoffset: -0.86 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.58, zoffset: -0.86 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.24
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/body", tintableItemModel: "cityvehicles:cv_uranus/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/wheel_fl", tintableItemModel: "cityvehicles:cv_uranus/wheel_fl_tint", xoffset: 1.0206, yoffset: 0.448, zoffset: 1.792, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/wheel_fr", tintableItemModel: "cityvehicles:cv_uranus/wheel_fr_tint", xoffset: -1.0206, yoffset: 0.448, zoffset: 1.792, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/wheel_rl", tintableItemModel: "cityvehicles:cv_uranus/wheel_rl_tint", xoffset: 1.0206, yoffset: 0.448, zoffset: -1.568, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/wheel_rr", tintableItemModel: "cityvehicles:cv_uranus/wheel_rr_tint", xoffset: -1.0206, yoffset: 0.448, zoffset: -1.568, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_uranus/steering", xoffset: 0.371, yoffset: 1.127, zoffset: 0.756, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+    ]
+  }
+}

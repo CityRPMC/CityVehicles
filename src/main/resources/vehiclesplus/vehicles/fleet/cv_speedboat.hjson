@@ -1,6 +1,6 @@
 {
   id: "cv_speedboat"
-  displayName: "VIP Offshore Speedboat"
+  displayName: "SeaBae 32 Offshore"
   typeId: "boat"
   iconItemModel: "cityvehicles:cv_speedboat/body"
   price: 68000.0
@@ -25,7 +25,7 @@
     scale: 2.45
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/body", tintableItemModel: "cityvehicles:cv_speedboat/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: true }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/steering", xoffset: 0.4288, yoffset: 1.0719, zoffset: 0.5359, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_speedboat/steering", xoffset: 0.3981, yoffset: 1.0719, zoffset: 0.6738, rotationOffset: 0.0, scale: 2.45, nativeTransform: true, paintable: false }
     ]
   }
 }

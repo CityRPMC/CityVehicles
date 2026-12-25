@@ -1,0 +1,34 @@
+{
+  id: "cv_countach"
+  displayName: "Limbo Countach"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_countach/body"
+  price: 310000.0
+  trunkSize: 9
+  maxSpeed: { base: 180.0, max: 215.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 90.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 76.0, max: 106.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 3.3, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.5, pitch: 0.58, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.65, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.15, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.8, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.8, pitch: 1.34, duration: 0.7 } }
+  hitbox: { length: 4.6, width: 2.38, height: 1.54 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.36, yoffset: 0.2, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: -0.36, yoffset: 0.2, zoffset: 0.12 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.02
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/body", tintableItemModel: "cityvehicles:cv_countach/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/wheel_fl", tintableItemModel: "cityvehicles:cv_countach/wheel_fl_tint", xoffset: 0.9166, yoffset: 0.3282, zoffset: 1.5907, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/wheel_fr", tintableItemModel: "cityvehicles:cv_countach/wheel_fr_tint", xoffset: -0.9166, yoffset: 0.3282, zoffset: 1.5907, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/wheel_rl", tintableItemModel: "cityvehicles:cv_countach/wheel_rl_tint", xoffset: 0.9166, yoffset: 0.3282, zoffset: -1.212, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/wheel_rr", tintableItemModel: "cityvehicles:cv_countach/wheel_rr_tint", xoffset: -0.9166, yoffset: 0.3282, zoffset: -1.212, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_countach/steering", xoffset: 0.3346, yoffset: 0.6249, zoffset: 0.909, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+    ]
+  }
+}

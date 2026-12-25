@@ -1,6 +1,6 @@
 {
   id: "cv_police_heli"
-  displayName: "CityPD Tactical Air-1"
+  displayName: "City Police Air-1"
   typeId: "helicopter"
   requiredRoleGroup: "police"
   iconItemModel: "cityvehicles:cv_police_heli/body"

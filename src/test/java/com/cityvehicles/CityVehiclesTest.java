@@ -58,7 +58,7 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         int loaded = migrator.loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        assertEquals(39, loaded, "Expected exactly 39 bundled default fleet templates");
+        assertEquals(69, loaded, "Expected exactly 69 bundled default fleet templates");
         for (VehicleTemplate tpl : registry.values()) {
             assertFalse(tpl.displayName().contains("&c") || tpl.displayName().contains("§"),
                     "Display name should strip legacy color codes: " + tpl.displayName());
@@ -81,7 +81,12 @@ class CityVehiclesTest {
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
                 "cv_prop_plane", "cv_private_jet",
-                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe"
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe",
+                "cv_crayola", "cv_centre", "cv_civil", "cv_e30", "cv_geneva",
+                "cv_190e", "cv_wrx", "cv_bionic5", "cv_larper_srt", "cv_panorama",
+                "cv_explorer", "cv_4crawler", "cv_raptor", "cv_bummer_ev", "cv_paprika", "cv_uranus",
+                "cv_contester", "cv_skyview", "cv_m4", "cv_corwet", "cv_tycoon_ev", "cv_r8", "cv_countach",
+                "cv_fatboy", "cv_minisub", "cv_biplane", "cv_vestra", "cv_keybox", "cv_mini_goober", "cv_lowrider"
         )) {
             VehicleTemplate ct = registry.get(customId);
             assertNotNull(ct, "Missing custom vehicle: " + customId);
@@ -128,7 +133,7 @@ class CityVehiclesTest {
             }
         }
 
-        assertTrue(totalZipBytes < 2L * 1024L * 1024L, "Fleet-only pack must stay under 2 MB, got: " + totalZipBytes);
+        assertTrue(totalZipBytes < 5L * 1024L * 1024L, "Fleet-only pack must stay under 5 MB, got: " + totalZipBytes);
         assertTrue(packEntries.containsKey("pack.mcmeta"));
         JsonObject mcmeta = JsonParser.parseString(new String(packEntries.get("pack.mcmeta"), StandardCharsets.UTF_8)).getAsJsonObject();
         assertTrue(mcmeta.getAsJsonObject("pack").has("min_format"));
@@ -151,7 +156,12 @@ class CityVehiclesTest {
                 "cv_bicycle", "cv_scooter", "cv_atv", "cv_forklift", "cv_offroad_jeep",
                 "cv_gwagon", "cv_porsche", "cv_luxury_sedan", "cv_hypercar", "cv_classic_cruiser",
                 "cv_prop_plane", "cv_private_jet",
-                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe"
+                "cv_helicopter", "cv_police_heli", "cv_jetski", "cv_yacht", "cv_kitty_coupe",
+                "cv_crayola", "cv_centre", "cv_civil", "cv_e30", "cv_geneva",
+                "cv_190e", "cv_wrx", "cv_bionic5", "cv_larper_srt", "cv_panorama",
+                "cv_explorer", "cv_4crawler", "cv_raptor", "cv_bummer_ev", "cv_paprika", "cv_uranus",
+                "cv_contester", "cv_skyview", "cv_m4", "cv_corwet", "cv_tycoon_ev", "cv_r8", "cv_countach",
+                "cv_fatboy", "cv_minisub", "cv_biplane", "cv_vestra", "cv_keybox", "cv_mini_goober", "cv_lowrider"
         );
         int verifiedItems = 0;
         for (VehicleTemplate tpl : registry.values()) {
@@ -447,7 +457,7 @@ class CityVehiclesTest {
             assertTrue(mcmeta.contains("\"interpolate\":true"));
         }
         long fxModelCount = pack.keySet().stream().filter(k -> k.contains("/items/") && k.contains("/body_fx_")).count();
-        assertEquals(429L, fxModelCount, "Expected 39 default tintable vehicles * 11 FX wraps = 429 item models");
+        assertEquals(759L, fxModelCount, "Expected 69 default tintable vehicles * 11 FX wraps = 759 item models");
 
         // Strict Minecraft pack audit: ZERO out-of-bounds coordinates ([-16, 32]) & 100% display.gui on body models
         for (Map.Entry<String, byte[]> entry : pack.entrySet()) {
@@ -842,11 +852,16 @@ class CityVehiclesTest {
         }
 
         // Verify user-specified IRL mappings
-        assertEquals("cv_muscle", VehiclesPlusMigrator.resolveConsolidatedTemplateId("MOGG-Contester"));
+        assertEquals("cv_contester", VehiclesPlusMigrator.resolveConsolidatedTemplateId("MOGG-Contester"));
         assertEquals("cv_kitty_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Kitty"));
-        assertEquals("cv_sport_coupe", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Skyview"));
-        assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Centre"));
-        assertEquals("cv_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("FunGuy-Geneva"));
+        assertEquals("cv_skyview", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Skyview"));
+        assertEquals("cv_centre", VehiclesPlusMigrator.resolveConsolidatedTemplateId("G-Sun-Centre"));
+        assertEquals("cv_geneva", VehiclesPlusMigrator.resolveConsolidatedTemplateId("FunGuy-Geneva"));
+        assertEquals("cv_crayola", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Toyauto-Crayola"));
+        assertEquals("cv_civil", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Donda-Civil"));
+        assertEquals("cv_e30", VehiclesPlusMigrator.resolveConsolidatedTemplateId("bmw_e30_1985"));
+        assertEquals("cv_190e", VehiclesPlusMigrator.resolveConsolidatedTemplateId("mercedes_benz_190"));
+        assertEquals("cv_wrx", VehiclesPlusMigrator.resolveConsolidatedTemplateId("SoobUwU-WRX"));
         assertEquals("cv_hatchback", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Hauty-C3"));
         assertEquals("cv_classic_cruiser", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Fjord-Galactic"));
         assertEquals("cv_luxury_sedan", VehiclesPlusMigrator.resolveConsolidatedTemplateId("Dinkin-J0N"));

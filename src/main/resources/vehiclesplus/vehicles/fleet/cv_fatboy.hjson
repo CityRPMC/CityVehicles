@@ -1,0 +1,32 @@
+{
+  id: "cv_fatboy"
+  displayName: "Harlow Fatboy"
+  typeId: "bike"
+  iconItemModel: "cityvehicles:cv_fatboy/body"
+  price: 38000.0
+  trunkSize: 9
+  maxSpeed: { base: 122.0, max: 152.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 80.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 30.0, max: 44.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.0, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.35, pitch: 0.75, duration: 0.5 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.25, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.35, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.35, pitch: 1.18, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.25, pitch: 0.85, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.75, pitch: 0.85, duration: 0.7 } }
+  hitbox: { length: 2.65, width: 0.98, height: 1.55 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.34, zoffset: 0.08 }
+    { type: seat, steer: false, xoffset: 0.0, yoffset: 0.4, zoffset: -0.58 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 1.7
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fatboy/body", tintableItemModel: "cityvehicles:cv_fatboy/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.7, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fatboy/wheel_fl", tintableItemModel: "cityvehicles:cv_fatboy/wheel_fl_tint", xoffset: 0.0, yoffset: 0.3506, zoffset: 1.2962, rotationOffset: 0.0, scale: 1.7, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fatboy/wheel_rl", tintableItemModel: "cityvehicles:cv_fatboy/wheel_rl_tint", xoffset: 0.0, yoffset: 0.3506, zoffset: -0.9562, rotationOffset: 0.0, scale: 1.7, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fatboy/steering", xoffset: 0.0, yoffset: 1.105, zoffset: 0.9988, rotationOffset: 0.0, scale: 1.7, nativeTransform: true, paintable: false }
+    ]
+  }
+}

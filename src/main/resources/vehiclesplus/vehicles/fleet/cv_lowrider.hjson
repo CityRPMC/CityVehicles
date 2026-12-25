@@ -1,0 +1,36 @@
+{
+  id: "cv_lowrider"
+  displayName: "Chubby Lowrider"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_lowrider/body"
+  price: 62000.0
+  trunkSize: 18
+  maxSpeed: { base: 116.0, max: 144.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 72.0, max: 96.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 70.0, max: 96.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.5, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.78, pitch: 0.9, duration: 0.7 } }
+  hitbox: { length: 5.35, width: 2.34, height: 1.82 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.39, yoffset: 0.32, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: -0.39, yoffset: 0.32, zoffset: 0.12 }
+    { type: seat, steer: false, xoffset: 0.39, yoffset: 0.32, zoffset: -0.9 }
+    { type: seat, steer: false, xoffset: -0.39, yoffset: 0.32, zoffset: -0.9 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.12
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/body", tintableItemModel: "cityvehicles:cv_lowrider/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/wheel_fl", tintableItemModel: "cityvehicles:cv_lowrider/wheel_fl_tint", xoffset: 0.795, yoffset: 0.2915, zoffset: 2.279, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/wheel_fr", tintableItemModel: "cityvehicles:cv_lowrider/wheel_fr_tint", xoffset: -0.795, yoffset: 0.2915, zoffset: 2.279, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/wheel_rl", tintableItemModel: "cityvehicles:cv_lowrider/wheel_rl_tint", xoffset: 0.795, yoffset: 0.2915, zoffset: -0.424, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/wheel_rr", tintableItemModel: "cityvehicles:cv_lowrider/wheel_rr_tint", xoffset: -0.795, yoffset: 0.2915, zoffset: -0.424, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_lowrider/steering", xoffset: 0.2915, yoffset: 0.8215, zoffset: 1.5635, rotationOffset: 0.0, scale: 2.12, nativeTransform: true, paintable: false }
+    ]
+  }
+}

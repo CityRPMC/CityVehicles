@@ -1,0 +1,36 @@
+{
+  id: "cv_4crawler"
+  displayName: "Toyauto 4Crawler"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_4crawler/body"
+  price: 58000.0
+  trunkSize: 36
+  maxSpeed: { base: 109.0, max: 134.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 74.0, max: 99.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 84.0, max: 114.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 2.6, typeId: "GASOLINE" }
+  exhaust: { enabled: true }
+  sounds: { start: { sound: "minecraft:block.piston.extend", volume: 0.45, pitch: 0.85, duration: 0.55 }, idle: { sound: "minecraft:block.note_block.bass", volume: 0.25, pitch: 0.75, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.45, pitch: 1.12, duration: 0.55 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.4, pitch: 1.0, duration: 0.7 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.3, pitch: 0.75, duration: 0.55 } }
+  horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.1", volume: 0.78, pitch: 0.94, duration: 0.7 } }
+  hitbox: { length: 5.05, width: 2.36, height: 2.48 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.66, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.66, zoffset: 0.2 }
+    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.66, zoffset: -0.88 }
+    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.66, zoffset: -0.88 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.22
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/body", tintableItemModel: "cityvehicles:cv_4crawler/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/wheel_fl", tintableItemModel: "cityvehicles:cv_4crawler/wheel_fl_tint", xoffset: 1.0046, yoffset: 0.4648, zoffset: 1.7483, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/wheel_fr", tintableItemModel: "cityvehicles:cv_4crawler/wheel_fr_tint", xoffset: -1.0046, yoffset: 0.4648, zoffset: 1.7483, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/wheel_rl", tintableItemModel: "cityvehicles:cv_4crawler/wheel_rl_tint", xoffset: 1.0046, yoffset: 0.4648, zoffset: -1.5263, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/wheel_rr", tintableItemModel: "cityvehicles:cv_4crawler/wheel_rr_tint", xoffset: -1.0046, yoffset: 0.4648, zoffset: -1.5263, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_4crawler/steering", xoffset: 0.3677, yoffset: 1.2418, zoffset: 0.7354, rotationOffset: 0.0, scale: 2.22, nativeTransform: true, paintable: false }
+    ]
+  }
+}

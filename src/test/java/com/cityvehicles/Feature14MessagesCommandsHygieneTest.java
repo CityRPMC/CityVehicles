@@ -121,7 +121,7 @@ class Feature14MessagesCommandsHygieneTest {
     @Test
     void testConfigAndPluginYmlStaleCleanup() throws Exception {
         String configRaw = Files.readString(Path.of("src/main/resources/config.yml"));
-        assertTrue(configRaw.contains("39 Blockbench studio fleet vehicles"));
+        assertTrue(configRaw.contains("69 Blockbench studio fleet vehicles"));
         assertFalse(configRaw.contains("62 Arkham"));
         assertFalse(configRaw.contains("jerrycan-diesel-price"));
         assertFalse(configRaw.contains("jerrycan-jet-price"));

@@ -1,0 +1,36 @@
+{
+  id: "cv_bummer_ev"
+  displayName: "Bummer EV"
+  typeId: "car"
+  iconItemModel: "cityvehicles:cv_bummer_ev/body"
+  price: 108000.0
+  trunkSize: 45
+  maxSpeed: { base: 138.0, max: 163.0, step: 5.0, upgradeCost: 1500.0 }
+  acceleration: { base: 88.0, max: 100.0, step: 5.0, upgradeCost: 1250.0 }
+  fuelTank: { base: 115.0, max: 150.0, step: 5.0, upgradeCost: 1000.0 }
+  turningRadius: { base: 9.0, max: 14.0, step: 1.0, upgradeCost: 900.0 }
+  fuel: { usage: 1.8, typeId: "ELECTRIC" }
+  exhaust: { enabled: false }
+  sounds: { start: { sound: "minecraft:block.note_block.chime", volume: 0.30, pitch: 1.45, duration: 0.45 }, idle: { sound: "minecraft:block.beacon.ambient", volume: 0.08, pitch: 1.35, duration: 1.2 }, accelerate: { sound: "minecraft:block.amethyst_block.chime", volume: 0.24, pitch: 1.35, duration: 0.55 }, driving: { sound: "minecraft:block.beacon.ambient", volume: 0.20, pitch: 1.25, duration: 0.9 }, slowingDown: { sound: "minecraft:block.amethyst_block.chime", volume: 0.16, pitch: 0.92, duration: 0.5 } }
+  horn: { enabled: true, sound: { sound: "minecraft:block.note_block.chime", volume: 0.84, pitch: 0.9, duration: 0.7 } }
+  hitbox: { length: 5.65, width: 2.62, height: 2.56 }
+  permissions: { sitWithoutRidePermission: true }
+  parts: [
+    { type: seat, steer: true, xoffset: 0.46, yoffset: 0.7, zoffset: 0.35 }
+    { type: seat, steer: false, xoffset: -0.46, yoffset: 0.7, zoffset: 0.35 }
+    { type: seat, steer: false, xoffset: 0.46, yoffset: 0.7, zoffset: -0.62 }
+    { type: seat, steer: false, xoffset: -0.46, yoffset: 0.7, zoffset: -0.62 }
+  ]
+  rig: {
+    nativeTransform: true
+    scale: 2.38
+    parts: [
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/body", tintableItemModel: "cityvehicles:cv_bummer_ev/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/wheel_fl", tintableItemModel: "cityvehicles:cv_bummer_ev/wheel_fl_tint", xoffset: 1.0725, yoffset: 0.5132, zoffset: 2.023, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/wheel_fr", tintableItemModel: "cityvehicles:cv_bummer_ev/wheel_fr_tint", xoffset: -1.0725, yoffset: 0.5132, zoffset: 2.023, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/wheel_rl", tintableItemModel: "cityvehicles:cv_bummer_ev/wheel_rl_tint", xoffset: 1.0725, yoffset: 0.5132, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/wheel_rr", tintableItemModel: "cityvehicles:cv_bummer_ev/wheel_rr_tint", xoffset: -1.0725, yoffset: 0.5132, zoffset: -1.785, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_bummer_ev/steering", xoffset: 0.3942, yoffset: 1.4354, zoffset: 0.9223, rotationOffset: 0.0, scale: 2.38, nativeTransform: true, paintable: false }
+    ]
+  }
+}

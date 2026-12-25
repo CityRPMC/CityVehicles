@@ -1,6 +1,6 @@
 {
   id: "cv_jetski"
-  displayName: "WaveRunner Sport Jetski"
+  displayName: "Sea-Don't"
   typeId: "boat"
   iconItemModel: "cityvehicles:cv_jetski/body"
   price: 18500.0
@@ -24,7 +24,7 @@
     scale: 1.65
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_jetski/body", tintableItemModel: "cityvehicles:cv_jetski/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: true }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_jetski/steering", xoffset: 0.0, yoffset: 0.7837, zoffset: 0.5156, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_jetski/steering", xoffset: 0.0, yoffset: 0.9539, zoffset: 0.6806, rotationOffset: 0.0, scale: 1.65, nativeTransform: true, paintable: false }
     ]
   }
 }

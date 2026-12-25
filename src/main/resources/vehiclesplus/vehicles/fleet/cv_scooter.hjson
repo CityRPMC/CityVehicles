@@ -1,6 +1,6 @@
 {
   id: "cv_scooter"
-  displayName: "Urban Classic Scooter"
+  displayName: "Apex Classic Scooter"
   typeId: "bike"
   iconItemModel: "cityvehicles:cv_scooter/body"
   price: 5200.0
@@ -24,9 +24,9 @@
     scale: 1.4
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/body", tintableItemModel: "cityvehicles:cv_scooter/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_fl", tintableItemModel: "cityvehicles:cv_scooter/wheel_fl_tint", xoffset: 0.0, yoffset: 0.2275, zoffset: 0.9275, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_rl", tintableItemModel: "cityvehicles:cv_scooter/wheel_rl_tint", xoffset: 0.0, yoffset: 0.2275, zoffset: -0.84, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/steering", xoffset: 0.0, yoffset: 0.8925, zoffset: 0.7525, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_fl", tintableItemModel: "cityvehicles:cv_scooter/wheel_fl_tint", xoffset: 0.0, yoffset: 0.21, zoffset: 0.9275, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/wheel_rl", tintableItemModel: "cityvehicles:cv_scooter/wheel_rl_tint", xoffset: 0.0, yoffset: 0.21, zoffset: -0.7875, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_scooter/steering", xoffset: 0.0, yoffset: 0.91, zoffset: 0.77, rotationOffset: 0.0, scale: 1.4, nativeTransform: true, paintable: false }
     ]
   }
 }

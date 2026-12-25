@@ -71,7 +71,7 @@ class Feature3RenderingCustomizationBayTest {
                 }
             }
         }
-        assertTrue(zipBytes < 2L * 1024L * 1024L, "Pack zip must stay under 2 MB, got " + zipBytes);
+        assertTrue(zipBytes < 5L * 1024L * 1024L, "Pack zip must stay under 5 MB, got " + zipBytes);
 
         int wheelTintModels = 0;
         int wheelTintItems = 0;

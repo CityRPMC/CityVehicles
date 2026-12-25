@@ -1,6 +1,6 @@
 {
   id: "cv_prop_plane"
-  displayName: "Skyline 172 Prop Plane"
+  displayName: "Sessna 172"
   typeId: "plane"
   iconItemModel: "cityvehicles:cv_prop_plane/body"
   price: 165000.0
@@ -29,11 +29,11 @@
     scale: 2.65
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/body", tintableItemModel: "cityvehicles:cv_prop_plane/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fl", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_fl_tint", xoffset: 0.9275, yoffset: 0.2981, zoffset: 0.1325, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fr", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_fr_tint", xoffset: -0.9275, yoffset: 0.2981, zoffset: 0.1325, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_rl", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_rl_tint", xoffset: 0.0, yoffset: 0.2981, zoffset: 2.3519, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/steering", xoffset: 0.3975, yoffset: 1.2587, zoffset: 1.2587, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
-      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/propeller", xoffset: 0.0, yoffset: 1.1262, zoffset: 2.9564, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fl", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_fl_tint", xoffset: 0.8612, yoffset: 0.2567, zoffset: 0.4637, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_fr", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_fr_tint", xoffset: -0.8612, yoffset: 0.2567, zoffset: 0.4637, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/wheel_rl", tintableItemModel: "cityvehicles:cv_prop_plane/wheel_rl_tint", xoffset: 0.0, yoffset: 0.2402, zoffset: 2.5175, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/steering", xoffset: 0.2816, yoffset: 1.1925, zoffset: 1.4244, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
+      { id: "propeller", role: PROPELLER, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_prop_plane/propeller", xoffset: 0.0, yoffset: 1.1262, zoffset: 3.2131, rotationOffset: 0.0, scale: 2.65, nativeTransform: true, paintable: false }
     ]
   }
 }
