@@ -58,8 +58,8 @@ public final class VehiclesPlusMigrator {
     private static final int DEFAULT_LEATHER_RGB = 0xA06540;
 
     /**
-     * Explicit consolidation mapping from all 90 active legacy VehiclesPlus model IDs
-     * (case-insensitive lookup via lower-case keys) to the 34 CityVehicles v1.13 studio templates.
+     * Explicit consolidation mapping from all 104 legacy VehiclesPlus model IDs on prod
+     * (case-insensitive lookup via lower-case keys) to the CityVehicles fleet templates.
      */
     public static final Map<String, String> CONSOLIDATED_MODEL_MAP = createConsolidatedModelMap();
 
@@ -100,6 +100,7 @@ public final class VehiclesPlusMigrator {
         m.put("bulgogi-supersport", "cv_hypercar");
         m.put("limbo-aventura", "cv_lamborghini");
         m.put("lamborghini_countach_1985", "cv_countach");
+        m.put("lamborghini_diablo_vt", "cv_lamborghini");
         m.put("lamborghini_murcielago_2005", "cv_lamborghini");
         m.put("cyber-duck", "cv_cybertruck");
         m.put("ferrari_f50_1995", "cv_supercar");
@@ -116,7 +117,7 @@ public final class VehiclesPlusMigrator {
         m.put("g-sun-kitty", "cv_kitty_coupe");
         m.put("g-sun-skyview", "cv_skyview");
         m.put("bmw_e30_1985", "cv_e30");
-        m.put("gnw-e92", "cv_sport_coupe");
+        m.put("gnw-e92", "cv_m4");
         m.put("gnw-m4", "cv_m4");
         m.put("nissan_skyline_r34_gt_r", "cv_skyview");
         m.put("toyota_ae86_trueno", "cv_sport_coupe");
@@ -126,6 +127,8 @@ public final class VehiclesPlusMigrator {
         // Sedans & Hatchbacks
         m.put("donda-civil", "cv_civil");
         m.put("toyauto-crayola", "cv_crayola");
+        m.put("toyota_ae92", "cv_crayola");
+        m.put("toyota_corolla_ae82", "cv_crayola");
         m.put("g-sun-centre", "cv_centre");
         m.put("funguy-geneva", "cv_geneva");
         m.put("warszawa", "cv_sedan");
@@ -137,8 +140,10 @@ public final class VehiclesPlusMigrator {
         m.put("suzuki_baleno_esteem_1998", "cv_sedan");
         m.put("mini-goober", "cv_mini_goober");
         m.put("hauty-c3", "cv_hatchback");
+        m.put("chevrolet_chevette_coupe_1976", "cv_hatchback");
         m.put("opel_astra_f", "cv_hatchback");
         m.put("volkswagen_gol_2000_gti_1999", "cv_hatchback");
+        m.put("volkswagen_golf_1997", "cv_hatchback");
         // Classic Cruisers
         m.put("chubby-belair", "cv_classic_cruiser");
         m.put("vintage-vehicle", "cv_classic_cruiser");
@@ -147,6 +152,7 @@ public final class VehiclesPlusMigrator {
         m.put("chrysler_imperial_lebaron_1971", "cv_classic_cruiser");
         m.put("chrysler_saratoga_1960", "cv_classic_cruiser");
         m.put("dodge_monaco_1974", "cv_classic_cruiser");
+        m.put("mercedes_benz_w113_1963", "cv_classic_cruiser");
         m.put("plymouth_fury_sedan_1972", "cv_classic_cruiser");
         m.put("ford_galaxie_sedan_1966", "cv_classic_cruiser");
         // Pickups, Vans & Utility
@@ -154,26 +160,34 @@ public final class VehiclesPlusMigrator {
         m.put("fjord-raptor", "cv_raptor");
         m.put("kei_truck", "cv_keybox");
         m.put("opel_campo_cab", "cv_pickup");
+        m.put("toyota_pickup", "cv_pickup");
         m.put("van", "cv_delivery_van");
         m.put("postman-car", "cv_delivery_van");
         m.put("ford_courier_van_1999", "cv_delivery_van");
+        m.put("ford_e_series_econoline_1986", "cv_delivery_van");
         m.put("volkswagen_transporter_t1", "cv_delivery_van");
+        m.put("volkswagen_transporter_t4", "cv_delivery_van");
         m.put("mercedes_benz_mb100_1988", "cv_delivery_van");
         m.put("opel_astra_f_delvan", "cv_delivery_van");
         m.put("forklift", "cv_forklift");
         m.put("flatbed_truck_1938", "cv_tow_truck");
         m.put("truck", "cv_box_truck");
         m.put("rubbish_truck", "cv_garbage_truck");
-        // Emergency, Limo, Marine & Aircraft
+        // Emergency, Limo, Marine, Aircraft & Legacy Examples
         m.put("police-car", "cv_police");
         m.put("ambulance", "cv_ambulance");
         m.put("fire-engine", "cv_fire_truck");
+        m.put("gmc_fire_truck", "cv_fire_truck");
+        m.put("new_york_taxi_2005", "cv_taxi");
         m.put("limousine", "cv_limousine");
         m.put("boat", "cv_speedboat");
         m.put("plane-v1", "cv_prop_plane");
         m.put("plane-v2", "cv_prop_plane");
         m.put("vestra", "cv_vestra");
         m.put("private-jet", "cv_private_jet");
+        m.put("examplehelicopter", "cv_helicopter");
+        m.put("examplehovercraft", "cv_speedboat");
+        m.put("exampletank", "cv_bummer_ev");
         return Map.copyOf(m);
     }
 

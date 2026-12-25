@@ -843,13 +843,21 @@ class CityVehiclesTest {
         Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
         new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
 
-        // Verify exact 90 active legacy VehiclesPlus models map cleanly to bundled v1.13 cv_* studio templates
-        assertEquals(90, VehiclesPlusMigrator.CONSOLIDATED_MODEL_MAP.size(),
-                "Expected all 90 active VehiclesPlus model IDs in CONSOLIDATED_MODEL_MAP");
+        // Verify all 104 legacy VehiclesPlus models on prod map cleanly to bundled cv_* fleet templates
+        assertEquals(104, VehiclesPlusMigrator.CONSOLIDATED_MODEL_MAP.size(),
+                "Expected all 104 prod VehiclesPlus model IDs in CONSOLIDATED_MODEL_MAP");
         for (var entry : VehiclesPlusMigrator.CONSOLIDATED_MODEL_MAP.entrySet()) {
             assertTrue(registry.containsKey(entry.getValue()),
                     "Legacy model '" + entry.getKey() + "' mapped to missing template '" + entry.getValue() + "'");
         }
+
+        // Verify newly added legacy mappings and gnw-e92 -> cv_m4 remap
+        assertEquals("cv_m4", VehiclesPlusMigrator.resolveConsolidatedTemplateId("gnw-e92"));
+        assertEquals("cv_taxi", VehiclesPlusMigrator.resolveConsolidatedTemplateId("new_york_taxi_2005"));
+        assertEquals("cv_lamborghini", VehiclesPlusMigrator.resolveConsolidatedTemplateId("lamborghini_diablo_vt"));
+        assertEquals("cv_crayola", VehiclesPlusMigrator.resolveConsolidatedTemplateId("toyota_ae92"));
+        assertEquals("cv_helicopter", VehiclesPlusMigrator.resolveConsolidatedTemplateId("ExampleHelicopter"));
+        assertEquals("cv_bummer_ev", VehiclesPlusMigrator.resolveConsolidatedTemplateId("ExampleTank"));
 
         // Verify user-specified IRL mappings
         assertEquals("cv_contester", VehiclesPlusMigrator.resolveConsolidatedTemplateId("MOGG-Contester"));
