@@ -16,9 +16,25 @@ import java.util.Set;
  */
 public final class SystemDoctor {
 
+    public enum HookState {
+        HOOKED,
+        NOT_INSTALLED,
+        FAILED
+    }
+
+    public record HookDetail(HookState state, String reason) {
+        public static final HookDetail HOOKED = new HookDetail(HookState.HOOKED, null);
+        public static final HookDetail NOT_INSTALLED = new HookDetail(HookState.NOT_INSTALLED, null);
+
+        public static HookDetail failed(String reason) {
+            return new HookDetail(HookState.FAILED, reason != null && !reason.isBlank() ? reason : "hook failed");
+        }
+    }
+
     public record DoctorReport(
             String pluginVersion,
             Map<String, Boolean> integrations,
+            Map<String, HookDetail> hookDetails,
             int templatesCount,
             int ownedCount,
             int activeCount,
@@ -27,9 +43,30 @@ public final class SystemDoctor {
             int agreementsCount,
             int openTicketsCount,
             long dbBytes,
+            int schemaVersion,
+            int pendingWrites,
             List<String> orphanedVehiclePlatesOrIds,
             List<String> warnings
-    ) {}
+    ) {
+        public DoctorReport(
+                String pluginVersion,
+                Map<String, Boolean> integrations,
+                int templatesCount,
+                int ownedCount,
+                int activeCount,
+                int impoundedCount,
+                int garagesCount,
+                int agreementsCount,
+                int openTicketsCount,
+                long dbBytes,
+                List<String> orphanedVehiclePlatesOrIds,
+                List<String> warnings
+        ) {
+            this(pluginVersion, integrations, Map.of(), templatesCount, ownedCount, activeCount,
+                    impoundedCount, garagesCount, agreementsCount, openTicketsCount, dbBytes, 0, 0,
+                    orphanedVehiclePlatesOrIds, warnings);
+        }
+    }
 
     private SystemDoctor() {}
 
@@ -45,9 +82,32 @@ public final class SystemDoctor {
             long dbBytes,
             FileConfiguration config
     ) {
+        return collect(pluginVersion, integrations, Map.of(), registeredTemplateIds, ownedVehicles,
+                activeCount, garagesCount, agreementsCount, openTicketsCount, dbBytes, 0, 0, config);
+    }
+
+    public static DoctorReport collect(
+            String pluginVersion,
+            Map<String, Boolean> integrations,
+            Map<String, HookDetail> hookDetails,
+            Set<String> registeredTemplateIds,
+            Collection<OwnedVehicle> ownedVehicles,
+            int activeCount,
+            int garagesCount,
+            int agreementsCount,
+            int openTicketsCount,
+            long dbBytes,
+            int schemaVersion,
+            int pendingWrites,
+            FileConfiguration config
+    ) {
         Map<String, Boolean> safeIntegrations = new LinkedHashMap<>();
         if (integrations != null) {
             safeIntegrations.putAll(integrations);
+        }
+        Map<String, HookDetail> safeDetails = new LinkedHashMap<>();
+        if (hookDetails != null) {
+            safeDetails.putAll(hookDetails);
         }
         int ownedCount = 0;
         int impoundedCount = 0;
@@ -83,6 +143,11 @@ public final class SystemDoctor {
                 warnings.add("integrations.citypolice.require-on-duty is true, but CityPolice is not hooked.");
             }
         }
+        for (Map.Entry<String, HookDetail> e : safeDetails.entrySet()) {
+            if (e.getValue() != null && e.getValue().state() == HookState.FAILED) {
+                warnings.add("Hook '" + e.getKey() + "' failed: " + e.getValue().reason());
+            }
+        }
         if (!orphaned.isEmpty()) {
             warnings.add(orphaned.size() + " owned vehicle(s) reference an unregistered template ID.");
         }
@@ -90,6 +155,7 @@ public final class SystemDoctor {
         return new DoctorReport(
                 pluginVersion != null ? pluginVersion : "unknown",
                 safeIntegrations,
+                safeDetails,
                 registeredTemplateIds != null ? registeredTemplateIds.size() : 0,
                 ownedCount,
                 Math.max(0, activeCount),
@@ -98,6 +164,8 @@ public final class SystemDoctor {
                 Math.max(0, agreementsCount),
                 Math.max(0, openTicketsCount),
                 Math.max(0L, dbBytes),
+                Math.max(0, schemaVersion),
+                Math.max(0, pendingWrites),
                 List.copyOf(orphaned),
                 List.copyOf(warnings)
         );
@@ -105,33 +173,47 @@ public final class SystemDoctor {
 
     public static List<String> formatReportLines(DoctorReport report) {
         List<String> lines = new ArrayList<>();
-        lines.add("<aqua>═══ CityVehicles Doctor v" + report.pluginVersion() + " ═══</aqua>");
+        lines.add("<#ffaa00><b>CityVehicles Doctor v" + report.pluginVersion() + "</b></#ffaa00>");
         lines.add(String.format(Locale.US,
-                "<gray>Fleet:</gray> <gold>%d</gold> templates | <white>%d</white> owned (<aqua>%d</aqua> active, <red>%d</red> impounded) | <white>%d</white> garages",
+                "<gray>Fleet:</gray> <#ccccff>%d</#ccccff> templates | <#ccccff>%d</#ccccff> owned (<#ccffcc>%d</#ccffcc> active, <#ffcccc>%d</#ffcccc> impounded) | <#ccccff>%d</#ccccff> garages",
                 report.templatesCount(), report.ownedCount(), report.activeCount(), report.impoundedCount(), report.garagesCount()));
+        String schemaSuffix = report.schemaVersion() > 0 ? " (schema v" + report.schemaVersion() + ")" : "";
+        String queueSuffix = report.pendingWrites() > 0 ? " | queued: " + report.pendingWrites() : "";
         lines.add(String.format(Locale.US,
-                "<gray>Economy & DB:</gray> <white>%d</white> active rentals | <yellow>%d</yellow> open tickets | SQLite <gold>%s</gold>",
-                report.agreementsCount(), report.openTicketsCount(), formatBytes(report.dbBytes())));
+                "<gray>Economy & DB:</gray> <#ccccff>%d</#ccccff> active rentals | <#ccccff>%d</#ccccff> open tickets | SQLite <#ccccff>%s</#ccccff>%s%s",
+                report.agreementsCount(), report.openTicketsCount(), formatBytes(report.dbBytes()), schemaSuffix, queueSuffix));
 
         StringBuilder hooked = new StringBuilder();
-        for (Map.Entry<String, Boolean> e : report.integrations().entrySet()) {
-            if (!hooked.isEmpty()) hooked.append(" <dark_gray>|</dark_gray> ");
-            hooked.append(Boolean.TRUE.equals(e.getValue())
-                    ? "<green>✔ " + e.getKey() + "</green>"
-                    : "<dark_gray>✖ " + e.getKey() + "</dark_gray>");
+        if (!report.hookDetails().isEmpty()) {
+            for (Map.Entry<String, HookDetail> e : report.hookDetails().entrySet()) {
+                if (!hooked.isEmpty()) hooked.append(" <dark_gray>|</dark_gray> ");
+                HookDetail d = e.getValue() != null ? e.getValue() : HookDetail.NOT_INSTALLED;
+                hooked.append(switch (d.state()) {
+                    case HOOKED -> "<#ccffcc>✔ " + e.getKey() + "</#ccffcc>";
+                    case FAILED -> "<#ffcccc>✖ " + e.getKey() + " (FAILED)</#ffcccc>";
+                    case NOT_INSTALLED -> "<dark_gray>○ " + e.getKey() + "</dark_gray>";
+                });
+            }
+        } else {
+            for (Map.Entry<String, Boolean> e : report.integrations().entrySet()) {
+                if (!hooked.isEmpty()) hooked.append(" <dark_gray>|</dark_gray> ");
+                hooked.append(Boolean.TRUE.equals(e.getValue())
+                        ? "<#ccffcc>✔ " + e.getKey() + "</#ccffcc>"
+                        : "<dark_gray>✖ " + e.getKey() + "</dark_gray>");
+            }
         }
         lines.add("<gray>Hooks:</gray> " + hooked);
 
         if (!report.orphanedVehiclePlatesOrIds().isEmpty()) {
             String sample = String.join(", ", report.orphanedVehiclePlatesOrIds().stream().limit(5).toList());
-            lines.add("<yellow>Orphaned templates:</yellow> <white>" + sample
-                    + (report.orphanedVehiclePlatesOrIds().size() > 5 ? " ..." : "") + "</white>");
+            lines.add("<#ffaa00>Orphaned templates:</#ffaa00> <#ccccff>" + sample
+                    + (report.orphanedVehiclePlatesOrIds().size() > 5 ? " ..." : "") + "</#ccccff>");
         }
         if (report.warnings().isEmpty()) {
-            lines.add("<green>✔ All checks healthy — zero warnings.</green>");
+            lines.add("<#ccffcc>All checks healthy.</#ccffcc>");
         } else {
             for (String w : report.warnings()) {
-                lines.add("<red>⚠ " + w + "</red>");
+                lines.add("<#ffcccc>⚠ " + w + "</#ffcccc>");
             }
         }
         return lines;

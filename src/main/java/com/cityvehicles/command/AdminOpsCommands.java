@@ -286,21 +286,55 @@ final class AdminOpsCommands {
                         Placeholder.unparsed("name", tpl.displayName()), Placeholder.unparsed("p", target.getName())));
             }
             case "migrate" -> {
-                Path vpDir = args.length > 1 ? Path.of(args[1]) : dataFolder.resolve("../VehiclesPlus").normalize();
-                Path vpDb = args.length > 2 ? Path.of(args[2]) : vpDir.resolve("data.db");
+                boolean dryRun = false;
+                List<String> pos = new ArrayList<>();
+                for (int i = 1; i < args.length; i++) {
+                    if ("--dry-run".equalsIgnoreCase(args[i]) || "dry-run".equalsIgnoreCase(args[i])) {
+                        dryRun = true;
+                    } else {
+                        pos.add(args[i]);
+                    }
+                }
+                Path vpDir = !pos.isEmpty() ? Path.of(pos.get(0)) : dataFolder.resolve("../VehiclesPlus").normalize();
+                Path vpDb = pos.size() > 1 ? Path.of(pos.get(1)) : vpDir.resolve("data.db");
+                VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
+                if (dryRun) {
+                    sender.sendMessage(MM.deserialize("<gray>Running read-only VehiclesPlus migration dry-run on <#ccccff>" + vpDb.getFileName() + "</#ccccff>..."));
+                    try {
+                        var dry = migrator.dryRunMigration(vpDb, vehicleManager.getTemplateRegistryMap().keySet());
+                        sender.sendMessage(MM.deserialize("<#ffaa00><b>VehiclesPlus Dry-Run Audit (" + dry.durationMs() + "ms)</b></#ffaa00>"));
+                        sender.sendMessage(MM.deserialize("<gray>Vehicles:</gray> <#ccccff>" + dry.totalVehicles()
+                                + "</#ccccff> | <gray>Garages:</gray> <#ccccff>" + dry.activeGarages()
+                                + "</#ccccff> active (<gray>" + dry.emptyGaragesSkipped() + " empty skipped</gray>)"));
+                        sender.sendMessage(MM.deserialize("<gray>Trunks:</gray> <#ccccff>" + dry.vehiclesWithTrunkItems()
+                                + "</#ccccff> vehicles holding <#ccccff>" + dry.totalTrunkItemSlots() + "</#ccccff> occupied slot(s)"));
+                        if (!dry.unmappedLegacyModels().isEmpty()) {
+                            sender.sendMessage(MM.deserialize("<#ffcccc>Unmapped models:</#ffcccc> <#ccccff>" + dry.unmappedLegacyModels() + "</#ccccff>"));
+                        } else {
+                            sender.sendMessage(MM.deserialize("<#ccffcc>All legacy models map to registered templates.</#ccffcc>"));
+                        }
+                        if (!dry.duplicatePlates().isEmpty()) {
+                            sender.sendMessage(MM.deserialize("<#ffaa00>Duplicate plates:</#ffaa00> <#ccccff>" + String.join(", ", dry.duplicatePlates().stream().limit(10).toList()) + "</#ccccff>"));
+                        }
+                        sender.sendMessage(MM.deserialize("<gray>Zero bytes written to CityVehicles data.db.</gray>"));
+                    } catch (Exception e) {
+                        sender.sendMessage(MM.deserialize("<#ffcccc>Dry-run failed: <err>",
+                                Placeholder.unparsed("err", String.valueOf(e.getMessage()))));
+                    }
+                    return true;
+                }
                 sender.sendMessage(MM.deserialize("<gray>Starting VehiclesPlus migration..."));
                 try {
-                    VehiclesPlusMigrator migrator = new VehiclesPlusMigrator();
                     var report = migrator.migrateAll(vpDir, vpDb, databaseManager, vehicleManager.getTemplateRegistryMap());
                     migrator.loadRims(plugin.getClass().getClassLoader(), dataFolder, vpDir, vehicleManager.getRimRegistryMap());
                     vehicleManager.loadFromDatabase();
                     sender.sendMessage(MM.deserialize(String.format(
-                            "<green>✔ Migration Complete in %dms: <gold>%d</gold> Templates, <gold>%d</gold> Owned Vehicles, <gold>%d</gold> Active Garages (<gray>%d empty skipped</gray>)!",
+                            "<#ccffcc>Migration complete in %dms: <#ccccff>%d</#ccccff> templates, <#ccccff>%d</#ccccff> vehicles, <#ccccff>%d</#ccccff> active garages (<gray>%d empty skipped</gray>).",
                             report.durationMs(), report.templatesImported(), report.vehiclesMigrated(),
                             report.garagesMigrated(), report.emptyGaragesSkipped()
                     )));
                 } catch (Exception e) {
-                    sender.sendMessage(MM.deserialize("<red>Migration error: <err>",
+                    sender.sendMessage(MM.deserialize("<#ffcccc>Migration error: <err>",
                             Placeholder.unparsed("err", String.valueOf(e.getMessage()))));
                 }
             }
@@ -387,20 +421,22 @@ final class AdminOpsCommands {
 
     private void handleDoctor(CommandSender sender) {
         Map<String, Boolean> hooks = new LinkedHashMap<>();
-        hooks.put("Vault", economy != null && economy.isAvailable());
-        hooks.put("PlaceholderAPI", isPluginEnabled("PlaceholderAPI"));
-        hooks.put("WorldGuard", worldGuardBridge != null && worldGuardBridge.isWorldGuardHooked());
-        hooks.put("Floodgate", FloodgateBridge.isAvailable());
-        hooks.put("ModelEngine", isPluginEnabled("ModelEngine"));
-        hooks.put("MarriagePaper", marriageBridge != null && marriageBridge.isAvailable());
-        hooks.put("CityPolice", policeBridge != null && policeBridge.isAvailable());
-        hooks.put("CityTaxes", taxesBridge != null && taxesBridge.isAvailable());
-        hooks.put("CityCorp", corpBridge != null && corpBridge.isAvailable());
-        hooks.put("CityHealth", healthBridge != null && healthBridge.isAvailable());
-        hooks.put("Minetorio", minetorioBridge != null && minetorioBridge.isAvailable());
-        hooks.put("CityRealty", realtyBridge != null && realtyBridge.isAvailable());
-        hooks.put("CityTravel", cityTravelBridge != null && cityTravelBridge.isAvailable());
-        hooks.put("Pl3xMap", isPluginEnabled("Pl3xMap"));
+        Map<String, SystemDoctor.HookDetail> details = new LinkedHashMap<>();
+        recordHook(hooks, details, "Vault", isPluginEnabled("Vault"), economy != null && economy.isAvailable(), "Vault");
+        recordHook(hooks, details, "PlaceholderAPI", isPluginEnabled("PlaceholderAPI"), isPluginEnabled("PlaceholderAPI"), "PlaceholderAPI");
+        recordHook(hooks, details, "Nexo", isPluginEnabled("Nexo"), isPluginEnabled("Nexo"), "Nexo");
+        recordHook(hooks, details, "WorldGuard", isPluginEnabled("WorldGuard"), worldGuardBridge != null && worldGuardBridge.isWorldGuardHooked(), "WorldGuard");
+        recordHook(hooks, details, "Floodgate", isPluginEnabled("floodgate"), com.cityvehicles.integration.FloodgateBridge.isAvailable(), "Floodgate");
+        recordHook(hooks, details, "ModelEngine", isPluginEnabled("ModelEngine"), isPluginEnabled("ModelEngine"), "ModelEngine");
+        recordHook(hooks, details, "MarriagePaper", isPluginEnabled("MarriagePaper"), marriageBridge != null && marriageBridge.isAvailable(), "CityMarriage");
+        recordHook(hooks, details, "CityPolice", isPluginEnabled("CityPolice"), policeBridge != null && policeBridge.isAvailable(), "CityPolice");
+        recordHook(hooks, details, "CityTaxes", isPluginEnabled("CityTaxes"), taxesBridge != null && taxesBridge.isAvailable(), "CityTaxes");
+        recordHook(hooks, details, "CityCorp", isPluginEnabled("CityCorp"), corpBridge != null && corpBridge.isAvailable(), "CityCorp");
+        recordHook(hooks, details, "CityHealth", isPluginEnabled("CityHealth"), healthBridge != null && healthBridge.isAvailable(), "CityHealth");
+        recordHook(hooks, details, "Minetorio", isPluginEnabled("Minetorio"), minetorioBridge != null && minetorioBridge.isAvailable(), "Minetorio");
+        recordHook(hooks, details, "CityRealty", isPluginEnabled("CityRealty"), realtyBridge != null && realtyBridge.isAvailable(), "CityRealty");
+        recordHook(hooks, details, "CityTravel", isPluginEnabled("CityTravel"), cityTravelBridge != null && cityTravelBridge.isAvailable(), "CityTravel");
+        recordHook(hooks, details, "Pl3xMap", isPluginEnabled("Pl3xMap"), isPluginEnabled("Pl3xMap"), "Pl3xMap");
 
         int openTickets = 0;
         if (ticketManager != null) {
@@ -414,6 +450,7 @@ final class AdminOpsCommands {
         var report = SystemDoctor.collect(
                 plugin != null ? plugin.getPluginMeta().getVersion() : "1.18",
                 hooks,
+                details,
                 vehicleManager.getTemplateRegistryMap().keySet(),
                 vehicleManager.getAllOwnedVehicles(),
                 vehicleManager.getActiveVehicles().size(),
@@ -421,10 +458,31 @@ final class AdminOpsCommands {
                 transferManager != null ? transferManager.getActiveTransfers().size() : 0,
                 openTickets,
                 databaseManager != null ? databaseManager.getDatabaseFileSizeBytes() : 0L,
+                databaseManager != null ? databaseManager.getSchemaVersion() : 0,
+                databaseManager != null ? databaseManager.getPendingWriteCount() : 0,
                 plugin != null ? plugin.getConfig() : null
         );
         for (String line : SystemDoctor.formatReportLines(report)) {
             sender.sendMessage(MM.deserialize(line));
+        }
+    }
+
+    private static void recordHook(
+            Map<String, Boolean> hooks,
+            Map<String, SystemDoctor.HookDetail> details,
+            String displayName,
+            boolean pluginInstalled,
+            boolean hooked,
+            String loggerKey
+    ) {
+        hooks.put(displayName, hooked);
+        if (hooked) {
+            details.put(displayName, SystemDoctor.HookDetail.HOOKED);
+        } else if (pluginInstalled) {
+            String err = com.cityvehicles.integration.BridgeLogger.getLastFailure(loggerKey);
+            details.put(displayName, SystemDoctor.HookDetail.failed(err != null ? err : "plugin enabled but hook returned false"));
+        } else {
+            details.put(displayName, SystemDoctor.HookDetail.NOT_INSTALLED);
         }
     }
 

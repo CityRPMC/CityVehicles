@@ -2,50 +2,46 @@
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+ (Java 25)**.
 
-## Production Fleet (39 Blockbench Studio Vehicles)
+## Fleet (39 Blockbench Studio Vehicles)
 
-All 39 fleet vehicles ship with seamless pixel-art atlases, curved wheel arches, solid alloy rims, sculpted interiors, elevated F1 windshield sightlines, custom 16×16 key icons, live RGB body tinting, and **11 GPU-animated VIP FX wraps** (`magma`, `inferno`, `frost`, `gold`, `sunset`, `checkmate`, `aurora`, `sakura`, `neon`, `toxic`, **`kitty`** — `429` animated wrap models total).
+All 39 vehicles ship with seamless pixel-art atlases, curved wheel arches, solid alloy rims, sculpted interiors, custom 16×16 key icons, live RGB tinting, and **11 GPU-animated VIP FX wraps** (`magma`, `inferno`, `frost`, `gold`, `sunset`, `checkmate`, `aurora`, `sakura`, `neon`, `toxic`, `kitty`).
 
 | Category | Vehicles |
 | :--- | :--- |
-| **Emergency & City Service** | `cv_police`, `cv_police_heli`, `cv_ambulance`, `cv_fire_truck`, `cv_taxi`, `cv_city_bus`, `cv_garbage_truck`, `cv_dump_truck`, `cv_tow_truck` |
-| **Supercars & Performance** | `cv_lamborghini`, `cv_hypercar`, `cv_supercar`, `cv_porsche`, `cv_sport_coupe`, `cv_kitty_coupe` (Hello Kitty Skyline), `cv_muscle` |
+| **Emergency & Service** | `cv_police`, `cv_police_heli`, `cv_ambulance`, `cv_fire_truck`, `cv_taxi`, `cv_city_bus`, `cv_garbage_truck`, `cv_dump_truck`, `cv_tow_truck` |
+| **Supercars & Performance** | `cv_lamborghini`, `cv_hypercar`, `cv_supercar`, `cv_porsche`, `cv_sport_coupe`, `cv_kitty_coupe`, `cv_muscle` |
 | **Everyday & Luxury** | `cv_sedan`, `cv_luxury_sedan`, `cv_hatchback`, `cv_classic_cruiser`, `cv_luxury_suv`, `cv_gwagon`, `cv_limousine` |
 | **Trucks, Utility & Off-Road** | `cv_cybertruck`, `cv_pickup`, `cv_offroad_jeep`, `cv_delivery_van`, `cv_box_truck`, `cv_forklift`, `cv_atv` |
-| **Bikes & Micromobility** | `cv_sportbike`, `cv_scooter`, `cv_bicycle` |
+| **Bikes** | `cv_sportbike`, `cv_scooter`, `cv_bicycle` |
 | **Aircraft** | `cv_helicopter`, `cv_prop_plane`, `cv_private_jet` |
 | **Marine** | `cv_speedboat`, `cv_jetski`, `cv_yacht` |
 
 ## Key Features
-- **Strict Ownership & Sharing** — owner-only driving by default, per-vehicle shared drivers (`/v share`, GUI picker), corporate fleet garages (`corp:<name>`), key generation invalidation (`/v rekey`), and optional **CityMarriage (`MarriagePaper`)** spouse auto-sharing (`ownership.share-with-spouse: false`).
-- **4-Component Repair & Minetorio Crafting API (v1.17–v1.18)** — timed channeling repairs for `Engine`, `Body`, `Tires`, and `Battery`, hood-open engine requirement, mechanic speed/bonus multipliers, Minetorio Spare Parts support, and `VehicleCraftingApi` (`Bukkit.getServicesManager()`). Full Service overhauls and Insurance Claims restore all 4 subsystems.
-- **P2P Anti-Scam Contracts** — rentals, leases, and financing (`/v contract`) with vehicle fingerprinting, escrowed deposits, damage deductions, title locking, auto-rekeying, and clickable chat `[✔ Accept]` / `[✖ Decline]` buttons.
-- **Cruise Control / Speed Limiter** — `/v cruise [kmh|off]` locks target speed or caps throttle below CityRP speed cameras with a live `[CRUISE <kmh>]` HUD badge; cancels automatically on brake, Spacebar, or driver dismount.
-- **Upgraded GUIs** — Garage **fixed 2-row bottom bar** (Tickets, Contracts, Dealership, Fuel Shop, Handbook, Driver Prefs + Prev, Filter, Switch Garage, Store All Active, Sort, Next), 4-part health & **Odometer** lore, Shift+Left **Locate**; Dealership **sort** & **search** (`/v shop <query>`); Dashboard **hood, doors, signals, engine, unit-aware cruise, dump bed, diagnostics + odometer, Radio Station Picker, Access & Keys (Spouse status + Re-Key), Driver Prefs & FX Wrap Picker** (all 11 wraps incl. `kitty`).
-- **Tickets, Contracts, Access, Radio & Driver Prefs GUIs** — `/v tickets` (pay / Pay All / police waive), `/v contract` (accept / decline / pay / return / cancel), `/v shared gui` (shared drivers, lock toggle, live `MarriagePaper` spouse status, Re-Key), `/v radio` (pick station or personal mute respecting `radio.hearing-radius`), and `/v prefs` (**km/h ↔ mph**, `FULL/COMPACT/MINIMAL` HUD, personal radio mute — persisted in SQLite).
-- **Odometer & Lifecycle Safety** — persisted `odometer_km` per vehicle, optional disconnect grace-period auto-store (`limits.store-on-quit-minutes`), world-unload protection preserving persistent parking, and quit-time memory cleanup.
-- **Fuel Grade Safety, Luxury Tax & Economy Routing** — physical gas pumps enforce `GASOLINE` / `DIESEL` / `AVIATION_JET` compatibility (vehicles and partially-filled Jerrycans) and route revenue to optional `CityCorp` owners (`corp:<name>`) or `CityTaxes` (`route-fuel-to-treasury`, `route-rentals-to-treasury`, opt-in periodic `vehicle-tax-enabled`). Jerrycans support `Shift + Right-Click` full pours.
-- **Ops, Diagnostics & CI** — `/cvadmin doctor` (hook checks, orphaned templates, config warnings, DB size), online safe SQLite snapshot via `/cvadmin backup` (`VACUUM INTO`), and GitHub Actions CI (`.github/workflows/ci.yml`) uploading the built JAR artifact on every push/PR.
-- **Smart Alerts, Find & Safe Item Delivery** — concise one-line join alerts (only when tickets, impounds, expiring reg/insurance, or urgent contracts exist), multi-vehicle `/v find` with distance & compass direction, clickable ticket/offer buttons, `/v decline`, and overflow-safe item drops (`giveItemOrDrop`).
-- **Configurable Messages** — bundled `messages.yml` (23 keys, `prefix`, `enable-minimessage` with legacy `&` fallback) wired across core command, fuel, mechanic, tax, backup, and listener flows.
-- **Articulated Native Rendering** — `ItemDisplay` rigs, stationary sleep culling, 48-block detail culling, optional ModelEngine blueprints, Floodgate Bedrock fallback, flatbed winch loading (`/v load`/`/v unload`), articulated dump beds (`/v dump`), headlight beams, 3D garage bays (`/v bay`), guided transit routes, and 10Hz MSPT-throttled ambient NPC traffic.
-- **Soft-Hooks** — Vault, PlaceholderAPI, ModelEngine, Nexo, WorldGuard, Floodgate, CityPolice, CityCorp, CityTaxes, CityHealth, and MarriagePaper.
+- **Ownership, Unified Smart Keys & Garages** — owner/shared/spouse/corp-garage access, key generation invalidation (`/v rekey`), personal/shared/`corp:<name>` garages, persistent scaled trunks, favorites, interactive chat search, and zero car stealing.
+- **Physics, Flight, Marine & Towing** — realistic land handling, MPH-standardized ActionBar HUD (`FULL` visual fuel bar, `COMPACT`, `MINIMAL`, `OFF`, max-2 prioritized badges), sky ceiling `300`, S-to-descend air control, flatbed winch loading, and driver preferences (`/v prefs`).
+- **Minetorio Repairs, Fuel & EV Charging** — dynamic 4-component (`Engine`, `Body`, `Tires`, `Battery`) repairs using Minetorio Spare Parts, unified `GASOLINE` fleet with stocked pumps & partial canisters, battery-powered EV chargers, artist-only paint (`cityvehicles.artist`), and craftable research-gated one-time wraps.
+- **Transfers, Rentals & Showrooms** — `/v transfer`, `/v temptransfer <player> <duration>` (`/v recall`, `/v return`, `/v transfers`), park-to-sell `/v forsale` showroom signboards (CityRealty per-plot cap), and CityCorp ChestShop bound-key sales with `TaxMan` revenue splits.
+- **Police Enforcement & Public Transit** — physical Nexo wheel clamps, manual citations synced with `CityPolice`, tow consent requests, impound lot rewards, auto prisoner loading, realistic plates + hoverable `/v plates`, cruiser `/v radar`, `CityTravel` + Pl3xMap live bus transit with low-TPS fallback, and verified `CityHealth` crash/pedestrian injury integration (`DiseaseQueue`).
+- **Audio & 50-Song OpenNBS Radio** — emergency-only sirens, custom horns, 5 radio stations including OpenNBS hits and Minecraft discs, plus personal radio/engine mutes.
+- **Ops, Migrations & Diagnostics** — async WAL SQLite with `schema_version` tracking, online `/cvadmin backup`, read-only `/cvadmin migrate --dry-run`, 3-state `/cvadmin doctor`, CityRP hex `messages.yml`, unified command registry, and paginated `/v help`.
 
 ## Commands
-- `/cv` (`/cityvehicles`, `/v`, `/vehicle`, `/vehicles`) — `<guide|garage|bay|shop [query]|fuel|paint|fx [wrap|none]|cruise [speed|off]|prefs [unit|hud|radio]|radio [station|off|mute]|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|shared [gui]|plate|contract [gui|list|...]|tickets [gui|list|pay]|insurance|register|engine|rekey|find [plate]|sell|accept|decline|mechanic|clamp|impound|release|loadprisoner>`
+- `/cv` (`/v`, `/vehicle`, `/vehicles`, `/cityvehicles`) — Run `/v help` for permission-filtered paginated help.
 - `/cvgarage` (`/cvg`, `/garage`, `/garages`) — `[open|create|delete|share|unshare|members|rename|transfer|addcar]`
-- `/cvfuel` (`/cvgas`, `/fuel`, `/gas`) — `[shop|fill]`
-- `/cvadmin` (`/cva`, `/vadmin`, `/vehicleadmin`, `/vehiclesadmin`) — `<spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|route|road|impoundzone|camera|audit|ticket|migrate|reload|calibrate|generatepack|impound|release|perf|stats|doctor|backup>`
+- `/cvfuel` (`/cvgas`, `/fuel`, `/gas`) — Admin-only `[shop|fill]`
+- `/cvadmin` (`/cva`, `/vadmin`, `/vehicleadmin`, `/vehiclesadmin`) — `<spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate [--dry-run]|reload|impound|release|perf|stats|doctor|backup>`
 
-### PlaceholderAPI (`%cityvehicles_*%`)
-- **Player / Offline:** `owned_count`, `active_count`, `impounded_count`, `garage_limit`, `tickets_count`, `tickets_owed`, `agreements_count`, `speed_unit`, `riding`
-- **Active Vehicle:** `speed`, `speed_preferred`, `odometer`, `odometer_mi`, `gear`, `cruise_speed`, `fuel`, `fuel_max`, `fuel_pct`, `health`, `health_max`, `health_pct`, `engine_health`, `body_health`, `tire_health`, `battery_health`, `name`, `plate`, `template`, `template_id`, `vipfx`, `locked`
+## Documentation
+- [Permissions & LuckPerms Guide](docs/PERMISSIONS.md)
+- [PlaceholderAPI Reference (`%cityvehicles_*%`)](docs/PLACEHOLDERS.md)
+- [Custom Models Guide](docs/CUSTOM_MODELS.md)
+- [VehiclesPlus Cutover & Rollback Checklist](docs/CUTOVER_CHECKLIST.md)
 
 ## Building from Source
-Requires **Java 25** (Gradle toolchain) and **Python 3.10+** (pure stdlib, no pip dependencies) to rebuild the resource pack.
+Requires **Java 25** (and **Python 3.10+** stdlib only to rebuild the resource pack).
 ```bash
-# Optional: rebuild src/main/resources/pack/CityVehicles-Pack.zip from assets_bbmodel/
-./gradlew buildResourcePack   # or: python3 scripts/build_default_pack.py
+# Optional: rebuild src/main/resources/pack/CityVehicles-Pack.zip
+./gradlew buildResourcePack
 
 ./gradlew clean test shadowJar
 ```

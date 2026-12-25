@@ -1290,6 +1290,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
                 return null; // Bukkit player name completion
             }
+            if ("migrate".equals(sub) && isAdminCmd(cmd)) {
+                return filterPrefix(List.of("--dry-run"), prefix);
+            }
             if ("impoundzone".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);
             }

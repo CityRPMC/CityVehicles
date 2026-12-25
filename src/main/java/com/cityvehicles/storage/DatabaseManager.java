@@ -40,6 +40,8 @@ import java.util.logging.Logger;
  */
 public class DatabaseManager {
 
+    public static final int CURRENT_SCHEMA_VERSION = 2;
+
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     private static final Type ROLES_TYPE = new TypeToken<Map<String, List<String>>>() {}.getType();
     private static final Type MEMBERS_TYPE = new TypeToken<Map<String, String>>() {}.getType();
@@ -260,7 +262,53 @@ public class DatabaseManager {
             if (!prefCols.contains("low_fuel_warnings")) {
                 stmt.execute("ALTER TABLE cv_player_prefs ADD COLUMN low_fuel_warnings INTEGER NOT NULL DEFAULT 1;");
             }
+
+            // Schema version metadata for safe forward upgrades & /cvadmin doctor reporting
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS cv_schema_meta (
+                    meta_key VARCHAR(64) PRIMARY KEY,
+                    meta_value TEXT NOT NULL
+                );
+            """);
+            int previousVersion = 0;
+            try (ResultSet rs = stmt.executeQuery("SELECT meta_value FROM cv_schema_meta WHERE meta_key = 'schema_version'")) {
+                if (rs.next()) {
+                    previousVersion = Integer.parseInt(rs.getString("meta_value"));
+                }
+            } catch (NumberFormatException ignored) {
+                previousVersion = 0;
+            }
+            if (previousVersion > 0 && previousVersion < CURRENT_SCHEMA_VERSION) {
+                logger.info("Upgraded CityVehicles SQLite schema from v" + previousVersion + " to v" + CURRENT_SCHEMA_VERSION + ".");
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT OR REPLACE INTO cv_schema_meta (meta_key, meta_value) VALUES (?, ?)")) {
+                ps.setString(1, "schema_version");
+                ps.setString(2, String.valueOf(CURRENT_SCHEMA_VERSION));
+                ps.executeUpdate();
+                ps.setString(1, "updated_at_ms");
+                ps.setString(2, String.valueOf(System.currentTimeMillis()));
+                ps.executeUpdate();
+            }
         }
+    }
+
+    /** Returns the recorded SQLite schema version from {@code cv_schema_meta}, or {@code 0} if absent. */
+    public int getSchemaVersion() {
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT meta_value FROM cv_schema_meta WHERE meta_key = 'schema_version'");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return Integer.parseInt(rs.getString("meta_value"));
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
+    /** Returns the number of queued dirty writes awaiting background SQLite flush. */
+    public int getPendingWriteCount() {
+        return dirtyVehicles.size() + dirtyGarages.size() + pendingVehicleDeletes.size() + pendingGarageDeletes.size();
     }
 
     /** Queues a vehicle for non-blocking background persistence. */

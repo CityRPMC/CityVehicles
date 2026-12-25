@@ -42,7 +42,9 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -769,6 +771,21 @@ public final class VehiclesPlusMigrator {
         return loadBundledTemplatesFromJar(classLoader, templateRegistry, null);
     }
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger("CityVehicles");
+
+    /** Read-only dry-run audit summary for inspecting a VehiclesPlus {@code data.db} before migrating. */
+    public record DryRunReport(
+            int totalVehicles,
+            int activeGarages,
+            int emptyGaragesSkipped,
+            int vehiclesWithTrunkItems,
+            int totalTrunkItemSlots,
+            Map<String, Integer> countsByTargetModel,
+            Map<String, Integer> unmappedLegacyModels,
+            List<String> duplicatePlates,
+            long durationMs
+    ) {}
+
     public void loadRims(ClassLoader classLoader, Path pluginDataDir, Path vpDir, Map<String, RimDesign> rimRegistry) {
         List<String> bundledRims = new ArrayList<>();
         try (InputStream manifestIn = classLoader.getResourceAsStream("vehiclesplus/manifest.json")) {
@@ -782,7 +799,8 @@ public final class VehiclesPlusMigrator {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            LOG.warning("[VehiclesPlusMigrator] Failed to read vehiclesplus/manifest.json: " + e.getMessage());
         }
         if (bundledRims.isEmpty()) {
             bundledRims.add("rims/default.hjson");
@@ -794,7 +812,8 @@ public final class VehiclesPlusMigrator {
                     RimDesign rim = parseRimHjson(new String(in.readAllBytes(), StandardCharsets.UTF_8), fallback);
                     rimRegistry.put(rim.id().toLowerCase(Locale.ROOT), rim);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                LOG.warning("[VehiclesPlusMigrator] Failed to parse bundled rim '" + rel + "': " + e.getMessage());
             }
         }
         for (Path dir : List.of(
@@ -809,12 +828,108 @@ public final class VehiclesPlusMigrator {
                         String fallback = f.getFileName().toString().replace(".hjson", "");
                         RimDesign rim = parseRimHjson(raw, fallback);
                         rimRegistry.put(rim.id().toLowerCase(Locale.ROOT), rim);
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        LOG.warning("[VehiclesPlusMigrator] Failed to parse rim file '" + f + "': " + e.getMessage());
                     }
                 }
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                LOG.warning("[VehiclesPlusMigrator] Failed to scan rims directory '" + dir + "': " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Audits a legacy VehiclesPlus SQLite database completely read-only (zero writes to any target DB).
+     * Reports target model distribution, unmapped models, trunk item slot totals, plate collisions,
+     * and active vs skipped empty garages.
+     */
+    public DryRunReport dryRunMigration(Path vpSqliteDbPath, Set<String> registeredTemplateIds) throws SQLException {
+        long start = System.currentTimeMillis();
+        if (vpSqliteDbPath == null || !Files.isRegularFile(vpSqliteDbPath)) {
+            return new DryRunReport(0, 0, 0, 0, 0, Map.of(), Map.of(), List.of(), 0L);
+        }
+        Set<String> known = new HashSet<>();
+        if (registeredTemplateIds != null) {
+            for (String id : registeredTemplateIds) {
+                if (id != null) known.add(id.toLowerCase(Locale.ROOT));
+            }
+        }
+        String srcJdbc = "jdbc:sqlite:file:" + vpSqliteDbPath.toAbsolutePath() + "?mode=ro";
+        Map<UUID, String> vehicleToGarage = new LinkedHashMap<>();
+        Map<String, Garage> parsedGarages = new LinkedHashMap<>();
+        Map<String, Integer> countsByTarget = new LinkedHashMap<>();
+        Map<String, Integer> unmapped = new LinkedHashMap<>();
+        Map<String, Integer> plateCounts = new LinkedHashMap<>();
+        int totalVehicles = 0;
+        int vehiclesWithTrunk = 0;
+        int totalTrunkSlots = 0;
+
+        try (Connection srcConn = DriverManager.getConnection(srcJdbc)) {
+            try (PreparedStatement ps = srcConn.prepareStatement("SELECT name, data FROM garages");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Garage g = parseLegacyGarageJson(rs.getString("name"), rs.getString("data"), vehicleToGarage);
+                    if (g != null) {
+                        parsedGarages.put(g.getName().toLowerCase(Locale.ROOT), g);
+                    }
+                }
+            }
+            try (PreparedStatement ps = srcConn.prepareStatement("SELECT vehicleUUID, data FROM vehicles");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String jsonStr = rs.getString("data");
+                    if (jsonStr == null || jsonStr.isBlank()) continue;
+                    totalVehicles++;
+                    try {
+                        JsonObject obj = JsonParser.parseString(jsonStr).getAsJsonObject();
+                        String legacyModel = getStr(obj, "vehicleModel", "unknown");
+                        String resolved = resolveConsolidatedTemplateId(legacyModel);
+                        countsByTarget.merge(resolved, 1, Integer::sum);
+                        if (!known.isEmpty() && !known.contains(resolved.toLowerCase(Locale.ROOT))) {
+                            unmapped.merge(legacyModel, 1, Integer::sum);
+                        }
+                        String plate = getStr(obj, "licensePlate", null);
+                        if (plate != null && !plate.isBlank()) {
+                            plateCounts.merge(plate.trim().toUpperCase(Locale.ROOT), 1, Integer::sum);
+                        }
+                        if (obj.has("trunk") && obj.get("trunk").isJsonObject()) {
+                            JsonObject trunkObj = obj.getAsJsonObject("trunk");
+                            if (trunkObj.has("slots") && trunkObj.get("slots").isJsonObject()) {
+                                int nonEmpty = trunkObj.getAsJsonObject("slots").size();
+                                if (nonEmpty > 0) {
+                                    vehiclesWithTrunk++;
+                                    totalTrunkSlots += nonEmpty;
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        LOG.warning("[VehiclesPlusMigrator] Dry-run skipped corrupt vehicle row '"
+                                + rs.getString("vehicleUUID") + "': " + e.getMessage());
+                    }
+                }
+            }
+        }
+
+        int activeGarages = 0;
+        int emptySkipped = 0;
+        for (Garage g : parsedGarages.values()) {
+            boolean hasVehicles = !g.getVehicleUuids().isEmpty();
+            boolean hasSharedMembers = g.getMemberRoles().size() > 1 || !g.isPersonal();
+            if (hasVehicles || hasSharedMembers) activeGarages++;
+            else emptySkipped++;
+        }
+
+        List<String> dupPlates = plateCounts.entrySet().stream()
+                .filter(e -> e.getValue() > 1)
+                .map(e -> e.getKey() + " (x" + e.getValue() + ")")
+                .toList();
+
+        return new DryRunReport(
+                totalVehicles, activeGarages, emptySkipped,
+                vehiclesWithTrunk, totalTrunkSlots,
+                countsByTarget, unmapped, dupPlates,
+                System.currentTimeMillis() - start
+        );
     }
 
     public MigrationReport migrateAll(
@@ -843,7 +958,8 @@ public final class VehiclesPlusMigrator {
                         }
                         templateRegistry.put(tplKey, tpl);
                         importedTemplates++;
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        LOG.warning("[VehiclesPlusMigrator] Failed to parse template file '" + file + "': " + e.getMessage());
                     }
                 }
             }
@@ -1119,7 +1235,8 @@ public final class VehiclesPlusMigrator {
                     items[slot] = decoded;
                     any = true;
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                LOG.warning("[VehiclesPlusMigrator] Failed to decode legacy trunk slot '" + entry.getKey() + "': " + e.getMessage());
             }
         }
         return any ? items : null;
