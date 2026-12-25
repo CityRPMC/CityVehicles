@@ -85,6 +85,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private MessageService messageService;
     private PlayerPrefsManager prefsManager;
     private VehicleTaxService vehicleTaxService;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
     private long lastTaxRunMs = 0L;
     private final WorldGuardBridge worldGuardBridge = new WorldGuardBridge();
     private final CityPoliceBridge policeBridge = new CityPoliceBridge();
@@ -186,18 +187,23 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.prefsManager.load();
         this.vehicleManager.setPrefsManager(this.prefsManager);
 
+        this.performanceMonitor = new com.cityvehicles.ops.PerformanceMonitor(getConfig());
+        this.vehicleRenderer.setPerformanceMonitor(this.performanceMonitor);
         this.radioManager = new RadioManager();
         this.radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));
         this.radioManager.setPrefsManager(prefsManager);
+        this.radioManager.setPerformanceMonitor(this.performanceMonitor);
         this.radioManager.loadLibraryAndStations(getClassLoader(), dataDir, getConfig(), getLogger());
         this.guiManager = new GuiManager(vehicleManager, itemManager, radioManager, economyBridge, this::getConfig);
         this.guiManager.setMessageService(messageService);
         this.guiManager.setPrefsManager(prefsManager);
         this.guiManager.setMarriageBridge(marriageBridge);
         this.physicsEngine = new PhysicsEngine(getConfig(), vehicleRenderer);
+        this.physicsEngine.setPerformanceMonitor(this.performanceMonitor);
         this.physicsEngine.setPrefsManager(prefsManager);
         this.physicsEngine.setMessageService(messageService);
         this.headlightManager = new HeadlightManager(getConfig());
+        this.headlightManager.setPerformanceMonitor(this.performanceMonitor);
         this.vehicleManager.setHeadlightManager(headlightManager);
         this.worldGuardBridge.loadSpeedZones(getConfig());
         this.physicsEngine.setHeadlightAndWorldGuard(headlightManager, worldGuardBridge);
@@ -216,11 +222,13 @@ public class CityVehiclesPlugin extends JavaPlugin {
 
         this.transitRouteManager = new TransitRouteManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
         this.transitRouteManager.reloadConfig(getConfig());
+        this.transitRouteManager.setPerformanceMonitor(this.performanceMonitor);
         this.transitRouteManager.setIntegrations(cityTravelBridge, economyBridge, taxesBridge, messageService);
         this.transitRouteManager.load();
         Bukkit.getServicesManager().register(TransitRouteApi.class, this.transitRouteManager, this, ServicePriority.Normal);
 
         this.trafficManager = new AmbientTrafficManager(vehicleManager, vehicleRenderer, getConfig(), dataDir, getLogger());
+        this.trafficManager.setPerformanceMonitor(this.performanceMonitor);
         this.trafficManager.load();
 
         this.garageBayManager = new GarageBayManager(vehicleManager, vehicleRenderer, dataDir, getLogger());
@@ -235,6 +243,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.fuelPumpManager.load();
 
         this.evChargerManager = new com.cityvehicles.fuel.EvChargerManager(dataDir, getLogger());
+        this.evChargerManager.setPerformanceMonitor(this.performanceMonitor);
         this.evChargerManager.setMessageService(messageService);
         this.evChargerManager.setMinetorioBridge(minetorioBridge);
         this.evChargerManager.setEconomyBridges(economyBridge, corpBridge, taxesBridge);
@@ -307,12 +316,11 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.transitRouteManager.start(this);
         this.trafficManager.start(this, stack -> itemManager.getItemKind(stack) == VehicleItemManager.ItemKind.ROAD_WAND);
         Bukkit.getScheduler().runTaskTimer(this, () -> garageBayManager.tickBays(), 4L, 2L);
-        // Always schedule radio loop and check config dynamically so /cvadmin reload toggles it live
-        Bukkit.getScheduler().runTaskTimer(this, () -> {
-            if (getConfig().getBoolean("radio.enabled", true)) {
-                radioManager.tickRadio(vehicleManager.getActiveVehicles());
-            }
-        }, 10L, 1L);
+        // Zero-allocation idle short-circuit & cached enabled flag live inside RadioManager
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                radioManager.tickRadio(vehicleManager.getActiveVehicles()), 10L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, () ->
+                performanceMonitor.tickTpsCheck(showroomListingManager), 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () ->
                 transferManager.tick(System.currentTimeMillis()), 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> repairManager.tick5(), 10L, 5L);
@@ -382,6 +390,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setOpsBridges(worldGuardBridge, policeBridge, corpBridge, marriageBridge, healthBridge);
         commands.setMinetorioBridge(minetorioBridge);
         commands.setCityTravelBridge(cityTravelBridge);
+        commands.setPerformanceMonitor(performanceMonitor);
         interactionListener.setQuitCleanupHook(uid -> {
             commands.cleanupPlayer(uid);
             guiManager.cleanupPlayer(uid);
@@ -525,6 +534,12 @@ public class CityVehiclesPlugin extends JavaPlugin {
         }
         if (physicsEngine != null) {
             physicsEngine.reloadConfig(getConfig());
+        }
+        if (performanceMonitor != null) {
+            performanceMonitor.reloadConfig(getConfig());
+        }
+        if (headlightManager != null) {
+            headlightManager.reloadConfig(getConfig());
         }
         if (radioManager != null) {
             radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));

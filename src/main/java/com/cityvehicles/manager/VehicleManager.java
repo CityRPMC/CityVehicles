@@ -89,6 +89,10 @@ public class VehicleManager implements VehiclesAPI {
     private final Map<String, Garage> garages = new ConcurrentHashMap<>();
     private final Map<UUID, Garage> personalGarageByOwner = new ConcurrentHashMap<>();
 
+    // O(1) chunk index for persistent parked vehicles (avoids scanning every owned car on ChunkLoadEvent)
+    private final Map<String, java.util.Set<UUID>> persistentChunkIndex = new ConcurrentHashMap<>();
+    private final Map<UUID, String> persistentChunkKeyByVehicle = new ConcurrentHashMap<>();
+
     // Active runtime vehicle caches
     private final Map<UUID, ActiveVehicle> activeByVehicleUuid = new ConcurrentHashMap<>();
     private final Map<UUID, ActiveVehicle> activeByEntityUuid = new ConcurrentHashMap<>();
@@ -129,6 +133,7 @@ public class VehicleManager implements VehiclesAPI {
         }
         for (OwnedVehicle v : database.loadAllVehicles()) {
             ownedVehicles.put(v.getVehicleUuid(), v);
+            updatePersistentChunkIndex(v);
             if (v.getGarageName() != null) {
                 Garage g = garages.get(v.getGarageName().toLowerCase(Locale.ROOT));
                 if (g != null) {
@@ -241,6 +246,7 @@ public class VehicleManager implements VehiclesAPI {
 
     public void registerOwnedVehicle(OwnedVehicle vehicle) {
         ownedVehicles.put(vehicle.getVehicleUuid(), vehicle);
+        updatePersistentChunkIndex(vehicle);
         Garage g = getOrCreatePersonalGarage(vehicle.getOwnerUuid(), vehicle.getGarageName());
         if (g != null) {
             vehicle.setGarageName(g.getName());
@@ -252,6 +258,7 @@ public class VehicleManager implements VehiclesAPI {
 
     public void saveOwnedVehicle(OwnedVehicle vehicle) {
         if (vehicle == null) return;
+        updatePersistentChunkIndex(vehicle);
         database.queueSaveVehicle(vehicle);
     }
 
@@ -265,6 +272,7 @@ public class VehicleManager implements VehiclesAPI {
     public boolean deleteOwnedVehicle(UUID vehicleUuid) {
         OwnedVehicle removed = ownedVehicles.remove(vehicleUuid);
         if (removed == null) return false;
+        removePersistentChunkIndex(vehicleUuid);
         ActiveVehicle active = activeByVehicleUuid.get(vehicleUuid);
         if (active != null) {
             active.closeAndSyncTrunk();
@@ -625,6 +633,7 @@ public class VehicleManager implements VehiclesAPI {
         if (ownedVehicle.isPersistentSpawn()) {
             ownedVehicle.rememberParkedAt(targetLoc);
         }
+        updatePersistentChunkIndex(ownedVehicle);
 
         ActiveVehicle active = new ActiveVehicle(ownedVehicle, template, targetLoc);
         renderer.spawnRenderEntities(active);
@@ -779,6 +788,7 @@ public class VehicleManager implements VehiclesAPI {
         } else if (ov.isPersistentSpawn()) {
             ov.rememberParkedAt(active.getLocation());
         }
+        updatePersistentChunkIndex(ov);
 
         // Safely unload & re-cuff any escorted prisoners before removing vehicle seat entities
         var prisonerGroups = active.popAllEscortedPrisoners();
@@ -842,24 +852,87 @@ public class VehicleManager implements VehiclesAPI {
         }
     }
 
-    /** Respawns any persistent-parked vehicles belonging to the newly loaded chunk. */
+    private static String chunkKey(String worldName, int cx, int cz) {
+        return worldName + ":" + cx + ":" + cz;
+    }
+
+    /** Keeps the O(1) persistent parked-vehicle chunk index synchronized with {@code ov}'s parked coordinates. */
+    public void updatePersistentChunkIndex(OwnedVehicle ov) {
+        if (ov == null) return;
+        UUID vid = ov.getVehicleUuid();
+        String newKey = null;
+        if (ov.isPersistentSpawn() && !ov.isImpounded() && ov.getPersistentWorld() != null) {
+            int cx = Location.locToBlock(ov.getPersistentX()) >> 4;
+            int cz = Location.locToBlock(ov.getPersistentZ()) >> 4;
+            newKey = chunkKey(ov.getPersistentWorld(), cx, cz);
+        }
+        String oldKey = persistentChunkKeyByVehicle.get(vid);
+        if (java.util.Objects.equals(oldKey, newKey)) {
+            return;
+        }
+        if (oldKey != null) {
+            java.util.Set<UUID> oldSet = persistentChunkIndex.get(oldKey);
+            if (oldSet != null) {
+                oldSet.remove(vid);
+                if (oldSet.isEmpty()) {
+                    persistentChunkIndex.remove(oldKey, oldSet);
+                }
+            }
+        }
+        if (newKey != null) {
+            persistentChunkKeyByVehicle.put(vid, newKey);
+            persistentChunkIndex.computeIfAbsent(newKey, k -> ConcurrentHashMap.newKeySet()).add(vid);
+        } else {
+            persistentChunkKeyByVehicle.remove(vid);
+        }
+    }
+
+    public void removePersistentChunkIndex(UUID vehicleUuid) {
+        if (vehicleUuid == null) return;
+        String oldKey = persistentChunkKeyByVehicle.remove(vehicleUuid);
+        if (oldKey != null) {
+            java.util.Set<UUID> oldSet = persistentChunkIndex.get(oldKey);
+            if (oldSet != null) {
+                oldSet.remove(vehicleUuid);
+                if (oldSet.isEmpty()) {
+                    persistentChunkIndex.remove(oldKey, oldSet);
+                }
+            }
+        }
+    }
+
+    /** Counts persistent parked vehicles currently sleeping on disk/memory in unloaded chunks. */
+    public int countUnloadedPersistentVehicles() {
+        int count = 0;
+        for (UUID vid : persistentChunkKeyByVehicle.keySet()) {
+            if (!activeByVehicleUuid.containsKey(vid)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Returns indexed persistent vehicle UUIDs for a chunk (O(1) lookup, useful for tests & diagnostics). */
+    public java.util.Set<UUID> getIndexedPersistentVehiclesInChunk(String worldName, int cx, int cz) {
+        java.util.Set<UUID> set = persistentChunkIndex.get(chunkKey(worldName, cx, cz));
+        return set == null ? java.util.Set.of() : java.util.Collections.unmodifiableSet(set);
+    }
+
+    /** Respawns any persistent-parked vehicles belonging to the newly loaded chunk in O(1) time. */
     public void spawnPersistentVehiclesInChunk(Chunk chunk) {
         if (chunk == null) return;
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
+        java.util.Set<UUID> ids = persistentChunkIndex.get(chunkKey(chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
+        if (ids == null || ids.isEmpty()) return;
 
-        for (OwnedVehicle ov : ownedVehicles.values()) {
-            if (!ov.isPersistentSpawn() || ov.isImpounded() || ov.getPersistentWorld() == null) continue;
-            if (activeByVehicleUuid.containsKey(ov.getVehicleUuid())) continue;
-            if (!worldName.equals(ov.getPersistentWorld())) continue;
-
-            int vcx = Location.locToBlock(ov.getPersistentX()) >> 4;
-            int vcz = Location.locToBlock(ov.getPersistentZ()) >> 4;
-            if (vcx == cx && vcz == cz) {
-                Location loc = new Location(chunk.getWorld(), ov.getPersistentX(), ov.getPersistentY(), ov.getPersistentZ(), ov.getPersistentYaw(), 0f);
-                spawnVehicle(ov, loc, null);
+        for (UUID vid : new ArrayList<>(ids)) {
+            if (activeByVehicleUuid.containsKey(vid)) continue;
+            OwnedVehicle ov = ownedVehicles.get(vid);
+            if (ov == null || !ov.isPersistentSpawn() || ov.isImpounded() || ov.getPersistentWorld() == null) {
+                removePersistentChunkIndex(vid);
+                continue;
             }
+            Location loc = new Location(chunk.getWorld(), ov.getPersistentX(), ov.getPersistentY(), ov.getPersistentZ(), ov.getPersistentYaw(), 0f);
+            spawnVehicle(ov, loc, null);
         }
     }
 
@@ -1186,6 +1259,7 @@ public class VehicleManager implements VehiclesAPI {
         vehicle.setImpoundedAtMs(System.currentTimeMillis());
         vehicle.setImpoundHoldUntilMs(holdUntilMs);
         vehicle.setImpoundZoneId(zoneId);
+        removePersistentChunkIndex(vehicle.getVehicleUuid());
         database.queueSaveVehicle(vehicle);
     }
 

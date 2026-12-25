@@ -111,7 +111,9 @@ public class RadioManager {
     private List<String> stationOrder = List.of();
     private int tickCounter = 0;
     private double hearingRadius = 28.0;
+    private volatile boolean enabled = true;
     private PlayerPrefsManager prefsManager;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
 
     public RadioManager() {
         registerDefaultStations(List.of());
@@ -315,9 +317,27 @@ public class RadioManager {
             registerDefaultStations(customIds);
         }
 
+        if (config != null) {
+            this.enabled = config.getBoolean("radio.enabled", true);
+        }
         if (logger != null) {
             logger.info("Car Radio loaded " + nbsLibrary.size() + " NBS tracks (" + customIds.size() + " custom) across " + stations.size() + " stations.");
         }
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) {
+            stopAllDiscs();
+        }
+    }
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
     }
 
     public int getLoadedNbsCount() {
@@ -470,19 +490,43 @@ public class RadioManager {
     }
 
     public void tickRadio(Collection<ActiveVehicle> activeVehicles) {
-        tickCounter++;
+        if (!enabled) {
+            if (!activeDiscPerPlayer.isEmpty()) stopAllDiscs();
+            return;
+        }
         if (hearingRadius <= 0.0) {
-            stopAllDiscs();
+            if (!activeDiscPerPlayer.isEmpty()) stopAllDiscs();
             return;
         }
 
+        // Zero-allocation idle short-circuit when no occupied vehicle has a radio station active
+        boolean anyActive = false;
+        if (activeVehicles != null) {
+            for (ActiveVehicle vehicle : activeVehicles) {
+                if (!shouldPlayVehicleRadio(vehicle)) continue;
+                String stId = vehicle.getOwnedVehicle().getActiveRadioStation().toLowerCase(Locale.ROOT);
+                if (stations.containsKey(stId)) {
+                    anyActive = true;
+                    break;
+                }
+            }
+        }
+        if (!anyActive && activeDiscPerPlayer.isEmpty()) {
+            return;
+        }
+
+        long startNs = System.nanoTime();
+        tickCounter++;
+
         // Group active occupied radio vehicles by station so each station advances cleanly once per tick
         Map<String, List<ActiveVehicle>> byStation = new HashMap<>();
-        for (ActiveVehicle vehicle : activeVehicles) {
-            if (!shouldPlayVehicleRadio(vehicle)) continue;
-            String stId = vehicle.getOwnedVehicle().getActiveRadioStation().toLowerCase(Locale.ROOT);
-            if (!stations.containsKey(stId)) continue;
-            byStation.computeIfAbsent(stId, k -> new ArrayList<>()).add(vehicle);
+        if (anyActive && activeVehicles != null) {
+            for (ActiveVehicle vehicle : activeVehicles) {
+                if (!shouldPlayVehicleRadio(vehicle)) continue;
+                String stId = vehicle.getOwnedVehicle().getActiveRadioStation().toLowerCase(Locale.ROOT);
+                if (!stations.containsKey(stId)) continue;
+                byStation.computeIfAbsent(stId, k -> new ArrayList<>()).add(vehicle);
+            }
         }
 
         double maxDistSq = hearingRadius * hearingRadius;
@@ -511,6 +555,9 @@ public class RadioManager {
                 }
             }
         }
+        if (performanceMonitor != null) {
+            performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.RADIO, System.nanoTime() - startNs);
+        }
     }
 
     private void tickNbsStation(RadioStation st, StationPlayback pb, List<ActiveVehicle> cars, double maxDistSq) {
@@ -530,10 +577,26 @@ public class RadioManager {
             int t = pb.currentNbsTick;
             List<NbsSong.Note> notes = song.getNotesAt(t);
             if (!notes.isEmpty()) {
+                boolean occupantsOnly = performanceMonitor != null && performanceMonitor.shouldRestrictRadioToOccupants();
                 for (ActiveVehicle vehicle : cars) {
                     Location loc = vehicle.getLocation();
                     World world = loc.getWorld();
                     if (world == null) continue;
+                    if (occupantsOnly) {
+                        for (UUID uid : vehicle.getSeatedPlayers().values()) {
+                            Player listener = Bukkit.getPlayer(uid);
+                            if (listener == null || !listener.isOnline()) continue;
+                            boolean muted = prefsManager != null && prefsManager.isRadioMuted(uid);
+                            if (muted) continue;
+                            for (NbsSong.Note note : notes) {
+                                String soundKey = NbsSong.mapInstrumentKey(note.instrument());
+                                float pitch = NbsSong.computePitch(note.key(), note.pitchCents());
+                                float vol = Math.max(0.05f, Math.min(1.0f, note.volume() * 1.15f));
+                                listener.playSound(loc, soundKey, SoundCategory.RECORDS, vol, pitch);
+                            }
+                        }
+                        continue;
+                    }
                     for (Player listener : world.getPlayers()) {
                         double dSq = listener.getLocation().distanceSquared(loc);
                         if (dSq > maxDistSq) continue;

@@ -113,6 +113,11 @@ public class AmbientTrafficManager {
     private int nextSlot;
     private BukkitTask trafficTask;
     private BukkitTask previewTask;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
+    }
 
     public AmbientTrafficManager(VehicleManager vehicleManager, VehicleRenderer renderer,
                                  FileConfiguration config, Path dataFolder, Logger logger) {
@@ -247,6 +252,17 @@ public class AmbientTrafficManager {
     /** 10Hz ambient traffic loop (runs every 2 server ticks with cached config). */
     public void tick10Hz() {
         if (!enabled || roadGraph.size() < 2 || Bukkit.getServer() == null) return;
+        long startNs = System.nanoTime();
+        try {
+            tick10HzInternal();
+        } finally {
+            if (performanceMonitor != null) {
+                performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.TRAFFIC, System.nanoTime() - startNs);
+            }
+        }
+    }
+
+    private void tick10HzInternal() {
         tick10Hz++;
 
         double mspt = readServerMspt();

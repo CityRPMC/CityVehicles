@@ -178,6 +178,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.adminOps.setOpsBridges(wg, police, corp, marriage, health);
     }
 
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.adminOps.setPerformanceMonitor(performanceMonitor);
+    }
+
     public void cleanupPlayer(UUID playerUuid) {
         if (playerUuid == null) return;
         recoverCooldowns.remove(playerUuid);
@@ -1292,6 +1296,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             }
             if ("migrate".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("--dry-run"), prefix);
+            }
+            if (("perf".equals(sub) || "profiler".equals(sub)) && isAdminCmd(cmd)) {
+                return filterPrefix(List.of("reset"), prefix);
             }
             if ("impoundzone".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(List.of("create", "remove", "list"), prefix);

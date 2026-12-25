@@ -40,7 +40,12 @@ public class HeadlightManager {
     private static final double MIN_MOVE_SQ = 4.0 * 4.0;
     private static final long MIN_INTERVAL_TICKS = 5L;
 
-    private final FileConfiguration config;
+    private FileConfiguration config;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+    private volatile boolean cfgDaytimeHeadlights;
+    private volatile boolean cfgTintParticles = true;
+    private volatile boolean cfgUnderglowEnabled = true;
+    private final BlockData[] lightDataCache = new BlockData[16];
     private final Map<UUID, List<Location>> activeBeams = new ConcurrentHashMap<>();
     private final Map<UUID, Set<UUID>> beamViewers = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastUpdateTick = new ConcurrentHashMap<>();
@@ -48,10 +53,43 @@ public class HeadlightManager {
 
     public HeadlightManager(FileConfiguration config) {
         this.config = config;
+        reloadConfig(config);
+    }
+
+    public void reloadConfig(FileConfiguration newConfig) {
+        if (newConfig != null) {
+            this.config = newConfig;
+        }
+        if (this.config != null) {
+            this.cfgDaytimeHeadlights = this.config.getBoolean("rendering.headlights-daytime", false);
+            this.cfgTintParticles = this.config.getBoolean("rendering.enable-headlight-tint-particles", true);
+            this.cfgUnderglowEnabled = this.config.getBoolean("rendering.enable-underglow", true);
+        }
+    }
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
+    }
+
+    private BlockData getLightBlockData(int level) {
+        int clamped = Math.max(0, Math.min(15, level));
+        BlockData cached = lightDataCache[clamped];
+        if (cached == null) {
+            cached = Material.LIGHT.createBlockData();
+            if (cached instanceof Levelled lvl) {
+                lvl.setLevel(clamped);
+            }
+            lightDataCache[clamped] = cached;
+        }
+        return cached;
     }
 
     public void updateHeadlights(ActiveVehicle vehicle) {
         if (vehicle == null) return;
+        if (performanceMonitor != null && performanceMonitor.shouldPauseHeadlightBeams()) {
+            clearHeadlights(vehicle.getVehicleUuid());
+            return;
+        }
         Location loc = vehicle.getLocation();
         World world = loc.getWorld();
         if (world == null) return;
@@ -61,7 +99,7 @@ public class HeadlightManager {
         boolean shouldGlow = hasPower
                 && vehicle.getOwnedVehicle().isLightsEnabled()
                 && vehicle.getDriverUuid() != null
-                && (isNight || config.getBoolean("rendering.headlights-daytime", false));
+                && (isNight || cfgDaytimeHeadlights);
 
         if (!shouldGlow) {
             clearHeadlights(vehicle.getVehicleUuid());
@@ -72,8 +110,9 @@ public class HeadlightManager {
         long tick = vehicle.getTickCounter();
 
         // Subtle colored headlight glint particles for non-white xenon/amber/pink tints
-        if (tint != HeadlightTint.WHITE
-                && config.getBoolean("rendering.enable-headlight-tint-particles", true)
+        boolean pauseCosmetics = performanceMonitor != null && performanceMonitor.shouldPauseCosmeticParticles();
+        if (!pauseCosmetics && tint != HeadlightTint.WHITE
+                && cfgTintParticles
                 && tick % 6L == 0L) {
             spawnHeadlightTintGlints(vehicle, world, loc, tint);
         }
@@ -115,10 +154,7 @@ public class HeadlightManager {
         int[] levels = {tint.nearLightLevel(), tint.farLightLevel()};
         for (int i = 0; i < target.size(); i++) {
             Location cell = target.get(i);
-            BlockData data = Material.LIGHT.createBlockData();
-            if (data instanceof Levelled lvl) {
-                lvl.setLevel(levels[Math.min(i, levels.length - 1)]);
-            }
+            BlockData data = getLightBlockData(levels[Math.min(i, levels.length - 1)]);
             for (Player p : world.getPlayers()) {
                 if (p.getLocation().distanceSquared(cell) <= RANGE_SQ) {
                     p.sendBlockChange(cell, data);
@@ -132,7 +168,8 @@ public class HeadlightManager {
     /** Renders RGB / rainbow underglow particles beneath an active world vehicle. */
     public void renderUnderglow(ActiveVehicle vehicle) {
         if (vehicle == null || vehicle.isShowroomDisplay()) return;
-        if (!config.getBoolean("rendering.enable-underglow", true)) return;
+        if (!cfgUnderglowEnabled) return;
+        if (performanceMonitor != null && performanceMonitor.shouldPauseCosmeticParticles()) return;
         OwnedVehicle ov = vehicle.getOwnedVehicle();
         String spec = ov.getUnderglowColor();
         if (!ov.isUnderglowEnabled() || spec == null || spec.isBlank()) return;

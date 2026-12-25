@@ -55,6 +55,20 @@ gui:
 performance:
   # Skip all transform updates, hitbox teleports, and packet sends for idle parked vehicles
   sleep-stationary-vehicles: true
+  # ActionBar driver HUD & police radar refresh interval (4 ticks = 5Hz / 200ms)
+  hud-update-interval-ticks: 4
+  # Automatic 2-stage low-TPS lag mitigation ladder
+  auto-degrade:
+    enabled: true
+    # Tier 1 (ELEVATED): pauses cosmetic particles (exhaust, tire smoke, underglow, tint glints, brake/turn dust)
+    # and doubles hitbox/HUD update intervals
+    tier1-tps: 15.0
+    tier1-resume-tps: 16.5
+    # Tier 2 (CRITICAL): also pauses dynamic headlight beams, restricts NBS radio to seated occupants,
+    # and optionally auto-hides showroom displays until TPS recovers
+    tier2-tps: 10.0
+    tier2-resume-tps: 12.0
+    auto-hide-showrooms-on-critical: true
 
 limits:
   default-garage-vehicles: 10

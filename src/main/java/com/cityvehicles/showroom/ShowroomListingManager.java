@@ -88,7 +88,10 @@ public class ShowroomListingManager {
     private MessageService messageService;
 
     private volatile boolean hidden = false;
+    private volatile boolean autoHiddenForLag = false;
     private final Map<UUID, ShowroomListing> listingsByVehicle = new ConcurrentHashMap<>();
+    private final Map<String, java.util.Set<UUID>> listingsByChunk = new ConcurrentHashMap<>();
+    private final Map<UUID, String> chunkKeyByVehicle = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> signDisplayByVehicle = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> signInteractionByVehicle = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> interactionToVehicle = new ConcurrentHashMap<>();
@@ -125,7 +128,52 @@ public class ShowroomListingManager {
     }
 
     public boolean isHidden() {
+        return hidden || autoHiddenForLag;
+    }
+
+    public boolean isManuallyHidden() {
         return hidden;
+    }
+
+    public boolean isAutoHiddenForLag() {
+        return autoHiddenForLag;
+    }
+
+    public int getSpawnedSignEntityCount() {
+        return signDisplayByVehicle.size() + signInteractionByVehicle.size();
+    }
+
+    private static String chunkKey(String worldName, int cx, int cz) {
+        return worldName + ":" + cx + ":" + cz;
+    }
+
+    private void indexListingChunk(ShowroomListing l) {
+        if (l == null) return;
+        UUID vid = l.vehicleUuid();
+        String newKey = chunkKey(l.worldName(), Location.locToBlock(l.x()) >> 4, Location.locToBlock(l.z()) >> 4);
+        String oldKey = chunkKeyByVehicle.put(vid, newKey);
+        if (oldKey != null && !oldKey.equals(newKey)) {
+            unindexChunkEntry(oldKey, vid);
+        }
+        listingsByChunk.computeIfAbsent(newKey, k -> ConcurrentHashMap.newKeySet()).add(vid);
+    }
+
+    private void removeListingChunkIndex(UUID vid) {
+        if (vid == null) return;
+        String oldKey = chunkKeyByVehicle.remove(vid);
+        if (oldKey != null) {
+            unindexChunkEntry(oldKey, vid);
+        }
+    }
+
+    private void unindexChunkEntry(String key, UUID vid) {
+        java.util.Set<UUID> set = listingsByChunk.get(key);
+        if (set != null) {
+            set.remove(vid);
+            if (set.isEmpty()) {
+                listingsByChunk.remove(key, set);
+            }
+        }
     }
 
     public boolean isListed(UUID vehicleUuid) {
@@ -175,6 +223,8 @@ public class ShowroomListingManager {
 
     public void load() {
         listingsByVehicle.clear();
+        listingsByChunk.clear();
+        chunkKeyByVehicle.clear();
         if (!Files.isRegularFile(file)) return;
         try {
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
@@ -191,7 +241,7 @@ public class ShowroomListingManager {
                     if (corp != null && corp.isBlank()) corp = null;
                     String plotId = s.getString("plot-id", null);
                     if (plotId != null && plotId.isBlank()) plotId = null;
-                    listingsByVehicle.put(vid, new ShowroomListing(
+                    ShowroomListing loaded = new ShowroomListing(
                             vid, seller, corp,
                             Math.max(0.0, s.getDouble("price", 0.0)),
                             s.getString("world", "world"),
@@ -199,7 +249,9 @@ public class ShowroomListingManager {
                             (float) s.getDouble("yaw", 0.0),
                             plotId,
                             s.getLong("listed-at-ms", System.currentTimeMillis())
-                    ));
+                    );
+                    listingsByVehicle.put(vid, loaded);
+                    indexListingChunk(loaded);
                 } catch (Exception ignored) {
                 }
             }
@@ -289,11 +341,12 @@ public class ShowroomListingManager {
                 plotId, System.currentTimeMillis()
         );
         listingsByVehicle.put(ov.getVehicleUuid(), listing);
+        indexListingChunk(listing);
         if (transferManager != null) {
             transferManager.cancelPendingOffersForVehicle(ov.getVehicleUuid());
         }
         save();
-        if (!hidden) {
+        if (!isHidden()) {
             spawnSignboard(listing, vehicle);
         }
         seller.playSound(loc, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.3f);
@@ -312,6 +365,7 @@ public class ShowroomListingManager {
             return false;
         }
         listingsByVehicle.remove(vehicleUuid);
+        removeListingChunkIndex(vehicleUuid);
         removeSignboard(vehicleUuid);
         vehicleManager.getActiveVehicle(vehicleUuid).ifPresent(av -> {
             av.setShowroomDisplay(false);
@@ -427,6 +481,7 @@ public class ShowroomListingManager {
 
         // Remove listing & signboard first, return trunk items safely to seller, then transfer title + issue key!
         listingsByVehicle.remove(vehicleUuid);
+        removeListingChunkIndex(vehicleUuid);
         removeSignboard(vehicleUuid);
         save();
         if (transferManager != null) {
@@ -456,8 +511,31 @@ public class ShowroomListingManager {
 
     /** Admin lag-mitigation toggle hiding or restoring all showroom displays and floating signboards. */
     public int setShowroomsHidden(boolean hide) {
+        boolean wasHidden = isHidden();
         this.hidden = hide;
         save();
+        boolean nowHidden = isHidden();
+        if (wasHidden == nowHidden) {
+            return 0;
+        }
+        return applyHiddenStateChange(nowHidden);
+    }
+
+    /**
+     * Automatic lag-mitigation hide toggle (does NOT persist to disk and never overrides a manual
+     * {@code /cvadmin showroom hide} once TPS recovers).
+     */
+    public int setAutoHiddenForLag(boolean autoHide) {
+        boolean wasHidden = isHidden();
+        this.autoHiddenForLag = autoHide;
+        boolean nowHidden = isHidden();
+        if (wasHidden == nowHidden) {
+            return 0;
+        }
+        return applyHiddenStateChange(nowHidden);
+    }
+
+    private int applyHiddenStateChange(boolean hide) {
         int affected = 0;
         if (hide) {
             for (UUID vid : new ArrayList<>(signDisplayByVehicle.keySet())) {
@@ -468,7 +546,7 @@ public class ShowroomListingManager {
             }
             for (ActiveVehicle av : new ArrayList<>(vehicleManager.getActiveVehicles())) {
                 if (av.isShowroomDisplay() || isListed(av.getVehicleUuid())) {
-                    vehicleManager.forceDespawnVehicle(av.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, true);
+                    vehicleManager.forceDespawnVehicle(av.getVehicleUuid(), VehicleDespawnEvent.DespawnReason.ADMIN_REMOVED, false);
                     affected++;
                 }
             }
@@ -478,8 +556,15 @@ public class ShowroomListingManager {
         return affected;
     }
 
+    /** Releases transient signboard maps & entities when a showroom chunk unloads without deleting the listing. */
+    public void unloadForVehicle(UUID vehicleUuid) {
+        if (vehicleUuid != null) {
+            removeSignboard(vehicleUuid);
+        }
+    }
+
     public int spawnAllLoaded() {
-        if (hidden || Bukkit.getServer() == null) return 0;
+        if (isHidden() || Bukkit.getServer() == null) return 0;
         int count = 0;
         for (ShowroomListing l : listingsByVehicle.values()) {
             World w = Bukkit.getWorld(l.worldName());
@@ -490,14 +575,16 @@ public class ShowroomListingManager {
     }
 
     public void spawnForChunk(Chunk chunk) {
-        if (hidden || chunk == null || listingsByVehicle.isEmpty()) return;
-        String wName = chunk.getWorld().getName();
-        int cx = chunk.getX(), cz = chunk.getZ();
-        for (ShowroomListing l : listingsByVehicle.values()) {
-            if (!wName.equals(l.worldName())) continue;
-            if ((Location.locToBlock(l.x()) >> 4) == cx && (Location.locToBlock(l.z()) >> 4) == cz) {
-                ensureListingSpawned(l, chunk.getWorld());
+        if (isHidden() || chunk == null || listingsByVehicle.isEmpty()) return;
+        java.util.Set<UUID> ids = listingsByChunk.get(chunkKey(chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
+        if (ids == null || ids.isEmpty()) return;
+        for (UUID vid : new ArrayList<>(ids)) {
+            ShowroomListing l = listingsByVehicle.get(vid);
+            if (l == null) {
+                removeListingChunkIndex(vid);
+                continue;
             }
+            ensureListingSpawned(l, chunk.getWorld());
         }
     }
 

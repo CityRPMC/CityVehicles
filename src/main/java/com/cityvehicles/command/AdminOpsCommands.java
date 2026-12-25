@@ -92,7 +92,12 @@ final class AdminOpsCommands {
     private CityHealthBridge healthBridge;
     private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
     private com.cityvehicles.integration.CityTravelBridge cityTravelBridge;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
     private MessageService messageService;
+
+    void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
+    }
 
     void setMinetorioBridge(com.cityvehicles.integration.MinetorioBridge minetorioBridge) {
         this.minetorioBridge = minetorioBridge;
@@ -386,22 +391,7 @@ final class AdminOpsCommands {
             case "ticket" -> handleTicketAdmin(sender, args);
             case "doctor" -> handleDoctor(sender);
             case "backup" -> handleBackup(sender);
-            case "perf", "profiler" -> {
-                double mspt = 0.0;
-                try {
-                    mspt = Bukkit.getAverageTickTime();
-                } catch (Throwable ignored) {
-                }
-                sender.sendMessage(MM.deserialize(String.format(
-                        "<aqua>⚡ CityVehicles Perf: <gold>%.1f µs</gold> avg physics/tick | Ticking: <green>%d</green> | Sleeping: <gray>%d</gray> | Shuttles: <aqua>%d</aqua> | Traffic: <yellow>%d</yellow> | Server MSPT: <white>%.2f ms</white>",
-                        physicsEngine.getAvgTickMicros(),
-                        physicsEngine.getLastTickedVehicles(),
-                        physicsEngine.getLastSleepingVehicles(),
-                        transitRouteManager != null ? transitRouteManager.getActiveShuttles().size() : 0,
-                        trafficManager != null ? trafficManager.getActiveCount() : 0,
-                        mspt
-                )));
-            }
+            case "perf", "profiler" -> handlePerf(sender, args);
             case "stats" -> sender.sendMessage(MM.deserialize(String.format(
                     "<aqua>📊 CityVehicles Status: <gold>%d</gold> Templates | <gold>%d</gold> Rims | <gold>%d</gold> Owned | <gold>%d</gold> Active | <gold>%d</gold> Shuttles | <gold>%d</gold> Traffic | <gold>%d</gold> RoadNodes | Vault: <white>%s</white>",
                     vehicleManager.getAllTemplates().size(),
@@ -417,6 +407,71 @@ final class AdminOpsCommands {
                     "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
         }
         return true;
+    }
+
+    private void handlePerf(CommandSender sender, String[] args) {
+        if (args.length >= 2 && "reset".equalsIgnoreCase(args[1])) {
+            if (performanceMonitor != null) {
+                performanceMonitor.resetPeaks();
+            }
+            sender.sendMessage(MM.deserialize("<gray>[<#ffaa00>CityVehicles</#ffaa00>]</gray> <#ccffcc>Reset per-subsystem peak timings.</#ccffcc>"));
+            return;
+        }
+        double mspt = 0.0;
+        double tps = 20.0;
+        try {
+            if (Bukkit.getServer() != null) {
+                mspt = Bukkit.getAverageTickTime();
+                tps = TransitRouteManager.readServerTps();
+            }
+        } catch (Throwable ignored) {
+        }
+        var tier = performanceMonitor != null
+                ? performanceMonitor.getCurrentTier()
+                : com.cityvehicles.ops.PerformanceMonitor.DegradeTier.NORMAL;
+        String tierTag = switch (tier) {
+            case NORMAL -> "<#ccffcc>NORMAL</#ccffcc>";
+            case ELEVATED -> "<#ffaa00>ELEVATED</#ffaa00> <gray>(particles paused, HUD/hitboxes 2x slower)</gray>";
+            case CRITICAL -> "<#ffcccc>CRITICAL</#ffcccc> <gray>(particles + beams paused, radio occupants-only"
+                    + (showroomListingManager != null && showroomListingManager.isAutoHiddenForLag() ? ", showrooms hidden" : "")
+                    + ")</gray>";
+        };
+        int signEntities = showroomListingManager != null ? showroomListingManager.getSpawnedSignEntityCount() : 0;
+        var ent = com.cityvehicles.ops.PerformanceMonitor.countLiveEntities(
+                vehicleManager.getActiveVehicles(), signEntities);
+        int unloadedPersistent = vehicleManager.countUnloadedPersistentVehicles();
+
+        sender.sendMessage(MM.deserialize("<gray><st>          </st> <#ffaa00><b>CityVehicles Perf</b></#ffaa00> <gray><st>          </st></gray>"));
+        sender.sendMessage(MM.deserialize(String.format(
+                "<gray>Server:</gray> <#ccccff>%.2f TPS</#ccccff> <gray>|</gray> <#ccccff>%.2f ms</#ccccff> MSPT <gray>| Tier:</gray> %s",
+                tps, mspt, tierTag
+        )));
+        sender.sendMessage(MM.deserialize(String.format(
+                "<gray>Vehicles:</gray> <#ccccff>%d</#ccccff> ticking, <#ccccff>%d</#ccccff> sleeping, <#ccccff>%d</#ccccff> unloaded <gray>|</gray> Shuttles: <#ccccff>%d</#ccccff> <gray>|</gray> Traffic: <#ccccff>%d</#ccccff> <gray>|</gray> Showrooms: <#ccccff>%d</#ccccff>",
+                physicsEngine.getLastTickedVehicles(),
+                physicsEngine.getLastSleepingVehicles(),
+                unloadedPersistent,
+                ent.transitVehicles(),
+                ent.trafficVehicles(),
+                ent.showroomVehicles()
+        )));
+        sender.sendMessage(MM.deserialize(String.format(
+                "<gray>Entities:</gray> <#ccccff>%d</#ccccff> total <gray>(ItemDisplay:</gray> <#ccccff>%d</#ccccff><gray>, Interaction:</gray> <#ccccff>%d</#ccccff><gray>, TextDisplay:</gray> <#ccccff>%d</#ccccff><gray>, Signs:</gray> <#ccccff>%d</#ccccff><gray>)</gray>",
+                ent.totalEntities(), ent.itemDisplays(), ent.interactions(), ent.textDisplays(), ent.showroomSignEntities()
+        )));
+        if (performanceMonitor != null) {
+            StringBuilder row = new StringBuilder("<gray>Subsystems (avg/peak µs):</gray>");
+            for (var s : com.cityvehicles.ops.PerformanceMonitor.Subsystem.values()) {
+                var st = performanceMonitor.getStats(s);
+                row.append(String.format(" <gray>%s:</gray> <#ccccff>%.0f/%.0f</#ccccff>",
+                        s.label(), st.avgMicros(), st.peakMicros()));
+            }
+            sender.sendMessage(MM.deserialize(row.toString()));
+        } else {
+            sender.sendMessage(MM.deserialize(String.format(
+                    "<gray>Physics avg:</gray> <#ccccff>%.1f µs</#ccccff>", physicsEngine.getAvgTickMicros())));
+        }
+        sender.sendMessage(MM.deserialize("<gray>Run <#ffaa00>/cvadmin perf reset</#ffaa00> to clear peak timings.</gray>"));
     }
 
     private void handleDoctor(CommandSender sender) {

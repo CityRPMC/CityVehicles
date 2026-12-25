@@ -74,19 +74,35 @@ public class EvChargerManager {
         }
     }
 
+    private static final long PASSIVE_SCAN_TTL_MS = 15_000L;
+
+    private record CachedPassiveScan(String worldName, int bx, int by, int bz, Location foundLoc, long scannedAtMs) {}
+
     private final Path chargersFile;
     private final Logger logger;
     private final Map<String, EvCharger> chargers = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastNoPowerWarnMs = new ConcurrentHashMap<>();
+    private final Map<UUID, CachedPassiveScan> passiveScanCache = new ConcurrentHashMap<>();
     private MessageService messageService;
     private MinetorioBridge minetorioBridge;
     private EconomyBridge economyBridge;
     private CityCorpBridge corpBridge;
     private CityTaxesBridge taxesBridge;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
 
     public EvChargerManager(Path dataFolder, Logger logger) {
         this.chargersFile = dataFolder.resolve("chargers.yml");
         this.logger = logger;
+    }
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
+    }
+
+    public void clearCache(UUID vehicleUuid) {
+        if (vehicleUuid != null) {
+            passiveScanCache.remove(vehicleUuid);
+        }
     }
 
     public void setMessageService(MessageService messageService) {
@@ -302,6 +318,24 @@ public class EvChargerManager {
         ));
     }
 
+    /** Finds a passive copper bulb / lightning rod block nearby (cached per vehicle cell for 15s). */
+    private Location findNearbyPassiveChargerCached(UUID vehicleUuid, World world, Location loc, boolean requireBattery, long nowMs) {
+        String worldName = world.getName();
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        CachedPassiveScan cached = passiveScanCache.get(vehicleUuid);
+        if (cached != null
+                && worldName.equals(cached.worldName())
+                && bx == cached.bx() && by == cached.by() && bz == cached.bz()
+                && (nowMs - cached.scannedAtMs()) < PASSIVE_SCAN_TTL_MS) {
+            return cached.foundLoc();
+        }
+        Location found = findNearbyPassiveCharger(world, loc, requireBattery);
+        passiveScanCache.put(vehicleUuid, new CachedPassiveScan(worldName, bx, by, bz, found, nowMs));
+        return found;
+    }
+
     /** Finds a passive copper bulb / lightning rod block nearby (preferring one placed on top of a Minetorio Battery). */
     private Location findNearbyPassiveCharger(World world, Location loc, boolean requireBattery) {
         int bx = loc.getBlockX();
@@ -328,6 +362,7 @@ public class EvChargerManager {
     /** 1 Hz EV proximity charging loop drawing real Minetorio battery power when present. */
     public void tickChargers(VehicleManager vehicleManager, FileConfiguration config) {
         if (vehicleManager == null || config == null) return;
+        long startNs = System.nanoTime();
         double rate = Math.max(0.5, config.getDouble("ev-charger.charge-liters-per-second", 4.0));
         int powerPerSecond = Math.max(0, config.getInt("ev-charger.power-per-second", 50));
         boolean detectPassive = config.getBoolean("ev-charger.detect-minetorio-batteries", true);
@@ -336,11 +371,13 @@ public class EvChargerManager {
 
         boolean mtOnline = minetorioBridge != null && minetorioBridge.isAvailable();
         long nowMs = System.currentTimeMillis();
+        Set<UUID> seenEvs = new HashSet<>();
 
         for (ActiveVehicle av : vehicleManager.getActiveVehicles()) {
             if (av.isShowroomDisplay() || av.isAmbientTraffic() || av.isAutonomousTransit()) continue;
             VehicleTemplate tpl = av.getTemplate();
             if (tpl == null || !tpl.isElectric()) continue;
+            seenEvs.add(av.getVehicleUuid());
             if (Math.abs(av.getCurrentSpeedKmh()) > 2.0) continue;
 
             OwnedVehicle ov = av.getOwnedVehicle();
@@ -356,7 +393,7 @@ public class EvChargerManager {
             if (registered != null) {
                 sourceBlockLoc = new Location(world, registered.x(), registered.y(), registered.z());
             } else if (detectPassive) {
-                sourceBlockLoc = findNearbyPassiveCharger(world, loc, requireBatteryBelow);
+                sourceBlockLoc = findNearbyPassiveChargerCached(av.getVehicleUuid(), world, loc, requireBatteryBelow, nowMs);
             }
             if (sourceBlockLoc == null) continue;
 
@@ -421,6 +458,10 @@ public class EvChargerManager {
                         Map.of("pct", pct, "rate", String.format("%.1f", actualDelta)),
                         "<aqua>⚡ Charging EV: <gold>%pct%%</gold> <gray>(+%rate%L/s)");
             }
+        }
+        passiveScanCache.keySet().retainAll(seenEvs);
+        if (performanceMonitor != null) {
+            performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.EV_CHARGERS, System.nanoTime() - startNs);
         }
     }
 

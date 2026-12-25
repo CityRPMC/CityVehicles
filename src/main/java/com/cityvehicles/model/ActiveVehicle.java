@@ -139,6 +139,13 @@ public class ActiveVehicle {
     private double showroomPrice;
     private Inventory trunkInventory;
 
+    // Cached WorldGuard speed-zone lookup (avoids duplicate region queries per tick)
+    private String cachedZoneWorld;
+    private int cachedZoneBlockX = Integer.MIN_VALUE;
+    private int cachedZoneBlockZ = Integer.MIN_VALUE;
+    private long cachedZoneTick = Long.MIN_VALUE;
+    private Double cachedZoneLimitKmh;
+
     public ActiveVehicle(OwnedVehicle ownedVehicle, VehicleTemplate template, Location spawnLocation) {
         this.ownedVehicle = ownedVehicle;
         this.template = template;
@@ -546,6 +553,55 @@ public class ActiveVehicle {
                 || testDrive
                 || autonomousTransit
                 || ambientTraffic;
+    }
+
+    /**
+     * Returns true when only cosmetic light/blinker states (sirens or turn signals) are keeping
+     * {@link #needsAnimationTick()} active — allowing empty parked vehicles to sleep when no player is nearby.
+     */
+    public boolean hasCosmeticOnlyAnimation() {
+        float doorTarget = doorsOpen ? 1f : 0f;
+        float dumpTarget = dumpBedRaised ? 1f : 0f;
+        float towTarget = towUnloading ? 0f : 1f;
+        boolean coreAnim = rotorRpm > 0.005f
+                || Math.abs(doorOpenProgress - doorTarget) > 0.005f
+                || Math.abs(dumpBedProgress - dumpTarget) > 0.005f
+                || (towedVehicleUuid != null && Math.abs(towLoadProgress - towTarget) > 0.005f)
+                || testDrive
+                || autonomousTransit
+                || ambientTraffic;
+        return !coreAnim && (ownedVehicle.isSirensEnabled() || turnSignal != 0);
+    }
+
+    /**
+     * Returns the cached WorldGuard speed-zone limit (in km/h) for the vehicle's current block column,
+     * refreshing only when the vehicle crosses into a new block cell or 20 ticks have elapsed.
+     */
+    public Double getOrComputeSpeedZoneLimit(
+            com.cityvehicles.integration.WorldGuardBridge wg,
+            org.bukkit.World world,
+            int blockX,
+            int blockZ,
+            long tick
+    ) {
+        if (wg == null || world == null) {
+            return null;
+        }
+        String worldName = world.getName();
+        if (worldName.equals(cachedZoneWorld)
+                && blockX == cachedZoneBlockX
+                && blockZ == cachedZoneBlockZ
+                && cachedZoneTick != Long.MIN_VALUE
+                && (tick - cachedZoneTick) < 20L) {
+            return cachedZoneLimitKmh;
+        }
+        var zoneOpt = wg.findSpeedZone(worldName, blockX, blockZ);
+        cachedZoneWorld = worldName;
+        cachedZoneBlockX = blockX;
+        cachedZoneBlockZ = blockZ;
+        cachedZoneTick = tick;
+        cachedZoneLimitKmh = zoneOpt.map(com.cityvehicles.integration.WorldGuardBridge.SpeedZone::limitKmh).orElse(null);
+        return cachedZoneLimitKmh;
     }
 
     public float getDrillSpinDeg() {

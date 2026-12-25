@@ -87,6 +87,11 @@ public class TransitRouteManager implements TransitRouteApi {
     private volatile boolean lowTpsInstantMode = false;
     private long tpsCheckCounter = 0L;
     private BukkitTask loopTask;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
+    }
 
     public TransitRouteManager(VehicleManager vehicleManager, VehicleRenderer renderer, Path dataFolder, Logger logger) {
         this.vehicleManager = vehicleManager;
@@ -546,6 +551,17 @@ public class TransitRouteManager implements TransitRouteApi {
     /** 20Hz autonomous shuttle loop with automatic low-TPS instant fallback and passenger HUD. */
     public void tickAutonomousShuttles() {
         if (Bukkit.getServer() == null) return;
+        long startNs = System.nanoTime();
+        try {
+            tickAutonomousShuttlesInternal();
+        } finally {
+            if (performanceMonitor != null) {
+                performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.TRANSIT, System.nanoTime() - startNs);
+            }
+        }
+    }
+
+    private void tickAutonomousShuttlesInternal() {
 
         // Check server TPS once per second (every 20 ticks)
         if (++tpsCheckCounter % 20L == 0L) {

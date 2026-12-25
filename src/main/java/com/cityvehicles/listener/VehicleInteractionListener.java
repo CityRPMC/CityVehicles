@@ -1044,11 +1044,17 @@ public class VehicleInteractionListener implements Listener {
         Set<UUID> toUnload = new HashSet<>();
         for (Entity entity : event.getEntities()) {
             vehicleManager.getVehicleByEntity(entity).ifPresent(v -> toUnload.add(v.getVehicleUuid()));
+            if (showroomListingManager != null) {
+                showroomListingManager.getVehicleForSignEntity(entity.getUniqueId()).ifPresent(toUnload::add);
+            }
         }
         if (toUnload.isEmpty()) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             for (UUID vehicleUuid : toUnload) {
                 vehicleManager.unloadVehicleOnChunkUnload(vehicleUuid);
+                if (showroomListingManager != null) {
+                    showroomListingManager.unloadForVehicle(vehicleUuid);
+                }
             }
         });
     }

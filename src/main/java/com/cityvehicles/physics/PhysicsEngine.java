@@ -57,9 +57,12 @@ public class PhysicsEngine {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final double KMH_TO_BLOCKS_PER_TICK = 1.0 / 72.0; // 1 block/sec = 3.6 km/h -> 20 ticks/sec = 72
+    private static final Particle.DustOptions BRAKE_DUST = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 32, 32), 0.7f);
+    private static final Particle.DustOptions TURN_SIGNAL_DUST = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 180, 20), 0.75f);
 
     private FileConfiguration config;
     private final VehicleRenderer renderer;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
     private volatile double avgTickMicros;
     private volatile int lastTickedVehicles;
     private volatile int lastSleepingVehicles;
@@ -141,11 +144,19 @@ public class PhysicsEngine {
     private float cfgEngineVolScale = 0.70f;
     private float cfgSirenVolScale = 0.85f;
     private float cfgHornVolScale = 0.90f;
+    private double cfgWaterSinkGravity = -0.08;
+    private String cfgMonorailGuidewayBlock = "IRON_BLOCK";
+    private int cfgHudUpdateIntervalTicks = 4;
+    private int cfgViewDistanceBlocks = 96;
 
     public PhysicsEngine(FileConfiguration config, VehicleRenderer renderer) {
         this.config = config;
         this.renderer = renderer;
         reloadConfig(config);
+    }
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
     }
 
     public void reloadConfig(FileConfiguration newConfig) {
@@ -220,6 +231,10 @@ public class PhysicsEngine {
         this.cfgEngineVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.engine-volume-scale", 0.70)));
         this.cfgSirenVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.siren-volume-scale", 0.85)));
         this.cfgHornVolScale = (float) Math.max(0.0, Math.min(2.0, config.getDouble("audio.horn-volume-scale", 0.90)));
+        this.cfgWaterSinkGravity = config.getDouble("physics.water.sink-gravity", -0.08);
+        this.cfgMonorailGuidewayBlock = config.getString("transit.monorail-guideway-block", "IRON_BLOCK");
+        this.cfgHudUpdateIntervalTicks = Math.max(1, config.getInt("performance.hud-update-interval-ticks", 4));
+        this.cfgViewDistanceBlocks = Math.max(24, config.getInt("rendering.view-distance-blocks", 96));
     }
 
     public void setTransferManager(TransferManager transferManager) {
@@ -271,11 +286,20 @@ public class PhysicsEngine {
     }
 
     public void tickAll(Collection<ActiveVehicle> activeVehicles, Map<UUID, ActiveVehicle> byUuid) {
+        long physicsTotalNs = 0L;
+        long renderTotalNs = 0L;
+        long lightsTotalNs = 0L;
         long startNs = System.nanoTime();
         int ticked = 0;
         int sleeping = 0;
         long nowMs = System.currentTimeMillis();
+        double viewDistSq = (double) cfgViewDistanceBlocks * cfgViewDistanceBlocks;
         List<ActiveVehicle> expiredTestDrives = null;
+
+        // Build packed-long spatial chunk index once per tick instead of once per moving vehicle
+        Map<World, Map<Long, List<ActiveVehicle>>> fastSpatialIndex =
+                (cfgCarVsCarEnabled && activeVehicles.size() >= 2) ? buildFastSpatialIndex(activeVehicles) : null;
+
         for (ActiveVehicle vehicle : activeVehicles) {
             if (vehicle.isShowroomDisplay() || vehicle.isAmbientTraffic() || vehicle.isAutonomousTransit()) {
                 continue;
@@ -295,25 +319,42 @@ public class PhysicsEngine {
                 sleeping++;
                 continue;
             }
-            boolean isIdleParked = vehicle.getDriverUuid() == null
+            boolean isStationaryEmpty = vehicle.getDriverUuid() == null
                     && vehicle.getTurretGunner() == null
                     && Math.abs(vehicle.getCurrentSpeedKmh()) < 0.01
                     && Math.abs(vehicle.getVerticalVelocity()) < 0.005
-                    && !vehicle.needsAnimationTick()
                     && !vehicle.isRenderDirty()
                     && vehicle.getTowingVehicleUuid() == null;
-            if (isIdleParked) {
-                if (vehicle.getActiveSoundPhase() != null) {
-                    vehicle.setActiveSoundPhase(null, 0L);
+            if (isStationaryEmpty) {
+                boolean needsTick = vehicle.needsAnimationTick();
+                if (!needsTick) {
+                    if (vehicle.getActiveSoundPhase() != null) {
+                        vehicle.setActiveSoundPhase(null, 0L);
+                    }
+                    sleeping++;
+                    continue;
                 }
-                sleeping++;
-                continue;
+                if (vehicle.hasCosmeticOnlyAnimation() && !hasAnyPlayerWithin(world, loc, viewDistSq)) {
+                    if (vehicle.getActiveSoundPhase() != null) {
+                        vehicle.setActiveSoundPhase(null, 0L);
+                    }
+                    sleeping++;
+                    continue;
+                }
             }
-            tickVehicle(vehicle, byUuid);
+            long p0 = System.nanoTime();
+            tickVehicle(vehicle, byUuid, fastSpatialIndex);
+            long p1 = System.nanoTime();
+            physicsTotalNs += (p1 - p0);
+
             renderer.updateTransforms(vehicle, 0.05);
+            long r1 = System.nanoTime();
+            renderTotalNs += (r1 - p1);
+
             if (headlightManager != null) {
                 headlightManager.updateHeadlights(vehicle);
                 headlightManager.renderUnderglow(vehicle);
+                lightsTotalNs += (System.nanoTime() - r1);
             }
             ticked++;
         }
@@ -321,6 +362,11 @@ public class PhysicsEngine {
         this.avgTickMicros = this.avgTickMicros == 0.0 ? elapsedUs : (this.avgTickMicros * 0.90 + elapsedUs * 0.10);
         this.lastTickedVehicles = ticked;
         this.lastSleepingVehicles = sleeping;
+        if (performanceMonitor != null) {
+            performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.PHYSICS, physicsTotalNs);
+            performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.RENDER, renderTotalNs);
+            performanceMonitor.recordNanos(com.cityvehicles.ops.PerformanceMonitor.Subsystem.HEADLIGHTS, lightsTotalNs);
+        }
         if (expiredTestDrives != null && testDriveExpireHandler != null) {
             for (ActiveVehicle expired : expiredTestDrives) {
                 testDriveExpireHandler.accept(expired);
@@ -328,7 +374,18 @@ public class PhysicsEngine {
         }
     }
 
-    private void tickVehicle(ActiveVehicle vehicle, Map<UUID, ActiveVehicle> byUuid) {
+    private static boolean hasAnyPlayerWithin(World world, Location loc, double maxDistSq) {
+        if (world == null || loc == null) return false;
+        for (Player p : world.getPlayers()) {
+            if (p.getLocation().distanceSquared(loc) <= maxDistSq) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void tickVehicle(ActiveVehicle vehicle, Map<UUID, ActiveVehicle> byUuid,
+                             Map<World, Map<Long, List<ActiveVehicle>>> fastSpatialIndex) {
         long tick = vehicle.incrementAndGetTick();
         Location loc = vehicle.getLocation();
         World world = loc.getWorld();
@@ -349,17 +406,22 @@ public class PhysicsEngine {
         boolean jump = input != null && input.isJump();
         boolean sprint = input != null && input.isSprint();
 
-        // Check surface underneath (probe deeper through thin snow layers, carpets, slabs, or air gaps)
-        Block belowBlock = loc.clone().subtract(0, 0.25, 0).getBlock();
+        boolean pauseCosmetics = performanceMonitor != null && performanceMonitor.shouldPauseCosmeticParticles();
+
+        // Check surface underneath using zero-allocation block coordinates (probes deeper through thin snow/carpets)
+        int bx = loc.getBlockX();
+        int bz = loc.getBlockZ();
+        double locY = loc.getY();
+        Block belowBlock = world.getBlockAt(bx, Location.locToBlock(locY - 0.25), bz);
         if (!belowBlock.getType().isSolid()
                 || belowBlock.getType() == Material.SNOW
                 || belowBlock.getType().name().endsWith("_CARPET")) {
-            Block deeper = loc.clone().subtract(0, 0.65, 0).getBlock();
+            Block deeper = world.getBlockAt(bx, Location.locToBlock(locY - 0.65), bz);
             if (deeper.getType().isSolid()) {
                 belowBlock = deeper;
             }
         }
-        Block currentBlock = loc.getBlock();
+        Block currentBlock = world.getBlockAt(bx, Location.locToBlock(locY), bz);
         SurfaceType surface = currentBlock.getType() == Material.WATER
                 ? SurfaceType.WATER
                 : SurfaceType.fromBlockMaterial(belowBlock.getType());
@@ -400,11 +462,11 @@ public class PhysicsEngine {
         maxSpeedKmh *= surfaceMult;
 
         // Realistic misfire smoke, body damage sparks & flat tire sound cues
-        if (owned.getEngineHealth() < 35.0 && !immobilized && tick % 12L == 0L) {
+        if (!pauseCosmetics && owned.getEngineHealth() < 35.0 && !immobilized && tick % 12L == 0L) {
             Location hood = VehicleRenderer.computeWorldOffset(loc, 0, 0.9, stats.hitboxLength() * 0.32);
             world.spawnParticle(Particle.LARGE_SMOKE, hood, 2, 0.18, 0.1, 0.18, 0.02);
         }
-        if (owned.getBodyHealth() < 30.0 && tick % 16L == 0L) {
+        if (!pauseCosmetics && owned.getBodyHealth() < 30.0 && tick % 16L == 0L) {
             Location bodyCenter = VehicleRenderer.computeWorldOffset(loc, 0, 0.85, 0);
             world.spawnParticle(Particle.SMOKE, bodyCenter, 2, 0.35, 0.2, 0.35, 0.01);
             if (owned.getBodyHealth() <= 0.1 || tick % 32L == 0L) {
@@ -446,13 +508,8 @@ public class PhysicsEngine {
                 else vehicle.setCurrentGear(0);
             } else if (vehicle.isCruiseActive()) {
                 boolean handbrakePressed = jump && canDrift;
-                double zoneLimit = 0.0;
-                if (worldGuardBridge != null && loc.getWorld() != null) {
-                    var zoneOpt = worldGuardBridge.findSpeedZone(loc.getWorld().getName(), loc.getX(), loc.getZ());
-                    if (zoneOpt.isPresent()) {
-                        zoneLimit = zoneOpt.get().limitKmh();
-                    }
-                }
+                Double cachedZoneLimit = vehicle.getOrComputeSpeedZoneLimit(worldGuardBridge, world, bx, bz, tick);
+                double zoneLimit = cachedZoneLimit != null ? cachedZoneLimit : 0.0;
                 double effectiveCruiseTarget = resolveEffectiveCruiseTarget(vehicle.getCruiseSpeedKmh(), zoneLimit);
                 CruiseStepResult cruiseStep = stepSpeedWithCruise(
                         speed, effectiveCruiseTarget, maxSpeedKmh, accelRate, brakeRate,
@@ -565,7 +622,7 @@ public class PhysicsEngine {
             }
             float targetSlip = -steerInput * 22.0f;
             vehicle.setSlipAngleDeg(vehicle.getSlipAngleDeg() + (targetSlip - vehicle.getSlipAngleDeg()) * 0.25f);
-            if (cfgTireSmoke) {
+            if (!pauseCosmetics && cfgTireSmoke) {
                 Location smokeLoc = VehicleRenderer.computeWorldOffset(loc, 0, 0.15, -stats.hitboxLength() * 0.38);
                 world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, smokeLoc, 2, 0.25, 0.05, 0.25, 0.01);
             }
@@ -678,7 +735,7 @@ public class PhysicsEngine {
                 }
                 vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPitch - vehicle.getBodyPitchDeg()) * 0.2f);
                 // Wingtip contrails on executive jets at high airborne cruise speed
-                if (!onSolidGround && "cv_private_jet".equalsIgnoreCase(template.id()) && Math.abs(speed) > 100.0 && tick % 2 == 0) {
+                if (!pauseCosmetics && !onSolidGround && "cv_private_jet".equalsIgnoreCase(template.id()) && Math.abs(speed) > 100.0 && tick % 2 == 0) {
                     double wingX = stats.hitboxWidth() * 0.95;
                     world.spawnParticle(Particle.CLOUD, VehicleRenderer.computeWorldOffset(loc, wingX, 0.9, -0.8, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0.04, 0.04, 0.04, 0.0);
                     world.spawnParticle(Particle.CLOUD, VehicleRenderer.computeWorldOffset(loc, -wingX, 0.9, -0.8, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0.04, 0.04, 0.04, 0.0);
@@ -700,7 +757,7 @@ public class PhysicsEngine {
                     verticalDelta = targetY - loc.getY();
                     float targetPlanePitch = -(float) Math.min(5.0, Math.max(0.0, speed) * 0.06);
                     vehicle.setBodyPitchDeg(vehicle.getBodyPitchDeg() + (targetPlanePitch - vehicle.getBodyPitchDeg()) * 0.2f);
-                    if (Math.abs(speed) > 10.0 && tick % 2 == 0) {
+                    if (!pauseCosmetics && Math.abs(speed) > 10.0 && tick % 2 == 0) {
                         Location wake = VehicleRenderer.computeWorldOffset(loc, 0, 0.1, -stats.hitboxLength() * 0.48);
                         world.spawnParticle(Particle.SPLASH, wake, 3, 0.35, 0.05, 0.2, 0.02);
                     }
@@ -825,31 +882,41 @@ public class PhysicsEngine {
             }
         }
 
-        // 6b. Car-vs-Car collisions using spatial 3x3 chunk buckets
-        if (cfgCarVsCarEnabled && byUuid != null && Math.abs(speed) > 12.0 && tick % 2L == 0L) {
+        // 6b. Car-vs-Car collisions using pre-built packed-long spatial 3x3 chunk index
+        if (cfgCarVsCarEnabled && fastSpatialIndex != null && Math.abs(speed) > 12.0 && tick % 2L == 0L) {
             long nowMs = System.currentTimeMillis();
             if (nowMs - vehicle.getLastVehicleCollisionMs() >= 1500L) {
                 Location myLoc = vehicle.getLocation();
                 int cx = Location.locToBlock(myLoc.getX()) >> 4;
                 int cz = Location.locToBlock(myLoc.getZ()) >> 4;
-                Map<String, List<ActiveVehicle>> spatial = buildSpatialChunkIndex(byUuid.values());
                 double myRadius = Math.max(0.9, (stats.hitboxWidth() + stats.hitboxLength()) * 0.25);
-                for (ActiveVehicle other : queryNearbyChunkVehicles(spatial, world.getName(), cx, cz)) {
-                    if (other.getVehicleUuid().equals(vehicle.getVehicleUuid()) || other.isShowroomDisplay()) continue;
-                    if (other.getVehicleUuid().equals(vehicle.getTowedVehicleUuid()) || other.getVehicleUuid().equals(vehicle.getTowingVehicleUuid())) continue;
-                    Location oLoc = other.getLocation();
-                    if (oLoc.getWorld() != world) continue;
-                    if (Math.abs(oLoc.getY() - myLoc.getY()) > Math.max(stats.hitboxHeight(), other.getTemplate().stats().hitboxHeight())) continue;
-                    double oRadius = Math.max(0.9, (other.getTemplate().stats().hitboxWidth() + other.getTemplate().stats().hitboxLength()) * 0.25);
-                    if (checkBoundingCircleCollision(myLoc.getX(), myLoc.getZ(), myRadius, oLoc.getX(), oLoc.getZ(), oRadius)) {
-                        double relSpeed = Math.abs(speed - other.getCurrentSpeedKmh());
-                        double impact = Math.max(Math.abs(speed) * 0.65, relSpeed);
-                        if (impact < cfgCarVsCarMinSpeed) continue;
-                        vehicle.setLastVehicleCollisionMs(nowMs);
-                        other.setLastVehicleCollisionMs(nowMs);
-                        handleCollision(vehicle, impact, myLoc, null);
-                        handleCollision(other, impact * 0.75, oLoc, null);
-                        break;
+                Map<Long, List<ActiveVehicle>> worldBuckets = fastSpatialIndex.get(world);
+                if (worldBuckets != null) {
+                    boolean collided = false;
+                    for (int ox = -1; ox <= 1 && !collided; ox++) {
+                        for (int oz = -1; oz <= 1 && !collided; oz++) {
+                            List<ActiveVehicle> bucket = worldBuckets.get(packChunkKey(cx + ox, cz + oz));
+                            if (bucket == null) continue;
+                            for (ActiveVehicle other : bucket) {
+                                if (other.getVehicleUuid().equals(vehicle.getVehicleUuid()) || other.isShowroomDisplay()) continue;
+                                if (other.getVehicleUuid().equals(vehicle.getTowedVehicleUuid()) || other.getVehicleUuid().equals(vehicle.getTowingVehicleUuid())) continue;
+                                Location oLoc = other.getLocation();
+                                if (oLoc.getWorld() != world) continue;
+                                if (Math.abs(oLoc.getY() - myLoc.getY()) > Math.max(stats.hitboxHeight(), other.getTemplate().stats().hitboxHeight())) continue;
+                                double oRadius = Math.max(0.9, (other.getTemplate().stats().hitboxWidth() + other.getTemplate().stats().hitboxLength()) * 0.25);
+                                if (checkBoundingCircleCollision(myLoc.getX(), myLoc.getZ(), myRadius, oLoc.getX(), oLoc.getZ(), oRadius)) {
+                                    double relSpeed = Math.abs(speed - other.getCurrentSpeedKmh());
+                                    double impact = Math.max(Math.abs(speed) * 0.65, relSpeed);
+                                    if (impact < cfgCarVsCarMinSpeed) continue;
+                                    vehicle.setLastVehicleCollisionMs(nowMs);
+                                    other.setLastVehicleCollisionMs(nowMs);
+                                    handleCollision(vehicle, impact, myLoc, null);
+                                    handleCollision(other, impact * 0.75, oLoc, null);
+                                    collided = true;
+                                    break;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -882,25 +949,23 @@ public class PhysicsEngine {
         vehicle.stepDumpBed();
 
         // 7c. Brake lights & turn signals (zero extra entities — subtle dust pixels at rear corners)
-        if (vehicle.isBraking() && tick % 2 == 0) {
-            Particle.DustOptions red = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 32, 32), 0.7f);
+        if (!pauseCosmetics && vehicle.isBraking() && tick % 2 == 0) {
             double bw = stats.hitboxWidth() * 0.36;
-            double bz = -stats.hitboxLength() * 0.48;
-            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, bw, 0.58, bz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, red);
-            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -bw, 0.58, bz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, red);
+            double brakeZ = -stats.hitboxLength() * 0.48;
+            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, bw, 0.58, brakeZ, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, BRAKE_DUST);
+            world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -bw, 0.58, brakeZ, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, BRAKE_DUST);
         }
         int sig = vehicle.getTurnSignal();
         if (sig != 0) {
             boolean blinkOn = ((tick / 10L) % 2L) == 0L;
-            if (blinkOn && tick % 2 == 0) {
-                Particle.DustOptions amber = new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 180, 20), 0.75f);
+            if (!pauseCosmetics && blinkOn && tick % 2 == 0) {
                 double sw = stats.hitboxWidth() * 0.42;
                 double sz = -stats.hitboxLength() * 0.48;
                 if (sig == -1 || sig == 2) {
-                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, amber);
+                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, TURN_SIGNAL_DUST);
                 }
                 if (sig == 1 || sig == 2) {
-                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, amber);
+                    world.spawnParticle(Particle.DUST, VehicleRenderer.computeWorldOffset(loc, -sw, 0.62, sz, vehicle.getBodyPitchDeg(), vehicle.getBodyRollDeg()), 1, 0, 0, 0, 0, TURN_SIGNAL_DUST);
                 }
             }
             if (driver != null && (tick % 10L) == 0L) {
@@ -929,9 +994,10 @@ public class PhysicsEngine {
             }
         }
 
-        // 9. Exhaust particles & Actionbar HUD
+        // 9. Exhaust particles & Throttled Actionbar HUD (default 5Hz = every 4 ticks)
         VehicleSoundSpec soundSpec = template.sounds();
-        if (cfgExhaustParticles
+        if (!pauseCosmetics
+                && cfgExhaustParticles
                 && soundSpec.exhaustEnabled()
                 && !template.isHumanPowered()
                 && !template.isElectric()
@@ -950,7 +1016,15 @@ public class PhysicsEngine {
         }
 
         if (driver != null) {
-            sendDriverHud(driver, vehicle, byUuid != null ? byUuid.values() : java.util.List.of());
+            boolean hudThrottled = performanceMonitor != null && performanceMonitor.shouldThrottleHitboxesAndHud();
+            int hudInterval = cfgHudUpdateIntervalTicks * (hudThrottled ? 2 : 1);
+            if (tick % hudInterval == 0L || tick == 1L) {
+                Location vLoc = vehicle.getLocation();
+                World vWorld = vLoc.getWorld();
+                Double cachedLimit = vehicle.getOrComputeSpeedZoneLimit(
+                        worldGuardBridge, vWorld, vLoc.getBlockX(), vLoc.getBlockZ(), tick);
+                sendDriverHud(driver, vehicle, byUuid != null ? byUuid.values() : java.util.List.of(), cachedLimit, onSolidGround);
+            }
         }
     }
 
@@ -1222,6 +1296,29 @@ public class PhysicsEngine {
         };
     }
 
+    /** Packs signed chunk coordinates {@code (cx, cz)} into one primitive {@code long} map key. */
+    public static long packChunkKey(int cx, int cz) {
+        return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+    }
+
+    /** Builds a zero-String-allocation per-world spatial chunk index once per physics tick. */
+    public static Map<World, Map<Long, List<ActiveVehicle>>> buildFastSpatialIndex(Collection<ActiveVehicle> vehicles) {
+        Map<World, Map<Long, List<ActiveVehicle>>> index = new HashMap<>();
+        if (vehicles == null) return index;
+        for (ActiveVehicle av : vehicles) {
+            if (av == null || av.isShowroomDisplay() || av.getLocation() == null) continue;
+            World w = av.getLocation().getWorld();
+            if (w == null) continue;
+            int cx = Location.locToBlock(av.getLocation().getX()) >> 4;
+            int cz = Location.locToBlock(av.getLocation().getZ()) >> 4;
+            long key = packChunkKey(cx, cz);
+            index.computeIfAbsent(w, k -> new HashMap<>())
+                    .computeIfAbsent(key, k -> new ArrayList<>(4))
+                    .add(av);
+        }
+        return index;
+    }
+
     /** Builds a lightweight per-chunk spatial index for O(1)-neighbor car-vs-car collision checks. */
     public static Map<String, List<ActiveVehicle>> buildSpatialChunkIndex(Collection<ActiveVehicle> vehicles) {
         Map<String, List<ActiveVehicle>> index = new HashMap<>();
@@ -1317,8 +1414,8 @@ public class PhysicsEngine {
                 || mat == Material.DETECTOR_RAIL || mat == Material.ACTIVATOR_RAIL) {
             return true;
         }
-        String extra = config.getString("transit.monorail-guideway-block", "IRON_BLOCK");
-        return extra != null && !extra.isBlank() && mat.name().equalsIgnoreCase(extra.trim());
+        return cfgMonorailGuidewayBlock != null && !cfgMonorailGuidewayBlock.isBlank()
+                && mat.name().equalsIgnoreCase(cfgMonorailGuidewayBlock.trim());
     }
 
     private static float snapYawToRail(Block railBlock, float currentYaw) {
@@ -1369,7 +1466,7 @@ public class PhysicsEngine {
 
     private double computeGroundGravity(Location loc, Block belowBlock) {
         if (loc.getBlock().getType() == Material.WATER) {
-            return config.getDouble("physics.water.sink-gravity", -0.08);
+            return cfgWaterSinkGravity;
         }
         if (!belowBlock.getType().isSolid()) {
             return -0.24;
@@ -1520,7 +1617,13 @@ public class PhysicsEngine {
                 cruiseActive, cruiseSpeedKmh, speedZoneLimitKmh, prefs);
     }
 
-    private void sendDriverHud(Player driver, ActiveVehicle vehicle, java.util.Collection<ActiveVehicle> activeVehicles) {
+    private void sendDriverHud(
+            Player driver,
+            ActiveVehicle vehicle,
+            java.util.Collection<ActiveVehicle> activeVehicles,
+            Double speedLimit,
+            boolean onSolidGround
+    ) {
         var prefs = prefsManager != null
                 ? prefsManager.get(driver.getUniqueId())
                 : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
@@ -1593,20 +1696,6 @@ public class PhysicsEngine {
         String cappedBadges = DriverHudFormatter.capStatusBadges(badges, DriverHudFormatter.MAX_STATUS_BADGES);
         String statusBadge = cappedBadges.isEmpty() ? "" : " " + cappedBadges;
 
-        Double speedLimit = null;
-        if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
-            var zoneOpt = worldGuardBridge.findSpeedZone(
-                    vehicle.getLocation().getWorld().getName(),
-                    vehicle.getLocation().getX(),
-                    vehicle.getLocation().getZ()
-            );
-            if (zoneOpt.isPresent()) {
-                speedLimit = zoneOpt.get().limitKmh();
-            }
-        }
-
-        boolean onSolidGround = vehicle.getLocation().getWorld() != null
-                && vehicle.getLocation().clone().subtract(0, 0.25, 0).getBlock().getType().isSolid();
         String hud = DriverHudFormatter.formatDriverHud(
                 vehicle.getCurrentSpeedKmh(), gear, fuelPct, hpInt, statusBadge,
                 vehicle.isCruiseActive(), vehicle.getCruiseSpeedKmh(), speedLimit, prefs,

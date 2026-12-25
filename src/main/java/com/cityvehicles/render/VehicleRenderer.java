@@ -61,6 +61,7 @@ public class VehicleRenderer {
     private final ModelEngineBridge modelEngine;
     private volatile Function<String, RimDesign> rimLookup = id -> null;
     private volatile Plugin plugin;
+    private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
 
     // Defaults kept only for third-party non-native custom .hjson parts
     private static final float LEGACY_SKIN_HEIGHT = 1.6875f;
@@ -90,6 +91,10 @@ public class VehicleRenderer {
 
     public void setPlugin(Plugin plugin) {
         this.plugin = plugin;
+    }
+
+    public void setPerformanceMonitor(com.cityvehicles.ops.PerformanceMonitor performanceMonitor) {
+        this.performanceMonitor = performanceMonitor;
     }
 
     private static ModelEngineBridge createModelEngineBridge(Logger logger, int renderRadius) {
@@ -889,8 +894,9 @@ public class VehicleRenderer {
             updateItemParts(vehicle, loc);
         }
 
-        // Throttle Interaction hitboxes while moving fast (every 5 ticks) to reduce high-speed teleport jitter
-        if (Math.abs(vehicle.getCurrentSpeedKmh()) <= 15.0 || vehicle.getTickCounter() % 5L == 0L) {
+        // Throttle Interaction hitboxes while moving fast (every 5 ticks, or 10 ticks under lag mitigation)
+        long hitboxInterval = (performanceMonitor != null && performanceMonitor.shouldThrottleHitboxesAndHud()) ? 10L : 5L;
+        if (Math.abs(vehicle.getCurrentSpeedKmh()) <= 15.0 || vehicle.getTickCounter() % hitboxInterval == 0L) {
             positionHitboxes(vehicle, loc);
         }
 
@@ -922,6 +928,14 @@ public class VehicleRenderer {
     }
 
     public static Location computeWorldOffset(Location center, double localX, double localY, double localZ, float pitchDeg, float rollDeg) {
+        if (pitchDeg == 0f && rollDeg == 0f) {
+            double rad = Math.toRadians(-center.getYaw());
+            double sin = Math.sin(rad);
+            double cos = Math.cos(rad);
+            double rx = localX * cos + localZ * sin;
+            double rz = -localX * sin + localZ * cos;
+            return new Location(center.getWorld(), center.getX() + rx, center.getY() + localY, center.getZ() + rz, center.getYaw(), center.getPitch());
+        }
         Vector3f v = new Vector3f((float) localX, (float) localY, (float) localZ);
         Quaternionf q = new Quaternionf()
                 .rotateY((float) Math.toRadians(-center.getYaw()))
