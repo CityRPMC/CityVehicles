@@ -182,8 +182,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.itemManager = new VehicleItemManager(this);
         this.itemManager.setUseKeyIcons(getConfig().getBoolean("gui.use-key-icons", false));
         this.vehicleManager.setItemManager(this.itemManager);
-        this.prefsManager = new PlayerPrefsManager(databaseManager);
+        this.prefsManager = new PlayerPrefsManager(databaseManager, getLogger());
         this.prefsManager.load();
+        this.vehicleManager.setPrefsManager(this.prefsManager);
 
         this.radioManager = new RadioManager();
         this.radioManager.setHearingRadius(getConfig().getDouble("radio.hearing-radius", 28.0));

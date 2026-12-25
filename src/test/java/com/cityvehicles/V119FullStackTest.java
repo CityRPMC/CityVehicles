@@ -154,7 +154,7 @@ class V119FullStackTest {
         assertTrue(p.radioMuted());
         assertEquals(50.0, PlayerPrefsManager.convertToDisplaySpeed(80.4672, SpeedUnit.MPH), 0.1);
         assertEquals("7.7 mi", PlayerPrefsManager.formatDistance(12.4, SpeedUnit.MPH));
-        assertEquals("12.4 km", PlayerPrefsManager.formatDistance(12.4, SpeedUnit.KMH));
+        assertEquals("7.7 mi", PlayerPrefsManager.formatDistance(12.4, null));
         db2.shutdownAndFlush(List.of(), List.of());
     }
 
@@ -166,23 +166,30 @@ class V119FullStackTest {
         assertTrue(fullMph.contains("62 mph"));
         assertTrue(fullMph.contains("[D4]"));
         assertTrue(fullMph.contains("❤ 180"));
+        assertTrue(fullMph.contains("▮▮▮"));
+        assertTrue(fullMph.contains("▯▯"));
         assertTrue(fullMph.contains("[CRUISE 50]"));
         assertTrue(fullMph.contains("[CAMERA 37]"));
         assertTrue(fullMph.contains("[TOWING]"));
 
-        String compactKmh = PhysicsEngine.formatDriverHud(
+        String compactMph = PhysicsEngine.formatDriverHud(
                 80.0, "D3", 25, 100, "", false, 0.0, null,
-                new PlayerPrefs(SpeedUnit.KMH, HudMode.COMPACT, false));
-        assertTrue(compactKmh.contains("80 km/h"));
-        assertTrue(compactKmh.contains("[D3]"));
-        assertFalse(compactKmh.contains("❤"));
+                new PlayerPrefs(SpeedUnit.MPH, HudMode.COMPACT, false));
+        assertTrue(compactMph.contains("50 mph"));
+        assertTrue(compactMph.contains("[D3]"));
+        assertFalse(compactMph.contains("❤"));
 
-        String minimalKmh = PhysicsEngine.formatDriverHud(
+        String minimalMph = PhysicsEngine.formatDriverHud(
                 40.0, "D2", 10, 100, "", false, 0.0, null,
-                new PlayerPrefs(SpeedUnit.KMH, HudMode.MINIMAL, false));
-        assertTrue(minimalKmh.contains("40 km/h"));
-        assertFalse(minimalKmh.contains("[D2]"));
-        assertFalse(minimalKmh.contains("❤"));
+                new PlayerPrefs(SpeedUnit.MPH, HudMode.MINIMAL, false));
+        assertTrue(minimalMph.contains("25 mph"));
+        assertFalse(minimalMph.contains("[D2]"));
+        assertFalse(minimalMph.contains("❤"));
+
+        String offHud = PhysicsEngine.formatDriverHud(
+                80.0, "D3", 50, 100, "<red>[CLAMPED]</red>", true, 60.0, 50.0,
+                new PlayerPrefs(SpeedUnit.MPH, HudMode.OFF, false));
+        assertEquals("", offHud);
     }
 
     @Test
@@ -380,11 +387,13 @@ class V119FullStackTest {
         Command adminCmd = mockCommand("cvadmin");
 
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).containsAll(List.of("prefs", "radio")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", ""}).containsAll(List.of("unit", "hud", "radio", "engine")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "unit", ""}).containsAll(List.of("kmh", "mph")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "hud", ""}).containsAll(List.of("full", "compact", "minimal")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", ""}).containsAll(List.of("hud", "radio", "engine", "hints", "lowfuel")));
+        assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", ""}).contains("unit"));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "hud", ""}).containsAll(List.of("full", "compact", "minimal", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "radio", ""}).containsAll(List.of("on", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "engine", ""}).containsAll(List.of("on", "off")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "hints", ""}).containsAll(List.of("on", "off")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "lowfuel", ""}).containsAll(List.of("on", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("ovo_hiphop", "city_pop", "minecraft_fm", "skip", "off", "mute")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).containsAll(List.of("gui", "list", "pay")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"temptransfer", "Bob", ""}).containsAll(List.of("30m", "1h", "7d", "2w", "1mo")));

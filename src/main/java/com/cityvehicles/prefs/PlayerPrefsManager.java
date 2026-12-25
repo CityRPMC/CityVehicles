@@ -6,55 +6,74 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 
 /**
- * Per-player driver preferences (speed/distance units, ActionBar HUD verbosity, and personal car radio mute),
- * backed by SQLite when a {@link DatabaseManager} is supplied (null-safe for unit tests).
+ * Per-player driver preferences (MPH-standardized speed/distance units, ActionBar HUD verbosity,
+ * personal car radio/engine mutes, control hints, and low-fuel warnings), backed by SQLite when a
+ * {@link DatabaseManager} is supplied (null-safe for unit tests).
  */
 public class PlayerPrefsManager {
 
     public static final double KMH_TO_MPH = 0.621371;
 
     public enum SpeedUnit {
-        KMH, MPH;
+        MPH;
 
         public static SpeedUnit fromString(String raw) {
-            if (raw == null) return KMH;
-            return "MPH".equalsIgnoreCase(raw.trim()) ? MPH : KMH;
+            return MPH;
         }
     }
 
     public enum HudMode {
-        FULL, COMPACT, MINIMAL;
+        FULL, COMPACT, MINIMAL, OFF;
 
         public static HudMode fromString(String raw) {
             if (raw == null) return FULL;
             return switch (raw.trim().toUpperCase(Locale.ROOT)) {
                 case "COMPACT" -> COMPACT;
                 case "MINIMAL" -> MINIMAL;
+                case "OFF", "NONE", "DISABLED" -> OFF;
                 default -> FULL;
             };
         }
     }
 
-    public record PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted, boolean engineMuted) {
-        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.KMH, HudMode.FULL, false, false);
+    public record PlayerPrefs(
+            SpeedUnit speedUnit,
+            HudMode hudMode,
+            boolean radioMuted,
+            boolean engineMuted,
+            boolean showControlHints,
+            boolean lowFuelWarnings
+    ) {
+        public static final PlayerPrefs DEFAULT = new PlayerPrefs(SpeedUnit.MPH, HudMode.FULL, false, false, true, true);
 
         public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted) {
-            this(speedUnit, hudMode, radioMuted, false);
+            this(speedUnit, hudMode, radioMuted, false, true, true);
+        }
+
+        public PlayerPrefs(SpeedUnit speedUnit, HudMode hudMode, boolean radioMuted, boolean engineMuted) {
+            this(speedUnit, hudMode, radioMuted, engineMuted, true, true);
         }
 
         public PlayerPrefs {
-            if (speedUnit == null) speedUnit = SpeedUnit.KMH;
+            speedUnit = SpeedUnit.MPH;
             if (hudMode == null) hudMode = HudMode.FULL;
         }
     }
 
     private final DatabaseManager database;
+    private final Logger logger;
     private final Map<UUID, PlayerPrefs> cache = new ConcurrentHashMap<>();
 
     public PlayerPrefsManager(DatabaseManager database) {
+        this(database, Logger.getLogger(PlayerPrefsManager.class.getName()));
+    }
+
+    public PlayerPrefsManager(DatabaseManager database, Logger logger) {
         this.database = database;
+        this.logger = logger != null ? logger : Logger.getLogger(PlayerPrefsManager.class.getName());
     }
 
     public void load() {
@@ -67,10 +86,13 @@ public class PlayerPrefsManager {
                         SpeedUnit.fromString(row.speedUnit()),
                         HudMode.fromString(row.hudMode()),
                         row.radioMuted(),
-                        row.engineMuted()
+                        row.engineMuted(),
+                        row.showControlHints(),
+                        row.lowFuelWarnings()
                 ));
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            logger.warning("Failed to load player preferences from SQLite: " + e.getMessage());
         }
     }
 
@@ -82,26 +104,28 @@ public class PlayerPrefsManager {
     public void setSpeedUnit(UUID playerUuid, SpeedUnit unit) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(unit != null ? unit : SpeedUnit.KMH, cur.hudMode(), cur.radioMuted(), cur.engineMuted()));
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
+                cur.showControlHints(), cur.lowFuelWarnings()));
     }
 
     public SpeedUnit cycleSpeedUnit(UUID playerUuid) {
-        SpeedUnit next = get(playerUuid).speedUnit() == SpeedUnit.KMH ? SpeedUnit.MPH : SpeedUnit.KMH;
-        setSpeedUnit(playerUuid, next);
-        return next;
+        setSpeedUnit(playerUuid, SpeedUnit.MPH);
+        return SpeedUnit.MPH;
     }
 
     public void setHudMode(UUID playerUuid, HudMode mode) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(cur.speedUnit(), mode != null ? mode : HudMode.FULL, cur.radioMuted(), cur.engineMuted()));
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, mode != null ? mode : HudMode.FULL, cur.radioMuted(),
+                cur.engineMuted(), cur.showControlHints(), cur.lowFuelWarnings()));
     }
 
     public HudMode cycleHudMode(UUID playerUuid) {
         HudMode next = switch (get(playerUuid).hudMode()) {
             case FULL -> HudMode.COMPACT;
             case COMPACT -> HudMode.MINIMAL;
-            case MINIMAL -> HudMode.FULL;
+            case MINIMAL -> HudMode.OFF;
+            case OFF -> HudMode.FULL;
         };
         setHudMode(playerUuid, next);
         return next;
@@ -110,7 +134,8 @@ public class PlayerPrefsManager {
     public void setRadioMuted(UUID playerUuid, boolean muted) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(cur.speedUnit(), cur.hudMode(), muted, cur.engineMuted()));
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), muted, cur.engineMuted(),
+                cur.showControlHints(), cur.lowFuelWarnings()));
     }
 
     public boolean toggleRadioMuted(UUID playerUuid) {
@@ -126,7 +151,8 @@ public class PlayerPrefsManager {
     public void setEngineMuted(UUID playerUuid, boolean muted) {
         if (playerUuid == null) return;
         PlayerPrefs cur = get(playerUuid);
-        update(playerUuid, new PlayerPrefs(cur.speedUnit(), cur.hudMode(), cur.radioMuted(), muted));
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), muted,
+                cur.showControlHints(), cur.lowFuelWarnings()));
     }
 
     public boolean toggleEngineMuted(UUID playerUuid) {
@@ -139,43 +165,78 @@ public class PlayerPrefsManager {
         return get(playerUuid).engineMuted();
     }
 
+    public void setShowControlHints(UUID playerUuid, boolean show) {
+        if (playerUuid == null) return;
+        PlayerPrefs cur = get(playerUuid);
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
+                show, cur.lowFuelWarnings()));
+    }
+
+    public boolean toggleShowControlHints(UUID playerUuid) {
+        boolean next = !isShowControlHints(playerUuid);
+        setShowControlHints(playerUuid, next);
+        return next;
+    }
+
+    public boolean isShowControlHints(UUID playerUuid) {
+        return get(playerUuid).showControlHints();
+    }
+
+    public void setLowFuelWarnings(UUID playerUuid, boolean enabled) {
+        if (playerUuid == null) return;
+        PlayerPrefs cur = get(playerUuid);
+        update(playerUuid, new PlayerPrefs(SpeedUnit.MPH, cur.hudMode(), cur.radioMuted(), cur.engineMuted(),
+                cur.showControlHints(), enabled));
+    }
+
+    public boolean toggleLowFuelWarnings(UUID playerUuid) {
+        boolean next = !isLowFuelWarnings(playerUuid);
+        setLowFuelWarnings(playerUuid, next);
+        return next;
+    }
+
+    public boolean isLowFuelWarnings(UUID playerUuid) {
+        return get(playerUuid).lowFuelWarnings();
+    }
+
     private void update(UUID playerUuid, PlayerPrefs prefs) {
         cache.put(playerUuid, prefs);
         if (database != null) {
             database.upsertPlayerPrefsAsync(new DatabaseManager.PlayerPrefsRow(
-                    playerUuid, prefs.speedUnit().name(), prefs.hudMode().name(), prefs.radioMuted(), prefs.engineMuted()
+                    playerUuid, SpeedUnit.MPH.name(), prefs.hudMode().name(), prefs.radioMuted(), prefs.engineMuted(),
+                    prefs.showControlHints(), prefs.lowFuelWarnings()
             ));
         }
     }
 
     // -------------------------------------------------------------------------
-    // Pure unit-conversion & formatting helpers
+    // Pure unit-conversion & formatting helpers (MPH / miles only)
     // -------------------------------------------------------------------------
 
     public static double convertToDisplaySpeed(double kmh, SpeedUnit unit) {
-        return (unit == SpeedUnit.MPH) ? kmh * KMH_TO_MPH : kmh;
+        return kmh * KMH_TO_MPH;
     }
 
     public static double convertUserSpeedToKmh(double value, SpeedUnit unit) {
-        return (unit == SpeedUnit.MPH) ? value / KMH_TO_MPH : value;
+        return value / KMH_TO_MPH;
     }
 
     public static String unitLabel(SpeedUnit unit) {
-        return unit == SpeedUnit.MPH ? "mph" : "km/h";
+        return "mph";
     }
 
     public static String distanceUnitLabel(SpeedUnit unit) {
-        return unit == SpeedUnit.MPH ? "mi" : "km";
+        return "mi";
     }
 
     public static String formatSpeed(double kmh, SpeedUnit unit) {
-        long rounded = Math.round(convertToDisplaySpeed(kmh, unit));
-        return rounded + " " + unitLabel(unit);
+        long rounded = Math.round(convertToDisplaySpeed(kmh, SpeedUnit.MPH));
+        return rounded + " mph";
     }
 
     public static String formatDistance(double km, SpeedUnit unit) {
         double safeKm = (Double.isNaN(km) || km < 0.0) ? 0.0 : km;
-        double val = unit == SpeedUnit.MPH ? safeKm * KMH_TO_MPH : safeKm;
-        return String.format(Locale.US, "%.1f %s", val, distanceUnitLabel(unit));
+        double val = safeKm * KMH_TO_MPH;
+        return String.format(Locale.US, "%.1f mi", val);
     }
 }

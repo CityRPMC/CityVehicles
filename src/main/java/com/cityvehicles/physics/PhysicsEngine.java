@@ -490,17 +490,19 @@ public class PhysicsEngine {
                     vehicle.setLastLowFuelWarningTier(0);
                 } else if (nextTier == 20 || nextTier == 10) {
                     vehicle.setLastLowFuelWarningTier(nextTier);
-                    boolean ev = template.isElectric();
-                    String key = nextTier == 10
-                            ? (ev ? "battery-critical-warning" : "fuel-critical-warning")
-                            : (ev ? "battery-low-warning" : "fuel-low-warning");
-                    String fallback = nextTier == 10
-                            ? (ev ? "<red>🔋 CRITICAL battery: <gold>%pct%%</gold> remaining! Find an EV charger!"
-                                  : "<red>⛽ CRITICAL fuel: <gold>%pct%%</gold> remaining! Refuel now!")
-                            : (ev ? "<yellow>🔋 Low battery: <gold>%pct%%</gold> remaining!"
-                                  : "<yellow>⛽ Low fuel: <gold>%pct%%</gold> remaining!");
-                    driver.playSound(driver.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.MASTER, 0.8f, nextTier == 10 ? 0.65f : 1.0f);
-                    com.cityvehicles.message.MessageService.sendOrFallback(messageService, driver, key, Map.of("pct", fuelPctNow), fallback);
+                    if (prefsManager == null || prefsManager.isLowFuelWarnings(driver.getUniqueId())) {
+                        boolean ev = template.isElectric();
+                        String key = nextTier == 10
+                                ? (ev ? "battery-critical-warning" : "fuel-critical-warning")
+                                : (ev ? "battery-low-warning" : "fuel-low-warning");
+                        String fallback = nextTier == 10
+                                ? (ev ? "<red>🔋 CRITICAL battery: <gold>%pct%%</gold> remaining! Find an EV charger!"
+                                      : "<red>⛽ CRITICAL fuel: <gold>%pct%%</gold> remaining! Refuel now!")
+                                : (ev ? "<yellow>🔋 Low battery: <gold>%pct%%</gold> remaining!"
+                                      : "<yellow>⛽ Low fuel: <gold>%pct%%</gold> remaining!");
+                        driver.playSound(driver.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, SoundCategory.MASTER, 0.8f, nextTier == 10 ? 0.65f : 1.0f);
+                        com.cityvehicles.message.MessageService.sendOrFallback(messageService, driver, key, Map.of("pct", fuelPctNow), fallback);
+                    }
                 }
             }
         } else {
@@ -1504,6 +1506,13 @@ public class PhysicsEngine {
     }
 
     private void sendDriverHud(Player driver, ActiveVehicle vehicle, java.util.Collection<ActiveVehicle> activeVehicles) {
+        var prefs = prefsManager != null
+                ? prefsManager.get(driver.getUniqueId())
+                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
+        if (prefs.hudMode() == com.cityvehicles.prefs.PlayerPrefsManager.HudMode.OFF) {
+            return;
+        }
+
         OwnedVehicle owned = vehicle.getOwnedVehicle();
         VehicleTemplate template = vehicle.getTemplate();
 
@@ -1512,50 +1521,62 @@ public class PhysicsEngine {
         int fuelPct = (int) Math.round((owned.getCurrentFuel() / maxFuel) * 100.0);
         int hpInt = (int) Math.round(owned.getCurrentHealth());
 
-        String statusBadge = owned.isWheelClamped() ? " <red>[CLAMPED]"
-                : (vehicle.isWaterStalled() ? " <red>[STALLED]"
-                : (vehicle.isHandbrakeActive() ? " <gold>[DRIFT]"
-                : (vehicle.isBraking() ? " <red>[BRAKE]"
-                : (owned.isSirensEnabled() ? " <aqua>[SIREN]" : ""))));
-        int sig = vehicle.getTurnSignal();
-        if (sig == -1) statusBadge = " <yellow>◀</yellow>" + statusBadge;
-        else if (sig == 1) statusBadge = statusBadge + " <yellow>▶</yellow>";
-        else if (sig == 2) statusBadge = " <gold>⚠</gold>" + statusBadge;
+        // Collect status badges in strict priority order (capped to 2 by DriverHudFormatter)
+        List<String> badges = new ArrayList<>();
+        if (owned.isWheelClamped()) {
+            badges.add("<red>[CLAMPED]</red>");
+        }
+        if (!template.isHumanPowered() && owned.getEngineHealth() <= 0.1) {
+            badges.add("<dark_red>[ENGINE DEAD]</dark_red>");
+        }
+        if (!template.isHumanPowered() && owned.getBatteryHealth() <= 0.1) {
+            badges.add("<dark_red>[DEAD BATTERY]</dark_red>");
+        }
+        if (owned.getBodyHealth() <= 0.1) {
+            badges.add("<dark_red>[TOTALED]</dark_red>");
+        }
+        if (owned.getTireHealth() <= 0.1) {
+            badges.add("<red>[FLAT TIRE]</red>");
+        }
+        if (vehicle.isWaterStalled()) {
+            badges.add("<red>[STALLED]</red>");
+        }
+        if (cfgIgnitionEnabled && !vehicle.isEngineOn()) {
+            badges.add("<red>[ENGINE OFF]</red>");
+        }
+        if (!template.isHumanPowered() && owned.getEngineHealth() > 0.1 && owned.getEngineHealth() < 35.0) {
+            badges.add("<gold>[CHECK ENGINE]</gold>");
+        }
+        if (owned.getBodyHealth() > 0.1 && owned.getBodyHealth() < 30.0) {
+            badges.add("<gold>[BODY DAMAGED]</gold>");
+        }
+        if (!template.isHumanPowered() && owned.getBatteryHealth() > 0.1 && owned.getBatteryHealth() < 20.0) {
+            badges.add("<yellow>[LOW BATTERY]</yellow>");
+        }
         if (vehicle.getTowedVehicleUuid() != null) {
-            statusBadge += template.isFlatbedCarrier()
-                    ? (vehicle.getTowLoadProgress() < 0.99f ? " <gold>[WINCH]" : " <green>[LOADED]")
-                    : " <green>[TOWING]";
+            badges.add(template.isFlatbedCarrier()
+                    ? (vehicle.getTowLoadProgress() < 0.99f ? "<gold>[WINCH]</gold>" : "<green>[LOADED]</green>")
+                    : "<green>[TOWING]</green>");
+        }
+        if (owned.isSirensEnabled()) {
+            badges.add("<aqua>[SIREN]</aqua>");
         }
         if (vehicle.isTestDrive()) {
             long remSec = Math.max(0L, (vehicle.getTestDriveExpiresAtMs() - System.currentTimeMillis() + 999L) / 1000L);
-            statusBadge += " <light_purple>[TEST " + remSec + "s]</light_purple>";
+            badges.add("<light_purple>[TEST " + remSec + "s]</light_purple>");
         }
-        if (cfgIgnitionEnabled && !vehicle.isEngineOn()) {
-            statusBadge += " <red>[ENGINE OFF]</red>";
+        if (vehicle.isHandbrakeActive()) {
+            badges.add("<gold>[DRIFT]</gold>");
+        }
+        if (vehicle.isBraking()) {
+            badges.add("<red>[BRAKE]</red>");
         }
         if (transferManager != null && transferManager.getActiveForVehicle(vehicle.getVehicleUuid()).isPresent()) {
-            statusBadge += " <aqua>[RENTAL]</aqua>";
+            badges.add("<aqua>[RENTAL]</aqua>");
         }
-        if (owned.getBodyHealth() <= 0.1) {
-            statusBadge += " <dark_red>[TOTALED]</dark_red>";
-        } else if (owned.getBodyHealth() < 30.0) {
-            statusBadge += " <gold>[BODY DAMAGED]</gold>";
-        }
-        if (owned.getTireHealth() <= 0.1) {
-            statusBadge += " <red>[FLAT TIRE]</red>";
-        }
-        if (!template.isHumanPowered()) {
-            if (owned.getEngineHealth() <= 0.1) {
-                statusBadge += " <dark_red>[ENGINE DEAD]</dark_red>";
-            } else if (owned.getEngineHealth() < 35.0) {
-                statusBadge += " <gold>[CHECK ENGINE]</gold>";
-            }
-            if (owned.getBatteryHealth() <= 0.1) {
-                statusBadge += " <dark_red>[DEAD BATTERY]</dark_red>";
-            } else if (owned.getBatteryHealth() < 20.0) {
-                statusBadge += " <yellow>[LOW BATTERY]</yellow>";
-            }
-        }
+
+        String cappedBadges = DriverHudFormatter.capStatusBadges(badges, DriverHudFormatter.MAX_STATUS_BADGES);
+        String statusBadge = cappedBadges.isEmpty() ? "" : " " + cappedBadges;
 
         Double speedLimit = null;
         if (worldGuardBridge != null && vehicle.getLocation().getWorld() != null) {
@@ -1569,9 +1590,6 @@ public class PhysicsEngine {
             }
         }
 
-        var prefs = prefsManager != null
-                ? prefsManager.get(driver.getUniqueId())
-                : com.cityvehicles.prefs.PlayerPrefsManager.PlayerPrefs.DEFAULT;
         boolean onSolidGround = vehicle.getLocation().getWorld() != null
                 && vehicle.getLocation().clone().subtract(0, 0.25, 0).getBlock().getType().isSolid();
         String hud = DriverHudFormatter.formatDriverHud(
@@ -1581,6 +1599,13 @@ public class PhysicsEngine {
                 template.stats().liftoffSpeedKmh(), onSolidGround,
                 template.isHumanPowered(), template.isElectric()
         );
+        if (hud.isEmpty()) {
+            return;
+        }
+        int sig = vehicle.getTurnSignal();
+        if (sig == -1) hud = "<yellow>◀</yellow> " + hud;
+        else if (sig == 1) hud = hud + " <yellow>▶</yellow>";
+        else if (sig == 2) hud = "<gold>⚠</gold> " + hud;
         if (enforcementManager != null && enforcementManager.isRadarEnabled(driver.getUniqueId())
                 && "police".equalsIgnoreCase(template.requiredRoleGroup())) {
             var radarOpt = EnforcementManager.scanAheadForRadar(
@@ -1590,7 +1615,7 @@ public class PhysicsEngine {
                 String rSpd = com.cityvehicles.prefs.PlayerPrefsManager.formatSpeed(r.speedKmh(), prefs.speedUnit());
                 String color = (speedLimit != null && r.speedKmh() > speedLimit) ? "<red>" : "<green>";
                 hud += " <dark_gray>|</dark_gray> <aqua>📡 <white>" + com.cityvehicles.message.MessageService.escape(r.plate())
-                        + "</white> " + color + rSpd + "</aqua>";
+                        + "</white> " + color + rSpd + (color.equals("<red>") ? "</red>" : "</green>") + "</aqua>";
             } else {
                 hud += " <dark_gray>|</dark_gray> <gray>📡 CLEAR</gray>";
             }

@@ -47,6 +47,7 @@ public class VehicleManager implements VehiclesAPI {
     private com.cityvehicles.integration.WorldGuardBridge worldGuardBridge;
     private com.cityvehicles.item.VehicleItemManager itemManager;
     private com.cityvehicles.message.MessageService messageService;
+    private com.cityvehicles.prefs.PlayerPrefsManager prefsManager;
     private org.bukkit.plugin.Plugin plugin;
     private int defaultActiveVehicleLimit = 2;
 
@@ -56,6 +57,10 @@ public class VehicleManager implements VehiclesAPI {
 
     public void setMessageService(com.cityvehicles.message.MessageService messageService) {
         this.messageService = messageService;
+    }
+
+    public void setPrefsManager(com.cityvehicles.prefs.PlayerPrefsManager prefsManager) {
+        this.prefsManager = prefsManager;
     }
 
     public void setItemManager(com.cityvehicles.item.VehicleItemManager itemManager) {
@@ -975,7 +980,12 @@ public class VehicleManager implements VehiclesAPI {
 
     private void sendDriverControlHint(Player driver, com.cityvehicles.model.VehicleCategory category) {
         if (driver == null || category == null) return;
+        if (prefsManager != null && !prefsManager.isShowControlHints(driver.getUniqueId())) {
+            return;
+        }
         String key = switch (category) {
+            case CAR -> "hint-car";
+            case BIKE -> "hint-bike";
             case HELICOPTER -> "hint-helicopter";
             case PLANE -> "hint-plane";
             case BOAT, HOVERCRAFT -> "hint-boat";
@@ -986,6 +996,8 @@ public class VehicleManager implements VehiclesAPI {
         };
         if (key == null) return;
         String fallback = switch (category) {
+            case CAR -> "<aqua>🚗 Driving Controls: <white>[W/S]</white> Drive/Brake · <white>[A/D]</white> Steer · <white>[Space]</white> Drift · <white>[Shift]</white> Exit";
+            case BIKE -> "<aqua>🏍 Bike Controls: <white>[W/S]</white> Throttle/Brake · <white>[A/D]</white> Lean & Steer · <white>[Shift]</white> Exit";
             case HELICOPTER -> "<aqua>🚁 Helicopter Controls: <white>[W]</white> Fly · <white>[Space]</white> Climb · <white>[S]</white> Brake/Descend · <white>[Shift]</white> Exit";
             case PLANE -> "<aqua>✈ Plane Controls: <white>[W]</white> Throttle · <white>[Space]</white> Climb (above liftoff) · <white>[S]</white> Brake/Descend · <white>[Shift]</white> Exit";
             case BOAT, HOVERCRAFT -> "<aqua>🚤 Marine Controls: <white>[W/S]</white> Throttle/Brake · <white>[A/D]</white> Steer · <white>[Shift]</white> Exit";

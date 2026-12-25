@@ -145,7 +145,7 @@ class V118QolAndCleanupTest {
         assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).contains("insurance"));
         assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{""}).contains("register"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"plate", ""}).containsAll(List.of("set", "style", "list")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"cruise", ""}).containsAll(List.of("off", "50", "80")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"cruise", ""}).containsAll(List.of("off", "30", "45", "60")));
 
         // Admin completions at args.length == 2 and 3
         assertTrue(cmds.onTabComplete(admin, adminCmd, "cva", new String[]{"impoundzone", ""}).containsAll(List.of("create", "remove", "list")));

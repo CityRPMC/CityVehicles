@@ -1230,10 +1230,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 return filterPrefix(opts, prefix);
             }
             if ("cruise".equals(sub) || "limiter".equals(sub)) {
-                return filterPrefix(List.of("off", "30", "50", "60", "80", "100"), prefix);
+                return filterPrefix(List.of("off", "20", "30", "45", "60", "75"), prefix);
             }
             if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
-                return filterPrefix(List.of("unit", "hud", "radio", "engine"), prefix);
+                return filterPrefix(List.of("hud", "radio", "engine", "hints", "lowfuel"), prefix);
             }
             if ("siren".equals(sub) || "sirens".equals(sub)) {
                 return filterPrefix(com.cityvehicles.model.SirenMode.allIds(), prefix);
@@ -1333,10 +1333,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         if (args.length == 3) {
             String arg1 = args[1].toLowerCase(Locale.ROOT);
             if ("prefs".equals(sub) || "preferences".equals(sub) || "settings".equals(sub)) {
-                if ("unit".equals(arg1)) return filterPrefix(List.of("kmh", "mph"), prefix);
-                if ("hud".equals(arg1)) return filterPrefix(List.of("full", "compact", "minimal"), prefix);
-                if ("radio".equals(arg1)) return filterPrefix(List.of("on", "off"), prefix);
-                if ("engine".equals(arg1)) return filterPrefix(List.of("on", "off"), prefix);
+                if ("hud".equals(arg1)) return filterPrefix(List.of("full", "compact", "minimal", "off"), prefix);
+                if ("radio".equals(arg1) || "engine".equals(arg1) || "hints".equals(arg1) || "lowfuel".equals(arg1)) {
+                    return filterPrefix(List.of("on", "off"), prefix);
+                }
             }
             if ("givefx".equals(sub)) {
                 return filterPrefix(VipFxWrap.allIds(), prefix);
@@ -1820,12 +1820,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return;
         }
         String key = args[1].toLowerCase(Locale.ROOT);
-        if ("unit".equals(key) && args.length >= 3) {
-            var next = com.cityvehicles.prefs.PlayerPrefsManager.SpeedUnit.fromString(args[2]);
-            prefsManager.setSpeedUnit(player.getUniqueId(), next);
-            MessageService.sendOrFallback(messageService, player, "prefs-updated",
-                    Map.of("summary", "Speed units → " + com.cityvehicles.prefs.PlayerPrefsManager.unitLabel(next)),
-                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+        if ("unit".equals(key)) {
+            player.sendMessage(MM.deserialize("<aqua>ℹ Speed and distance units are standardized to <gold>mph / miles</gold>."));
         } else if ("hud".equals(key) && args.length >= 3) {
             var next = com.cityvehicles.prefs.PlayerPrefsManager.HudMode.fromString(args[2]);
             prefsManager.setHudMode(player.getUniqueId(), next);
@@ -1843,8 +1839,20 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             MessageService.sendOrFallback(messageService, player, "prefs-engine-toggled",
                     Map.of("state", mute ? "MUTED" : "ON"),
                     "<aqua>🔊 Engine sounds turned <gold>%state%</gold>.");
+        } else if ("hints".equals(key) && args.length >= 3) {
+            boolean enabled = "on".equalsIgnoreCase(args[2]) || "true".equalsIgnoreCase(args[2]) || "show".equalsIgnoreCase(args[2]);
+            prefsManager.setShowControlHints(player.getUniqueId(), enabled);
+            MessageService.sendOrFallback(messageService, player, "prefs-updated",
+                    Map.of("summary", "Control hints → " + (enabled ? "ON" : "OFF")),
+                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
+        } else if (("lowfuel".equals(key) || "fuelwarn".equals(key)) && args.length >= 3) {
+            boolean enabled = "on".equalsIgnoreCase(args[2]) || "true".equalsIgnoreCase(args[2]) || "show".equalsIgnoreCase(args[2]);
+            prefsManager.setLowFuelWarnings(player.getUniqueId(), enabled);
+            MessageService.sendOrFallback(messageService, player, "prefs-updated",
+                    Map.of("summary", "Low-fuel warnings → " + (enabled ? "ON" : "OFF")),
+                    "<green>✔ Preferences updated: <aqua>%summary%</aqua>");
         } else {
-            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [unit <kmh|mph> | hud <full|compact|minimal> | radio <on|off> | engine <on|off>]"));
+            player.sendMessage(MM.deserialize("<yellow>Usage: /v prefs [hud <full|compact|minimal|off> | radio <on|off> | engine <on|off> | hints <on|off> | lowfuel <on|off>]"));
         }
     }
 
