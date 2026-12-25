@@ -229,7 +229,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (!player.hasPermission(CityPermissions.USE) && !CityPermissions.isAdmin(player)) {
-            player.sendMessage(MM.deserialize("<red>You do not have permission to use CityVehicles."));
+            MessageService.sendOrFallback(messageService, player, "no-permission", Map.of(),
+                    "<#ffcccc>You do not have permission to do that.");
             return true;
         }
         if (args.length == 0) {
@@ -238,28 +239,15 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        String sub = args[0].toLowerCase(Locale.ROOT);
+        String sub = CitySubcommandRegistry.canonicalName(args[0]);
         switch (sub) {
-            case "guide", "help", "handbook", "info" -> {
-                guiManager.openGuideMenu(player);
-                player.sendMessage(MM.deserialize("""
-                        <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>
-                        <aqua><bold>📘 CityVehicles — Quick Reference (v1.18)</bold></aqua>
-                        <gray>• <yellow>/vehicles</yellow> (<yellow>/cv</yellow>, <yellow>/v</yellow>, <yellow>/garage</yellow>) — Open Garage (Filter/Sort/Tickets/Transfers/Prefs)
-                        <gray>• <yellow>/v shop [search]</yellow> — Catalog, search & free 60s test drives
-                        <gray>• <yellow>/v fuel</yellow> or <yellow>/fuel</yellow> — Admin Fuel & Utility Shop
-                        <gray>• <yellow>/v paint <#RRGGBB|reset></yellow> | <yellow>/v fx [wrap|none]</yellow> — Paint & 11 Animated FX
-                        <gray>• <yellow>/v cruise [speed|off]</yellow> | <yellow>/v prefs</yellow> | <yellow>/v radio [station|off|mute]</yellow>
-                        <gray>• <yellow>/v horn</yellow>, <yellow>/v lock</yellow>, <yellow>/v lights</yellow>, <yellow>/v doors</yellow>, <yellow>/v signal <left|right|hazard|off></yellow>
-                        <gray>• <yellow>/v hood</yellow>, <yellow>/v diagnose</yellow>, <yellow>/v engine</yellow>, <yellow>/v dump</yellow>, <yellow>/v camera</yellow>
-                        <gray>• <yellow>/v rename <name></yellow> | <yellow>/v find [plate]</yellow> | <yellow>/v recover</yellow>
-                        <gray>• <yellow>/v load</yellow> / <yellow>/v unload</yellow> (<yellow>hitch</yellow>/<yellow>unhitch</yellow>) — Flatbed winch & towing
-                        <gray>• <yellow>/v share</yellow> / <yellow>/v unshare</yellow> | <yellow>/v shared gui</yellow> | <yellow>/v transfers</yellow>
-                        <gray>• <yellow>/v transfer <player></yellow> | <yellow>/v temptransfer <player> <dur></yellow> | <yellow>/v recall</yellow> | <yellow>/v return</yellow>
-                        <gray>• <yellow>/v forsale <price [corp:<name>]|cancel></yellow> | <yellow>/v accept</yellow> | <yellow>/v decline</yellow>
-                        <gray>• <yellow>/v tickets</yellow> | <yellow>/v plates [player]</yellow> | <yellow>/v rekey</yellow>
-                        <dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"""));
+            case "help" -> {
+                int page = args.length >= 2 ? Math.max(1, (int) parseDouble(args[1], 1)) : 1;
+                for (String line : CitySubcommandRegistry.buildHelpLines(player, "v", page)) {
+                    player.sendMessage(messageService != null ? messageService.parseRawNoPrefix(line) : MM.deserialize(line));
+                }
             }
+            case "guide" -> guiManager.openGuideMenu(player);
             case "shop", "buy", "dealership" -> {
                 if (args.length >= 2) {
                     String query = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).trim();
@@ -290,11 +278,13 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "horn" -> {
                 ActiveVehicle active = vehicleManager.getVehicleForPassenger(player).orElse(null);
                 if (active == null || !player.getUniqueId().equals(active.getDriverUuid())) {
-                    player.sendMessage(MM.deserialize("<red>You must be in the driver's seat to honk the horn."));
+                    MessageService.sendOrFallback(messageService, player, "must-be-driver", Map.of(),
+                            "<#ffcccc>You must be in the driver's seat.");
                     return true;
                 }
                 if (!physicsEngine.triggerHorn(active)) {
-                    player.sendMessage(MM.deserialize("<gray>Horn is on cooldown or unavailable on this vehicle."));
+                    MessageService.sendOrFallback(messageService, player, "horn-cooldown", Map.of(),
+                            "<gray>Horn is on cooldown or unavailable.");
                 }
             }
             case "lock" -> {
@@ -950,12 +940,14 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 vehicleManager.saveOwnedVehicle(ov);
                 String safeName = ov.getCustomName() != null ? ov.getCustomName() : ov.getTemplateId();
                 if (paintRgb < 0) {
-                    player.sendMessage(MM.deserialize("<green>🎨 Restored <gold><name></gold> to Factory Original finish!",
-                            Placeholder.unparsed("name", safeName)));
+                    MessageService.sendOrFallback(messageService, player, "paint-reset",
+                            Map.of("name", safeName),
+                            "<#ccffcc>Restored factory paint on <#ccccff>%name%</#ccccff>.");
                 } else {
                     String hex = String.format("#%06X", paintRgb);
-                    player.sendMessage(MM.deserialize("<green>🎨 Painted <gold><name></gold> <color:" + hex + ">████ " + hex + "</color>!",
-                            Placeholder.unparsed("name", safeName)));
+                    MessageService.sendOrFallback(messageService, player, "paint-applied",
+                            Map.of("name", safeName, "hex", hex),
+                            "<#ccffcc>Painted <#ccccff>%name%</#ccccff> <color:%hex%>███ %hex%</color>.");
                 }
             }
             case "clamp" -> policeCommands.handleClamp(player);
@@ -972,7 +964,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "plates" -> policeCommands.handlePlatesList(player, args.length >= 2 ? args[1] : null);
             case "mechanic" -> {
                 if (!CityPermissions.isMechanic(player)) {
-                    player.sendMessage(MM.deserialize("<red>You do not have permission (<gray>" + CityPermissions.MECHANIC + "<red>) to open the Mechanic Workshop."));
+                    MessageService.sendOrFallback(messageService, player, "no-permission", Map.of(),
+                            "<#ffcccc>You do not have permission to do that.");
                     return true;
                 }
                 ActiveVehicle nearby = findNearestAnyVehicle(player, 6.0);
@@ -983,9 +976,10 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             case "rekey" -> handleRekeyCommand(player);
             case "find" -> handleFindCommand(player, args);
             case "hood" -> handleHoodCommand(player);
-            case "diagnose", "diag" -> handleDiagnoseCommand(player);
-            default -> player.sendMessage(MM.deserialize(
-                    "<aqua>CityVehicles: <yellow>/v <guide|garage|bay|shop|fuel|paint|fx|cruise|horn|lock|lights|siren|doors|signal|dump|camera|hood|diagnose|rename|recover|hitch|unhitch|load|unload|share|unshare|plate|plates|transfer|temptransfer|recall|return|transfers|forsale|accept|decline|tickets|engine|rekey|find|mechanic|clamp|impound|release|loadprisoner|unloadprisoner>"));
+            case "diagnose" -> handleDiagnoseCommand(player);
+            default -> MessageService.sendOrFallback(messageService, player, "unknown-subcommand",
+                    Map.of("label", "v"),
+                    "<#ffcccc>Unknown subcommand. Use <#ffaa00>/%label% help</#ffaa00>.");
         }
         return true;
     }
@@ -1202,41 +1196,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
                 case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
-                default -> {
-                    List<String> vSubs = new ArrayList<>(List.of("guide", "garage", "shop", "fuel", "pump", "charger", "spawn", "key", "paint", "fx", "repair", "rims", "underglow", "cruise", "prefs", "radio", "horn", "lock", "lights", "siren", "doors", "signal", "dump", "hood", "diagnose", "rename", "recover", "share", "unshare", "shared", "plate", "plates", "recall", "return", "transfers", "tickets", "engine", "rekey", "find", "accept", "decline"));
-                    if (CityPermissions.canUseBay(sender)) {
-                        vSubs.add("bay");
-                    }
-                    if (CityPermissions.canTransfer(sender)) {
-                        vSubs.add("transfer");
-                        vSubs.add("temptransfer");
-                    }
-                    if (CityPermissions.canListShowroom(sender)) {
-                        vSubs.add("forsale");
-                    }
-                    if (CityPermissions.isTowAuthorized(sender, CityPermissions.TOW)
-                            || CityPermissions.isTowAuthorized(sender, CityPermissions.TOW_FLATBED)) {
-                        vSubs.add("hitch");
-                        vSubs.add("unhitch");
-                        vSubs.add("load");
-                        vSubs.add("unload");
-                    }
-                    if (CityPermissions.isMechanic(sender)) {
-                        vSubs.add("mechanic");
-                    }
-                    if (CityPermissions.isPolice(sender)) {
-                        vSubs.add("clamp");
-                        vSubs.add("ticket");
-                        vSubs.add("cite");
-                        vSubs.add("radar");
-                        vSubs.add("impound");
-                        vSubs.add("impoundreward");
-                        vSubs.add("release");
-                        vSubs.add("loadprisoner");
-                        vSubs.add("unloadprisoner");
-                    }
-                    yield vSubs;
-                }
+                default -> CitySubcommandRegistry.visibleNames(sender);
             };
             return filterPrefix(base, prefix);
         }

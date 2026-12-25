@@ -5,7 +5,7 @@
 
 storage:
   file: data.db
-  # Disabled by default now that the 62 Arkham/City fleet vehicles are the standard.
+  # Disabled by default now that the 39 Blockbench studio fleet vehicles are the standard.
   # Run /cvadmin migrate manually if you ever need to import legacy VehiclesPlus/data.db records.
   auto-migrate-vehiclesplus: false
   vehiclesplus-directory: "../VehiclesPlus"
@@ -27,8 +27,6 @@ economy:
   headlight-tint-cost: 250.0
   overhaul-cost: 350.0
   jerrycan-gasoline-price: 90.0
-  jerrycan-diesel-price: 85.0
-  jerrycan-jet-price: 150.0
   spray-gun-price: 350.0
   paint-bucket-price: 200.0
   repair-kit-price: 250.0

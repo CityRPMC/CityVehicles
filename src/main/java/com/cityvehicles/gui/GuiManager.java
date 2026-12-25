@@ -1977,13 +1977,15 @@ public class GuiManager implements Listener {
         if (amount <= 0.0) return true;
         if (!economy.isAvailable()) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
-            player.sendMessage(MM.deserialize("<red>Economy service (Vault) is currently unavailable."));
+            MessageService.sendOrFallback(messageService, player, "vault-unavailable", Map.of(),
+                    "<#ffcccc>Economy service (Vault) is currently unavailable.");
             return false;
         }
         if (!economy.withdraw(player, amount)) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
-            player.sendMessage(MM.deserialize("<red>Insufficient funds! Required: <gold>" + economy.format(amount)
-                    + "</gold> <gray>(Balance: " + economy.format(economy.getBalance(player)) + ")"));
+            MessageService.sendOrFallback(messageService, player, "insufficient-funds",
+                    Map.of("amount", economy.format(amount), "balance", economy.format(economy.getBalance(player))),
+                    "<#ffcccc>Insufficient funds. Required: <#ccccff>%amount%</#ccccff> <gray>(Balance: %balance%)</gray>");
             return false;
         }
         return true;

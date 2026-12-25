@@ -109,6 +109,15 @@ public class MessageService {
     public Component parseRaw(String raw) {
         String prefix = getPrefix();
         String full = (prefix == null || prefix.isEmpty() ? "" : prefix) + (raw == null ? "" : raw);
+        return parseMiniOrLegacy(full);
+    }
+
+    /** Parses MiniMessage or legacy formatting without prepending the chat prefix (for multi-line help/headers). */
+    public Component parseRawNoPrefix(String raw) {
+        return parseMiniOrLegacy(raw == null ? "" : raw);
+    }
+
+    private Component parseMiniOrLegacy(String full) {
         FileConfiguration cfg = this.config;
         boolean useMini = cfg == null || cfg.getBoolean("enable-minimessage", true);
         if (useMini) {
