@@ -105,44 +105,51 @@ public class UpgradeManager {
                 new ResourceRequirement("REDSTONE_BLOCK", 2),
                 new ResourceRequirement("GOLD_BLOCK", 2),
                 new ResourceRequirement("GUNPOWDER", 8),
-                new ResourceRequirement("minetorio:mt_advanced_spare_parts", 2)
+                new ResourceRequirement("minetorio:mt_combustion_drivetrain", 1),
+                new ResourceRequirement("minetorio:mt_processing_unit", 2)
         ));
         map.put(UpgradeType.ACCELERATION, List.of(
                 new ResourceRequirement("GOLD_BLOCK", 2),
                 new ResourceRequirement("LAPIS_BLOCK", 2),
                 new ResourceRequirement("GUNPOWDER", 8),
-                new ResourceRequirement("minetorio:mt_spare_parts", 4)
+                new ResourceRequirement("minetorio:mt_reinforced_turbine_blade", 2),
+                new ResourceRequirement("minetorio:mt_electric_drivetrain", 1)
         ));
         map.put(UpgradeType.FUEL_TANK, List.of(
                 new ResourceRequirement("IRON_BLOCK", 4),
                 new ResourceRequirement("REDSTONE_BLOCK", 2),
                 new ResourceRequirement("RESIN_BLOCK", 2),
-                new ResourceRequirement("minetorio:mt_steel_plate", 4)
+                new ResourceRequirement("minetorio:mt_steel_plate", 8),
+                new ResourceRequirement("minetorio:mt_vehicle_control_unit", 1)
         ));
         map.put(UpgradeType.HANDLING, List.of(
                 new ResourceRequirement("RESIN_BLOCK", 3),
                 new ResourceRequirement("LAPIS_BLOCK", 2),
-                new ResourceRequirement("EMERALD_BLOCK", 1),
-                new ResourceRequirement("minetorio:mt_spare_parts", 3)
+                new ResourceRequirement("EMERALD_BLOCK", 2),
+                new ResourceRequirement("minetorio:mt_vehicle_control_unit", 1),
+                new ResourceRequirement("minetorio:mt_processing_unit", 2)
         ));
         map.put(UpgradeType.ARMOR_TIER_1, List.of(
                 new ResourceRequirement("IRON_BLOCK", 4),
                 new ResourceRequirement("RESIN_BLOCK", 2),
-                new ResourceRequirement("minetorio:mt_steel_plate", 6)
+                new ResourceRequirement("minetorio:mt_vehicle_chassis", 1),
+                new ResourceRequirement("minetorio:mt_steel_plate", 8)
         ));
         map.put(UpgradeType.ARMOR_TIER_2, List.of(
                 new ResourceRequirement("IRON_BLOCK", 8),
                 new ResourceRequirement("EMERALD_BLOCK", 2),
                 new ResourceRequirement("RESIN_BLOCK", 4),
-                new ResourceRequirement("minetorio:mt_steel_plate", 12),
-                new ResourceRequirement("minetorio:mt_advanced_spare_parts", 4)
+                new ResourceRequirement("minetorio:mt_heavy_vehicle_chassis", 1),
+                new ResourceRequirement("minetorio:mt_low_density_structure", 4)
         ));
         map.put(UpgradeType.ARMOR_TIER_3, List.of(
                 new ResourceRequirement("NETHERITE_BLOCK", 2),
                 new ResourceRequirement("EMERALD_BLOCK", 4),
                 new ResourceRequirement("GOLD_BLOCK", 4),
-                new ResourceRequirement("minetorio:mt_steel_plate", 20),
-                new ResourceRequirement("minetorio:mt_low_density_structure", 4)
+                new ResourceRequirement("minetorio:mt_heavy_vehicle_chassis", 2),
+                new ResourceRequirement("minetorio:mt_low_density_structure", 6),
+                new ResourceRequirement("minetorio:mt_processing_unit", 4),
+                new ResourceRequirement("minetorio:mt_rocket_parts", 2)
         ));
         return Collections.unmodifiableMap(map);
     }
