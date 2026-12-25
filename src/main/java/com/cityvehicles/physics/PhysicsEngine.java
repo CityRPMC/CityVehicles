@@ -125,6 +125,7 @@ public class PhysicsEngine {
     private double cfgIdleFuelRate;
     private boolean cfgTraumaEnabled;
     private double cfgTraumaThreshold;
+    private double cfgPedestrianTraumaThreshold;
     private double cfgTraumaChance;
     private boolean cfgAmbStabilize;
     private boolean cfgSpeedCamerasEnabled = false;
@@ -188,8 +189,17 @@ public class PhysicsEngine {
         this.cfgWeatherGripEnabled = config.getBoolean("physics.weather-grip-enabled", true);
         this.cfgIgnitionEnabled = config.getBoolean("physics.ignition.enabled", false);
         this.cfgIdleFuelRate = config.getDouble("physics.ignition.idle-fuel-per-tick", 0.00012);
-        this.cfgTraumaEnabled = config.getBoolean("integrations.cityhealth.crash-injuries-enabled", false);
-        this.cfgTraumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 75.0);
+        this.cfgTraumaEnabled = config.getBoolean("integrations.cityhealth.crash-injuries-enabled", true);
+        if (config.contains("integrations.cityhealth.crash-speed-threshold-mph")) {
+            this.cfgTraumaThreshold = com.cityvehicles.prefs.PlayerPrefsManager.convertUserSpeedToKmh(
+                    config.getDouble("integrations.cityhealth.crash-speed-threshold-mph", 45.0),
+                    com.cityvehicles.prefs.PlayerPrefsManager.SpeedUnit.MPH);
+        } else {
+            this.cfgTraumaThreshold = config.getDouble("integrations.cityhealth.crash-speed-threshold-kmh", 72.4);
+        }
+        this.cfgPedestrianTraumaThreshold = com.cityvehicles.prefs.PlayerPrefsManager.convertUserSpeedToKmh(
+                config.getDouble("integrations.cityhealth.pedestrian-speed-threshold-mph", 22.0),
+                com.cityvehicles.prefs.PlayerPrefsManager.SpeedUnit.MPH);
         this.cfgTraumaChance = config.getDouble("integrations.cityhealth.crash-injury-chance", 0.45);
         this.cfgAmbStabilize = config.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", true);
         this.cfgSpeedCamerasEnabled = config.getBoolean("enforcement.speed-cameras.enabled", false);
@@ -1463,6 +1473,11 @@ public class PhysicsEngine {
             }
             if (event.getEntityDamage() > 0.0) {
                 living.damage(event.getEntityDamage());
+            }
+            if (living instanceof Player hitPlayer && healthBridge != null
+                    && cfgTraumaEnabled && impactSpeedKmh >= cfgPedestrianTraumaThreshold) {
+                healthBridge.triggerCrashTrauma(hitPlayer, impactSpeedKmh, true,
+                        cfgPedestrianTraumaThreshold, cfgTraumaChance, true);
             }
             if (cfgPedestrianKnockback) {
                 Vector delta = living.getLocation().toVector().subtract(vehicle.getLocation().toVector());

@@ -409,9 +409,10 @@ integrations:
     vehicle-tax-rate-percent: 0.5
     vehicle-tax-min-value: 50000.0
   cityhealth:
-    # Opt-in high-speed crash trauma via CityHealth InjuryDisease
-    crash-injuries-enabled: false
-    crash-speed-threshold-kmh: 75.0
+    # Real high-speed crash & pedestrian strike injuries via CityHealth DiseaseQueue
+    crash-injuries-enabled: true
+    crash-speed-threshold-mph: 45.0
+    pedestrian-speed-threshold-mph: 22.0
     crash-injury-chance: 0.45
     # Riding in cv_ambulance (or with an authorized medic) gently stabilizes passengers
     ambulance-stabilization-enabled: true

@@ -10,28 +10,47 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Zero-hard-dependency reflective soft-hook bridge to {@code CityHealth}.
- * Uses {@code DiseaseRegistry.getById(String)} to look up real registered injuries
- * ({@code broken_leg}, {@code broken_arm}, {@code bleeding}) instead of trying to
- * instantiate the protected {@code InjuryDisease} constructor (fixes B2).
+ * Zero-hard-dependency reflective soft-hook bridge to {@code CityRPMC/CityHealth}.
+ * Uses the real verified CityHealth pipeline:
+ * <ul>
+ *   <li>{@code DiseaseRegistry.getById(String)} ({@code broken_leg}, {@code broken_arm}, {@code bleeding})</li>
+ *   <li>Safety checks: {@code WorldPolicy.allows}, {@code NewPlayerProtection.protects},
+ *       {@code PlayerCache.isLoaded}, {@code InjuryDisease.canAffect}</li>
+ *   <li>Thread-safe queueing via {@code DiseaseQueue.queue(DiseaseJob.infect(disease, player))}
+ *       (falling back to {@code Disease.onInfect(Player)} if {@code DiseaseQueue} is unavailable)</li>
+ *   <li>Licensed medic verification via {@code MedicalAuthorization.canPractice(Player)}</li>
+ * </ul>
  */
 public class CityHealthBridge {
-
-    private static final String[] CRASH_INJURY_IDS = {"bleeding", "broken_arm", "broken_leg"};
 
     private Method getInstanceMethod;
     private Method getMedicalAuthMethod;
     private Method canPracticeMethod;
+
     private Method getByIdMethod;
-    private Method onInfectMethod;
+    private Method isInfectedMethod;
+    private Method onInfectSingleMethod;
+
+    private Method jobInfectMethod;
+    private Method queueSubmitMethod;
+
+    private Method worldPolicyAllowsMethod;
+    private Method newPlayerProtectsMethod;
+    private Method playerCacheLoadedMethod;
+    private Method injuryCanAffectMethod;
+
     private boolean initialized;
 
     private boolean ensureHooked() {
-        Plugin candidate = Bukkit.getPluginManager().getPlugin("CityHealth");
-        if (candidate == null || !candidate.isEnabled()) {
+        Plugin candidate = ReflectiveHook.findEnabledPlugin("CityHealth");
+        if (candidate == null) {
             initialized = false;
             return false;
         }
@@ -44,19 +63,36 @@ public class CityHealthBridge {
             if (inst != null) {
                 Object auth = getMedicalAuthMethod.invoke(inst);
                 if (auth != null) {
-                    canPracticeMethod = auth.getClass().getMethod("canPractice", Player.class);
+                    canPracticeMethod = ReflectiveHook.findMethod(auth.getClass(), "canPractice", Player.class);
                 }
             }
-            try {
-                Class<?> regCls = Class.forName("org.theannachen.cityHealth.disease.core.DiseaseRegistry");
-                getByIdMethod = regCls.getMethod("getById", String.class);
-                Class<?> diseaseCls = Class.forName("org.theannachen.cityHealth.disease.core.Disease");
-                onInfectMethod = diseaseCls.getMethod("onInfect", Player.class, String.class);
-            } catch (Throwable t) {
-                BridgeLogger.logFailureOnce("CityHealth", "diseaseRegistry", t);
-                getByIdMethod = null;
-                onInfectMethod = null;
+
+            Class<?> regCls = ReflectiveHook.findClass("org.theannachen.cityHealth.disease.core.DiseaseRegistry");
+            Class<?> diseaseCls = ReflectiveHook.findClass("org.theannachen.cityHealth.disease.core.Disease");
+            getByIdMethod = ReflectiveHook.findMethod(regCls, "getById", String.class);
+            isInfectedMethod = ReflectiveHook.findMethod(diseaseCls, "isInfected", Player.class);
+            onInfectSingleMethod = ReflectiveHook.findMethod(diseaseCls, "onInfect", Player.class);
+            if (getByIdMethod == null || diseaseCls == null) {
+                BridgeLogger.logFailureOnce("CityHealth", "diseaseRegistry",
+                        new NoSuchMethodException("DiseaseRegistry.getById or Disease class missing"));
             }
+
+            Class<?> jobCls = ReflectiveHook.findClass("org.theannachen.cityHealth.disease.core.DiseaseJob");
+            Class<?> queueCls = ReflectiveHook.findClass("org.theannachen.cityHealth.disease.core.DiseaseQueue");
+            if (jobCls != null && queueCls != null && diseaseCls != null) {
+                jobInfectMethod = ReflectiveHook.findMethod(jobCls, "infect", diseaseCls, Player.class);
+                queueSubmitMethod = ReflectiveHook.findMethod(queueCls, "queue", jobCls);
+            }
+
+            worldPolicyAllowsMethod = ReflectiveHook.findMethod(
+                    ReflectiveHook.findClass("org.theannachen.cityHealth.utils.WorldPolicy"), "allows", Player.class);
+            newPlayerProtectsMethod = ReflectiveHook.findMethod(
+                    ReflectiveHook.findClass("org.theannachen.cityHealth.protection.NewPlayerProtection"), "protects", Player.class);
+            playerCacheLoadedMethod = ReflectiveHook.findMethod(
+                    ReflectiveHook.findClass("org.theannachen.cityHealth.utils.PlayerCache"), "isLoaded", UUID.class);
+            injuryCanAffectMethod = ReflectiveHook.findMethod(
+                    ReflectiveHook.findClass("org.theannachen.cityHealth.disease.core.InjuryDisease"), "canAffect", Player.class);
+
             initialized = true;
             return true;
         } catch (Throwable t) {
@@ -72,41 +108,93 @@ public class CityHealthBridge {
 
     public boolean isAuthorizedMedic(Player player) {
         if (player == null || !ensureHooked() || getInstanceMethod == null || getMedicalAuthMethod == null) return false;
-        try {
-            Object inst = getInstanceMethod.invoke(null);
-            if (inst == null) return false;
-            Object auth = getMedicalAuthMethod.invoke(inst);
-            if (auth == null) return false;
-            Method m = canPracticeMethod != null ? canPracticeMethod : auth.getClass().getMethod("canPractice", Player.class);
-            return Boolean.TRUE.equals(m.invoke(auth, player));
-        } catch (Throwable t) {
-            BridgeLogger.logFailureOnce("CityHealth", "isAuthorizedMedic", t);
-            return false;
-        }
+        Object inst = ReflectiveHook.invoke("CityHealth", "getInstance", getInstanceMethod, null);
+        if (inst == null) return false;
+        Object auth = ReflectiveHook.invoke("CityHealth", "getMedicalAuthorization", getMedicalAuthMethod, inst);
+        if (auth == null) return false;
+        Method m = canPracticeMethod != null ? canPracticeMethod : ReflectiveHook.findMethod(auth.getClass(), "canPractice", Player.class);
+        Object res = ReflectiveHook.invoke("CityHealth", "canPractice", m, auth, player);
+        return Boolean.TRUE.equals(res);
     }
 
     /**
-     * Inflicts a real registered CityHealth injury after a high-speed impact when enabled.
-     * Falls back to mild vanilla Nausea/Slowness ONLY when CityHealth is not installed.
+     * Pure testable injury candidate ranking for vehicle crashes and pedestrian strikes.
+     */
+    public static List<String> selectInjuryCandidates(double impactSpeedKmh, double thresholdKmh, boolean pedestrian) {
+        if (pedestrian) {
+            return List.of("broken_leg", "bleeding", "broken_arm");
+        }
+        if (impactSpeedKmh >= thresholdKmh + 40.0) {
+            return List.of("broken_leg", "broken_arm", "bleeding");
+        }
+        return List.of("bleeding", "broken_arm");
+    }
+
+    /**
+     * Inflicts a real registered CityHealth injury after a high-speed vehicle crash when enabled.
      */
     public boolean triggerCrashTrauma(Player player, double impactSpeedKmh, boolean enabled, double thresholdKmh, double chance) {
+        return triggerCrashTrauma(player, impactSpeedKmh, enabled, thresholdKmh, chance, false);
+    }
+
+    /**
+     * Inflicts a real registered CityHealth injury after a high-speed crash or pedestrian strike.
+     * Honors CityHealth's own {@code WorldPolicy}, {@code NewPlayerProtection}, {@code PlayerCache},
+     * and {@code InjuryDisease.canAffect} guards, and queues through {@code DiseaseQueue}.
+     * Falls back to mild vanilla Nausea/Slowness ONLY when CityHealth is not installed.
+     */
+    public boolean triggerCrashTrauma(
+            Player player,
+            double impactSpeedKmh,
+            boolean enabled,
+            double thresholdKmh,
+            double chance,
+            boolean pedestrian
+    ) {
         if (!enabled || player == null || impactSpeedKmh < thresholdKmh) return false;
         if (chance < 1.0 && ThreadLocalRandom.current().nextDouble() > Math.max(0.0, chance)) {
             return false;
         }
-        if (ensureHooked() && getByIdMethod != null && onInfectMethod != null) {
-            try {
-                // Higher speed impacts bias toward broken bones; moderate crashes toward bleeding
-                String injuryId = impactSpeedKmh >= thresholdKmh + 40.0
-                        ? CRASH_INJURY_IDS[ThreadLocalRandom.current().nextInt(CRASH_INJURY_IDS.length)]
-                        : CRASH_INJURY_IDS[ThreadLocalRandom.current().nextInt(2)];
-                Object disease = getByIdMethod.invoke(null, injuryId);
-                if (disease != null) {
-                    onInfectMethod.invoke(disease, player, null);
+        if (ensureHooked() && getByIdMethod != null) {
+            // Respect CityHealth's own safety guards
+            if (worldPolicyAllowsMethod != null
+                    && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "WorldPolicy.allows", worldPolicyAllowsMethod, null, player))) {
+                return false;
+            }
+            if (newPlayerProtectsMethod != null
+                    && Boolean.TRUE.equals(ReflectiveHook.invoke("CityHealth", "NewPlayerProtection.protects", newPlayerProtectsMethod, null, player))) {
+                return false;
+            }
+            if (playerCacheLoadedMethod != null
+                    && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "PlayerCache.isLoaded", playerCacheLoadedMethod, null, player.getUniqueId()))) {
+                return false;
+            }
+            if (injuryCanAffectMethod != null
+                    && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "InjuryDisease.canAffect", injuryCanAffectMethod, null, player))) {
+                return false;
+            }
+
+            List<String> candidates = new ArrayList<>(selectInjuryCandidates(impactSpeedKmh, thresholdKmh, pedestrian));
+            Collections.shuffle(candidates, ThreadLocalRandom.current());
+            for (String injuryId : candidates) {
+                Object disease = ReflectiveHook.invoke("CityHealth", "DiseaseRegistry.getById", getByIdMethod, null, injuryId);
+                if (disease == null) continue;
+                if (isInfectedMethod != null
+                        && Boolean.TRUE.equals(ReflectiveHook.invoke("CityHealth", "Disease.isInfected", isInfectedMethod, disease, player))) {
+                    continue;
+                }
+                if (jobInfectMethod != null && queueSubmitMethod != null) {
+                    Object job = ReflectiveHook.invoke("CityHealth", "DiseaseJob.infect", jobInfectMethod, null, disease, player);
+                    if (job != null) {
+                        Object queued = ReflectiveHook.invoke("CityHealth", "DiseaseQueue.queue", queueSubmitMethod, null, job);
+                        if (Boolean.TRUE.equals(queued)) {
+                            return true;
+                        }
+                    }
+                } else if (onInfectSingleMethod != null) {
+                    ReflectiveHook.invoke("CityHealth", "Disease.onInfect", onInfectSingleMethod, disease, player);
                     return true;
                 }
-            } catch (Throwable t) {
-                BridgeLogger.logFailureOnce("CityHealth", "triggerCrashTrauma", t);
             }
             return false;
         }

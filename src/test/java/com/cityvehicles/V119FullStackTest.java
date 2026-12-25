@@ -352,7 +352,7 @@ class V119FullStackTest {
         assertEquals("mph", CityVehiclesExpansion.resolveVehiclePlaceholder(null, "speed_unit", mphPrefs));
         assertEquals("0", CityVehiclesExpansion.resolveVehiclePlaceholder(null, "speed_preferred", mphPrefs));
 
-        assertEquals("100.0", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "odometer", mphPrefs));
+        assertEquals("62.1", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "odometer", mphPrefs));
         assertEquals("62.1", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "odometer_mi", mphPrefs));
         assertEquals("mph", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "speed_unit", mphPrefs));
         assertEquals("62", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "speed_preferred", mphPrefs));

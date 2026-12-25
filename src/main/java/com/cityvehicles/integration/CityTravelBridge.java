@@ -35,8 +35,8 @@ public class CityTravelBridge {
         if (initialized && plugin != null && plugin.isEnabled()) {
             return true;
         }
-        Plugin candidate = Bukkit.getServer() != null ? Bukkit.getPluginManager().getPlugin("CityTravel") : null;
-        if (candidate == null || !candidate.isEnabled()) {
+        Plugin candidate = ReflectiveHook.findEnabledPlugin("CityTravel");
+        if (candidate == null) {
             plugin = null;
             initialized = false;
             return false;

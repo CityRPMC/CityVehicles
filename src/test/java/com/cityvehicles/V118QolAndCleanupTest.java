@@ -350,9 +350,9 @@ class V118QolAndCleanupTest {
         assertEquals("false", CityVehiclesExpansion.resolveVehiclePlaceholder(null, "locked"));
         assertEquals("-", CityVehiclesExpansion.resolveVehiclePlaceholder(null, "template"));
 
-        // Riding active values
-        assertEquals("75", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "speed"));
-        assertEquals("60", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "cruise_speed"));
+        // Riding active values (standardized to MPH)
+        assertEquals("47", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "speed"));
+        assertEquals("37", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "cruise_speed"));
         assertEquals("80", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "engine_health"));
         assertEquals("60", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "body_health"));
         assertEquals("40", CityVehiclesExpansion.resolveVehiclePlaceholder(active, "tire_health"));

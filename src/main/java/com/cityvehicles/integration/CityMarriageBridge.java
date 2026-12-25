@@ -37,8 +37,8 @@ public class CityMarriageBridge {
         if (testSnapshotActive) {
             return true;
         }
-        Plugin candidate = Bukkit.getServer() != null ? Bukkit.getPluginManager().getPlugin("MarriagePaper") : null;
-        if (candidate == null || !candidate.isEnabled()) {
+        Plugin candidate = ReflectiveHook.findEnabledPlugin("MarriagePaper");
+        if (candidate == null) {
             initialized = false;
             return false;
         }

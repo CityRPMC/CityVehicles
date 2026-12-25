@@ -21,8 +21,8 @@ public class CityRealtyBridge {
     private boolean initialized;
 
     private boolean ensureHooked() {
-        Plugin candidate = Bukkit.getServer() != null ? Bukkit.getPluginManager().getPlugin("CityRealty") : null;
-        if (candidate == null || !candidate.isEnabled()) {
+        Plugin candidate = ReflectiveHook.findEnabledPlugin("CityRealty");
+        if (candidate == null) {
             initialized = false;
             return false;
         }
