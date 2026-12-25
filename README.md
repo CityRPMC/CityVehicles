@@ -1,4 +1,4 @@
-# CityVehicles (v1.18)
+# CityVehicles (v1.19)
 
 High-performance native `ItemDisplay` & optional ModelEngine vehicle plugin for **Paper 26.3+ (Java 25)**.
 

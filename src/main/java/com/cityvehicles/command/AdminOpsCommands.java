@@ -503,7 +503,7 @@ final class AdminOpsCommands {
             }
         }
         var report = SystemDoctor.collect(
-                plugin != null ? plugin.getPluginMeta().getVersion() : "1.18",
+                plugin != null ? plugin.getPluginMeta().getVersion() : "1.19",
                 hooks,
                 details,
                 vehicleManager.getTemplateRegistryMap().keySet(),
