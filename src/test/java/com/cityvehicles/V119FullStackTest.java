@@ -394,7 +394,8 @@ class V119FullStackTest {
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "engine", ""}).containsAll(List.of("on", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "hints", ""}).containsAll(List.of("on", "off")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"prefs", "lowfuel", ""}).containsAll(List.of("on", "off")));
-        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("custom_nbs", "minecraft_fm", "chill_lofi", "skip", "off", "mute")));
+        assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).containsAll(List.of("custom_nbs", "minecraft_fm", "chill_lofi", "mystation", "save", "off", "mute")));
+        assertFalse(cmds.onTabComplete(admin, vCmd, "v", new String[]{"radio", ""}).contains("skip"));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"tickets", ""}).containsAll(List.of("gui", "list", "pay")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"temptransfer", "Bob", ""}).containsAll(List.of("30m", "1h", "7d", "2w", "1mo")));
         assertTrue(cmds.onTabComplete(admin, vCmd, "v", new String[]{"forsale", ""}).contains("cancel"));

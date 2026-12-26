@@ -519,12 +519,14 @@ final class EcosystemGuiMenus {
         CityMenuHolder holder = new CityMenuHolder(
                 MenuType.RADIO_PICKER, active.getVehicleUuid(), ov.getGarageName(), null, 0, List.of(), stationIds, actions
         );
-        Inventory inv = Bukkit.createInventory(holder, 27, GuiManager.noItalic("<dark_gray>📻 Car Radio Stations"));
-        GuiManager.fillRange(inv, 0, 26);
+        Inventory inv = Bukkit.createInventory(holder, 36, GuiManager.noItalic("<dark_gray>Car Radio Stations"));
+        GuiManager.fillRange(inv, 0, 35);
 
         MessageService ms = gui.getMessageService();
-        int[] slots = {10, 11, 12, 13, 14};
-        for (int i = 0; i < stations.size() && i < slots.length; i++) {
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+        int maxPublic = radioManager.supportsMyStation() ? slots.length - 1 : slots.length;
+        int placed = Math.min(stations.size(), maxPublic);
+        for (int i = 0; i < placed; i++) {
             RadioManager.RadioStation st = stations.get(i);
             String stId = st.id();
             boolean selected = stId.equalsIgnoreCase(curStation);
@@ -556,27 +558,69 @@ final class EcosystemGuiMenus {
                     });
         }
 
-        if (curStation != null) {
-            GuiManager.bind(inv, actions, 20,
-                    GuiManager.makeButton(Material.SPECTRAL_ARROW, "<aqua>⏭ Skip Track",
-                            List.of("<gray>Current: <white>" + radioManager.getNowPlaying(curStation),
-                                    "<yellow>Click <gray>to skip to the next track")),
-                    () -> {
-                        ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
-                        if (cur == null) { player.closeInventory(); return; }
-                        String st = cur.getOwnedVehicle().getActiveRadioStation();
-                        if (st != null) {
-                            String nextTrack = radioManager.skipTrack(st);
-                            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.35f);
-                            MessageService.sendOrFallback(ms, player, "radio-skipped",
-                                    Map.of("track", nextTrack != null ? nextTrack : "Next"),
-                                    "<light_purple>⏭ Now Playing: <gold>%track%</gold>");
-                        }
-                        openRadioPickerMenu(player, cur);
-                    });
+        // Personal "My Station" button directly after public stations
+        if (radioManager.supportsMyStation() && placed < slots.length) {
+            int mySlot = slots[placed];
+            boolean hasPerm = player.hasPermission("cityradio.mystation");
+            String personalId = radioManager.getPersonalStationId(player.getUniqueId());
+            boolean selected = personalId != null && personalId.equalsIgnoreCase(curStation);
+            if (hasPerm) {
+                List<Map<String, String>> saved = radioManager.getSavedTrackDescriptors(player.getUniqueId());
+                List<String> lore = new ArrayList<>();
+                lore.add("<gray>Saved Songs: <white>" + saved.size());
+                if (!saved.isEmpty()) {
+                    lore.add("<gray>Now Playing: <white>" + radioManager.getNowPlaying(personalId));
+                    lore.add(selected ? "<green>Currently tuned" : "<yellow>Left-Click <gray>to tune in (shuffled)");
+                    lore.add("<yellow>Right-Click <gray>to manage saved songs");
+                } else {
+                    lore.add("<gray>No songs saved yet.");
+                    lore.add("<gray>Click Save Song while a NoteBlock song plays.");
+                }
+                GuiManager.bind(inv, actions, mySlot,
+                        GuiManager.makeButton(Material.NETHER_STAR,
+                                (selected ? "<green>✔ " : "<gold>★ ") + "My Station",
+                                lore),
+                        (p, click) -> {
+                            ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
+                            if (cur == null) { p.closeInventory(); return; }
+                            if (click.isRightClick()) {
+                                openMyStationTracksMenu(p, cur);
+                                return;
+                            }
+                            if (personalId != null && radioManager.setStation(cur, personalId)) {
+                                vehicleManager.saveOwnedVehicle(cur.getOwnedVehicle());
+                                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
+                                MessageService.sendOrFallback(ms, p, "radio-station-set",
+                                        Map.of("station", "My Station"),
+                                        "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
+                            } else {
+                                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+                                p.sendMessage(GuiManager.noItalic("<red>Your My Station is empty. Save a NoteBlock song first."));
+                            }
+                            openRadioPickerMenu(p, cur);
+                        });
+            } else {
+                GuiManager.bind(inv, actions, mySlot,
+                        GuiManager.makeButton(Material.GRAY_DYE, "<gray>★ My Station (Locked)",
+                                List.of("<gray>Save songs and shuffle your own station.",
+                                        "<gray>Requires permission: <white>cityradio.mystation")),
+                        () -> {
+                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+                            player.sendMessage(GuiManager.noItalic("<red>You need <white>cityradio.mystation</white> to use My Station."));
+                        });
+            }
         }
 
-        GuiManager.bind(inv, actions, 15,
+        // Row 4 controls
+        GuiManager.bind(inv, actions, 27,
+                GuiManager.makeButton(Material.ARROW, "<yellow>Back to Dashboard", List.of("<gray>Return")),
+                () -> {
+                    ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
+                    if (cur != null) gui.openVehicleDashboard(player, cur);
+                    else player.closeInventory();
+                });
+
+        GuiManager.bind(inv, actions, 29,
                 GuiManager.makeButton(Material.BARRIER,
                         curStation == null ? "<green>✔ Radio OFF" : "<red>⏹ Turn Radio OFF",
                         List.of(curStation == null ? "<gray>Already off" : "<yellow>Click <gray>to turn off vehicle radio")),
@@ -591,11 +635,52 @@ final class EcosystemGuiMenus {
                     openRadioPickerMenu(player, cur);
                 });
 
+        // Slot 31: Save Song to My Station (permission-gated)
+        if (curStation != null && radioManager.supportsMyStation()) {
+            String curTrackId = radioManager.getCurrentTrackId(curStation);
+            if (curTrackId != null) {
+                if (player.hasPermission("cityradio.mystation")) {
+                    boolean saved = radioManager.isTrackSaved(player.getUniqueId(), curTrackId);
+                    String trackLabel = radioManager.getTrackDisplayLabel(curTrackId);
+                    GuiManager.bind(inv, actions, 31,
+                            GuiManager.makeButton(saved ? Material.EMERALD : Material.WRITABLE_BOOK,
+                                    saved ? "<green>✔ Saved in My Station" : "<gold>★ Save Song",
+                                    List.of("<gray>Current: <white>" + trackLabel,
+                                            saved ? "<yellow>Click <gray>to remove from My Station"
+                                                  : "<yellow>Click <gray>to add to My Station")),
+                            () -> {
+                                ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
+                                if (cur == null) { player.closeInventory(); return; }
+                                if (radioManager.isTrackSaved(player.getUniqueId(), curTrackId)) {
+                                    radioManager.removeSavedTrack(player.getUniqueId(), curTrackId);
+                                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 0.9f);
+                                    player.sendMessage(GuiManager.noItalic("<gray>Removed <gold>" + trackLabel + "</gold> from your My Station."));
+                                } else if (radioManager.saveTrack(player.getUniqueId(), curTrackId)) {
+                                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
+                                    player.sendMessage(GuiManager.noItalic("<green>Saved <gold>" + trackLabel + "</gold> to your My Station."));
+                                } else {
+                                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+                                    player.sendMessage(GuiManager.noItalic("<red>Could not save that song (your My Station may be full)."));
+                                }
+                                openRadioPickerMenu(player, cur);
+                            });
+                } else {
+                    GuiManager.bind(inv, actions, 31,
+                            GuiManager.makeButton(Material.GRAY_DYE, "<gray>★ Save Song (Locked)",
+                                    List.of("<gray>Requires permission: <white>cityradio.mystation")),
+                            () -> {
+                                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+                                player.sendMessage(GuiManager.noItalic("<red>You need <white>cityradio.mystation</white> to save songs."));
+                            });
+                }
+            }
+        }
+
         PlayerPrefsManager prefs = gui.getPrefsManager();
         boolean muted = prefs != null && prefs.isRadioMuted(player.getUniqueId());
-        GuiManager.bind(inv, actions, 16,
+        GuiManager.bind(inv, actions, 33,
                 GuiManager.makeButton(muted ? Material.RED_DYE : Material.LIME_DYE,
-                        muted ? "<yellow>🔇 Personal Radio: MUTED" : "<green>🔊 Personal Radio: ON",
+                        muted ? "<yellow>Personal Radio: MUTED" : "<green>Personal Radio: ON",
                         List.of("<gray>Only affects what YOU hear", "<yellow>Click <gray>to toggle personal mute")),
                 () -> {
                     ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
@@ -605,21 +690,81 @@ final class EcosystemGuiMenus {
                         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, nowMuted ? 0.8f : 1.3f);
                         MessageService.sendOrFallback(ms, player,
                                 nowMuted ? "radio-muted" : "radio-unmuted", Map.of(),
-                                nowMuted ? "<yellow>🔇 Personal car radio audio MUTED." : "<green>🔊 Personal car radio audio UNMUTED.");
+                                nowMuted ? "<yellow>Personal car radio audio MUTED." : "<green>Personal car radio audio UNMUTED.");
                     }
                     openRadioPickerMenu(player, cur);
                 });
 
-        GuiManager.bind(inv, actions, 22,
-                GuiManager.makeButton(Material.ARROW, "<yellow>⬅ Back to Dashboard", List.of("<gray>Return")),
+        GuiManager.bind(inv, actions, 35,
+                GuiManager.makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")),
+                player::closeInventory);
+        player.openInventory(inv);
+    }
+
+    private void openMyStationTracksMenu(Player player, ActiveVehicle active) {
+        if (!player.hasPermission("cityradio.mystation")) {
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.7f);
+            player.sendMessage(GuiManager.noItalic("<red>You need <white>cityradio.mystation</white> to manage My Station."));
+            return;
+        }
+        OwnedVehicle ov = active.getOwnedVehicle();
+        List<Map<String, String>> saved = radioManager.getSavedTrackDescriptors(player.getUniqueId());
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.RADIO_PICKER, active.getVehicleUuid(), ov.getGarageName(), null, 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 54, GuiManager.noItalic("<dark_gray>My Station — Saved Songs"));
+        GuiManager.fillRange(inv, 0, 53);
+
+        if (saved.isEmpty()) {
+            inv.setItem(22, GuiManager.makeButton(Material.PAPER, "<gray>No Saved Songs",
+                    List.of("<gray>Click Save Song in the Car Radio menu", "<gray>while a NoteBlock song is playing.")));
+        } else {
+            int max = Math.min(saved.size(), 36);
+            for (int i = 0; i < max; i++) {
+                Map<String, String> track = saved.get(i);
+                String trackId = track.get("id");
+                String label = track.get("label");
+                GuiManager.bind(inv, actions, 9 + i,
+                        GuiManager.makeButton(Material.NOTE_BLOCK, "<light_purple>♪ " + label,
+                                List.of("<gray>ID: " + trackId, "<red>Click to remove")),
+                        () -> {
+                            ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
+                            if (cur == null) { player.closeInventory(); return; }
+                            radioManager.removeSavedTrack(player.getUniqueId(), trackId);
+                            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 0.9f);
+                            player.sendMessage(GuiManager.noItalic("<gray>Removed <gold>" + label + "</gold> from your My Station."));
+                            openMyStationTracksMenu(player, cur);
+                        });
+            }
+        }
+
+        GuiManager.bind(inv, actions, 45,
+                GuiManager.makeButton(Material.ARROW, "<yellow>Back", List.of("<gray>Return to Car Radio Stations")),
                 () -> {
                     ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
-                    if (cur != null) gui.openVehicleDashboard(player, cur);
+                    if (cur != null) openRadioPickerMenu(player, cur);
                     else player.closeInventory();
                 });
-        GuiManager.bind(inv, actions, 26,
-                GuiManager.makeButton(Material.BARRIER, "<red>✖ Close", List.of("<gray>Close menu")),
-                player::closeInventory);
+
+        if (!saved.isEmpty()) {
+            String personalId = radioManager.getPersonalStationId(player.getUniqueId());
+            GuiManager.bind(inv, actions, 49,
+                    GuiManager.makeButton(Material.NETHER_STAR, "<green>▶ Play My Station",
+                            List.of("<gray>Shuffle all " + saved.size() + " saved songs.")),
+                    () -> {
+                        ActiveVehicle cur = vehicleManager.getActiveVehicle(active.getVehicleUuid()).orElse(null);
+                        if (cur == null) { player.closeInventory(); return; }
+                        if (personalId != null && radioManager.setStation(cur, personalId)) {
+                            vehicleManager.saveOwnedVehicle(cur.getOwnedVehicle());
+                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
+                            MessageService.sendOrFallback(gui.getMessageService(), player, "radio-station-set",
+                                    Map.of("station", "My Station"),
+                                    "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
+                        }
+                        openRadioPickerMenu(player, cur);
+                    });
+        }
         player.openInventory(inv);
     }
 

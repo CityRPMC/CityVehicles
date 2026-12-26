@@ -27,6 +27,14 @@ public class CityRadioBridge {
 
     private Method getStationDescriptorsMethod;
     private Method getNowPlayingMethod;
+    private Method getCurrentTrackIdMethod;
+    private Method getTrackDisplayLabelMethod;
+    private Method isValidStationMethod;
+    private Method getPersonalStationIdMethod;
+    private Method saveTrackMethod;
+    private Method removeSavedTrackMethod;
+    private Method isTrackSavedMethod;
+    private Method getSavedTrackDescriptorsMethod;
     private Method skipTrackMethod;
     private Method getLoadedNbsCountMethod;
     private Method syncExternalSourcesMethod;
@@ -82,6 +90,14 @@ public class CityRadioBridge {
         Class<?> cls = api.getClass();
         getStationDescriptorsMethod = ReflectiveHook.findMethod(cls, "getStationDescriptors");
         getNowPlayingMethod = ReflectiveHook.findMethod(cls, "getNowPlaying", String.class);
+        getCurrentTrackIdMethod = ReflectiveHook.findMethod(cls, "getCurrentTrackId", String.class);
+        getTrackDisplayLabelMethod = ReflectiveHook.findMethod(cls, "getTrackDisplayLabel", String.class);
+        isValidStationMethod = ReflectiveHook.findMethod(cls, "isValidStation", String.class);
+        getPersonalStationIdMethod = ReflectiveHook.findMethod(cls, "getPersonalStationId", UUID.class);
+        saveTrackMethod = ReflectiveHook.findMethod(cls, "saveTrack", UUID.class, String.class);
+        removeSavedTrackMethod = ReflectiveHook.findMethod(cls, "removeSavedTrack", UUID.class, String.class);
+        isTrackSavedMethod = ReflectiveHook.findMethod(cls, "isTrackSaved", UUID.class, String.class);
+        getSavedTrackDescriptorsMethod = ReflectiveHook.findMethod(cls, "getSavedTrackDescriptors", UUID.class);
         skipTrackMethod = ReflectiveHook.findMethod(cls, "skipTrack", String.class);
         getLoadedNbsCountMethod = ReflectiveHook.findMethod(cls, "getLoadedNbsCount");
         syncExternalSourcesMethod = ReflectiveHook.findMethod(cls, "syncExternalStationSources", String.class, List.class);
@@ -123,6 +139,79 @@ public class CityRadioBridge {
         if (api == null || getNowPlayingMethod == null || stationId == null) return "Off";
         Object res = ReflectiveHook.invoke("CityRadio", "getNowPlaying", getNowPlayingMethod, api, stationId);
         return res instanceof String s ? s : "Off";
+    }
+
+    public String getCurrentTrackId(String stationId) {
+        Object api = resolveApi();
+        if (api == null || getCurrentTrackIdMethod == null || stationId == null) return null;
+        Object res = ReflectiveHook.invoke("CityRadio", "getCurrentTrackId", getCurrentTrackIdMethod, api, stationId);
+        return res instanceof String s ? s : null;
+    }
+
+    public String getTrackDisplayLabel(String trackId) {
+        Object api = resolveApi();
+        if (api == null || getTrackDisplayLabelMethod == null || trackId == null) return trackId != null ? trackId : "";
+        Object res = ReflectiveHook.invoke("CityRadio", "getTrackDisplayLabel", getTrackDisplayLabelMethod, api, trackId);
+        return res instanceof String s ? s : trackId;
+    }
+
+    public boolean isValidStation(String stationId) {
+        Object api = resolveApi();
+        if (api == null || isValidStationMethod == null || stationId == null) return false;
+        Object res = ReflectiveHook.invoke("CityRadio", "isValidStation", isValidStationMethod, api, stationId);
+        return Boolean.TRUE.equals(res);
+    }
+
+    public boolean supportsMyStation() {
+        return resolveApi() != null && saveTrackMethod != null && getSavedTrackDescriptorsMethod != null;
+    }
+
+    public String getPersonalStationId(UUID playerId) {
+        if (playerId == null) return null;
+        Object api = resolveApi();
+        if (api != null && getPersonalStationIdMethod != null) {
+            Object res = ReflectiveHook.invoke("CityRadio", "getPersonalStationId", getPersonalStationIdMethod, api, playerId);
+            if (res instanceof String s && !s.isBlank()) return s;
+        }
+        return "player:" + playerId.toString().toLowerCase(Locale.ROOT);
+    }
+
+    public boolean saveTrack(UUID playerId, String trackId) {
+        Object api = resolveApi();
+        if (api == null || saveTrackMethod == null || playerId == null || trackId == null) return false;
+        Object res = ReflectiveHook.invoke("CityRadio", "saveTrack", saveTrackMethod, api, playerId, trackId);
+        return Boolean.TRUE.equals(res);
+    }
+
+    public boolean removeSavedTrack(UUID playerId, String trackId) {
+        Object api = resolveApi();
+        if (api == null || removeSavedTrackMethod == null || playerId == null || trackId == null) return false;
+        Object res = ReflectiveHook.invoke("CityRadio", "removeSavedTrack", removeSavedTrackMethod, api, playerId, trackId);
+        return Boolean.TRUE.equals(res);
+    }
+
+    public boolean isTrackSaved(UUID playerId, String trackId) {
+        Object api = resolveApi();
+        if (api == null || isTrackSavedMethod == null || playerId == null || trackId == null) return false;
+        Object res = ReflectiveHook.invoke("CityRadio", "isTrackSaved", isTrackSavedMethod, api, playerId, trackId);
+        return Boolean.TRUE.equals(res);
+    }
+
+    public List<Map<String, String>> getSavedTrackDescriptors(UUID playerId) {
+        Object api = resolveApi();
+        if (api == null || getSavedTrackDescriptorsMethod == null || playerId == null) return List.of();
+        Object res = ReflectiveHook.invoke("CityRadio", "getSavedTrackDescriptors", getSavedTrackDescriptorsMethod, api, playerId);
+        if (!(res instanceof List<?> list)) return List.of();
+        List<Map<String, String>> out = new ArrayList<>(list.size());
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> map)) continue;
+            Object idObj = map.get("id");
+            if (idObj == null) continue;
+            String id = String.valueOf(idObj);
+            String label = map.get("label") != null ? String.valueOf(map.get("label")) : id;
+            out.add(Map.of("id", id, "label", label));
+        }
+        return out;
     }
 
     public String skipTrack(String stationId) {

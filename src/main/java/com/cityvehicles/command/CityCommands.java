@@ -1260,7 +1260,8 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 } else {
                     opts.addAll(List.of("custom_nbs", "minecraft_fm", "chill_lofi"));
                 }
-                opts.add("skip");
+                opts.add("mystation");
+                opts.add("save");
                 opts.add("off");
                 opts.add("mute");
                 return filterPrefix(opts, prefix);
@@ -1920,16 +1921,50 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         }
         if (radioManager == null) return;
         String stationArg = args[1].toLowerCase(Locale.ROOT);
-        if ("skip".equals(stationArg) || "next".equals(stationArg)) {
+        if ("save".equals(stationArg)) {
+            if (!player.hasPermission("cityradio.mystation")) {
+                player.sendMessage(MM.deserialize("<red>You need <white>cityradio.mystation</white> to save songs."));
+                return;
+            }
+            if (!radioManager.supportsMyStation()) {
+                player.sendMessage(MM.deserialize("<red>Saving songs requires the CityRadio plugin."));
+                return;
+            }
             String curSt = active.getOwnedVehicle().getActiveRadioStation();
             if (curSt == null) {
                 player.sendMessage(MM.deserialize("<yellow>Turn the radio on first with <white>/v radio</white>."));
                 return;
             }
-            String nextTrack = radioManager.skipTrack(curSt);
-            MessageService.sendOrFallback(messageService, player, "radio-skipped",
-                    Map.of("track", nextTrack != null ? nextTrack : "Next"),
-                    "<light_purple>⏭ Now Playing: <gold>%track%</gold>");
+            String trackId = radioManager.getCurrentTrackId(curSt);
+            if (trackId == null) {
+                player.sendMessage(MM.deserialize("<red>Only NoteBlock radio songs can be saved to My Station."));
+                return;
+            }
+            String label = radioManager.getTrackDisplayLabel(trackId);
+            if (radioManager.saveTrack(player.getUniqueId(), trackId)) {
+                player.sendMessage(MM.deserialize("<green>Saved <gold>" + label + "</gold> to your My Station."));
+            } else if (radioManager.isTrackSaved(player.getUniqueId(), trackId)) {
+                player.sendMessage(MM.deserialize("<yellow>Already saved in My Station: <gold>" + label + "</gold>"));
+            } else {
+                player.sendMessage(MM.deserialize("<red>Could not save that song (your My Station may be full)."));
+            }
+            return;
+        }
+        if ("mystation".equals(stationArg)) {
+            if (!player.hasPermission("cityradio.mystation")) {
+                player.sendMessage(MM.deserialize("<red>You need <white>cityradio.mystation</white> to use My Station."));
+                return;
+            }
+            String personalId = radioManager.getPersonalStationId(player.getUniqueId());
+            if (personalId != null && radioManager.setStation(active, personalId)) {
+                vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
+                String nowPlaying = radioManager.getNowPlaying(personalId);
+                MessageService.sendOrFallback(messageService, player, "radio-station-set",
+                        Map.of("station", "My Station — " + nowPlaying),
+                        "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
+            } else {
+                player.sendMessage(MM.deserialize("<red>Your My Station is empty. Run <white>/v radio save</white> while a NoteBlock song plays."));
+            }
             return;
         }
         if ("off".equals(stationArg) || "none".equals(stationArg)) {
@@ -1945,7 +1980,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                     "<light_purple>♪ Radio tuned to <gold>%station%</gold>.");
         } else {
             String names = String.join(", ", radioManager.getStations().stream().map(com.cityvehicles.interaction.RadioManager.RadioStation::id).toList());
-            player.sendMessage(MM.deserialize("<red>Unknown station. Options: <yellow>" + names + ", skip, off, mute</yellow>"));
+            player.sendMessage(MM.deserialize("<red>Unknown station. Options: <yellow>" + names + ", mystation, save, off, mute</yellow>"));
         }
     }
 

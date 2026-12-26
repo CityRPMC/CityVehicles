@@ -1058,7 +1058,9 @@ public class GuiManager implements Listener {
         if (configSupplier.get().getBoolean("radio.enabled", true) && tpl.hasRadio()) {
             bind(inv, actions, 21,
                     makeButton(Material.JUKEBOX,
-                            "<light_purple>📻 Car Radio: <white>" + (ov.getActiveRadioStation() != null ? ov.getActiveRadioStation() : "OFF"),
+                            "<light_purple>Car Radio: <white>" + (radioManager != null
+                                    ? radioManager.getStationDisplayName(ov.getActiveRadioStation())
+                                    : (ov.getActiveRadioStation() != null ? ov.getActiveRadioStation() : "OFF")),
                             List.of("<yellow>Click <gray>to open Radio Station Picker")),
                     () -> {
                         ActiveVehicle cur = vehicleManager.getActiveVehicle(vehicleUuid).orElse(null);

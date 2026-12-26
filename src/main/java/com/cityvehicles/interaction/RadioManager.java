@@ -478,10 +478,63 @@ public class RadioManager {
 
     public RadioStation getStation(String id) {
         if (id == null) return null;
+        String lower = id.toLowerCase(Locale.ROOT);
         if (isUsingCityRadio()) {
             syncStationsFromCityRadio();
+            if (lower.startsWith("player:")) {
+                return cityRadioBridge.isValidStation(lower)
+                        ? new RadioStation(lower, "My Station", StationType.NBS, List.of(), new float[]{1.0f})
+                        : null;
+            }
         }
-        return stations.get(id.toLowerCase(Locale.ROOT));
+        return stations.get(lower);
+    }
+
+    public String getStationDisplayName(String stationId) {
+        if (stationId == null || stationId.isBlank()) return "OFF";
+        String lower = stationId.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("player:")) return "My Station";
+        RadioStation st = getStation(lower);
+        return st != null ? st.displayName() : stationId;
+    }
+
+    public boolean supportsMyStation() {
+        return isUsingCityRadio() && cityRadioBridge.supportsMyStation();
+    }
+
+    public String getPersonalStationId(UUID playerId) {
+        if (!isUsingCityRadio() || playerId == null) return null;
+        return cityRadioBridge.getPersonalStationId(playerId);
+    }
+
+    public String getCurrentTrackId(String stationId) {
+        if (!isUsingCityRadio() || stationId == null) return null;
+        return cityRadioBridge.getCurrentTrackId(stationId);
+    }
+
+    public String getTrackDisplayLabel(String trackId) {
+        if (!isUsingCityRadio() || trackId == null) return trackId != null ? trackId : "";
+        return cityRadioBridge.getTrackDisplayLabel(trackId);
+    }
+
+    public boolean saveTrack(UUID playerId, String trackId) {
+        if (!isUsingCityRadio() || playerId == null || trackId == null) return false;
+        return cityRadioBridge.saveTrack(playerId, trackId);
+    }
+
+    public boolean removeSavedTrack(UUID playerId, String trackId) {
+        if (!isUsingCityRadio() || playerId == null || trackId == null) return false;
+        return cityRadioBridge.removeSavedTrack(playerId, trackId);
+    }
+
+    public boolean isTrackSaved(UUID playerId, String trackId) {
+        if (!isUsingCityRadio() || playerId == null || trackId == null) return false;
+        return cityRadioBridge.isTrackSaved(playerId, trackId);
+    }
+
+    public List<Map<String, String>> getSavedTrackDescriptors(UUID playerId) {
+        if (!isUsingCityRadio() || playerId == null) return List.of();
+        return cityRadioBridge.getSavedTrackDescriptors(playerId);
     }
 
     public boolean setStation(ActiveVehicle vehicle, String stationId) {
@@ -490,10 +543,15 @@ public class RadioManager {
             vehicle.getOwnedVehicle().setActiveRadioStation(null);
             return true;
         }
+        String key = stationId.toLowerCase(Locale.ROOT);
         if (isUsingCityRadio()) {
             syncStationsFromCityRadio();
+            if (key.startsWith("player:")) {
+                if (!cityRadioBridge.isValidStation(key)) return false;
+                vehicle.getOwnedVehicle().setActiveRadioStation(key);
+                return true;
+            }
         }
-        String key = stationId.toLowerCase(Locale.ROOT);
         if (!stations.containsKey(key)) {
             return false;
         }
