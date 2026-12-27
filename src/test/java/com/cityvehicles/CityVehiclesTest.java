@@ -954,8 +954,8 @@ class CityVehiclesTest {
             assertNotNull(cfgIn);
             var cfg = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.InputStreamReader(cfgIn, StandardCharsets.UTF_8));
-            assertEquals(2, cfg.getInt("rendering.interpolation-duration-ticks"));
-            assertEquals(2, cfg.getInt("rendering.teleport-duration-ticks"));
+            assertEquals(1, cfg.getInt("rendering.interpolation-duration-ticks"));
+            assertEquals(1, cfg.getInt("rendering.teleport-duration-ticks"));
         }
     }
 

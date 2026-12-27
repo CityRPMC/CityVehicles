@@ -211,6 +211,7 @@ public class VehicleRenderer {
         }
 
         positionHitboxes(vehicle, baseLoc);
+        positionAttachedDisplays(vehicle, baseLoc);
         if (vehicle.getOwnedVehicle().isWheelClamped()) {
             syncClampBadge(vehicle, true);
         }
@@ -383,6 +384,10 @@ public class VehicleRenderer {
                 teleportIfMoved(trunk, computeWorldOffset(loc, 0, 0.35, -zoneZ));
             }
         }
+    }
+
+    /** Moves attached visible displays (license plate, clamp badge) every tick so they never jump. */
+    private void positionAttachedDisplays(ActiveVehicle vehicle, Location loc) {
         UUID plateId = vehicle.getPlateDisplayUuid();
         if (plateId != null) {
             Entity plate = resolveEntity(plateId, vehicle.getCachedPlateDisplay());
@@ -953,13 +958,7 @@ public class VehicleRenderer {
             updateItemParts(vehicle, loc);
         }
 
-        // Throttle Interaction hitboxes while moving fast (every 5 ticks, or 10 ticks under lag mitigation)
-        long hitboxInterval = (performanceMonitor != null && performanceMonitor.shouldThrottleHitboxesAndHud()) ? 10L : 5L;
-        if (Math.abs(vehicle.getCurrentSpeedKmh()) <= 15.0 || vehicle.getTickCounter() % hitboxInterval == 0L) {
-            positionHitboxes(vehicle, loc);
-        }
-
-        // Update only actively occupied / lazily-spawned seat mounts (zero work on empty parked cars)
+        // Move actively occupied / lazily-spawned seat mounts immediately after carrier so packets stay grouped
         if (!vehicle.getSeatMountUuids().isEmpty()) {
             for (var entry : vehicle.getSeatMountUuids().entrySet()) {
                 int seatIndex = entry.getKey();
@@ -978,6 +977,15 @@ public class VehicleRenderer {
                 Location seatWorldLoc = resolveSeatLocation(vehicle, loc, seat);
                 teleportIfMoved(seatEnt, seatWorldLoc);
             }
+        }
+
+        // Keep attached visible displays (plate, clamp badge) synced every tick
+        positionAttachedDisplays(vehicle, loc);
+
+        // Throttle invisible Interaction hitboxes while moving fast (every 5 ticks, or 10 ticks under lag mitigation)
+        long hitboxInterval = (performanceMonitor != null && performanceMonitor.shouldThrottleHitboxesAndHud()) ? 10L : 5L;
+        if (Math.abs(vehicle.getCurrentSpeedKmh()) <= 15.0 || vehicle.getTickCounter() % hitboxInterval == 0L) {
+            positionHitboxes(vehicle, loc);
         }
         vehicle.snapshotRenderedState(loc);
     }

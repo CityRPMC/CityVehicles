@@ -34,8 +34,8 @@ economy:
 
 rendering:
   enable-license-plate-display: true
-  interpolation-duration-ticks: 2
-  teleport-duration-ticks: 2
+  interpolation-duration-ticks: 1
+  teleport-duration-ticks: 1
   view-distance-blocks: 72
   detail-view-distance-blocks: 32
   enable-exhaust-particles: true
