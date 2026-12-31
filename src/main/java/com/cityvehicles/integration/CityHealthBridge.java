@@ -152,7 +152,9 @@ public class CityHealthBridge {
             boolean pedestrian
     ) {
         if (!enabled || player == null || impactSpeedKmh < thresholdKmh) return false;
-        if (chance < 1.0 && ThreadLocalRandom.current().nextDouble() > Math.max(0.0, chance)) {
+        double traumaResist = CitySwagBridge.getCrashTraumaReduction(player.getUniqueId());
+        double effectiveChance = Math.max(0.0, chance) * Math.max(0.0, 1.0 - traumaResist);
+        if (effectiveChance < 1.0 && ThreadLocalRandom.current().nextDouble() > effectiveChance) {
             return false;
         }
         if (ensureHooked() && getByIdMethod != null) {

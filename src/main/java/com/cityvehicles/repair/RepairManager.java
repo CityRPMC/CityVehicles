@@ -1,6 +1,7 @@
 package com.cityvehicles.repair;
 
 import com.cityvehicles.audit.AuditLog;
+import com.cityvehicles.integration.CitySwagBridge;
 import com.cityvehicles.item.VehicleItemManager;
 import com.cityvehicles.manager.VehicleManager;
 import com.cityvehicles.message.MessageService;
@@ -270,7 +271,11 @@ public class RepairManager {
         }
 
         double speedMult = isMech ? Math.max(1.0, cfg.getDouble("repair.mechanic-speed-multiplier", 2.0)) : 1.0;
-        int durationTicks = Math.max(20, (int) Math.round(target.baseTicks / speedMult));
+        double swagRepairBonus = CitySwagBridge.getVehicleRepairBonus(player.getUniqueId());
+        if (swagRepairBonus > 0.0) {
+            speedMult *= (1.0 + swagRepairBonus);
+        }
+        int durationTicks = Math.max(15, (int) Math.round(target.baseTicks / speedMult));
         sessions.put(player.getUniqueId(), new RepairSession(
                 player.getUniqueId(), vehicle.getVehicleUuid(), target, durationTicks, isMech, useDynamicParts, cost));
         player.playSound(vehicle.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.7f, 1.2f);
