@@ -93,6 +93,8 @@ final class AdminOpsCommands {
     private com.cityvehicles.integration.MinetorioBridge minetorioBridge;
     private com.cityvehicles.integration.CityTravelBridge cityTravelBridge;
     private com.cityvehicles.integration.CityRadioBridge cityRadioBridge;
+    private com.cityvehicles.integration.CityArmoryBridge cityArmoryBridge;
+    private com.cityvehicles.integration.WeaponMechanicsBridge weaponMechanicsBridge;
     private com.cityvehicles.ops.PerformanceMonitor performanceMonitor;
     private MessageService messageService;
 
@@ -110,6 +112,14 @@ final class AdminOpsCommands {
 
     void setCityRadioBridge(com.cityvehicles.integration.CityRadioBridge cityRadioBridge) {
         this.cityRadioBridge = cityRadioBridge;
+    }
+
+    void setCombatBridges(
+            com.cityvehicles.integration.CityArmoryBridge cityArmoryBridge,
+            com.cityvehicles.integration.WeaponMechanicsBridge weaponMechanicsBridge
+    ) {
+        this.cityArmoryBridge = cityArmoryBridge;
+        this.weaponMechanicsBridge = weaponMechanicsBridge;
     }
 
     AdminOpsCommands(
@@ -498,6 +508,8 @@ final class AdminOpsCommands {
         recordHook(hooks, details, "CityRealty", isPluginEnabled("CityRealty"), realtyBridge != null && realtyBridge.isAvailable(), "CityRealty");
         recordHook(hooks, details, "CityTravel", isPluginEnabled("CityTravel"), cityTravelBridge != null && cityTravelBridge.isAvailable(), "CityTravel");
         recordHook(hooks, details, "CityRadio", isPluginEnabled("CityRadio"), cityRadioBridge != null && cityRadioBridge.isAvailable(), "CityRadio");
+        recordHook(hooks, details, "CityArmory", isPluginEnabled("CityArmory"), cityArmoryBridge != null && cityArmoryBridge.isRegistered(), "CityArmory");
+        recordHook(hooks, details, "WeaponMechanics", isPluginEnabled("WeaponMechanics"), weaponMechanicsBridge != null && weaponMechanicsBridge.isRegistered(), "WeaponMechanics");
         recordHook(hooks, details, "Pl3xMap", isPluginEnabled("Pl3xMap"), isPluginEnabled("Pl3xMap"), "Pl3xMap");
 
         int openTickets = 0;

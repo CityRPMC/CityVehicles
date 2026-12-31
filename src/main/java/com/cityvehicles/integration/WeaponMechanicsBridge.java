@@ -251,7 +251,7 @@ public class WeaponMechanicsBridge implements Listener {
     // Damage, Protection & GTA-Style Visual Explosion
     // =========================================================================
 
-    private void applyBallisticHit(ActiveVehicle vehicle, Location hitLoc, double weaponDamage, boolean explosive) {
+    void applyBallisticHit(ActiveVehicle vehicle, Location hitLoc, double weaponDamage, boolean explosive) {
         if (vehicle == null || weaponDamage <= 0.0) return;
         if (!canTakeWeaponDamage(vehicle)) return;
 
@@ -285,7 +285,7 @@ public class WeaponMechanicsBridge implements Listener {
 
         // Metal spark / impact audio feedback
         World world = vehicle.getLocation() != null ? vehicle.getLocation().getWorld() : null;
-        if (world != null && hitLoc != null) {
+        if (Bukkit.getServer() != null && world != null && hitLoc != null) {
             world.spawnParticle(ov.getArmorTier() > 0 ? Particle.CRIT : Particle.ELECTRIC_SPARK, hitLoc, 5, 0.15, 0.15, 0.15, 0.08);
             world.playSound(hitLoc, ov.getArmorTier() > 0 ? Sound.BLOCK_ANVIL_PLACE : Sound.ENTITY_IRON_GOLEM_HURT, 0.45f, ov.getArmorTier() > 0 ? 1.8f : 1.3f);
         }
@@ -314,7 +314,7 @@ public class WeaponMechanicsBridge implements Listener {
         lastExplosionMs.put(id, System.currentTimeMillis());
         shotsAtZero.put(id, 0);
         Location loc = vehicle.getLocation();
-        if (loc == null || loc.getWorld() == null) return;
+        if (Bukkit.getServer() == null || loc == null || loc.getWorld() == null) return;
         World w = loc.getWorld();
         Location center = loc.clone().add(0, 1.0, 0);
         // Purely visual/audio GTA-style explosion — zero block griefing, stays repairable
@@ -325,7 +325,7 @@ public class WeaponMechanicsBridge implements Listener {
         w.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 2.2f, 0.85f);
     }
 
-    private boolean canTakeWeaponDamage(ActiveVehicle vehicle) {
+    boolean canTakeWeaponDamage(ActiveVehicle vehicle) {
         OwnedVehicle ov = vehicle.getOwnedVehicle();
         if (ov.isImpounded()) return false;
         if (showroomListingManager != null && showroomListingManager.isListed(vehicle.getVehicleUuid())) return false;
@@ -338,7 +338,7 @@ public class WeaponMechanicsBridge implements Listener {
         return true;
     }
 
-    private ActiveVehicle resolveVehicle(Entity entity) {
+    ActiveVehicle resolveVehicle(Entity entity) {
         if (entity == null) return null;
         var direct = vehicleManager.getVehicleByEntity(entity);
         if (direct.isPresent()) return direct.get();
@@ -351,7 +351,7 @@ public class WeaponMechanicsBridge implements Listener {
         return null;
     }
 
-    private boolean isShooterInside(LivingEntity shooter, ActiveVehicle vehicle) {
+    boolean isShooterInside(LivingEntity shooter, ActiveVehicle vehicle) {
         if (shooter == null || vehicle == null) return false;
         if (vehicle.getSeatedPlayers().containsValue(shooter.getUniqueId())) return true;
         Entity mount = shooter.getVehicle();
@@ -393,7 +393,7 @@ public class WeaponMechanicsBridge implements Listener {
         };
     }
 
-    private double getConfigDouble(String path, double def) {
+    double getConfigDouble(String path, double def) {
         FileConfiguration cfg = configSupplier.get();
         return cfg != null ? cfg.getDouble(path, def) : def;
     }
@@ -451,8 +451,8 @@ public class WeaponMechanicsBridge implements Listener {
         return atZero && shotsCount >= Math.max(1, threshold) && (nowMs - lastExplosionMs) >= cooldownMs;
     }
 
-    /** Slab-method segment-vs-AABB test (axis-aligned around vehicle center for fast raycast hits). */
-    public static boolean rayIntersectsVehicleBox(
+    /** Slab-method segment-vs-AABB entry parameter {@code t} in {@code [0.0, 1.0]}, or {@code -1.0} if no hit. */
+    public static double rayVehicleEntryT(
             double x0, double y0, double z0,
             double x1, double y1, double z1,
             double vx, double vy, double vz,
@@ -473,7 +473,7 @@ public class WeaponMechanicsBridge implements Listener {
 
         for (int i = 0; i < 3; i++) {
             if (Math.abs(dir[i]) < 1e-8) {
-                if (orig[i] < bMin[i] || orig[i] > bMax[i]) return false;
+                if (orig[i] < bMin[i] || orig[i] > bMax[i]) return -1.0;
             } else {
                 double inv = 1.0 / dir[i];
                 double t1 = (bMin[i] - orig[i]) * inv;
@@ -485,17 +485,27 @@ public class WeaponMechanicsBridge implements Listener {
                 }
                 tMin = Math.max(tMin, t1);
                 tMax = Math.min(tMax, t2);
-                if (tMin > tMax) return false;
+                if (tMin > tMax) return -1.0;
             }
         }
-        return true;
+        return tMin;
+    }
+
+    /** Slab-method segment-vs-AABB test (axis-aligned around vehicle center for fast raycast hits). */
+    public static boolean rayIntersectsVehicleBox(
+            double x0, double y0, double z0,
+            double x1, double y1, double z1,
+            double vx, double vy, double vz,
+            double halfW, double halfL, double height
+    ) {
+        return rayVehicleEntryT(x0, y0, z0, x1, y1, z1, vx, vy, vz, halfW, halfL, height) >= 0.0;
     }
 
     // =========================================================================
     // Reflection Helpers
     // =========================================================================
 
-    private static Object invokeNoArg(Object target, String methodName) {
+    static Object invokeNoArg(Object target, String methodName) {
         if (target == null) return null;
         try {
             Method m = target.getClass().getMethod(methodName);
@@ -505,7 +515,7 @@ public class WeaponMechanicsBridge implements Listener {
         }
     }
 
-    private static void invokeDoubleSetter(Object target, String methodName, double value) {
+    static void invokeDoubleSetter(Object target, String methodName, double value) {
         if (target == null) return;
         try {
             Method m = target.getClass().getMethod(methodName, double.class);
@@ -531,7 +541,7 @@ public class WeaponMechanicsBridge implements Listener {
         return res instanceof Vector v ? v : null;
     }
 
-    private static double toDouble(Object o, double def) {
+    static double toDouble(Object o, double def) {
         return o instanceof Number n ? n.doubleValue() : def;
     }
 }

@@ -21,6 +21,7 @@ softdepend:
   - CityTravel
   - Pl3xMap
   - CityRadio
+  - CityArmory
   - WeaponMechanics
 libraries:
   - org.xerial:sqlite-jdbc:3.46.0.0

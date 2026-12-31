@@ -84,6 +84,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
     private com.cityvehicles.repair.RepairManager repairManager;
     private com.cityvehicles.upgrade.UpgradeManager upgradeManager;
     private com.cityvehicles.integration.WeaponMechanicsBridge weaponMechanicsBridge;
+    private com.cityvehicles.integration.CityArmoryBridge cityArmoryBridge;
     private MessageService messageService;
     private PlayerPrefsManager prefsManager;
     private VehicleTaxService vehicleTaxService;
@@ -309,6 +310,9 @@ public class CityVehiclesPlugin extends JavaPlugin {
         this.weaponMechanicsBridge = new com.cityvehicles.integration.WeaponMechanicsBridge(
                 vehicleManager, worldGuardBridge, showroomListingManager, this::getConfig);
         this.weaponMechanicsBridge.registerIfPresent(this);
+        this.cityArmoryBridge = new com.cityvehicles.integration.CityArmoryBridge(
+                vehicleManager, weaponMechanicsBridge, this::getConfig);
+        this.cityArmoryBridge.registerIfPresent(this);
 
         VehicleCraftingService craftingService = new VehicleCraftingService(vehicleManager, itemManager);
         Bukkit.getServicesManager().register(VehicleCraftingApi.class, craftingService, this, ServicePriority.Normal);
@@ -411,6 +415,7 @@ public class CityVehiclesPlugin extends JavaPlugin {
         commands.setMinetorioBridge(minetorioBridge);
         commands.setCityTravelBridge(cityTravelBridge);
         commands.setCityRadioBridge(cityRadioBridge);
+        commands.setCombatBridges(cityArmoryBridge, weaponMechanicsBridge);
         commands.setPerformanceMonitor(performanceMonitor);
         commands.setVisibilityCuller(visibilityCuller);
         interactionListener.setQuitCleanupHook(uid -> {

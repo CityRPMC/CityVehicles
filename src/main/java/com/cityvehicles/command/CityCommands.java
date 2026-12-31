@@ -134,6 +134,13 @@ public class CityCommands implements CommandExecutor, TabCompleter {
         this.adminOps.setCityRadioBridge(cityRadioBridge);
     }
 
+    public void setCombatBridges(
+            com.cityvehicles.integration.CityArmoryBridge cityArmoryBridge,
+            com.cityvehicles.integration.WeaponMechanicsBridge weaponMechanicsBridge
+    ) {
+        this.adminOps.setCombatBridges(cityArmoryBridge, weaponMechanicsBridge);
+    }
+
     public void setEcosystem(
             EnforcementManager enforcementManager,
             TransferManager transferManager,

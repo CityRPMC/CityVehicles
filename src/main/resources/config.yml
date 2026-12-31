@@ -410,6 +410,9 @@ upgrades:
       - "minetorio:mt_rocket_parts:2"
 
 integrations:
+  cityarmory:
+    # Replaces WeaponMechanics; shares the ballistics, armor, tire, and explosion tuning below.
+    enabled: true
   weaponmechanics:
     enabled: true
     # Require a driver inside the vehicle before gunfire/explosives damage it
