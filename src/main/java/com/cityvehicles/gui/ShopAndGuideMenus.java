@@ -576,9 +576,11 @@ final class ShopAndGuideMenus {
                 boolean tankMax = tpl.isHumanPowered() || ov.getFuelTankBonus() >= s.maxFuelTankBonusLiters() - 0.001;
                 boolean hndMax = ov.getTurningBonus() >= s.maxTurningRadiusBonus() - 0.001;
 
+                long curSpdBonusMph = Math.round(PlayerPrefsManager.convertToDisplaySpeed(ov.getSpeedBonus(), PlayerPrefsManager.SpeedUnit.MPH));
+                long maxSpdBonusMph = Math.round(PlayerPrefsManager.convertToDisplaySpeed(s.maxSpeedUpgradeBonusKmh(), PlayerPrefsManager.SpeedUnit.MPH));
                 bindResourceUpgradeSlot(inv, actions, 19, player, targetUuid, um, UpgradeManager.UpgradeType.SPEED,
                         Material.REDSTONE_BLOCK, "<aqua>Upgrade Max Speed",
-                        String.format("<gray>Bonus: <white>+%.0f / %.0f km/h", ov.getSpeedBonus(), s.maxSpeedUpgradeBonusKmh()), spdMax);
+                        String.format("<gray>Bonus: <white>+%d / %d mph", curSpdBonusMph, maxSpdBonusMph), spdMax);
                 bindResourceUpgradeSlot(inv, actions, 20, player, targetUuid, um, UpgradeManager.UpgradeType.ACCELERATION,
                         Material.GOLD_BLOCK, "<gold>Upgrade Acceleration",
                         String.format("<gray>Bonus: <white>+%.1f / %.1f", ov.getAccelerationBonus(), s.maxAccelerationBonus()), accMax);
@@ -607,24 +609,24 @@ final class ShopAndGuideMenus {
                                     maxArmor == 1 ? "<gray>Aircraft max: Tier 1 (Light)" : "<gray>All 3 tiers installed.")));
                 } else {
                     UpgradeManager.UpgradeType nextType = UpgradeManager.UpgradeType.forArmorTier(curArmor + 1);
-                    String tradeoff = switch (curArmor + 1) {
-                        case 1 -> "<gray>Effect: <green>35% dmg resist <dark_gray>| <red>-5% speed/accel";
-                        case 2 -> "<gray>Effect: <green>65% resist + Run-Flat tires <dark_gray>| <red>-12% speed/accel";
-                        default -> "<gray>Effect: <green>85% resist + Bulletproof Glass <dark_gray>| <red>-20% speed/accel, +15% fuel";
-                    };
+                    String tradeoff = armorTradeoffLine(curArmor + 1);
                     List<String> lore = new java.util.ArrayList<>();
                     lore.add("<gray>Current: <white>" + OwnedVehicle.getArmorTierLabel(curArmor));
                     lore.add(tradeoff);
                     if (maxArmor == 1) lore.add("<gray>Aircraft cap: Tier 1 (Light)");
                     lore.addAll(um.formatRecipeLore(player, nextType));
-                    lore.add(um.hasAllResources(player, nextType) ? "<yellow>Click to install" : "<red>Missing resources");
+                    lore.add(um.hasAllResources(player, nextType) ? "<yellow>Click to review & confirm" : "<red>Missing resources");
                     GuiManager.bind(inv, actions, 28,
                             GuiManager.makeButton(Material.NETHERITE_CHESTPLATE, "<aqua>Install " + nextType.label, lore),
                             () -> {
+                                if (!CityPermissions.isMechanic(player)) {
+                                    player.sendMessage(GuiManager.mm("<red>Only Mechanics can install vehicle upgrades."));
+                                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                                    return;
+                                }
                                 ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
                                 if (target == null) return;
-                                um.installUpgrade(player, target, nextType);
-                                openMechanicWorkshop(player, target);
+                                openUpgradeConfirmMenu(player, target, nextType);
                             });
                 }
 
@@ -633,12 +635,16 @@ final class ShopAndGuideMenus {
                             GuiManager.makeButton(Material.GRINDSTONE, "<red>Strip Bulletproof Armor",
                                     List.of("<gray>Removes <white>" + OwnedVehicle.getArmorTierLabel(curArmor),
                                             "<red>No resource refund.",
-                                            "<yellow>Click to strip back to stock")),
+                                            "<yellow>Click to review & confirm")),
                             () -> {
+                                if (!CityPermissions.isMechanic(player)) {
+                                    player.sendMessage(GuiManager.mm("<red>Only Mechanics can strip bulletproof armor."));
+                                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                                    return;
+                                }
                                 ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
                                 if (target == null) return;
-                                um.stripArmor(player, target);
-                                openMechanicWorkshop(player, target);
+                                openStripArmorConfirmMenu(player, target);
                             });
                 }
             }
@@ -653,6 +659,221 @@ final class ShopAndGuideMenus {
         GuiManager.bind(inv, actions, 44,
                 GuiManager.makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")),
                 player::closeInventory);
+        player.openInventory(inv);
+    }
+
+    private static String armorTradeoffLine(int tier) {
+        return switch (tier) {
+            case 1 -> "<gray>Effect: <green>35% dmg resist <dark_gray>| <red>-5% speed/accel";
+            case 2 -> "<gray>Effect: <green>65% resist + Run-Flat tires <dark_gray>| <red>-12% speed/accel";
+            default -> "<gray>Effect: <green>85% resist + Bulletproof Glass <dark_gray>| <red>-20% speed/accel, +15% fuel";
+        };
+    }
+
+    private static Material upgradePreviewMaterial(UpgradeManager.UpgradeType type) {
+        return switch (type) {
+            case SPEED -> Material.REDSTONE_BLOCK;
+            case ACCELERATION -> Material.GOLD_BLOCK;
+            case FUEL_TANK -> Material.HOPPER;
+            case HANDLING -> Material.COMPASS;
+            case ARMOR_TIER_1, ARMOR_TIER_2, ARMOR_TIER_3 -> Material.NETHERITE_CHESTPLATE;
+        };
+    }
+
+    public static List<String> buildUpgradeConfirmPreviewLines(
+            OwnedVehicle ov,
+            VehicleTemplate tpl,
+            UpgradeManager.UpgradeType type,
+            List<String> recipeLoreLines
+    ) {
+        VehicleStatSpec s = tpl.stats();
+        String vname = ov.getCustomName() != null ? ov.getCustomName() : tpl.displayName();
+        String plate = ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A";
+        List<String> lines = new ArrayList<>();
+        lines.add("<gray>Vehicle: <white>" + vname + " <dark_gray>(<gold>" + plate + "<dark_gray>)");
+
+        switch (type) {
+            case SPEED -> {
+                double curKmh = ov.getEffectiveMaxSpeedKmh(tpl);
+                double nextBonus = Math.min(s.maxSpeedUpgradeBonusKmh(), ov.getSpeedBonus() + s.maxSpeedUpgradeStepKmh());
+                double nextKmh = (s.baseMaxSpeedKmh() + nextBonus) * OwnedVehicle.getArmorSpeedMultiplier(ov.getArmorTier());
+                String curMph = PlayerPrefsManager.formatSpeed(curKmh, PlayerPrefsManager.SpeedUnit.MPH);
+                String nextMph = PlayerPrefsManager.formatSpeed(nextKmh, PlayerPrefsManager.SpeedUnit.MPH);
+                lines.add("<gray>Max Speed: <white>" + curMph + " <dark_gray>-> <green>" + nextMph);
+            }
+            case ACCELERATION -> {
+                double curAcc = ov.getEffectiveAcceleration(tpl);
+                double nextBonus = Math.min(s.maxAccelerationBonus(), ov.getAccelerationBonus() + s.accelerationUpgradeStep());
+                double nextAcc = (s.baseAcceleration() + nextBonus) * OwnedVehicle.getArmorSpeedMultiplier(ov.getArmorTier());
+                lines.add(String.format("<gray>Acceleration: <white>%.1f <dark_gray>-> <green>%.1f", curAcc, nextAcc));
+            }
+            case FUEL_TANK -> {
+                double curTank = ov.getEffectiveFuelTankLiters(tpl);
+                double nextTank = s.baseFuelTankLiters() + Math.min(s.maxFuelTankBonusLiters(), ov.getFuelTankBonus() + s.fuelTankUpgradeStepLiters());
+                String tankLabel = tpl.isElectric() ? "Battery Pack" : "Fuel Tank";
+                lines.add(String.format("<gray>%s: <white>%.0fL <dark_gray>-> <green>%.0fL", tankLabel, curTank, nextTank));
+            }
+            case HANDLING -> {
+                double curHnd = ov.getEffectiveTurningRadius(tpl);
+                double nextHnd = s.baseTurningRadius() + Math.min(s.maxTurningRadiusBonus(), ov.getTurningBonus() + s.turningUpgradeStep());
+                lines.add(String.format("<gray>Handling: <white>%.1f <dark_gray>-> <green>%.1f", curHnd, nextHnd));
+            }
+            case ARMOR_TIER_1, ARMOR_TIER_2, ARMOR_TIER_3 -> {
+                lines.add("<gray>Armor: <white>" + OwnedVehicle.getArmorTierLabel(ov.getArmorTier())
+                        + " <dark_gray>-> <aqua>" + OwnedVehicle.getArmorTierLabel(type.armorTier()));
+                lines.add(armorTradeoffLine(type.armorTier()));
+            }
+        }
+
+        lines.add("<gray>Required Materials:");
+        if (recipeLoreLines != null) {
+            lines.addAll(recipeLoreLines);
+        }
+        lines.add("<dark_gray>Materials are consumed permanently.");
+        return lines;
+    }
+
+    public static List<String> buildStripArmorConfirmPreviewLines(OwnedVehicle ov, VehicleTemplate tpl) {
+        String vname = ov.getCustomName() != null ? ov.getCustomName() : tpl.displayName();
+        String plate = ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A";
+        return List.of(
+                "<gray>Vehicle: <white>" + vname + " <dark_gray>(<gold>" + plate + "<dark_gray>)",
+                "<gray>Armor: <aqua>" + OwnedVehicle.getArmorTierLabel(ov.getArmorTier()) + " <dark_gray>-> <white>None (Stock)",
+                "<green>Restores stock speed and fuel usage.",
+                "<red>Consumed armor materials are not refunded."
+        );
+    }
+
+    void openUpgradeConfirmMenu(Player player, ActiveVehicle target, UpgradeManager.UpgradeType type) {
+        UpgradeManager um = gui.getUpgradeManager();
+        if (um == null || target == null || type == null) return;
+        UUID targetUuid = target.getVehicleUuid();
+        OwnedVehicle ov = target.getOwnedVehicle();
+        VehicleTemplate tpl = target.getTemplate();
+        String plate = ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A";
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.UPGRADE_CONFIRM, targetUuid, null, type.configKey, 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 27, GuiManager.noItalic(
+                "<dark_gray>Confirm Upgrade: <gold><plate>", Placeholder.unparsed("plate", plate)));
+        GuiManager.fillRange(inv, 0, 26);
+
+        List<String> recipeLore = um.formatRecipeLore(player, type);
+        inv.setItem(13, GuiManager.makeButton(
+                upgradePreviewMaterial(type),
+                "<aqua>" + type.label,
+                buildUpgradeConfirmPreviewLines(ov, tpl, type, recipeLore)));
+
+        boolean canAfford = um.hasAllResources(player, type);
+        if (canAfford) {
+            GuiManager.bind(inv, actions, 11,
+                    GuiManager.makeButton(Material.LIME_CONCRETE, "<green>Confirm & Install",
+                            List.of("<gray>Install <white>" + type.label,
+                                    "<gray>Consumes the listed materials.",
+                                    "<yellow>Click to confirm")),
+                    () -> {
+                        ActiveVehicle cur = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                        if (cur == null) {
+                            player.sendMessage(GuiManager.mm("<red>That vehicle is no longer active."));
+                            player.closeInventory();
+                            return;
+                        }
+                        if (cur.getLocation() != null && player.getLocation() != null
+                                && cur.getLocation().getWorld() != null && player.getLocation().getWorld() != null
+                                && (cur.getLocation().getWorld() != player.getLocation().getWorld()
+                                || cur.getLocation().distanceSquared(player.getLocation()) > 64.0)) {
+                            player.sendMessage(GuiManager.mm("<red>Move within 8 blocks of the vehicle to install upgrades."));
+                            player.closeInventory();
+                            return;
+                        }
+                        boolean ok = um.installUpgrade(player, cur, type);
+                        if (!ok) {
+                            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                        }
+                        openMechanicWorkshop(player, cur);
+                    });
+        } else {
+            inv.setItem(11, GuiManager.makeButton(Material.RED_STAINED_GLASS_PANE,
+                    "<red>Missing Required Materials", recipeLore));
+        }
+
+        GuiManager.bind(inv, actions, 15,
+                GuiManager.makeButton(Material.RED_CONCRETE, "<red>Cancel & Go Back",
+                        List.of("<gray>No materials will be consumed.",
+                                "<yellow>Click to return to Mechanic Workshop")),
+                () -> {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.0f);
+                    ActiveVehicle cur = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                    if (cur != null) {
+                        openMechanicWorkshop(player, cur);
+                    } else {
+                        player.closeInventory();
+                    }
+                });
+
+        player.openInventory(inv);
+    }
+
+    void openStripArmorConfirmMenu(Player player, ActiveVehicle target) {
+        UpgradeManager um = gui.getUpgradeManager();
+        if (um == null || target == null) return;
+        UUID targetUuid = target.getVehicleUuid();
+        OwnedVehicle ov = target.getOwnedVehicle();
+        VehicleTemplate tpl = target.getTemplate();
+        String plate = ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A";
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.UPGRADE_CONFIRM, targetUuid, null, "strip_armor", 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 27, GuiManager.noItalic(
+                "<dark_gray>Confirm Strip Armor: <gold><plate>", Placeholder.unparsed("plate", plate)));
+        GuiManager.fillRange(inv, 0, 26);
+
+        inv.setItem(13, GuiManager.makeButton(Material.GRINDSTONE,
+                "<red>Strip Bulletproof Armor",
+                buildStripArmorConfirmPreviewLines(ov, tpl)));
+
+        GuiManager.bind(inv, actions, 11,
+                GuiManager.makeButton(Material.LIME_CONCRETE, "<red>Confirm Strip Armor (No Refund)",
+                        List.of("<gray>Strips armor back to stock.",
+                                "<red>No materials will be refunded.",
+                                "<yellow>Click to confirm")),
+                () -> {
+                    ActiveVehicle cur = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                    if (cur == null) {
+                        player.sendMessage(GuiManager.mm("<red>That vehicle is no longer active."));
+                        player.closeInventory();
+                        return;
+                    }
+                    if (cur.getLocation() != null && player.getLocation() != null
+                            && cur.getLocation().getWorld() != null && player.getLocation().getWorld() != null
+                            && (cur.getLocation().getWorld() != player.getLocation().getWorld()
+                            || cur.getLocation().distanceSquared(player.getLocation()) > 64.0)) {
+                        player.sendMessage(GuiManager.mm("<red>Move within 8 blocks of the vehicle to strip armor."));
+                        player.closeInventory();
+                        return;
+                    }
+                    um.stripArmor(player, cur);
+                    openMechanicWorkshop(player, cur);
+                });
+
+        GuiManager.bind(inv, actions, 15,
+                GuiManager.makeButton(Material.RED_CONCRETE, "<yellow>Cancel & Keep Armor",
+                        List.of("<gray>Keep current armor installed.",
+                                "<yellow>Click to return to Mechanic Workshop")),
+                () -> {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.0f);
+                    ActiveVehicle cur = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
+                    if (cur != null) {
+                        openMechanicWorkshop(player, cur);
+                    } else {
+                        player.closeInventory();
+                    }
+                });
+
         player.openInventory(inv);
     }
 
@@ -677,12 +898,16 @@ final class ShopAndGuideMenus {
             return;
         }
         lore.addAll(um.formatRecipeLore(player, type));
-        lore.add(um.hasAllResources(player, type) ? "<yellow>Click to install" : "<red>Missing resources");
+        lore.add(um.hasAllResources(player, type) ? "<yellow>Click to review & confirm" : "<red>Missing resources");
         GuiManager.bind(inv, actions, slot, GuiManager.makeButton(mat, title, lore), () -> {
+            if (!CityPermissions.isMechanic(player)) {
+                player.sendMessage(GuiManager.mm("<red>Only Mechanics can install vehicle upgrades."));
+                player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f);
+                return;
+            }
             ActiveVehicle target = vehicleManager.getActiveVehicle(targetUuid).orElse(null);
             if (target == null) return;
-            um.installUpgrade(player, target, type);
-            openMechanicWorkshop(player, target);
+            openUpgradeConfirmMenu(player, target, type);
         });
     }
 

@@ -1,5 +1,6 @@
 package com.cityvehicles;
 
+import com.cityvehicles.gui.GuiManager;
 import com.cityvehicles.integration.WeaponMechanicsBridge;
 import com.cityvehicles.model.OwnedVehicle;
 import com.cityvehicles.model.VehicleCategory;
@@ -174,5 +175,35 @@ class WeaponMechanicsAndArmorUpgradeTest {
         List<OwnedVehicle> loaded = db.loadAllVehicles();
         assertEquals(1, loaded.size());
         assertEquals(3, loaded.getFirst().getArmorTier());
+    }
+
+    @Test
+    void testUpgradeAndStripArmorConfirmationPreviewsAndMenuType() {
+        assertEquals(GuiManager.MenuType.UPGRADE_CONFIRM, GuiManager.MenuType.valueOf("UPGRADE_CONFIRM"));
+
+        VehicleTemplate car = template("cv_sedan", VehicleCategory.CAR, "GASOLINE");
+        OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), "cv_sedan", UUID.randomUUID());
+        ov.setLicensePlate("CITY-01");
+
+        List<String> spdLines = GuiManager.buildUpgradeConfirmPreviewLines(
+                ov, car, UpgradeManager.UpgradeType.SPEED, List.of("<green>- 2x Redstone Block (4/2)"));
+        String spdJoined = String.join("\n", spdLines);
+        assertTrue(spdJoined.contains("mph"), "Speed confirm preview must use MPH");
+        assertFalse(spdJoined.contains("km/h"), "Speed confirm preview must not use km/h");
+        assertTrue(spdJoined.contains("->"), "Speed confirm preview must show before -> after");
+        assertTrue(spdJoined.contains("Redstone Block"), "Speed confirm preview must list required materials");
+        assertTrue(spdJoined.contains("consumed permanently"), "Speed confirm preview must warn materials are consumed");
+
+        List<String> armorLines = GuiManager.buildUpgradeConfirmPreviewLines(
+                ov, car, UpgradeManager.UpgradeType.ARMOR_TIER_2, List.of("<green>- 8x Iron Block (16/8)"));
+        String armorJoined = String.join("\n", armorLines);
+        assertTrue(armorJoined.contains("65% resist + Run-Flat"), "Armor T2 confirm preview must explain benefit");
+        assertTrue(armorJoined.contains("-12%"), "Armor T2 confirm preview must explain speed/accel tradeoff");
+
+        ov.setArmorTier(2);
+        List<String> stripLines = GuiManager.buildStripArmorConfirmPreviewLines(ov, car);
+        String stripJoined = String.join("\n", stripLines);
+        assertTrue(stripJoined.contains(OwnedVehicle.getArmorTierLabel(2)));
+        assertTrue(stripJoined.contains("not refunded"));
     }
 }

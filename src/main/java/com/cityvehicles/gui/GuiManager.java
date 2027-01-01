@@ -95,6 +95,7 @@ public class GuiManager implements Listener {
         SHARED_DRIVERS,
         ADD_SHARED_DRIVER,
         MECHANIC_WORKSHOP,
+        UPGRADE_CONFIRM,
         VIP_FX_PICKER,
         TICKETS,
         TRANSFERS,
@@ -1886,6 +1887,14 @@ public class GuiManager implements Listener {
     public void openSharedDriversMenu(Player player, OwnedVehicle ov) { ecosystemMenus.openSharedDriversMenu(player, ov); }
     public void openAddSharedDriverMenu(Player player, OwnedVehicle ov) { ecosystemMenus.openAddSharedDriverMenu(player, ov); }
     public void openMechanicWorkshop(Player player, ActiveVehicle nearby) { shopAndGuideMenus.openMechanicWorkshop(player, nearby); }
+    public void openUpgradeConfirmMenu(Player player, ActiveVehicle nearby, com.cityvehicles.upgrade.UpgradeManager.UpgradeType type) { shopAndGuideMenus.openUpgradeConfirmMenu(player, nearby, type); }
+    public void openStripArmorConfirmMenu(Player player, ActiveVehicle nearby) { shopAndGuideMenus.openStripArmorConfirmMenu(player, nearby); }
+    public static List<String> buildUpgradeConfirmPreviewLines(OwnedVehicle ov, VehicleTemplate tpl, com.cityvehicles.upgrade.UpgradeManager.UpgradeType type, List<String> recipeLoreLines) {
+        return ShopAndGuideMenus.buildUpgradeConfirmPreviewLines(ov, tpl, type, recipeLoreLines);
+    }
+    public static List<String> buildStripArmorConfirmPreviewLines(OwnedVehicle ov, VehicleTemplate tpl) {
+        return ShopAndGuideMenus.buildStripArmorConfirmPreviewLines(ov, tpl);
+    }
 
     // =========================================================================
     // UNIFIED SLOT → ACTION DISPATCH & TRUNK SYNC
