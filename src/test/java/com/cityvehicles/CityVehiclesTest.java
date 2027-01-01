@@ -960,6 +960,80 @@ class CityVehiclesTest {
     }
 
     @Test
+    void testAll69FleetSeatsInsideCabinAndAlignedWithSteering() {
+        Map<String, VehicleTemplate> registry = new LinkedHashMap<>();
+        new VehiclesPlusMigrator().loadBundledTemplatesFromJar(getClass().getClassLoader(), registry);
+        assertEquals(69, registry.size(), "Expected all 69 bundled fleet templates");
+
+        // Verify Land Roamer (cv_luxury_suv) seats sit side-by-side inside the cabin at y=0.72
+        VehicleTemplate landRoamer = registry.get("cv_luxury_suv");
+        assertNotNull(landRoamer, "Missing cv_luxury_suv template");
+        assertEquals(4, landRoamer.seats().size());
+        assertEquals(0.45, landRoamer.seats().get(0).xOffset(), 1e-4);
+        assertEquals(0.72, landRoamer.seats().get(0).yOffset(), 1e-4);
+        assertEquals(0.112, landRoamer.seats().get(0).zOffset(), 1e-4);
+        assertEquals(-0.45, landRoamer.seats().get(1).xOffset(), 1e-4);
+        assertEquals(0.112, landRoamer.seats().get(1).zOffset(), 1e-4);
+        assertEquals(0.45, landRoamer.seats().get(2).xOffset(), 1e-4);
+        assertEquals(-1.195, landRoamer.seats().get(2).zOffset(), 1e-4);
+        assertEquals(-0.45, landRoamer.seats().get(3).xOffset(), 1e-4);
+        assertEquals(-1.195, landRoamer.seats().get(3).zOffset(), 1e-4);
+
+        for (VehicleTemplate tpl : registry.values()) {
+            double maxLat = tpl.stats().hitboxWidth() * 0.45;
+            double maxLon = tpl.stats().hitboxLength() * 0.48;
+            for (SeatSpec seat : tpl.seats()) {
+                assertTrue(Math.abs(seat.xOffset()) <= maxLat,
+                        tpl.id() + " seat " + seat.index() + " lateral xOffset=" + seat.xOffset() + " exceeds " + maxLat);
+                assertTrue(Math.abs(seat.zOffset()) <= maxLon,
+                        tpl.id() + " seat " + seat.index() + " longitudinal zOffset=" + seat.zOffset() + " exceeds " + maxLon);
+            }
+            if (tpl.visual() instanceof VisualSpec.ItemParts itemParts) {
+                VisualSpec.ItemPart steering = itemParts.parts().stream()
+                        .filter(p -> p.role() == BoneRole.STEERING_WHEEL)
+                        .findFirst()
+                        .orElse(null);
+                if (steering != null) {
+                    SeatSpec driver = tpl.seats().stream().filter(SeatSpec::driver).findFirst().orElseThrow();
+                    assertTrue(Math.abs(driver.xOffset() - steering.offsetX()) <= 0.25,
+                            tpl.id() + " driver xOffset=" + driver.xOffset() + " misaligned with steering x=" + steering.offsetX());
+                    assertTrue(driver.zOffset() < steering.offsetZ(),
+                            tpl.id() + " driver zOffset=" + driver.zOffset() + " must be behind steering z=" + steering.offsetZ());
+                    assertTrue(driver.yOffset() < steering.offsetY(),
+                            tpl.id() + " driver yOffset=" + driver.yOffset() + " must be below steering y=" + steering.offsetY());
+                }
+            }
+        }
+    }
+
+    @Test
+    void testFastEntityMoverFallsBackSafelyForProxyEntity() {
+        java.util.concurrent.atomic.AtomicBoolean teleported = new java.util.concurrent.atomic.AtomicBoolean(false);
+        org.bukkit.World dummyWorld = (org.bukkit.World) Proxy.newProxyInstance(
+                CityVehiclesTest.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.World.class},
+                (proxy, method, args) -> null
+        );
+        org.bukkit.entity.Entity dummyEntity = (org.bukkit.entity.Entity) Proxy.newProxyInstance(
+                CityVehiclesTest.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.Entity.class},
+                (proxy, method, args) -> {
+                    if ("getWorld".equals(method.getName())) {
+                        return dummyWorld;
+                    }
+                    if ("teleport".equals(method.getName())) {
+                        teleported.set(true);
+                        return true;
+                    }
+                    return null;
+                }
+        );
+        org.bukkit.Location target = new org.bukkit.Location(dummyWorld, 10.0, 64.0, 20.0, 90f, 0f);
+        assertDoesNotThrow(() -> com.cityvehicles.render.FastEntityMover.move(dummyEntity, target));
+        assertTrue(teleported.get(), "Expected proxy entity to fall back to Entity#teleport");
+    }
+
+    @Test
     void testPermissionsAndColorPaletteHelpers() {
         assertEquals("cityvehicles.buy.cv_patrol", CityPermissions.nodeFor("buy", "CV_Patrol"));
         assertEquals("car.idle", VehicleSoundSpec.normalizeSoundKey("car.idle"));

@@ -64,6 +64,12 @@ public final class VehiclesPlusMigrator {
     public static final Map<String, String> CONSOLIDATED_MODEL_MAP = createConsolidatedModelMap();
 
     /**
+     * Explicit mapping for legacy Nexo voucher item IDs (from prod {@code Nexo/items/vehicles.yml})
+     * and legacy VehiclesPlus model aliases whose IDs differ from {@link #CONSOLIDATED_MODEL_MAP}.
+     */
+    public static final Map<String, String> LEGACY_NEXO_VOUCHER_MAP = createLegacyNexoVoucherMap();
+
+    /**
      * Default factory paint tints applied when migrating color-named legacy models
      * that did not store an explicit RGB tint in the VehiclesPlus database.
      */
@@ -191,6 +197,96 @@ public final class VehiclesPlusMigrator {
         return Map.copyOf(m);
     }
 
+    private static Map<String, String> createLegacyNexoVoucherMap() {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("alpharomeo159", "cv_190e");
+        m.put("bulgogicentodieci", "cv_hypercar");
+        m.put("bulgogisupersport", "cv_hypercar");
+        m.put("cargobob", "cv_helicopter");
+        m.put("ch77_ranabot", "cv_helicopter");
+        m.put("chevrolet_bel_air", "cv_classic_cruiser");
+        m.put("chevrolet_corvette_c1", "cv_corwet");
+        m.put("cirrus_vision_sf50", "cv_private_jet");
+        m.put("city", "cv_scooter");
+        m.put("city-bus", "cv_city_bus");
+        m.put("city_bus", "cv_city_bus");
+        m.put("civilian_vehicle_1", "cv_mini_goober");
+        m.put("civilian_vehicle_2", "cv_crayola");
+        m.put("civilian_vehicle_3", "cv_civil");
+        m.put("civilian_vehicle_4", "cv_explorer");
+        m.put("civilian_vehicle_5", "cv_offroad_jeep");
+        m.put("civilian_vehicle_6", "cv_geneva");
+        m.put("civilian_vehicle_7", "cv_pickup");
+        m.put("civilian_vehicle_8", "cv_centre");
+        m.put("civilian_vehicle_9", "cv_contester");
+        m.put("eikplast_ii", "cv_speedboat");
+        m.put("f35-jet", "cv_vestra");
+        m.put("fishing-boat", "cv_speedboat");
+        m.put("fishing_boat", "cv_speedboat");
+        m.put("ford_galaxie", "cv_classic_cruiser");
+        m.put("ford_raptor", "cv_raptor");
+        m.put("garbage_truck", "cv_garbage_truck");
+        m.put("gmwe92", "cv_m4");
+        m.put("gnwm4", "cv_m4");
+        m.put("greenmotorbike", "cv_sportbike");
+        m.put("helicopter", "cv_helicopter");
+        m.put("jet_f35", "cv_vestra");
+        m.put("lamborghini_aventador_sv", "cv_lamborghini");
+        m.put("lockheed-shartin", "cv_helicopter");
+        m.put("lpr_ec_135", "cv_helicopter");
+        m.put("luxury_vehicle_1", "cv_porsche");
+        m.put("luxury_vehicle_2", "cv_hatchback");
+        m.put("luxury_vehicle_3", "cv_luxury_sedan");
+        m.put("luxury_vehicle_4", "cv_luxury_sedan");
+        m.put("maverick", "cv_helicopter");
+        m.put("mercedes_benz_g550_2018", "cv_gwagon");
+        m.put("motorcycle_1", "cv_sportbike");
+        m.put("nissan_skyline_hello_kitty", "cv_kitty_coupe");
+        m.put("nissan_skyline_r34", "cv_skyview");
+        m.put("pizza_boy", "cv_scooter");
+        m.put("plane_1", "cv_prop_plane");
+        m.put("plane_2", "cv_prop_plane");
+        m.put("porsche_911_1982", "cv_porsche");
+        m.put("quad", "cv_atv");
+        m.put("regalis-heli", "cv_helicopter");
+        m.put("rescue-heli", "cv_helicopter");
+        m.put("sailboat", "cv_speedboat");
+        m.put("scooter", "cv_scooter");
+        m.put("speed-boat", "cv_speedboat");
+        m.put("speed_boat", "cv_speedboat");
+        m.put("subaru_wrx_sti_2020", "cv_wrx");
+        m.put("tank", "cv_bummer_ev");
+        m.put("tanker", "cv_box_truck");
+        m.put("taxi", "cv_taxi");
+        m.put("tesla_cybertruck", "cv_cybertruck");
+        return Map.copyOf(m);
+    }
+
+    /**
+     * Resolves a legacy Nexo voucher ID or VehiclesPlus model name to a CityVehicles template ID.
+     * Returns {@code null} when the ID does not match any known legacy vehicle (so unrelated
+     * Nexo sticks/items are never misidentified as vehicle vouchers).
+     */
+    public static String resolveLegacyVoucherTemplateId(String rawId) {
+        if (rawId == null || rawId.isBlank()) {
+            return null;
+        }
+        String key = rawId.trim().toLowerCase(Locale.ROOT);
+        String hit = LEGACY_NEXO_VOUCHER_MAP.get(key);
+        if (hit != null) return hit;
+        hit = CONSOLIDATED_MODEL_MAP.get(key);
+        if (hit != null) return hit;
+        String withHyphens = key.replace('_', '-');
+        hit = LEGACY_NEXO_VOUCHER_MAP.get(withHyphens);
+        if (hit != null) return hit;
+        hit = CONSOLIDATED_MODEL_MAP.get(withHyphens);
+        if (hit != null) return hit;
+        String withUnderscores = key.replace('-', '_');
+        hit = LEGACY_NEXO_VOUCHER_MAP.get(withUnderscores);
+        if (hit != null) return hit;
+        return CONSOLIDATED_MODEL_MAP.get(withUnderscores);
+    }
+
     /**
      * Resolves a legacy VehiclesPlus model ID to its consolidated CityVehicles template ID,
      * or returns the original ID if it has no consolidation mapping.
@@ -274,6 +370,8 @@ public final class VehiclesPlusMigrator {
         }
 
         // 2. Parse parts array (skin, bikeskin, seat, bikeseat, turretseat, wheel, rotor, turret)
+        boolean hasNativeRig = root.has("rig") && root.get("rig").isJsonObject()
+                && getBool(root.getAsJsonObject("rig"), "nativeTransform", true);
         if (root.has("parts") && root.get("parts").isJsonArray()) {
             for (JsonElement pEl : root.getAsJsonArray("parts")) {
                 if (!pEl.isJsonObject()) continue;
@@ -293,14 +391,17 @@ public final class VehiclesPlusMigrator {
                     }
                     String controllingTurret = getStr(pObj, "controllingTurret", null);
                     String megBone = getStr(pObj, "megBone", getStr(pObj, "bone", null));
-                    // Raw VehiclesPlus offsets (xoffset = forward, zoffset = sideways)
+                    // Native rig templates define seats directly in rig axes (xoffset = lateral, zoffset = forward);
+                    // legacy VehiclesPlus templates define seats with xoffset = forward, zoffset = lateral.
+                    double seatX = hasNativeRig ? ox : oz;
+                    double seatZ = hasNativeRig ? oz : ox;
                     seats.add(new SeatSpec(
                             isDriver ? "p_driver" : "p_seat" + idx,
                             idx,
                             isDriver,
-                            oz,
+                            seatX,
                             oy,
-                            ox,
+                            seatZ,
                             rotOffset,
                             controllingTurret,
                             megBone
@@ -906,7 +1007,20 @@ public final class VehiclesPlusMigrator {
                         if (plate != null && !plate.isBlank()) {
                             plateCounts.merge(plate.trim().toUpperCase(Locale.ROOT), 1, Integer::sum);
                         }
-                        if (obj.has("trunk") && obj.get("trunk").isJsonObject()) {
+                        if (obj.has("trunkSlots") && obj.get("trunkSlots").isJsonObject()) {
+                            JsonObject slotsObj = obj.getAsJsonObject("trunkSlots");
+                            int nonEmpty = 0;
+                            for (Map.Entry<String, JsonElement> entry : slotsObj.entrySet()) {
+                                JsonElement val = entry.getValue();
+                                if (val != null && !val.isJsonNull() && (!val.isJsonPrimitive() || !val.getAsString().isBlank())) {
+                                    nonEmpty++;
+                                }
+                            }
+                            if (nonEmpty > 0) {
+                                vehiclesWithTrunk++;
+                                totalTrunkSlots += nonEmpty;
+                            }
+                        } else if (obj.has("trunk") && obj.get("trunk").isJsonObject()) {
                             JsonObject trunkObj = obj.getAsJsonObject("trunk");
                             if (trunkObj.has("slots") && trunkObj.get("slots").isJsonObject()) {
                                 int nonEmpty = trunkObj.getAsJsonObject("slots").size();
@@ -1009,11 +1123,15 @@ public final class VehiclesPlusMigrator {
                         String jsonStr = rs.getString("data");
                         OwnedVehicle ov = parseLegacyVehicleJson(uuidStr, jsonStr, vehicleToGarage, parsedGaragesByName);
                         if (ov != null) {
+                            String tplKey = ov.getTemplateId().toLowerCase(Locale.ROOT);
+                            VehicleTemplate existingTpl = templateRegistry.get(tplKey);
+                            if (existingTpl != null && existingTpl.displayName() != null && !existingTpl.displayName().isBlank()) {
+                                ov.setCustomName(existingTpl.displayName());
+                            }
                             vehiclesToSave.add(ov);
                             migratedVehicles++;
 
-                            String tplKey = ov.getTemplateId().toLowerCase(Locale.ROOT);
-                            if (!templateRegistry.containsKey(tplKey)) {
+                            if (existingTpl == null) {
                                 VehicleCategory cat = VehicleCategory.fromTypeString(ov.getTemplateId());
                                 templateRegistry.put(tplKey, new VehicleTemplate(
                                         ov.getTemplateId(),

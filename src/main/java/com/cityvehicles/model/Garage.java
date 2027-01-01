@@ -104,7 +104,10 @@ public class Garage {
         if (playerUuid.equals(ownerUuid)) {
             return true;
         }
-        String roleName = memberRoles.getOrDefault(playerUuid, "default");
+        String roleName = memberRoles.get(playerUuid);
+        if (roleName == null) {
+            return false;
+        }
         EnumSet<GaragePermission> perms = roles.get(roleName);
         if (perms == null) {
             perms = roles.get("default");

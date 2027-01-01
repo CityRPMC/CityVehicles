@@ -4,3 +4,6 @@ build/
 .idea/
 .DS_Store
 **/.DS_Store
+docs/WIKI.md
+docs/CUTOVER_CHECKLIST.md
+docs/minetorio_*.yml

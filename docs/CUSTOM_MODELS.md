@@ -1,6 +1,6 @@
 # Adding Custom Vehicles & Rims to CityVehicles
 
-CityVehicles ships 39 native Blockbench studio vehicles and 9 curated wheel rim finishes out of the box, and supports adding your own custom vehicles and rims without modifying the plugin JAR.
+CityVehicles ships 69 native Blockbench studio vehicles and 9 curated wheel rim finishes out of the box, and supports adding your own custom vehicles and rims without modifying the plugin JAR.
 
 ## 1. Adding a Custom Native `ItemDisplay` Vehicle
 
@@ -48,7 +48,7 @@ If ModelEngine R4 is installed and `rendering.modelengine-enabled: true` is set 
 
 ## 4. Rebuilding the Bundled Default Resource Pack
 
-Source-of-truth Blockbench exports live in `assets_bbmodel/` (39 vehicles). Rebuild `src/main/resources/pack/CityVehicles-Pack.zip` and `src/main/resources/vehiclesplus/manifest.json` with:
+Source-of-truth Blockbench exports live in `assets_bbmodel/` (69 vehicles). Rebuild `src/main/resources/pack/CityVehicles-Pack.zip` and `src/main/resources/vehiclesplus/manifest.json` with:
 
 ```bash
 ./gradlew buildResourcePack

@@ -185,12 +185,5 @@ class Feature5RepairMinetorioCollisionWrapTest {
         for (String id : VipFxWrap.allIds()) {
             assertTrue(pluginYmlRaw.contains("cityvehicles.wrap.research." + id + ":"), "Missing wrap research node in plugin.yml: " + id);
         }
-
-        YamlConfiguration techYml = YamlConfiguration.loadConfiguration(Path.of("docs/minetorio_cityvehicles_tech.yml").toFile());
-        for (String id : VipFxWrap.allIds()) {
-            String entryKey = "cv_wrap_" + id;
-            assertNotNull(techYml.getConfigurationSection(entryKey), "Missing Minetorio tech entry: " + entryKey);
-            assertTrue(techYml.getStringList(entryKey + ".Permission Rewards").contains("cityvehicles.wrap.research." + id));
-        }
     }
 }

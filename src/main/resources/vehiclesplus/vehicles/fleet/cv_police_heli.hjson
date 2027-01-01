@@ -27,9 +27,11 @@
     scale: 2.75
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/body", tintableItemModel: "cityvehicles:cv_police_heli/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: true }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/steering", xoffset: 0.3438, yoffset: 1.3062, zoffset: 1.5812, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "rotor_main", role: ROTOR_MAIN, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/rotor_main", xoffset: 0.0, yoffset: 3.2313, zoffset: 0.3438, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
-      { id: "rotor_tail", role: ROTOR_TAIL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/rotor_tail", xoffset: 0.2234, yoffset: 2.3719, zoffset: -3.0078, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/steering", xoffset: 0.3094, yoffset: 1.1688, zoffset: 1.7875, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "rotor_main", role: ROTOR_MAIN, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/rotor_main", xoffset: 0.0, yoffset: 3.0766, zoffset: 0.4297, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "rotor_tail", role: ROTOR_TAIL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/rotor_tail", xoffset: 0.232, yoffset: 2.2344, zoffset: -3.4031, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "siren_red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/siren_red", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
+      { id: "siren_blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police_heli/siren_blue", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.75, nativeTransform: true, paintable: false }
     ]
   }
 }

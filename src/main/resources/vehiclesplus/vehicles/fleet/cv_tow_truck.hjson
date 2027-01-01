@@ -16,8 +16,8 @@
   flatbed: { deckY: 1.32, deckZ: -1.85, rampEndZ: -5.4, maxVehicleLength: 5.8 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.93, yoffset: 1.466, zoffset: 0.659 }
-    { type: seat, steer: false, xoffset: 0.93, yoffset: 1.466, zoffset: -0.659 }
+    { type: seat, steer: true, xoffset: 0.52, yoffset: 1.36, zoffset: 0.93 }
+    { type: seat, steer: false, xoffset: -0.52, yoffset: 1.36, zoffset: 0.93 }
   ]
   rig: {
     nativeTransform: true

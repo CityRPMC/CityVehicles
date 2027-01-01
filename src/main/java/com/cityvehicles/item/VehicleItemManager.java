@@ -64,6 +64,18 @@ public class VehicleItemManager {
     private static final NamespacedKey NEXO_ID_KEY = NamespacedKey.fromString("nexo:id");
     private static final java.util.regex.Pattern GAS_AMOUNT_PATTERN =
             java.util.regex.Pattern.compile("(?i)amount\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*l?");
+    private static final java.util.regex.Pattern LEGACY_VOUCHER_NBT_PATTERN =
+            java.util.regex.Pattern.compile("vehicle\\s*:\\s*\"([^\"]+)\"");
+    private static final java.util.regex.Pattern LEGACY_VOUCHER_LORE_PATTERN =
+            java.util.regex.Pattern.compile("(?i)vehicle\\s*:\\s*(.+)");
+    private static final java.util.regex.Pattern LEGACY_FUEL_TYPE_NBT_PATTERN =
+            java.util.regex.Pattern.compile("(?i)fuel_type\\s*:\\s*\"([^\"]+)\"");
+    private static final java.util.regex.Pattern LEGACY_FUEL_LITERS_NBT_PATTERN =
+            java.util.regex.Pattern.compile("(?i)liters\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)[dDfF]?");
+    private static final java.util.regex.Pattern LEGACY_FUEL_TYPE_LORE_PATTERN =
+            java.util.regex.Pattern.compile("(?i)type\\s*:\\s*(\\S+)");
+
+    public record LegacyFuelSpec(String fuelType, double liters) {}
 
     private static final int[] SPRAY_PRESET_COLORS = {
             0xD32F2F, // Crimson Red
@@ -959,6 +971,142 @@ public class VehicleItemManager {
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, ItemKind.WHEEL_CLAMP.name());
         item.setItemMeta(meta);
         return item;
+    }
+
+    /**
+     * Resolves a legacy VehiclesPlus voucher (either a Nexo stick voucher carrying {@code nexo:id}
+     * or a native VehiclesPlus paper voucher carrying {@code custom_data.vehicle} / voucher lore)
+     * into its consolidated CityVehicles template ID, or {@code null} if unrelated.
+     */
+    public String resolveLegacyVehiclesPlusVoucher(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || getItemKind(stack) != null) {
+            return null;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return null;
+
+        // Case A: Legacy Nexo stick voucher (or any item with a matching legacy vehicle nexo:id)
+        String nexoId = getNexoId(stack);
+        if (nexoId != null) {
+            String mapped = com.cityvehicles.importer.VehiclesPlusMigrator.resolveLegacyVoucherTemplateId(nexoId);
+            if (mapped != null) return mapped;
+        }
+
+        // Case B: Legacy VehiclesPlus native PAPER voucher
+        if (stack.getType() == Material.PAPER) {
+            String compStr = null;
+            try {
+                compStr = meta.getAsComponentString();
+            } catch (Throwable ignored) {
+            }
+            String displayPlain = meta.displayName() != null
+                    ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(meta.displayName())
+                    : null;
+            List<String> lorePlain = new java.util.ArrayList<>();
+            if (meta.lore() != null) {
+                for (Component c : meta.lore()) {
+                    lorePlain.add(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c));
+                }
+            }
+            return parseLegacyVoucherFromDataAndText(compStr, displayPlain, lorePlain);
+        }
+        return null;
+    }
+
+    /** Pure testable parser for legacy VehiclesPlus paper vouchers ({@code custom_data.vehicle} or lore fallback). */
+    public static String parseLegacyVoucherFromDataAndText(String componentString, String displayPlain, List<String> loreLines) {
+        if (componentString != null && !componentString.isBlank()) {
+            var m = LEGACY_VOUCHER_NBT_PATTERN.matcher(componentString);
+            if (m.find()) {
+                String mapped = com.cityvehicles.importer.VehiclesPlusMigrator.resolveLegacyVoucherTemplateId(m.group(1));
+                if (mapped != null) return mapped;
+            }
+        }
+        if (displayPlain != null && displayPlain.toLowerCase(java.util.Locale.ROOT).contains("vehicle voucher") && loreLines != null) {
+            for (String line : loreLines) {
+                if (line == null) continue;
+                var m = LEGACY_VOUCHER_LORE_PATTERN.matcher(line.trim());
+                if (m.find()) {
+                    String mapped = com.cityvehicles.importer.VehiclesPlusMigrator.resolveLegacyVoucherTemplateId(m.group(1));
+                    if (mapped != null) return mapped;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Resolves a legacy VehiclesPlus fuel canister ({@code LEATHER_HELMET} with {@code FUEL_TYPE}/{@code liters}
+     * custom data or matching {@code Fuel} display name + lore) into a CityVehicles {@link LegacyFuelSpec}.
+     */
+    public LegacyFuelSpec resolveLegacyVehiclesPlusFuel(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.LEATHER_HELMET || getItemKind(stack) != null) {
+            return null;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return null;
+        String compStr = null;
+        try {
+            compStr = meta.getAsComponentString();
+        } catch (Throwable ignored) {
+        }
+        String displayPlain = meta.displayName() != null
+                ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(meta.displayName())
+                : null;
+        List<String> lorePlain = new java.util.ArrayList<>();
+        if (meta.lore() != null) {
+            for (Component c : meta.lore()) {
+                lorePlain.add(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c));
+            }
+        }
+        return parseLegacyFuelFromDataAndText(compStr, displayPlain, lorePlain);
+    }
+
+    /** Pure testable parser for legacy VehiclesPlus fuel cans. */
+    public static LegacyFuelSpec parseLegacyFuelFromDataAndText(String componentString, String displayPlain, List<String> loreLines) {
+        String rawType = null;
+        Double liters = null;
+
+        if (componentString != null && !componentString.isBlank()) {
+            var tm = LEGACY_FUEL_TYPE_NBT_PATTERN.matcher(componentString);
+            if (tm.find()) rawType = tm.group(1);
+            var lm = LEGACY_FUEL_LITERS_NBT_PATTERN.matcher(componentString);
+            if (lm.find()) {
+                try {
+                    liters = Double.parseDouble(lm.group(1));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+
+        if (rawType == null && displayPlain != null && displayPlain.trim().toLowerCase(java.util.Locale.ROOT).endsWith("fuel") && loreLines != null) {
+            for (String line : loreLines) {
+                if (line == null) continue;
+                var tm = LEGACY_FUEL_TYPE_LORE_PATTERN.matcher(line.trim());
+                if (tm.find() && rawType == null) {
+                    rawType = tm.group(1);
+                }
+                var lm = GAS_AMOUNT_PATTERN.matcher(line.trim());
+                if (lm.find() && liters == null) {
+                    try {
+                        liters = Double.parseDouble(lm.group(1));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+
+        if (rawType == null) return null;
+        String mappedType = switch (rawType.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "gasoline", "petrol", "unleaded", "gas" -> "GASOLINE";
+            case "diesel" -> "DIESEL";
+            case "jet", "aviation", "aviation_jet", "kerosene" -> "AVIATION_JET";
+            default -> null;
+        };
+        if (mappedType == null) return null;
+        double finalLiters = (liters != null && Double.isFinite(liters)) ? liters : 50.0;
+        finalLiters = Math.max(1.0, Math.min(100.0, finalLiters));
+        return new LegacyFuelSpec(mappedType, finalLiters);
     }
 
     /** Adds an item to the player's inventory and drops any overflow at their feet. */

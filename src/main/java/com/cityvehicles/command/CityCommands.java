@@ -1216,7 +1216,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             List<String> base = switch (cmd) {
                 case "garage", "garages", "cvgarage", "cvg" -> List.of("open", "create", "delete", "share", "unshare", "members", "rename", "transfer", "addcar");
                 case "fuel", "gas", "cvfuel", "cvgas" -> List.of("shop", "fill");
-                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
+                case "cvadmin", "cva", "vadmin", "vehicleadmin", "vehiclesadmin" -> List.of("spawn", "showroom", "removeshowroom", "givekey", "givefx", "giveitem", "givefuel", "givevoucher", "bay", "pump", "charger", "route", "road", "impoundzone", "camera", "audit", "ticket", "migrate", "reload", "impound", "release", "perf", "stats", "doctor", "backup");
                 default -> CitySubcommandRegistry.visibleNames(sender);
             };
             return filterPrefix(base, prefix);
@@ -1309,7 +1309,7 @@ public class CityCommands implements CommandExecutor, TabCompleter {
                 }
                 return filterPrefix(ids, prefix);
             }
-            if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
+            if (("giveitem".equals(sub) || "givefuel".equals(sub)) && isAdminCmd(cmd)) {
                 return null; // Bukkit player name completion
             }
             if ("migrate".equals(sub) && isAdminCmd(cmd)) {
@@ -1379,6 +1379,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             if ("giveitem".equals(sub) && isAdminCmd(cmd)) {
                 return filterPrefix(VehicleItemManager.allToolItemIds(), prefix);
             }
+            if ("givefuel".equals(sub) && isAdminCmd(cmd)) {
+                return filterPrefix(List.of("gasoline", "diesel", "jet"), prefix);
+            }
             if ("pump".equals(sub) && "add".equals(arg1)) {
                 return filterPrefix(List.of("GASOLINE", "DIESEL", "AVIATION_JET"), prefix);
             }
@@ -1421,6 +1424,9 @@ public class CityCommands implements CommandExecutor, TabCompleter {
             String arg1 = args[1].toLowerCase(Locale.ROOT);
             if ("ticket".equals(sub) || "cite".equals(sub)) {
                 return filterPrefix(PoliceCommands.PRESET_REASONS, prefix);
+            }
+            if ("givefuel".equals(sub) && isAdminCmd(cmd)) {
+                return filterPrefix(List.of("25", "50"), prefix);
             }
             if ("pump".equals(sub) && "add".equals(arg1)) {
                 return filterPrefix(List.of("corp:"), prefix);

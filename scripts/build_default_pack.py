@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -66,10 +68,8 @@ def main() -> None:
     import generate_vip_fx
     import import_bbmodel_vehicles
 
-    # 1. Clean fleet directory so ONLY the 15 default custom vehicles remain
+    # 1. Preserve existing tuned .hjson fleet templates on disk
     FLEET_HJSON_DIR.mkdir(parents=True, exist_ok=True)
-    for old_file in FLEET_HJSON_DIR.glob("*.hjson"):
-        old_file.unlink()
 
     zip_entries: dict[str, bytes] = {
         "pack.mcmeta": json.dumps(
@@ -86,12 +86,19 @@ def main() -> None:
         ).encode("utf-8")
     }
 
-    # 2. Generate the 15+ default custom vehicles
-    generated_files = sorted(generate_custom_15_vehicles.append_custom_15(zip_entries, FLEET_HJSON_DIR))
+    # 2. Generate base models into zip_entries; emit .hjson ONLY if missing on disk so tuned specs survive
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_hjson_dir = Path(tmp_dir)
+        generate_custom_15_vehicles.append_custom_15(zip_entries, tmp_hjson_dir)
+        for src_hjson in tmp_hjson_dir.glob("*.hjson"):
+            dst_hjson = FLEET_HJSON_DIR / src_hjson.name
+            if not dst_hjson.exists():
+                shutil.copy2(src_hjson, dst_hjson)
 
-    # 2b. Override ALL 38 Blockbench MCP studio vehicles (22 existing + 16 new)
+    # 2b. Override ALL Blockbench MCP studio vehicles (updating rig.parts in-place on existing .hjson files)
     bb_overridden, added_hjson = import_bbmodel_vehicles.apply_bbmodel_overrides(zip_entries, FLEET_HJSON_DIR, quantize=True)
-    generated_files = sorted(set(generated_files) | set(added_hjson))
+    generated_files = sorted(f"vehicles/fleet/{p.name}" for p in FLEET_HJSON_DIR.glob("*.hjson"))
+    assert len(generated_files) == 69, f"Expected 69 fleet .hjson files, got {len(generated_files)}"
     if bb_overridden:
         print(f"Applied Blockbench studio builds ({len(bb_overridden)}): {', '.join(bb_overridden)}")
 

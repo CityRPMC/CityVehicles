@@ -175,8 +175,5 @@ class Feature6FuelPumpsEvChargersTest {
         assertTrue(VehicleItemManager.allToolItemIds().containsAll(List.of("gas_pump", "ev_charger")));
         assertFalse(VehicleItemManager.GAS_PUMP_TEXTURE.isBlank());
         assertFalse(VehicleItemManager.EV_CHARGER_TEXTURE.isBlank());
-
-        YamlConfiguration techYml = YamlConfiguration.loadConfiguration(Path.of("docs/minetorio_cityvehicles_tech.yml").toFile());
-        assertNotNull(techYml.getConfigurationSection("cv_fuel_infrastructure"));
     }
 }

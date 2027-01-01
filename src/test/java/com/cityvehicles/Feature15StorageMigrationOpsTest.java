@@ -164,11 +164,12 @@ class Feature15StorageMigrationOpsTest {
         assertTrue(joined.contains("○ Nexo"));
         assertTrue(joined.contains("✖ CityTaxes (FAILED)"));
 
-        assertTrue(Files.exists(Path.of("docs/CUTOVER_CHECKLIST.md")));
+        assertTrue(Files.exists(Path.of("LICENSE")));
+        assertTrue(Files.exists(Path.of("LICENSE-ASSETS.md")));
         String readme = Files.readString(Path.of("README.md"));
         assertTrue(readme.contains("docs/PERMISSIONS.md"));
         assertTrue(readme.contains("docs/PLACEHOLDERS.md"));
-        assertTrue(readme.contains("docs/CUTOVER_CHECKLIST.md"));
+        assertTrue(readme.contains("docs/CUSTOM_MODELS.md"));
         assertFalse(readme.contains("/v contract"));
         assertFalse(readme.contains("/v sell"));
         assertFalse(readme.contains("/v insurance"));

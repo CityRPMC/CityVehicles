@@ -569,7 +569,7 @@ public class VehicleRenderer {
             disp.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             disp.setDisplayWidth(0.5f);
             disp.setDisplayHeight(0.5f);
-            disp.setViewRange(0.25f);
+            disp.setViewRange(1.0f);
             disp.setTeleportDuration(teleportDurationTicks);
             disp.setInvulnerable(true);
             disp.setSilent(true);
@@ -1027,14 +1027,13 @@ public class VehicleRenderer {
         return uuid != null ? Bukkit.getEntity(uuid) : null;
     }
 
-    @SuppressWarnings("removal")
     private static void teleportIfMoved(Entity entity, Location target) {
         if (entity == null || target == null) return;
         Location cur = entity.getLocation();
         if (cur.getWorld() != target.getWorld()
                 || cur.distanceSquared(target) > 1e-6
                 || Math.abs(cur.getYaw() - target.getYaw()) > 0.05f) {
-            entity.teleport(target, TeleportFlag.EntityState.RETAIN_PASSENGERS);
+            FastEntityMover.move(entity, target);
         }
     }
 

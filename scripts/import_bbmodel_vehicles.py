@@ -40,19 +40,19 @@ TARGET_SCALES: dict[str, float] = {
     "cv_dump_truck": 2.85,
     "cv_fire_truck": 2.85,
     "cv_garbage_truck": 2.80,
-    "cv_hatchback": 1.75,
+    "cv_hatchback": 2.02,
     "cv_lamborghini": 2.05,
     "cv_limousine": 2.45,
     "cv_luxury_suv": 2.25,
     "cv_muscle": 2.00,
     "cv_pickup": 2.30,
-    "cv_police": 2.02,
+    "cv_police": 2.24,
     "cv_sedan": 2.00,
     "cv_speedboat": 2.45,
     "cv_sport_coupe": 1.95,
     "cv_sportbike": 1.65,
     "cv_supercar": 1.95,
-    "cv_taxi": 2.00,
+    "cv_taxi": 2.24,
     "cv_tow_truck": 3.10,
     # 12 new v1.13 vehicles
     "cv_bicycle": 1.25,
@@ -73,7 +73,7 @@ TARGET_SCALES: dict[str, float] = {
     "cv_jetski": 1.65,
     "cv_yacht": 3.05,
     # v1.18 aggressively Hello Kitty Skyline
-    "cv_kitty_coupe": 1.95,
+    "cv_kitty_coupe": 2.25,
     # Batch 1 Sedans (10 new Blockbench studio sedans, fleet 39 -> 49)
     "cv_crayola": 1.92,
     "cv_centre": 1.96,
@@ -107,7 +107,7 @@ TARGET_SCALES: dict[str, float] = {
     "cv_vestra": 2.85,
     "cv_keybox": 1.82,
     "cv_mini_goober": 1.82,
-    "cv_lowrider": 2.12,
+    "cv_lowrider": 2.42,
 }
 
 # Exact vanilla sound presets
@@ -882,7 +882,11 @@ NEW_VEHICLE_SPECS: dict[str, dict[str, Any]] = {
     },
 }
 
-PART_GROUPS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "rotor_main", "rotor_tail", "propeller")
+PART_GROUPS = (
+    "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr",
+    "steering", "rotor_main", "rotor_tail", "propeller",
+    "siren_red", "siren_blue", "roof_sign", "front_door", "rear_door",
+)
 
 
 def _round_list(vals: list[float], digits: int = 4) -> list[float]:
@@ -1526,6 +1530,16 @@ def _rig_parts_block(vid: str, scale: float, present_parts: list[str], pivots: d
             role = "ROTOR_TAIL"
         elif p == "propeller":
             role = "PROPELLER"
+        elif p == "siren_red":
+            role = "SIREN_RED"
+        elif p == "siren_blue":
+            role = "SIREN_BLUE"
+        elif p == "roof_sign":
+            role = "ROOF_SIGN"
+        elif p == "front_door":
+            role = "FRONT_DOOR"
+        elif p == "rear_door":
+            role = "REAR_DOOR"
         else:
             role = "STEERING_WHEEL"
         tint_attr = (
@@ -1549,6 +1563,12 @@ def _rig_parts_block(vid: str, scale: float, present_parts: list[str], pivots: d
 
 def _update_existing_hjson_rig(hjson_path: Path, vid: str, scale: float, present_parts: list[str], pivots: dict[str, list[float]], has_dump_bed: bool) -> None:
     text = hjson_path.read_text(encoding="utf-8")
+    text = re.sub(
+        r'(rig:\s*\{\s*nativeTransform:\s*true\s*\n\s*scale:\s*)[0-9.]+',
+        rf'\g<1>{scale}',
+        text,
+        count=1,
+    )
     new_rig_inner = _rig_parts_block(vid, scale, present_parts, pivots, has_dump_bed)
     pattern = r'(rig:\s*\{[^{}]*?parts:\s*\[)[\s\S]*?(\n\s*\])'
     new_text, count = re.subn(pattern, rf'\1\n{new_rig_inner}\2', text, count=1)
@@ -1657,8 +1677,14 @@ def apply_bbmodel_overrides(
             raise RuntimeError(f"{vid}: duplicate cube names in manifest.json")
 
         present_parts = [p for p in PART_GROUPS if p in pivots]
-        # Extract spinning nose propeller on cv_prop_plane
-        if vid == "cv_prop_plane" and "propeller" not in present_parts:
+        # Static fullbright toggle sub-parts (no rotation pivot needed) stay at model origin [8, 8, 8]
+        # so multi-point strobes (grille + roof + rear beacons) never translate out of [-16, 32] bounds.
+        for sp in ("siren_red", "siren_blue", "roof_sign"):
+            if sp in pivots:
+                pivots[sp] = [8.0, 8.0, 8.0]
+        # Legacy fallback for older cv_prop_plane exports without an explicit propeller group
+        has_explicit_prop_group = "propeller" in present_parts
+        if vid == "cv_prop_plane" and not has_explicit_prop_group:
             present_parts.append("propeller")
             pivots["propeller"] = [8.0, 14.8, -9.85]
         body_elems: list[dict[str, Any]] = []
@@ -1678,12 +1704,21 @@ def apply_bbmodel_overrides(
             elem_clean = _clean_elem(elem)
             elem_clean["name"] = name
 
-            if vid == "cv_prop_plane" and name in ("stripe_spinner", "chassis_prop_v", "chassis_prop_h"):
+            if vid == "cv_prop_plane" and not has_explicit_prop_group and name in ("stripe_spinner", "chassis_prop_v", "chassis_prop_h"):
                 px, py, pz = pivots["propeller"]
                 part_elems["propeller"].append(_translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz))
             elif parent in part_elems:
                 px, py, pz = pivots[parent]
                 translated = _translate_elem(elem_clean, 8.0 - px, 8.0 - py, 8.0 - pz)
+                if name.startswith("glass_"):
+                    faces = translated.get("faces", {})
+                    for f in faces.values():
+                        uv = f.get("uv")
+                        if uv and len(uv) == 4:
+                            glass_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
+                    if name.startswith("glass_windshield_"):
+                        faces.pop("down", None)
+                        faces.pop("south", None)
                 part_elems[parent].append(translated)
                 if parent in part_tint_elems:
                     wheel_tint_copy = copy.deepcopy(translated)
@@ -1697,14 +1732,15 @@ def apply_bbmodel_overrides(
             elif vid == "cv_dump_truck" and _is_dump_bed_elem(name):
                 dump_bed_elems.append(elem_clean)
             else:
-                if name.startswith("glass_windshield_"):
+                if name.startswith("glass_"):
                     faces = elem_clean.get("faces", {})
                     for f in faces.values():
                         uv = f.get("uv")
                         if uv and len(uv) == 4:
                             glass_uv_rects.append((float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
-                    faces.pop("down", None)
-                    faces.pop("south", None)
+                    if name.startswith("glass_windshield_"):
+                        faces.pop("down", None)
+                        faces.pop("south", None)
                 body_elems.append(elem_clean)
                 tint_copy = copy.deepcopy(elem_clean)
                 if name.startswith("paint_"):

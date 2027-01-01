@@ -88,6 +88,27 @@ class V115EcosystemAndOwnershipTest {
 
         assertTrue(car.removeSharedDriver(sharedId));
         assertFalse(CityPermissions.canDriveOwnedVehicle(shared, car, null));
+
+        // Regression test: migrated VehiclesPlus garages often define a "default" role containing RIDE & OPEN_TRUNK.
+        // Non-members must NEVER inherit the "default" role and must NOT be able to drive or open the trunk.
+        com.cityvehicles.model.Garage migrated = new com.cityvehicles.model.Garage("Owner", "Owner's Garage", ownerId, true);
+        migrated.getRoles().put("default", java.util.EnumSet.of(
+                com.cityvehicles.model.GaragePermission.RIDE,
+                com.cityvehicles.model.GaragePermission.OPEN_TRUNK
+        ));
+        migrated.getRoles().put("member", java.util.EnumSet.of(
+                com.cityvehicles.model.GaragePermission.RIDE,
+                com.cityvehicles.model.GaragePermission.OPEN_TRUNK,
+                com.cityvehicles.model.GaragePermission.LOCK
+        ));
+        migrated.getMemberRoles().put(ownerId, "owner");
+        migrated.getMemberRoles().put(sharedId, "member");
+
+        assertTrue(CityPermissions.canDriveOwnedVehicle(owner, car, migrated));
+        assertTrue(CityPermissions.canDriveOwnedVehicle(shared, car, migrated));
+        assertFalse(CityPermissions.canDriveOwnedVehicle(stranger, car, migrated));
+        assertFalse(migrated.hasPermission(strangerId, com.cityvehicles.model.GaragePermission.OPEN_TRUNK));
+        assertFalse(migrated.hasPermission(strangerId, com.cityvehicles.model.GaragePermission.RIDE));
     }
 
     @Test

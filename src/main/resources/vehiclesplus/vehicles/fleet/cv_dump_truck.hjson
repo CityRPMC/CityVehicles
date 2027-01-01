@@ -16,19 +16,19 @@
   hitbox: { length: 7.98, width: 3.71, height: 4.13 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 1.104, yoffset: 1.588, zoffset: 0.606 }
-    { type: seat, steer: false, xoffset: 1.104, yoffset: 1.588, zoffset: -0.606 }
+    { type: seat, steer: true, xoffset: 0.52, yoffset: 1.48, zoffset: 2.34 }
+    { type: seat, steer: false, xoffset: -0.52, yoffset: 1.48, zoffset: 2.34 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.85
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/body", tintableItemModel: "cityvehicles:cv_dump_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_fl_tint", xoffset: 1.3181, yoffset: 0.6769, zoffset: 2.3512, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_fr_tint", xoffset: -1.3181, yoffset: 0.6769, zoffset: 2.3512, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_rl_tint", xoffset: 1.3181, yoffset: 0.6769, zoffset: -2.0663, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_rr_tint", xoffset: -1.3181, yoffset: 0.6769, zoffset: -2.0663, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/steering", xoffset: 0.5166, yoffset: 1.7456, zoffset: 2.8856, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_fl_tint", xoffset: 1.3181, yoffset: 0.6412, zoffset: 2.3869, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_fr_tint", xoffset: -1.3181, yoffset: 0.6412, zoffset: 2.3869, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_rl_tint", xoffset: 1.3359, yoffset: 0.6412, zoffset: -2.0306, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_dump_truck/wheel_rr_tint", xoffset: -1.3359, yoffset: 0.6412, zoffset: -2.0306, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/steering", xoffset: 0.5166, yoffset: 1.7456, zoffset: 2.9212, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
       { id: "dump_bed", role: DUMP_BED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_dump_truck/dump_bed", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
     ]
   }

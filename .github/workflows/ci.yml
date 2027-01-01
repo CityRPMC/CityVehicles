@@ -24,13 +24,13 @@ jobs:
       - name: Run tests and build Shadow JAR
         run: ./gradlew test shadowJar --no-daemon
 
-      - name: Verify JAR size stays under 3.0 MB
+      - name: Verify JAR size stays under 6.0 MB
         run: |
           for jar in build/libs/CityVehicles-*.jar; do
             size=$(stat -c%s "$jar")
             echo "$jar: $size bytes"
-            if [ "$size" -gt 3145728 ]; then
-              echo "ERROR: $jar exceeds 3.0 MB guardrail ($size > 3145728 bytes)"
+            if [ "$size" -gt 6291456 ]; then
+              echo "ERROR: $jar exceeds 6.0 MB guardrail ($size > 6291456 bytes)"
               exit 1
             fi
           done

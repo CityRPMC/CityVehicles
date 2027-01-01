@@ -5,6 +5,7 @@ import com.cityvehicles.economy.Payments;
 import com.cityvehicles.enforcement.TicketManager;
 import com.cityvehicles.interaction.RadioManager;
 import com.cityvehicles.manager.VehicleManager;
+import com.cityvehicles.listener.VehicleInteractionListener;
 import com.cityvehicles.message.MessageService;
 import com.cityvehicles.model.ActiveVehicle;
 import com.cityvehicles.model.Garage;
@@ -203,6 +204,68 @@ class BugfixAuditTest {
         assertEquals(45.0, PhysicsEngine.resolveEffectiveCruiseTarget(90.0, 45.0), 0.01);
         assertEquals(40.0, PhysicsEngine.resolveEffectiveCruiseTarget(40.0, 60.0), 0.01);
         assertEquals(90.0, PhysicsEngine.resolveEffectiveCruiseTarget(90.0, 0.0), 0.01);
+    }
+
+    @Test
+    void testDismountExitNeverDropsBelowRoadSurface() {
+        assertEquals(64.0, VehicleInteractionListener.clampExitY(64.25, 62.0), 1e-6);
+        assertEquals(64.0, VehicleInteractionListener.clampExitY(64.0, 63.9), 1e-6);
+        assertEquals(65.5, VehicleInteractionListener.clampExitY(64.0, 65.5), 1e-6);
+
+        org.bukkit.Location vehLoc = new org.bukkit.Location(null, 10.0, 64.2, 20.0, 0f, 0f);
+        org.bukkit.Location fallback = VehicleInteractionListener.resolveSafeExitLocation(
+                vehLoc, 0.4, 2.5, 5.0, 2.0, 90f, 0f);
+        assertTrue(fallback.getY() >= vehLoc.getY() + 1.0,
+                "Fallback exit must place player cleanly above the vehicle road level, got " + fallback.getY());
+        assertEquals(90f, fallback.getYaw(), 1e-4);
+    }
+
+    @Test
+    void testSyncDefaultModelNamesRunsOnceAndPreservesLaterRenames(@TempDir Path tmp) throws Exception {
+        DatabaseManager db = new DatabaseManager(tmp.resolve("names.db"), LOG);
+        db.initializeSchema();
+        VehicleRenderer renderer = new VehicleRenderer(2, 3, 64, LOG);
+        VehicleManager vm = new VehicleManager(db, renderer);
+
+        VehicleTemplate tpl190e = new VehicleTemplate(
+                "cv_190e", "Bends 190E", VehicleCategory.CAR,
+                VehicleStatSpec.defaultForCategory(VehicleCategory.CAR),
+                List.of(), List.of(), 1000.0, true, 0,
+                org.bukkit.Material.MINECART, null, null, null
+        );
+        VehicleTemplate tplPlane = new VehicleTemplate(
+                "cv_prop_plane", "Skyline Prop Plane", VehicleCategory.PLANE,
+                VehicleStatSpec.defaultForCategory(VehicleCategory.PLANE),
+                List.of(), List.of(), 1000.0, true, 0,
+                org.bukkit.Material.MINECART, null, null, null
+        );
+        vm.getTemplateRegistryMap().put("cv_190e", tpl190e);
+        vm.getTemplateRegistryMap().put("cv_prop_plane", tplPlane);
+
+        UUID owner = UUID.randomUUID();
+        OwnedVehicle car = new OwnedVehicle(UUID.randomUUID(), "cv_190e", owner);
+        car.setCustomName("Alfa Romeo 159");
+        OwnedVehicle plane = new OwnedVehicle(UUID.randomUUID(), "cv_prop_plane", owner);
+        plane.setCustomName("Plane-v2");
+        db.saveVehicle(car);
+        db.saveVehicle(plane);
+
+        vm.loadFromDatabase();
+        assertEquals("Bends 190E", vm.getOwnedVehicle(car.getVehicleUuid()).orElseThrow().getCustomName());
+        assertEquals("Skyline Prop Plane", vm.getOwnedVehicle(plane.getVehicleUuid()).orElseThrow().getCustomName());
+        assertEquals("1", db.getMeta("synced_default_model_names"));
+
+        // Subsequent custom rename by player must survive next boot
+        OwnedVehicle loadedCar = vm.getOwnedVehicle(car.getVehicleUuid()).orElseThrow();
+        loadedCar.setCustomName("My Custom Ride");
+        db.saveVehicle(loadedCar);
+
+        VehicleManager vm2 = new VehicleManager(db, renderer);
+        vm2.getTemplateRegistryMap().put("cv_190e", tpl190e);
+        vm2.getTemplateRegistryMap().put("cv_prop_plane", tplPlane);
+        vm2.loadFromDatabase();
+        assertEquals("My Custom Ride", vm2.getOwnedVehicle(car.getVehicleUuid()).orElseThrow().getCustomName());
+        db.shutdownAndFlush(List.of(), List.of());
     }
 
     @Test

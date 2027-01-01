@@ -312,6 +312,36 @@ public class DatabaseManager {
         return 0;
     }
 
+    /** Reads a string metadata value from {@code cv_schema_meta}, or {@code null} if absent. */
+    public String getMeta(String key) {
+        if (key == null || key.isBlank()) return null;
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT meta_value FROM cv_schema_meta WHERE meta_key = ?")) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("meta_value");
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /** Writes or replaces a string metadata value in {@code cv_schema_meta}. */
+    public void setMeta(String key, String value) {
+        if (key == null || key.isBlank()) return;
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT OR REPLACE INTO cv_schema_meta (meta_key, meta_value) VALUES (?, ?)")) {
+            ps.setString(1, key);
+            ps.setString(2, value != null ? value : "");
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            logger.warning("Failed to write cv_schema_meta key '" + key + "': " + e.getMessage());
+        }
+    }
+
     /** Returns the number of queued dirty writes awaiting background SQLite flush. */
     public int getPendingWriteCount() {
         return dirtyVehicles.size() + dirtyGarages.size() + pendingVehicleDeletes.size() + pendingGarageDeletes.size();

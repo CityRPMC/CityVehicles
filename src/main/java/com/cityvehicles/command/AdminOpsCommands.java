@@ -200,7 +200,7 @@ final class AdminOpsCommands {
         }
         if (args.length == 0) {
             sender.sendMessage(MM.deserialize(
-                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
+                    "<gold>CityVehicles Admin: <yellow>/cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givefuel|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
             return true;
         }
 
@@ -396,6 +396,7 @@ final class AdminOpsCommands {
             case "givekey" -> handleGiveKey(sender, args);
             case "givefx" -> handleGiveFx(sender, args);
             case "giveitem" -> handleGiveItem(sender, args);
+            case "givefuel" -> handleGiveFuel(sender, args);
             case "bay" -> handleBayAdmin(sender, args);
             case "pump" -> handlePumpAdmin(sender, args);
             case "charger" -> handleChargerAdmin(sender, args);
@@ -420,7 +421,7 @@ final class AdminOpsCommands {
                     economy.isAvailable() ? "Hooked" : "Missing"
             )));
             default -> sender.sendMessage(MM.deserialize(
-                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
+                    "<yellow>Unknown subcommand. Try /cvadmin <spawn|showroom|removeshowroom|givekey|givefx|giveitem|givefuel|givevoucher|bay|pump|charger|route|road|impoundzone|camera|audit|ticket|migrate|reload|impound|release|perf|stats|doctor|backup>"));
         }
         return true;
     }
@@ -662,6 +663,40 @@ final class AdminOpsCommands {
         }
         VehicleItemManager.giveItemOrDrop(target, stack);
         sender.sendMessage(MM.deserialize("<green>✔ Gave <gold>" + args[2] + "</gold> to <white>" + target.getName() + "</white> (ready for Minetorio recipes)."));
+    }
+
+    private void handleGiveFuel(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(MM.deserialize("<yellow>Usage: /cvadmin givefuel <player> <gasoline|diesel|jet> [liters]"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            sender.sendMessage(MM.deserialize("<red>Player not found: " + args[1]));
+            return;
+        }
+        String rawType = args[2].trim().toLowerCase(Locale.ROOT);
+        String fuelType = switch (rawType) {
+            case "gas", "gasoline", "petrol", "unleaded" -> "GASOLINE";
+            case "diesel" -> "DIESEL";
+            case "jet", "aviation", "aviation_jet", "kerosene" -> "AVIATION_JET";
+            default -> null;
+        };
+        if (fuelType == null) {
+            sender.sendMessage(MM.deserialize("<red>Unknown fuel type: " + args[2] + " (use gasoline, diesel, or jet)"));
+            return;
+        }
+        double liters = 25.0;
+        if (args.length >= 4) {
+            liters = CityCommands.parseDouble(args[3], 25.0);
+        }
+        liters = Math.max(1.0, Math.min(100.0, liters));
+        double maxLiters = Math.max(25.0, liters);
+        ItemStack can = itemManager.createJerrycan(fuelType, liters, maxLiters);
+        VehicleItemManager.giveItemOrDrop(target, can);
+        sender.sendMessage(MM.deserialize(String.format(Locale.ROOT,
+                "<green>Gave <gold>%.1fL %s</gold> jerrycan to <white>%s</white>.",
+                liters, fuelType, target.getName())));
     }
 
     private void handleBayAdmin(CommandSender sender, String[] args) {

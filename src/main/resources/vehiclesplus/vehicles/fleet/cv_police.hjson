@@ -13,24 +13,26 @@
   fuel: { usage: 2.6, typeId: "GASOLINE" }
   sounds: { start: { sound: "minecraft:entity.blaze.shoot", volume: 0.45, pitch: 0.65, duration: 0.6 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.35, pitch: 0.9, duration: 0.45 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.55, pitch: 1.45, duration: 0.5 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.5, pitch: 1.25, duration: 0.65 }, slowingDown: { sound: "minecraft:entity.minecart.riding", volume: 0.38, pitch: 0.85, duration: 0.55 } }
   horn: { enabled: true, sound: { sound: "minecraft:block.note_block.pling", volume: 0.9, pitch: 1.35, duration: 0.55 } }
-  hitbox: { length: 4.95, width: 2.37, height: 2.17 }
+  hitbox: { length: 5.49, width: 2.63, height: 2.41 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.101, yoffset: 0.429, zoffset: 0.404 }
-    { type: seat, steer: false, xoffset: 0.101, yoffset: 0.429, zoffset: -0.404 }
-    { type: seat, steer: false, xoffset: -1.01, yoffset: 0.429, zoffset: 0.404 }
-    { type: seat, steer: false, xoffset: -1.01, yoffset: 0.429, zoffset: -0.404 }
+    { type: seat, steer: true, xoffset: 0.448, yoffset: 0.4757, zoffset: 0.112 }
+    { type: seat, steer: false, xoffset: -0.448, yoffset: 0.4757, zoffset: 0.112 }
+    { type: seat, steer: false, xoffset: 0.448, yoffset: 0.4757, zoffset: -1.12 }
+    { type: seat, steer: false, xoffset: -0.448, yoffset: 0.4757, zoffset: -1.12 }
   ]
   rig: {
     nativeTransform: true
-    scale: 2.02
+    scale: 2.24
     parts: [
-      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/body", tintableItemModel: "cityvehicles:cv_police/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fl", tintableItemModel: "cityvehicles:cv_police/wheel_fl_tint", xoffset: 0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fr", tintableItemModel: "cityvehicles:cv_police/wheel_fr_tint", xoffset: -0.909, yoffset: 0.3788, zoffset: 1.4645, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rl", tintableItemModel: "cityvehicles:cv_police/wheel_rl_tint", xoffset: 0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rr", tintableItemModel: "cityvehicles:cv_police/wheel_rr_tint", xoffset: -0.909, yoffset: 0.3788, zoffset: -1.313, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/steering", xoffset: 0.3535, yoffset: 0.8585, zoffset: 0.5176, rotationOffset: 0.0, scale: 2.02, nativeTransform: true, paintable: false }
+      { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/body", tintableItemModel: "cityvehicles:cv_police/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: true }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fl", tintableItemModel: "cityvehicles:cv_police/wheel_fl_tint", xoffset: 1.029, yoffset: 0.413, zoffset: 1.736, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_fr", tintableItemModel: "cityvehicles:cv_police/wheel_fr_tint", xoffset: -1.029, yoffset: 0.413, zoffset: 1.736, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rl", tintableItemModel: "cityvehicles:cv_police/wheel_rl_tint", xoffset: 1.029, yoffset: 0.413, zoffset: -1.484, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/wheel_rr", tintableItemModel: "cityvehicles:cv_police/wheel_rr_tint", xoffset: -1.029, yoffset: 0.413, zoffset: -1.484, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/steering", xoffset: 0.392, yoffset: 0.952, zoffset: 0.672, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "siren_red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/siren_red", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
+      { id: "siren_blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_police/siren_blue", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.24, nativeTransform: true, paintable: false }
     ]
   }
 }

@@ -16,21 +16,23 @@
   hitbox: { length: 7.84, width: 3.71, height: 4.06 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 2.494, yoffset: 1.541, zoffset: 0.606 }
-    { type: seat, steer: false, xoffset: 2.494, yoffset: 1.541, zoffset: -0.606 }
-    { type: seat, steer: false, xoffset: 1.995, yoffset: 1.541, zoffset: 0.606 }
-    { type: seat, steer: false, xoffset: 1.995, yoffset: 1.541, zoffset: -0.606 }
+    { type: seat, steer: true, xoffset: 0.54, yoffset: 1.44, zoffset: 1.90 }
+    { type: seat, steer: false, xoffset: -0.54, yoffset: 1.44, zoffset: 1.90 }
+    { type: seat, steer: false, xoffset: 0.54, yoffset: 1.44, zoffset: 1.05 }
+    { type: seat, steer: false, xoffset: -0.54, yoffset: 1.44, zoffset: 1.05 }
   ]
   rig: {
     nativeTransform: true
     scale: 2.85
     parts: [
       { id: "body", role: PAINTABLE_BODY, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/body", tintableItemModel: "cityvehicles:cv_fire_truck/body_tint", xoffset: 0.0, yoffset: 0.0, zoffset: 0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: true }
-      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_fl_tint", xoffset: 1.3181, yoffset: 0.6769, zoffset: 2.2444, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_fr_tint", xoffset: -1.3181, yoffset: 0.6769, zoffset: 2.2444, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_rl_tint", xoffset: 1.3181, yoffset: 0.6769, zoffset: -2.2444, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_rr_tint", xoffset: -1.3181, yoffset: 0.6769, zoffset: -2.2444, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
-      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/steering", xoffset: 0.5344, yoffset: 1.7456, zoffset: 2.4225, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fl", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_fl", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_fl_tint", xoffset: 1.3181, yoffset: 0.6412, zoffset: 2.4581, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_fr", role: FRONT_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_fr", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_fr_tint", xoffset: -1.3181, yoffset: 0.6412, zoffset: 2.4581, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rl", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_rl", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_rl_tint", xoffset: 1.3359, yoffset: 0.6412, zoffset: -2.2087, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "wheel_rr", role: REAR_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/wheel_rr", tintableItemModel: "cityvehicles:cv_fire_truck/wheel_rr_tint", xoffset: -1.3359, yoffset: 0.6412, zoffset: -2.2087, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "steering", role: STEERING_WHEEL, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/steering", xoffset: 0.57, yoffset: 1.7456, zoffset: 2.6363, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "siren_red", role: SIREN_RED, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/siren_red", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
+      { id: "siren_blue", role: SIREN_BLUE, material: LEATHER_BOOTS, itemModel: "cityvehicles:cv_fire_truck/siren_blue", xoffset: 0.0, yoffset: 0.0, zoffset: -0.0, rotationOffset: 0.0, scale: 2.85, nativeTransform: true, paintable: false }
     ]
   }
 }

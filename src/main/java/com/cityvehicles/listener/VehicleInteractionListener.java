@@ -28,6 +28,8 @@ import com.cityvehicles.traffic.RoadNode;
 import com.cityvehicles.transit.TransitRouteManager;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import com.cityvehicles.model.SeatSpec;
+import com.cityvehicles.render.VehicleRenderer;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Color;
@@ -162,10 +164,55 @@ public class VehicleInteractionListener implements Listener {
         }
 
         ItemStack held = player.getInventory().getItemInMainHand();
-        VehicleItemManager.ItemKind kind = itemManager.getItemKind(held);
-        if (kind == null) return;
-
         Action action = event.getAction();
+        VehicleItemManager.ItemKind kind = itemManager.getItemKind(held);
+
+        if (kind == null) {
+            if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK
+                    || action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+                String legacyTplId = itemManager.resolveLegacyVehiclesPlusVoucher(held);
+                if (legacyTplId != null) {
+                    Optional<VehicleTemplate> tplOpt = vehicleManager.getTemplate(legacyTplId);
+                    if (tplOpt.isPresent()) {
+                        event.setCancelled(true);
+                        VehicleTemplate tpl = tplOpt.get();
+                        int remaining = held.getAmount() - 1;
+                        held.setAmount(remaining);
+                        if (remaining <= 0) {
+                            player.getInventory().setItemInMainHand(null);
+                        }
+                        ItemStack unredeemedKey = itemManager.createVehicleKey(tpl, null, tpl.displayName());
+                        VehicleItemManager.giveItemOrDrop(player, unredeemedKey);
+                        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.25f);
+                        player.sendMessage(MM.deserialize(
+                                "<#82f094>Converted legacy VehiclesPlus voucher into an unredeemed Smart Key for <white><name></white>.</#82f094> "
+                                        + "<gray>Right-click the ground to claim and spawn it.</gray>",
+                                Placeholder.unparsed("name", tpl.displayName())));
+                        return;
+                    }
+                }
+            }
+            if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+                VehicleItemManager.LegacyFuelSpec legacyFuel = itemManager.resolveLegacyVehiclesPlusFuel(held);
+                if (legacyFuel != null) {
+                    event.setCancelled(true);
+                    int remaining = held.getAmount() - 1;
+                    held.setAmount(remaining);
+                    if (remaining <= 0) {
+                        player.getInventory().setItemInMainHand(null);
+                    }
+                    double maxCap = Math.max(25.0, legacyFuel.liters());
+                    ItemStack jerrycan = itemManager.createJerrycan(legacyFuel.fuelType(), legacyFuel.liters(), maxCap);
+                    VehicleItemManager.giveItemOrDrop(player, jerrycan);
+                    player.playSound(player.getLocation(), Sound.ITEM_BOTTLE_FILL, 0.9f, 1.15f);
+                    player.sendMessage(MM.deserialize(String.format(java.util.Locale.ROOT,
+                            "<#82f094>Converted legacy fuel can into a CityVehicles Jerrycan (%.1fL %s).</#82f094>",
+                            legacyFuel.liters(), legacyFuel.fuelType())));
+                    return;
+                }
+            }
+            return;
+        }
 
         // 0. Admin Road Wand (Phase 5 street lane authoring)
         if (kind == VehicleItemManager.ItemKind.ROAD_WAND && trafficManager != null && CityPermissions.isAdmin(player)) {
@@ -1028,7 +1075,91 @@ public class VehicleInteractionListener implements Listener {
                 }
                 vehicleManager.despawnVehicle(vehicle.getVehicleUuid());
             });
+            return;
         }
+
+        // 3. Safe exit placement 1 tick later (after vanilla dismountTo, which can push players under hollow roads)
+        Location vehLoc = vehicle.getLocation() != null ? vehicle.getLocation().clone() : null;
+        if (vehLoc != null && vehLoc.getWorld() != null) {
+            double seatXOffset = 0.0;
+            for (SeatSpec s : vehicle.getTemplate().seats()) {
+                if (s.index() == seatIdx) {
+                    seatXOffset = s.xOffset();
+                    break;
+                }
+            }
+            double hbW = Math.max(1.1, vehicle.getTemplate().stats().hitboxWidth());
+            double hbL = Math.max(1.4, vehicle.getTemplate().stats().hitboxLength());
+            double hbH = Math.max(1.3, vehicle.getTemplate().stats().hitboxHeight());
+            double finalSeatX = seatXOffset;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline() || player.isInsideVehicle()) return;
+                Location safe = resolveSafeExitLocation(
+                        vehLoc, finalSeatX, hbW, hbL, hbH,
+                        player.getLocation().getYaw(), player.getLocation().getPitch()
+                );
+                player.setFallDistance(0f);
+                player.teleport(safe);
+            });
+        }
+    }
+
+    /** Pure testable guard ensuring a dismount Y coordinate never drops below the road surface. */
+    public static double clampExitY(double vehicleY, double candidateY) {
+        return Math.max(Math.floor(vehicleY), candidateY);
+    }
+
+    /**
+     * Resolves a safe above-road exit position beside the vehicle (preferring the exiting seat's side),
+     * scanning strictly from {@code floor(vehicleY)} upward so players can never be pushed under hollow roads.
+     */
+    public static Location resolveSafeExitLocation(
+            Location vehLoc,
+            double seatXOffset,
+            double hitboxWidth,
+            double hitboxLength,
+            double hitboxHeight,
+            float playerYaw,
+            float playerPitch
+    ) {
+        org.bukkit.World world = vehLoc.getWorld();
+        double sideDist = hitboxWidth * 0.5 + 0.75;
+        double frontBackDist = hitboxLength * 0.5 + 0.85;
+        double prefSign = seatXOffset >= 0.0 ? 1.0 : -1.0;
+
+        double[][] candidates = new double[][]{
+                {prefSign * sideDist, 0.0},
+                {-prefSign * sideDist, 0.0},
+                {0.0, -frontBackDist},
+                {0.0, frontBackDist}
+        };
+
+        int minY = (int) Math.floor(vehLoc.getY());
+        if (world != null) {
+            for (double[] off : candidates) {
+                Location horiz = VehicleRenderer.computeWorldOffset(vehLoc, off[0], 0.0, off[1]);
+                int bx = horiz.getBlockX();
+                int bz = horiz.getBlockZ();
+                for (int dy = 0; dy <= 2; dy++) {
+                    int by = minY + dy;
+                    org.bukkit.block.Block feet = world.getBlockAt(bx, by, bz);
+                    org.bukkit.block.Block head = world.getBlockAt(bx, by + 1, bz);
+                    if (feet.isPassable() && head.isPassable()) {
+                        org.bukkit.block.Block below = world.getBlockAt(bx, by - 1, bz);
+                        double supportY = by;
+                        if (!below.isPassable()) {
+                            supportY = below.getBoundingBox().getMaxY();
+                        }
+                        double finalY = clampExitY(vehLoc.getY(), Math.max(vehLoc.getY(), supportY));
+                        return new Location(world, horiz.getX(), finalY, horiz.getZ(), playerYaw, playerPitch);
+                    }
+                }
+            }
+        }
+
+        // Narrow tunnel fallback: step onto the roof center, never below the road
+        double fallbackY = clampExitY(vehLoc.getY(), vehLoc.getY() + Math.max(1.0, hitboxHeight * 0.6));
+        return new Location(world, vehLoc.getX(), fallbackY, vehLoc.getZ(), playerYaw, playerPitch);
     }
 
     @EventHandler

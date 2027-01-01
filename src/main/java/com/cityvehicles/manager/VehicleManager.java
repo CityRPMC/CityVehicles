@@ -156,6 +156,45 @@ public class VehicleManager implements VehiclesAPI {
         if (merged > 0 && plugin != null) {
             plugin.getLogger().info("Merged " + merged + " duplicate personal garage(s) into primary owner garages.");
         }
+        syncDefaultModelNamesOnce();
+    }
+
+    /**
+     * One-time normalization syncing legacy migrated {@code custom_name} values to each vehicle's
+     * default template display name (gated by {@code cv_schema_meta.synced_default_model_names}).
+     */
+    public int syncDefaultModelNamesOnce() {
+        if ("1".equals(database.getMeta("synced_default_model_names"))) {
+            return 0;
+        }
+        if (templates.isEmpty()) {
+            return 0;
+        }
+        List<OwnedVehicle> updated = new ArrayList<>();
+        for (OwnedVehicle v : ownedVehicles.values()) {
+            if (v.getTemplateId() == null) continue;
+            VehicleTemplate tpl = templates.get(v.getTemplateId().toLowerCase(Locale.ROOT));
+            if (tpl == null || tpl.displayName() == null || tpl.displayName().isBlank()) continue;
+            if (!tpl.displayName().equals(v.getCustomName())) {
+                v.setCustomName(tpl.displayName());
+                updated.add(v);
+            }
+        }
+        if (!updated.isEmpty()) {
+            try (java.sql.Connection conn = database.getConnection()) {
+                database.saveVehicleBatch(conn, updated);
+            } catch (SQLException e) {
+                if (plugin != null) {
+                    plugin.getLogger().warning("Failed to sync default vehicle names: " + e.getMessage());
+                }
+                return 0;
+            }
+        }
+        database.setMeta("synced_default_model_names", "1");
+        if (plugin != null && !updated.isEmpty()) {
+            plugin.getLogger().info("Synced " + updated.size() + " vehicle name(s) to default model names.");
+        }
+        return updated.size();
     }
 
     /**
