@@ -969,15 +969,34 @@ class CityVehiclesTest {
         VehicleTemplate landRoamer = registry.get("cv_luxury_suv");
         assertNotNull(landRoamer, "Missing cv_luxury_suv template");
         assertEquals(4, landRoamer.seats().size());
-        assertEquals(0.45, landRoamer.seats().get(0).xOffset(), 1e-4);
-        assertEquals(0.72, landRoamer.seats().get(0).yOffset(), 1e-4);
-        assertEquals(0.112, landRoamer.seats().get(0).zOffset(), 1e-4);
-        assertEquals(-0.45, landRoamer.seats().get(1).xOffset(), 1e-4);
-        assertEquals(0.112, landRoamer.seats().get(1).zOffset(), 1e-4);
-        assertEquals(0.45, landRoamer.seats().get(2).xOffset(), 1e-4);
-        assertEquals(-1.195, landRoamer.seats().get(2).zOffset(), 1e-4);
-        assertEquals(-0.45, landRoamer.seats().get(3).xOffset(), 1e-4);
-        assertEquals(-1.195, landRoamer.seats().get(3).zOffset(), 1e-4);
+        assertEquals(0.41, landRoamer.seats().get(0).xOffset(), 1e-4);
+        assertEquals(0.70, landRoamer.seats().get(0).yOffset(), 1e-4);
+        assertEquals(0.24, landRoamer.seats().get(0).zOffset(), 1e-4);
+        assertEquals(-0.41, landRoamer.seats().get(1).xOffset(), 1e-4);
+        assertEquals(0.24, landRoamer.seats().get(1).zOffset(), 1e-4);
+        assertEquals(0.41, landRoamer.seats().get(2).xOffset(), 1e-4);
+        assertEquals(-0.95, landRoamer.seats().get(2).zOffset(), 1e-4);
+        assertEquals(-0.41, landRoamer.seats().get(3).xOffset(), 1e-4);
+        assertEquals(-0.95, landRoamer.seats().get(3).zOffset(), 1e-4);
+
+        VehicleTemplate propPlane = registry.get("cv_prop_plane");
+        assertNotNull(propPlane);
+        assertEquals(4, propPlane.seats().size());
+        assertEquals(1.15, propPlane.driverSeat().zOffset(), 1e-4);
+        assertEquals(0.42, propPlane.seats().get(2).zOffset(), 1e-4);
+
+        VehicleTemplate privateJet = registry.get("cv_private_jet");
+        assertNotNull(privateJet);
+        assertEquals(6, privateJet.seats().size());
+        assertEquals(2.24, privateJet.driverSeat().zOffset(), 1e-4);
+
+        VehicleTemplate cityBus = registry.get("cv_city_bus");
+        assertNotNull(cityBus);
+        assertEquals(8, cityBus.seats().size());
+        assertEquals(2.86, cityBus.driverSeat().zOffset(), 1e-4);
+
+        assertEquals(4, registry.get("cv_pickup").seats().size());
+        assertEquals(4, registry.get("cv_vestra").seats().size());
 
         for (VehicleTemplate tpl : registry.values()) {
             double maxLat = tpl.stats().hitboxWidth() * 0.45;
@@ -995,10 +1014,12 @@ class CityVehiclesTest {
                         .orElse(null);
                 if (steering != null) {
                     SeatSpec driver = tpl.seats().stream().filter(SeatSpec::driver).findFirst().orElseThrow();
-                    assertTrue(Math.abs(driver.xOffset() - steering.offsetX()) <= 0.25,
+                    assertTrue(Math.abs(driver.xOffset() - steering.offsetX()) <= 0.14,
                             tpl.id() + " driver xOffset=" + driver.xOffset() + " misaligned with steering x=" + steering.offsetX());
-                    assertTrue(driver.zOffset() < steering.offsetZ(),
-                            tpl.id() + " driver zOffset=" + driver.zOffset() + " must be behind steering z=" + steering.offsetZ());
+                    double dz = steering.offsetZ() - driver.zOffset();
+                    double maxSteerReach = tpl.category() == VehicleCategory.BIKE ? 1.20 : 0.96;
+                    assertTrue(dz >= 0.18 && dz <= maxSteerReach,
+                            tpl.id() + " driver-to-steering longitudinal distance dz=" + dz + " out of [0.18, " + maxSteerReach + "]");
                     assertTrue(driver.yOffset() < steering.offsetY(),
                             tpl.id() + " driver yOffset=" + driver.yOffset() + " must be below steering y=" + steering.offsetY());
                 }

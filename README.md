@@ -30,7 +30,7 @@ CityVehicles ships **69** Blockbench studio vehicles with pixel-art atlases, liv
 
 ## Installation & Standalone Setup
 
-1. Download `CityVehicles-1.20.7.jar` from the [latest release](https://github.com/CityRPMC/CityVehicles/releases/latest) and place it in your Paper `26.3+` server's `plugins/` folder (requires **Java 25**).
+1. Download `CityVehicles-1.20.8.jar` from the [latest release](https://github.com/CityRPMC/CityVehicles/releases/latest) and place it in your Paper `26.3+` server's `plugins/` folder (requires **Java 25**).
 2. **Resource Pack:**
    - If **Nexo** is installed, `CityVehicles-Pack.zip` is automatically copied into `plugins/Nexo/pack/external_packs/` on startup. Run `/nexo reload pack` to rebuild and serve it.
    - Without Nexo, download `CityVehicles-Pack.zip` from the release and merge or host it as your server resource pack.

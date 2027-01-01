@@ -13,17 +13,17 @@
   fuel: { usage: 4.2, typeId: "GASOLINE" }
   sounds: { start: { sound: "minecraft:block.piston.contract", volume: 0.65, pitch: 0.55, duration: 0.8 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.4, pitch: 0.5, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.7, pitch: 0.6, duration: 0.65 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.6, pitch: 0.55, duration: 0.8 }, slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.45, pitch: 0.5, duration: 0.6 } }
   horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.3", volume: 0.9, pitch: 0.72, duration: 1.25 } }
-  hitbox: { length: 8.55, width: 3.84, height: 4.35 }
+  hitbox: { length: 8.55, width: 3.84, height: 3.9 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.627, yoffset: 1.60, zoffset: 2.581 }
-    { type: seat, steer: false, xoffset: -0.627, yoffset: 1.60, zoffset: 2.581 }
-    { type: seat, steer: false, xoffset: 0.627, yoffset: 1.60, zoffset: 0.922 }
-    { type: seat, steer: false, xoffset: -0.627, yoffset: 1.60, zoffset: 0.922 }
-    { type: seat, steer: false, xoffset: 0.627, yoffset: 1.60, zoffset: -0.738 }
-    { type: seat, steer: false, xoffset: -0.627, yoffset: 1.60, zoffset: -0.738 }
-    { type: seat, steer: false, xoffset: 0.627, yoffset: 1.60, zoffset: -2.397 }
-    { type: seat, steer: false, xoffset: -0.627, yoffset: 1.60, zoffset: -2.397 }
+    { type: seat, steer: true, xoffset: 0.63, yoffset: 1.28, zoffset: 2.86 }
+    { type: seat, steer: false, xoffset: 0.88, yoffset: 0.86, zoffset: 1.56 }
+    { type: seat, steer: false, xoffset: -0.88, yoffset: 0.86, zoffset: 1.56 }
+    { type: seat, steer: false, xoffset: 0.88, yoffset: 0.86, zoffset: 0.42 }
+    { type: seat, steer: false, xoffset: -0.88, yoffset: 0.86, zoffset: 0.42 }
+    { type: seat, steer: false, xoffset: 0.88, yoffset: 0.86, zoffset: -1.54 }
+    { type: seat, steer: false, xoffset: -0.88, yoffset: 0.86, zoffset: -1.54 }
+    { type: seat, steer: false, xoffset: 0.88, yoffset: 0.86, zoffset: -2.76 }
   ]
   rig: {
     nativeTransform: true

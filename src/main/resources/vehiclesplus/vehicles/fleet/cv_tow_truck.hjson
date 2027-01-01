@@ -12,12 +12,12 @@
   fuel: { usage: 3.2, typeId: "GASOLINE" }
   sounds: { start: { sound: "minecraft:block.piston.contract", volume: 0.65, pitch: 0.55, duration: 0.8 }, idle: { sound: "minecraft:block.note_block.didgeridoo", volume: 0.4, pitch: 0.5, duration: 0.55 }, accelerate: { sound: "minecraft:entity.minecart.riding", volume: 0.7, pitch: 0.6, duration: 0.65 }, driving: { sound: "minecraft:entity.minecart.riding", volume: 0.6, pitch: 0.55, duration: 0.8 }, slowingDown: { sound: "minecraft:block.piston.contract", volume: 0.45, pitch: 0.5, duration: 0.6 } }
   horn: { enabled: true, sound: { sound: "minecraft:item.goat_horn.sound.3", volume: 0.9, pitch: 0.72, duration: 1.25 } }
-  hitbox: { length: 8.53, width: 3.95, height: 3.95 }
+  hitbox: { length: 8.53, width: 3.95, height: 3.45 }
   flatbed: { deckY: 1.32, deckZ: -1.85, rampEndZ: -5.4, maxVehicleLength: 5.8 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.52, yoffset: 1.36, zoffset: 0.93 }
-    { type: seat, steer: false, xoffset: -0.52, yoffset: 1.36, zoffset: 0.93 }
+    { type: seat, steer: true, xoffset: 0.53, yoffset: 1.12, zoffset: 0.9 }
+    { type: seat, steer: false, xoffset: -0.53, yoffset: 1.12, zoffset: 0.9 }
   ]
   rig: {
     nativeTransform: true

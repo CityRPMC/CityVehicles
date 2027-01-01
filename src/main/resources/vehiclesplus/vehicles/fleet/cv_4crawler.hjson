@@ -16,10 +16,10 @@
   hitbox: { length: 5.05, width: 2.36, height: 2.48 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.42, yoffset: 0.66, zoffset: 0.2 }
-    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.66, zoffset: 0.2 }
-    { type: seat, steer: false, xoffset: 0.42, yoffset: 0.66, zoffset: -0.88 }
-    { type: seat, steer: false, xoffset: -0.42, yoffset: 0.66, zoffset: -0.88 }
+    { type: seat, steer: true, xoffset: 0.39, yoffset: 0.62, zoffset: 0.3 }
+    { type: seat, steer: false, xoffset: -0.39, yoffset: 0.62, zoffset: 0.3 }
+    { type: seat, steer: false, xoffset: 0.39, yoffset: 0.62, zoffset: -0.97 }
+    { type: seat, steer: false, xoffset: -0.39, yoffset: 0.62, zoffset: -0.97 }
   ]
   rig: {
     nativeTransform: true

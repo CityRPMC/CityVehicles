@@ -16,8 +16,8 @@
   hitbox: { length: 2.65, width: 0.98, height: 1.55 }
   permissions: { sitWithoutRidePermission: true }
   parts: [
-    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.34, zoffset: 0.08 }
-    { type: seat, steer: false, xoffset: 0.0, yoffset: 0.4, zoffset: -0.58 }
+    { type: seat, steer: true, xoffset: 0.0, yoffset: 0.68, zoffset: -0.14 }
+    { type: seat, steer: false, xoffset: 0.0, yoffset: 0.75, zoffset: -0.76 }
   ]
   rig: {
     nativeTransform: true
