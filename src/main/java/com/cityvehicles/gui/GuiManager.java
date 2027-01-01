@@ -96,6 +96,8 @@ public class GuiManager implements Listener {
         ADD_SHARED_DRIVER,
         MECHANIC_WORKSHOP,
         UPGRADE_CONFIRM,
+        COSMETIC_PICKER,
+        PAYMENT_CONFIRM,
         VIP_FX_PICKER,
         TICKETS,
         TRANSFERS,
@@ -751,24 +753,89 @@ public class GuiManager implements Listener {
                         ov, cfg.getDouble("impound.release-fee", 500.0),
                         cfg.getDouble("impound.daily-storage-fee", 100.0), nowMs);
                 if (fee > 0.0 && (player.getUniqueId().equals(ov.getOwnerUuid()) || CityPermissions.isAdmin(player))) {
-                    com.cityvehicles.economy.Payments.TransferResult res =
-                            com.cityvehicles.economy.Payments.transferToTreasury(
-                                    economy, taxesBridge, player, fee,
-                                    "Impound release: " + ov.getLicensePlate(),
-                                    auditLog, "IMPOUND_BUYOUT", ov,
-                                    Bukkit.getLogger());
-                    if (res.success()) {
-                        vehicleManager.releaseFromImpound(ov);
-                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.25f);
-                        player.sendMessage(MM.deserialize("<green>✔ Paid <gold>" + economy.format(fee)
-                                + "</gold> impound release fee for <white>" + ov.getLicensePlate() + "</white>!"));
-                        openGarageMenu(player, g, page, filter, sort, query);
-                    } else if ("deposit_failed".equals(res.failureReason())) {
-                        player.sendMessage(MM.deserialize("<red>Impound buyout failed: treasury deposit rejected"
-                                + (res.refunded() ? " and your payment was refunded." : " — contact an admin.")));
-                    } else {
-                        player.sendMessage(MM.deserialize("<red>Insufficient funds! Impound release costs <gold>" + economy.format(fee) + "</gold>."));
-                    }
+                    String garageName = g.getName();
+                    String plateLabel = ov.getLicensePlate() != null ? ov.getLicensePlate() : ov.getTemplateId();
+                    String vehLabel = safeVehicleName(ov) + " (" + plateLabel + ")";
+                    String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                    boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= fee;
+                    List<String> previewLore = buildPaymentConfirmPreviewLines(
+                            vehLabel,
+                            "Impound Release Fee",
+                            "Impounded",
+                            "Released to Garage",
+                            economy.format(fee),
+                            balanceFmt,
+                            canAfford,
+                            false,
+                            null
+                    );
+                    openPaymentConfirmMenu(
+                            player,
+                            vUuid,
+                            "Impound Release",
+                            Material.IRON_BARS,
+                            "<gold>Impound Release: <white>" + plateLabel,
+                            previewLore,
+                            fee,
+                            false,
+                            () -> {
+                                OwnedVehicle curOv = vehicleManager.getOwnedVehicle(vUuid).orElse(null);
+                                Garage curGarage = vehicleManager.getGarage(garageName).orElse(g);
+                                if (curOv == null || !curOv.isImpounded()) {
+                                    player.sendMessage(MM.deserialize("<yellow>This vehicle is no longer impounded."));
+                                    openGarageMenu(player, curGarage, page, filter, sort, query);
+                                    return;
+                                }
+                                long confirmNowMs = System.currentTimeMillis();
+                                FileConfiguration c = configSupplier.get();
+                                if (confirmNowMs < curOv.getImpoundHoldUntilMs() && !CityPermissions.isAdmin(player)) {
+                                    player.sendMessage(MM.deserialize("<red>This vehicle is still on a police impound hold."));
+                                    openGarageMenu(player, curGarage, page, filter, sort, query);
+                                    return;
+                                }
+                                if (ticketManager != null && ticketManager.outstandingCount(curOv.getOwnerUuid()) > 0 && !CityPermissions.isAdmin(player)) {
+                                    player.sendMessage(MM.deserialize("<red>Pay your unpaid ticket(s) with <white>/cv tickets</white> before releasing from impound."));
+                                    openGarageMenu(player, curGarage, page, filter, sort, query);
+                                    return;
+                                }
+                                boolean reqLot = c.getBoolean("impound.require-lot-pickup", true);
+                                if (reqLot && enforcementManager != null
+                                        && enforcementManager.hasAnyImpoundRegionConfigured(worldGuardBridge, c)
+                                        && !enforcementManager.isInAnyImpoundRegion(player.getLocation(), worldGuardBridge, c)
+                                        && !CityPermissions.isAdmin(player)) {
+                                    player.sendMessage(MM.deserialize("<yellow>Visit an Impound Lot region to pick up and pay for this vehicle."));
+                                    openGarageMenu(player, curGarage, page, filter, sort, query);
+                                    return;
+                                }
+                                double curFee = VehicleManager.computeImpoundReleaseFee(
+                                        curOv, c.getDouble("impound.release-fee", 500.0),
+                                        c.getDouble("impound.daily-storage-fee", 100.0), confirmNowMs);
+                                if (!player.getUniqueId().equals(curOv.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                                    player.sendMessage(MM.deserialize("<red>Only the owner or an admin can pay this impound release fee."));
+                                    openGarageMenu(player, curGarage, page, filter, sort, query);
+                                    return;
+                                }
+                                com.cityvehicles.economy.Payments.TransferResult res =
+                                        com.cityvehicles.economy.Payments.transferToTreasury(
+                                                economy, taxesBridge, player, curFee,
+                                                "Impound release: " + curOv.getLicensePlate(),
+                                                auditLog, "IMPOUND_BUYOUT", curOv,
+                                                Bukkit.getLogger());
+                                if (res.success()) {
+                                    vehicleManager.releaseFromImpound(curOv);
+                                    player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.25f);
+                                    player.sendMessage(MM.deserialize("<green>Paid <gold>" + economy.format(curFee)
+                                            + "</gold> impound release fee for <white>" + curOv.getLicensePlate() + "</white>!"));
+                                } else if ("deposit_failed".equals(res.failureReason())) {
+                                    player.sendMessage(MM.deserialize("<red>Impound buyout failed: treasury deposit rejected"
+                                            + (res.refunded() ? " and your payment was refunded." : " - contact an admin.")));
+                                } else {
+                                    player.sendMessage(MM.deserialize("<red>Insufficient funds! Impound release costs <gold>" + economy.format(curFee) + "</gold>."));
+                                }
+                                openGarageMenu(player, curGarage, page, filter, sort, query);
+                            },
+                            () -> openGarageMenu(player, vehicleManager.getGarage(garageName).orElse(g), page, filter, sort, query)
+                    );
                     return;
                 }
                 player.sendMessage(MM.deserialize("<red>This vehicle is impounded: <white><reason>",
@@ -1118,20 +1185,69 @@ public class GuiManager implements Listener {
                         return;
                     }
                     double fee = configSupplier.get().getDouble("keys.replacement-cost", 150.0);
-                    if (!CityPermissions.isAdmin(player) && fee > 0.0 && !chargeOrWarn(player, fee)) {
+                    Runnable executeRekey = () -> {
+                        ActiveVehicle latest = vehicleManager.getActiveVehicle(vehicleUuid).orElse(null);
+                        if (latest == null) { player.closeInventory(); return; }
+                        OwnedVehicle latestOv = latest.getOwnedVehicle();
+                        if (!player.getUniqueId().equals(latestOv.getOwnerUuid()) && !CityPermissions.isAdmin(player)) {
+                            player.sendMessage(MM.deserialize("<red>Only the vehicle owner can cut a replacement key."));
+                            return;
+                        }
+                        if (CityPermissions.isTitleLocked(latestOv) && !CityPermissions.isAdmin(player)) {
+                            player.sendMessage(MM.deserialize("<red>" + MessageService.escape(CityPermissions.describeTitleLock(latestOv))));
+                            return;
+                        }
+                        double latestFee = configSupplier.get().getDouble("keys.replacement-cost", 150.0);
+                        if (!CityPermissions.isAdmin(player) && latestFee > 0.0 && !chargeOrWarn(player, latestFee)) {
+                            return;
+                        }
+                        latestOv.rekey();
+                        vehicleManager.saveOwnedVehicle(latestOv);
+                        if (auditLog != null) {
+                            auditLog.log(player, "KEY_REPLACED", latestOv, String.format("gen=%d fee=%.2f", latestOv.getKeyGeneration(), latestFee));
+                        }
+                        VehicleItemManager.giveItemOrDrop(player, itemManager.createUnifiedKey(latest.getTemplate(), latestOv));
+                        player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.7f, 1.4f);
+                        MessageService.sendOrFallback(messageService, player, "key-replaced",
+                                Map.of("plate", latestOv.getLicensePlate() != null ? latestOv.getLicensePlate() : latestOv.getTemplateId(),
+                                        "cost", CityPermissions.isAdmin(player) || latestFee <= 0 ? "Free" : economy.format(latestFee)),
+                                "<green>Replaced key for <white>%plate%</white> (%cost%)! Your lost key is now permanently invalidated.");
+                        openVehicleDashboard(player, latest);
+                    };
+                    if (!CityPermissions.isAdmin(player) && fee > 0.0) {
+                        String plate = curOv.getLicensePlate() != null ? curOv.getLicensePlate() : curOv.getTemplateId();
+                        String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                        boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= fee;
+                        List<String> previewLore = buildPaymentConfirmPreviewLines(
+                                safeVehicleName(curOv) + " (" + plate + ")",
+                                "Cut Replacement Smart Key",
+                                "Key Gen " + curOv.getKeyGeneration(),
+                                "Key Gen " + (curOv.getKeyGeneration() + 1),
+                                economy.format(fee),
+                                balanceFmt,
+                                canAfford,
+                                false,
+                                "Warning: Re-keying permanently invalidates all lost keys."
+                        );
+                        openPaymentConfirmMenu(
+                                player,
+                                vehicleUuid,
+                                "Replacement Key",
+                                Material.TRIPWIRE_HOOK,
+                                "<aqua>Cut Replacement Smart Key",
+                                previewLore,
+                                fee,
+                                true,
+                                executeRekey,
+                                () -> {
+                                    ActiveVehicle back = vehicleManager.getActiveVehicle(vehicleUuid).orElse(null);
+                                    if (back != null) openVehicleDashboard(player, back);
+                                    else player.closeInventory();
+                                }
+                        );
                         return;
                     }
-                    curOv.rekey();
-                    vehicleManager.saveOwnedVehicle(curOv);
-                    if (auditLog != null) {
-                        auditLog.log(player, "KEY_REPLACED", curOv, String.format("gen=%d fee=%.2f", curOv.getKeyGeneration(), fee));
-                    }
-                    VehicleItemManager.giveItemOrDrop(player, itemManager.createUnifiedKey(cur.getTemplate(), curOv));
-                    player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 0.7f, 1.4f);
-                    MessageService.sendOrFallback(messageService, player, "key-replaced",
-                            Map.of("plate", curOv.getLicensePlate() != null ? curOv.getLicensePlate() : curOv.getTemplateId(),
-                                    "cost", CityPermissions.isAdmin(player) || fee <= 0 ? "Free" : economy.format(fee)),
-                            "<green>🔑 Replaced key for <white>%plate%</white> (%cost%)! Your lost key is now permanently invalidated.");
+                    executeRekey.run();
                 });
         bind(inv, actions, 25,
                 makeButton(ov.isPersistentSpawn() ? Material.LODESTONE : Material.COMPASS,
@@ -1440,33 +1556,15 @@ public class GuiManager implements Listener {
         String rimLabel = currentRim != null ? currentRim.displayName() : ov.getRimDesignId();
         if (hasWheels) {
             bind(inv, actions, 15,
-                    makeButton(Material.LODESTONE, "<aqua>⚙ Wheel Rims: <white>" + rimLabel, List.of(
+                    makeButton(Material.LODESTONE, "<aqua>Wheel Rims: <white>" + rimLabel, List.of(
                             "<gray>Available Rim Styles: <white>" + Math.max(1, vehicleManager.getAllRimDesigns().size()),
-                            "<yellow>Click <gray>to cycle 3D wheel rim finishes")),
-                    () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
-                        List<RimDesign> rims = vehicleManager.getAllRimDesigns().stream()
-                                .sorted(Comparator.comparing(RimDesign::id))
-                                .toList();
-                        if (rims.isEmpty()) return false;
-                        int idx = 0;
-                        for (int i = 0; i < rims.size(); i++) {
-                            if (rims.get(i).id().equalsIgnoreCase(cur.getRimDesignId())) {
-                                idx = (i + 1) % rims.size();
-                                break;
-                            }
-                        }
-                        RimDesign nextRim = rims.get(idx);
-                        if (!nextRim.id().equalsIgnoreCase(cur.getRimDesignId()) && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, nextRim.price())) {
-                            return false;
-                        }
-                        cur.setRimDesignId(nextRim.id());
-                        vehicleManager.getActiveVehicle(cur.getVehicleUuid())
-                                .ifPresent(av -> vehicleManager.getRenderer().applyRimDesign(av, nextRim.id()));
-                        player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.9f, 1.3f);
-                        return true;
-                    }));
+                            "<yellow>Click <gray>to choose 3D wheel rims (prices shown inside)")),
+                    () -> {
+                        OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                        if (cur != null) openRimPickerMenu(player, cur);
+                    });
         } else {
-            inv.setItem(15, makeButton(Material.GRAY_DYE, "<dark_gray>⚙ Wheel Rims: <gray>N/A", List.of(
+            inv.setItem(15, makeButton(Material.GRAY_DYE, "<dark_gray>Wheel Rims: <gray>N/A", List.of(
                     "<gray>This vehicle does not have swappable wheels")));
         }
 
@@ -1488,7 +1586,7 @@ public class GuiManager implements Listener {
         inv.setItem(16, makeButton(Material.NETHERITE_CHESTPLATE, "<aqua>Armor & Diagnostics", armorLore));
 
         bind(inv, actions, 18,
-                makeButton(Material.GLASS_BOTTLE, "<white>🔄 Factory Original Paint", List.of(
+                makeButton(Material.GLASS_BOTTLE, "<white>Factory Original Paint", List.of(
                         "<gray>Restores the vehicle's default unpainted finish",
                         "<yellow>Click <gray>to reset paint color (Free)")),
                 () -> applyPaintFromGui(player, ovUuid, -1, 0.0));
@@ -1498,14 +1596,64 @@ public class GuiManager implements Listener {
             String hex = String.format("#%06X", colorRgb & 0xFFFFFF);
             Material swatchMat = BlockColorPalette.matchPaintMaterial(colorRgb);
             bind(inv, actions, 19 + i,
-                    makeButton(swatchMat, "<color:" + hex + ">🎨 Repaint " + hex, List.of(
+                    makeButton(swatchMat, "<color:" + hex + ">Repaint " + hex, List.of(
                             "<gray>Paint Cost: <gold>" + economy.format(paintCost),
-                            "<yellow>Click <gray>to apply this paint finish")),
-                    () -> applyPaintFromGui(player, ovUuid, colorRgb, configSupplier.get().getDouble("economy.paint-cost", 250.0)));
+                            "<yellow>Click <gray>to review & confirm repaint")),
+                    () -> {
+                        double cost = configSupplier.get().getDouble("economy.paint-cost", 250.0);
+                        OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                        if (cur == null) return;
+                        Garage g = vehicleManager.getGarage(cur.getGarageName()).orElse(null);
+                        if (!CityPermissions.canPaintVehicle(player)) {
+                            MessageService.sendOrFallback(messageService, player, "artist-required",
+                                    Map.of(), "<red>Only players with <gray>cityvehicles.artist</gray> can repaint vehicles.");
+                            return;
+                        }
+                        if (cur.isLocked() && !CityPermissions.hasVehicleAccess(player, cur, g, GaragePermission.TUNE)
+                                && !CityPermissions.hasVehicleAccess(player, cur, g, GaragePermission.UPGRADE)) {
+                            player.sendMessage(MM.deserialize("<red>Unlock the vehicle before repainting it."));
+                            return;
+                        }
+                        if (cost <= 0.0) {
+                            applyPaintFromGui(player, ovUuid, colorRgb, 0.0);
+                            return;
+                        }
+                        String curPaintLabel = cur.getPaintRgb() >= 0
+                                ? String.format("#%06X", cur.getPaintRgb() & 0xFFFFFF) : "Factory Original";
+                        String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                        boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= cost;
+                        List<String> previewLore = buildPaymentConfirmPreviewLines(
+                                safeVehicleName(cur),
+                                "Vehicle Repaint",
+                                curPaintLabel,
+                                hex,
+                                economy.format(cost),
+                                balanceFmt,
+                                canAfford,
+                                false,
+                                null
+                        );
+                        openPaymentConfirmMenu(
+                                player,
+                                ovUuid,
+                                "Repaint " + hex,
+                                swatchMat,
+                                "<color:" + hex + ">Repaint " + hex,
+                                previewLore,
+                                cost,
+                                false,
+                                () -> applyPaintFromGui(player, ovUuid, colorRgb, configSupplier.get().getDouble("economy.paint-cost", 250.0)),
+                                () -> {
+                                    OwnedVehicle back = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                                    if (back != null) openUpgradeTuningMenu(player, back);
+                                    else player.closeInventory();
+                                }
+                        );
+                    });
         }
 
         bind(inv, actions, 27,
-                makeButton(Material.ARROW, "<yellow>⬅ Back to Garage", List.of("<gray>Return to Garage")),
+                makeButton(Material.ARROW, "<yellow>Back to Garage", List.of("<gray>Return to Garage")),
                 () -> {
                     OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
                     Garage back = (cur != null ? vehicleManager.getGarage(cur.getGarageName()).orElse(null) : null);
@@ -1514,53 +1662,33 @@ public class GuiManager implements Listener {
         String glowLabel = ov.isUnderglowEnabled() && ov.getUnderglowColor() != null
                 ? UnderglowPreset.displayNameFor(ov.getUnderglowColor()) : "Off";
         bind(inv, actions, 28,
-                makeButton(Material.GLOWSTONE_DUST, "<light_purple>🌈 Underglow: <white>" + glowLabel, List.of(
-                        "<gray>Left-Click <gray>to cycle RGB / Rainbow presets",
+                makeButton(Material.GLOWSTONE_DUST, "<light_purple>Underglow: <white>" + glowLabel, List.of(
+                        "<yellow>Left-Click <gray>to open Underglow Picker (prices shown inside)",
                         "<gray>Right-Click <gray>to toggle ON/OFF (Free)")),
-                (p, clickType) -> mutateUpgrade(p, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                (p, clickType) -> {
                     if (clickType == ClickType.RIGHT) {
-                        if (cur.getUnderglowColor() == null) return false;
-                        cur.setUnderglowEnabled(!cur.isUnderglowEnabled());
-                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.25f);
-                        return true;
+                        mutateUpgrade(p, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                            if (cur.getUnderglowColor() == null) return false;
+                            cur.setUnderglowEnabled(!cur.isUnderglowEnabled());
+                            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.25f);
+                            return true;
+                        });
+                        return;
                     }
-                    UnderglowPreset[] presets = UnderglowPreset.values();
-                    int idx = 0;
-                    if (cur.getUnderglowColor() != null) {
-                        for (int i = 0; i < presets.length; i++) {
-                            if (presets[i].spec() != null && presets[i].spec().equalsIgnoreCase(cur.getUnderglowColor())) {
-                                idx = i;
-                                break;
-                            }
-                        }
-                    }
-                    UnderglowPreset next = presets[(idx + 1) % presets.length];
-                    double baseCost = configSupplier.get().getDouble("economy.underglow-cost", 500.0);
-                    double cost = next == UnderglowPreset.OFF ? 0.0 : UnderglowPreset.priceFor(next.spec(), baseCost);
-                    if (cost > 0.0 && !CityPermissions.isAdmin(p) && !chargeOrWarn(p, cost)) return false;
-                    cur.setUnderglowColor(next.spec());
-                    cur.setUnderglowEnabled(next.spec() != null);
-                    p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
-                    return true;
-                }));
+                    OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (cur != null) openUnderglowPickerMenu(p, cur);
+                });
         HeadlightTint hlTint = HeadlightTint.fromId(ov.getHeadlightColor());
         bind(inv, actions, 29,
-                makeButton(Material.LANTERN, "<color:" + hlTint.hex() + ">💡 Headlights: <white>" + hlTint.displayName(), List.of(
+                makeButton(Material.LANTERN, "<color:" + hlTint.hex() + ">Headlights: <white>" + hlTint.displayName(), List.of(
                         "<gray>Changes beam brightness & xenon tint",
-                        "<yellow>Click <gray>to cycle headlight tint")),
-                () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
-                    HeadlightTint[] tints = HeadlightTint.values();
-                    HeadlightTint current = HeadlightTint.fromId(cur.getHeadlightColor());
-                    HeadlightTint next = tints[(current.ordinal() + 1) % tints.length];
-                    if (next.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, next.defaultPrice())) return false;
-                    cur.setHeadlightColor(next.id());
-                    cur.setLightsEnabled(true);
-                    vehicleManager.getActiveVehicle(cur.getVehicleUuid()).ifPresent(ActiveVehicle::markRenderDirty);
-                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.4f);
-                    return true;
-                }));
+                        "<yellow>Click <gray>to open Headlight Tint Picker (prices shown inside)")),
+                () -> {
+                    OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (cur != null) openHeadlightPickerMenu(player, cur);
+                });
         bind(inv, actions, 30,
-                makeButton(Material.PLAYER_HEAD, "<light_purple>👥 Shared Drivers (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
+                makeButton(Material.PLAYER_HEAD, "<light_purple>Shared Drivers (<white>" + ov.getSharedDrivers().size() + "<light_purple>)",
                         List.of("<gray>Manage players allowed to drive this vehicle", "<yellow>Click <gray>to open Shared Drivers menu")),
                 () -> {
                     OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
@@ -1573,7 +1701,7 @@ public class GuiManager implements Listener {
                 });
         String currentFx = ov.getVipFxId() != null ? ov.getVipFxId() : "None";
         bind(inv, actions, 31,
-                makeButton(Material.NETHER_STAR, "<light_purple>✨ Animated FX Wraps (<white>" + currentFx + "<light_purple>)",
+                makeButton(Material.NETHER_STAR, "<light_purple>Animated FX Wraps (<white>" + currentFx + "<light_purple>)",
                         List.of("<gray>Choose from 11 GPU-animated wraps", "<yellow>Click <gray>to open Wrap Picker")),
                 () -> {
                     OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
@@ -1588,19 +1716,13 @@ public class GuiManager implements Listener {
                 });
         LicensePlateStyle plateStyle = LicensePlateStyle.fromId(ov.getPlateStyle());
         bind(inv, actions, 32,
-                makeButton(Material.NAME_TAG, "<yellow>🪪 Plate Style: <white>" + plateStyle.displayName(), List.of(
+                makeButton(Material.NAME_TAG, "<yellow>Plate Style: <white>" + plateStyle.displayName(), List.of(
                         "<gray>Plate: <gold>" + (ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A"),
-                        "<yellow>Click <gray>to cycle 3D plate theme")),
-                () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
-                    LicensePlateStyle[] styles = LicensePlateStyle.values();
-                    LicensePlateStyle current = LicensePlateStyle.fromId(cur.getPlateStyle());
-                    LicensePlateStyle next = styles[(current.ordinal() + 1) % styles.length];
-                    if (next.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, next.defaultPrice())) return false;
-                    cur.setPlateStyle(next.id());
-                    vehicleManager.getActiveVehicle(cur.getVehicleUuid()).ifPresent(av -> vehicleManager.getRenderer().applyPlateStyle(av));
-                    player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 1.25f);
-                    return true;
-                }));
+                        "<yellow>Click <gray>to open 3D Plate Style Picker (prices shown inside)")),
+                () -> {
+                    OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (cur != null) openPlateStylePickerMenu(player, cur);
+                });
         if (garageBayManager != null && CityPermissions.canUseBay(player)) {
             bind(inv, actions, 33,
                     makeButton(Material.SPYGLASS, "<aqua>🎥 Virtual 3D Bay", List.of(
@@ -1664,16 +1786,16 @@ public class GuiManager implements Listener {
     }
 
     private void mutateUpgrade(Player player, UUID ovUuid, GaragePermission perm, UpgradeMutator mutator) {
+        mutateUpgrade(player, ovUuid, perm, mutator, null);
+    }
+
+    private void mutateUpgrade(Player player, UUID ovUuid, GaragePermission perm, UpgradeMutator mutator, Runnable afterSave) {
         OwnedVehicle ov = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
         if (ov == null) return;
         VehicleTemplate tpl = vehicleManager.getTemplate(ov.getTemplateId()).orElse(null);
         if (tpl == null) return;
         Garage g = vehicleManager.getGarage(ov.getGarageName()).orElse(null);
-        boolean allowed = perm == GaragePermission.TUNE
-                ? (CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
-                || CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE))
-                : CityPermissions.hasVehicleAccess(player, ov, g, perm);
-        if (!allowed) {
+        if (!hasCustomizeAccess(player, ov, g, perm)) {
             player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(ov)
                     ? "<red>" + CityPermissions.describeTitleLock(ov)
                     : "<red>You do not have permission to customize this vehicle."));
@@ -1681,8 +1803,432 @@ public class GuiManager implements Listener {
         }
         if (mutator.apply(ov, tpl, g)) {
             vehicleManager.saveOwnedVehicle(ov);
-            openUpgradeTuningMenu(player, ov);
+            if (afterSave != null) {
+                afterSave.run();
+            } else {
+                openUpgradeTuningMenu(player, ov);
+            }
         }
+    }
+
+    private boolean hasCustomizeAccess(Player player, OwnedVehicle ov, Garage g, GaragePermission perm) {
+        return perm == GaragePermission.TUNE
+                ? (CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.TUNE)
+                || CityPermissions.hasVehicleAccess(player, ov, g, GaragePermission.UPGRADE))
+                : CityPermissions.hasVehicleAccess(player, ov, g, perm);
+    }
+
+    // =========================================================================
+    // 4A. COSMETIC PICKERS (Rims, Underglow, Headlights, Plate Style)
+    // =========================================================================
+
+    private static final int[] PICKER_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+
+    void openRimPickerMenu(Player player, OwnedVehicle ov) {
+        if (ov == null) return;
+        UUID ovUuid = ov.getVehicleUuid();
+        List<RimDesign> rims = vehicleManager.getAllRimDesigns().stream()
+                .sorted(Comparator.comparing(RimDesign::id))
+                .toList();
+        boolean isAdmin = CityPermissions.isAdmin(player);
+        RimDesign curRim = vehicleManager.getRimDesign(ov.getRimDesignId()).orElse(null);
+        String curLabel = curRim != null ? curRim.displayName() : (ov.getRimDesignId() != null ? ov.getRimDesignId() : "Default");
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.COSMETIC_PICKER, ovUuid, ov.getGarageName(), "rims", 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 36, noItalic(
+                "<dark_gray>Wheel Rims: <gold><vname>",
+                Placeholder.unparsed("vname", safeVehicleName(ov))
+        ));
+        fillRange(inv, 0, 35);
+        inv.setItem(4, makeButton(Material.LODESTONE, "<aqua>Wheel Rims", List.of(
+                "<gray>Current: <white>" + curLabel,
+                "<gray>Select a rim style to preview and confirm.")));
+
+        for (int i = 0; i < rims.size() && i < PICKER_SLOTS.length; i++) {
+            RimDesign rim = rims.get(i);
+            boolean equipped = rim.id().equalsIgnoreCase(ov.getRimDesignId());
+            double cost = rim.price();
+            String priceText = cost <= 0.0 ? "<green>Free" : (isAdmin ? "<green>Free (Admin)" : "<gold>" + economy.format(cost));
+            Material iconMat = equipped ? Material.LIME_CONCRETE : Material.IRON_INGOT;
+            List<String> lore = new ArrayList<>();
+            lore.add("<gray>Price: " + priceText);
+            lore.add(equipped ? "<green>EQUIPPED" : (cost <= 0.0 || isAdmin
+                    ? "<yellow>Click <gray>to equip"
+                    : "<yellow>Click <gray>to review & confirm purchase"));
+            bind(inv, actions, PICKER_SLOTS[i], makeButton(iconMat, "<aqua>" + rim.displayName(), lore), () -> {
+                if (equipped) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+                    return;
+                }
+                Runnable apply = () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                    if (!rim.id().equalsIgnoreCase(cur.getRimDesignId()) && rim.price() > 0.0
+                            && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, rim.price())) {
+                        return false;
+                    }
+                    cur.setRimDesignId(rim.id());
+                    vehicleManager.getActiveVehicle(cur.getVehicleUuid())
+                            .ifPresent(av -> vehicleManager.getRenderer().applyRimDesign(av, rim.id()));
+                    player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.9f, 1.3f);
+                    return true;
+                }, () -> {
+                    OwnedVehicle latest = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (latest != null) {
+                        if (rim.price() <= 0.0 || CityPermissions.isAdmin(player)) openRimPickerMenu(player, latest);
+                        else openUpgradeTuningMenu(player, latest);
+                    }
+                });
+                if (rim.price() <= 0.0 || CityPermissions.isAdmin(player)) {
+                    apply.run();
+                    return;
+                }
+                OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                if (cur == null) return;
+                Garage g = vehicleManager.getGarage(cur.getGarageName()).orElse(null);
+                if (!hasCustomizeAccess(player, cur, g, GaragePermission.TUNE)) {
+                    player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(cur)
+                            ? "<red>" + CityPermissions.describeTitleLock(cur)
+                            : "<red>You do not have permission to customize this vehicle."));
+                    return;
+                }
+                String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= rim.price();
+                List<String> previewLore = buildPaymentConfirmPreviewLines(
+                        safeVehicleName(cur),
+                        "Wheel Rims",
+                        curLabel,
+                        rim.displayName(),
+                        economy.format(rim.price()),
+                        balanceFmt,
+                        canAfford,
+                        false,
+                        null
+                );
+                openPaymentConfirmMenu(player, ovUuid, rim.displayName() + " Rims",
+                        Material.LODESTONE, "<aqua>" + rim.displayName(), previewLore,
+                        rim.price(), true, apply, () -> {
+                            OwnedVehicle back = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                            if (back != null) openRimPickerMenu(player, back);
+                            else player.closeInventory();
+                        });
+            });
+        }
+
+        bind(inv, actions, 27, makeButton(Material.ARROW, "<yellow>Back to Tuning", List.of("<gray>Return to Tuning Menu")), () -> {
+            OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+            if (cur != null) openUpgradeTuningMenu(player, cur);
+            else player.closeInventory();
+        });
+        bind(inv, actions, 35, makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")), player::closeInventory);
+        player.openInventory(inv);
+    }
+
+    void openUnderglowPickerMenu(Player player, OwnedVehicle ov) {
+        if (ov == null) return;
+        UUID ovUuid = ov.getVehicleUuid();
+        double baseCost = configSupplier.get().getDouble("economy.underglow-cost", 500.0);
+        boolean isAdmin = CityPermissions.isAdmin(player);
+        String curLabel = ov.getUnderglowColor() != null ? UnderglowPreset.displayNameFor(ov.getUnderglowColor()) : "Off";
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.COSMETIC_PICKER, ovUuid, ov.getGarageName(), "underglow", 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 36, noItalic(
+                "<dark_gray>Underglow: <gold><vname>",
+                Placeholder.unparsed("vname", safeVehicleName(ov))
+        ));
+        fillRange(inv, 0, 35);
+        inv.setItem(4, makeButton(Material.GLOWSTONE_DUST, "<light_purple>Underglow Presets", List.of(
+                "<gray>Current: <white>" + curLabel + (ov.isUnderglowEnabled() && ov.getUnderglowColor() != null ? " <green>(ON)" : " <dark_gray>(OFF)"),
+                "<gray>Select a preset to preview and confirm.")));
+
+        UnderglowPreset[] presets = UnderglowPreset.values();
+        for (int i = 0; i < presets.length && i < PICKER_SLOTS.length; i++) {
+            UnderglowPreset preset = presets[i];
+            boolean equipped = (preset == UnderglowPreset.OFF && ov.getUnderglowColor() == null)
+                    || (preset.spec() != null && preset.spec().equalsIgnoreCase(ov.getUnderglowColor()));
+            double cost = preset == UnderglowPreset.OFF ? 0.0 : UnderglowPreset.priceFor(preset.spec(), baseCost);
+            String priceText = cost <= 0.0 ? "<green>Free" : (isAdmin ? "<green>Free (Admin)" : "<gold>" + economy.format(cost));
+            Material mat;
+            if (preset == UnderglowPreset.OFF) {
+                mat = Material.BARRIER;
+            } else if (preset == UnderglowPreset.RAINBOW) {
+                mat = Material.NETHER_STAR;
+            } else {
+                mat = BlockColorPalette.matchPaintMaterial(parseHexRgb(preset.spec()));
+            }
+            String nameTag = (preset.spec() != null && preset.spec().startsWith("#"))
+                    ? "<color:" + preset.spec() + ">" + preset.displayName()
+                    : "<light_purple>" + preset.displayName();
+            List<String> lore = new ArrayList<>();
+            lore.add("<gray>Price: " + priceText);
+            lore.add(equipped ? "<green>EQUIPPED" : (cost <= 0.0 || isAdmin
+                    ? "<yellow>Click <gray>to apply"
+                    : "<yellow>Click <gray>to review & confirm purchase"));
+            bind(inv, actions, PICKER_SLOTS[i], makeButton(mat, nameTag, lore), () -> {
+                if (equipped) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+                    return;
+                }
+                Runnable apply = () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                    double curBase = configSupplier.get().getDouble("economy.underglow-cost", 500.0);
+                    double curCost = preset == UnderglowPreset.OFF ? 0.0 : UnderglowPreset.priceFor(preset.spec(), curBase);
+                    if (curCost > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, curCost)) {
+                        return false;
+                    }
+                    cur.setUnderglowColor(preset.spec());
+                    cur.setUnderglowEnabled(preset.spec() != null);
+                    player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
+                    return true;
+                }, () -> {
+                    OwnedVehicle latest = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (latest != null) {
+                        if (cost <= 0.0 || CityPermissions.isAdmin(player)) openUnderglowPickerMenu(player, latest);
+                        else openUpgradeTuningMenu(player, latest);
+                    }
+                });
+                if (cost <= 0.0 || CityPermissions.isAdmin(player)) {
+                    apply.run();
+                    return;
+                }
+                OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                if (cur == null) return;
+                Garage g = vehicleManager.getGarage(cur.getGarageName()).orElse(null);
+                if (!hasCustomizeAccess(player, cur, g, GaragePermission.TUNE)) {
+                    player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(cur)
+                            ? "<red>" + CityPermissions.describeTitleLock(cur)
+                            : "<red>You do not have permission to customize this vehicle."));
+                    return;
+                }
+                String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= cost;
+                List<String> previewLore = buildPaymentConfirmPreviewLines(
+                        safeVehicleName(cur),
+                        "Underglow",
+                        curLabel,
+                        preset.displayName(),
+                        economy.format(cost),
+                        balanceFmt,
+                        canAfford,
+                        false,
+                        null
+                );
+                openPaymentConfirmMenu(player, ovUuid, preset.displayName() + " Underglow",
+                        mat, nameTag, previewLore, cost, true, apply, () -> {
+                            OwnedVehicle back = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                            if (back != null) openUnderglowPickerMenu(player, back);
+                            else player.closeInventory();
+                        });
+            });
+        }
+
+        bind(inv, actions, 27, makeButton(Material.ARROW, "<yellow>Back to Tuning", List.of("<gray>Return to Tuning Menu")), () -> {
+            OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+            if (cur != null) openUpgradeTuningMenu(player, cur);
+            else player.closeInventory();
+        });
+        bind(inv, actions, 35, makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")), player::closeInventory);
+        player.openInventory(inv);
+    }
+
+    void openHeadlightPickerMenu(Player player, OwnedVehicle ov) {
+        if (ov == null) return;
+        UUID ovUuid = ov.getVehicleUuid();
+        boolean isAdmin = CityPermissions.isAdmin(player);
+        HeadlightTint curTint = HeadlightTint.fromId(ov.getHeadlightColor());
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.COSMETIC_PICKER, ovUuid, ov.getGarageName(), "headlights", 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 27, noItalic(
+                "<dark_gray>Headlights: <gold><vname>",
+                Placeholder.unparsed("vname", safeVehicleName(ov))
+        ));
+        fillRange(inv, 0, 26);
+        inv.setItem(4, makeButton(Material.LANTERN, "<color:" + curTint.hex() + ">Headlight Tints", List.of(
+                "<gray>Current: <white>" + curTint.displayName(),
+                "<gray>Select a tint to preview and confirm.")));
+
+        HeadlightTint[] tints = HeadlightTint.values();
+        for (int i = 0; i < tints.length && i < 6; i++) {
+            HeadlightTint tint = tints[i];
+            boolean equipped = tint == curTint;
+            double cost = tint.defaultPrice();
+            String priceText = cost <= 0.0 ? "<green>Free" : (isAdmin ? "<green>Free (Admin)" : "<gold>" + economy.format(cost));
+            Material mat = BlockColorPalette.matchPaintMaterial(parseHexRgb(tint.hex()));
+            String title = "<color:" + tint.hex() + ">" + tint.displayName();
+            List<String> lore = new ArrayList<>();
+            lore.add("<gray>Beam Level: <white>" + tint.nearLightLevel() + " near / " + tint.farLightLevel() + " far");
+            lore.add("<gray>Price: " + priceText);
+            lore.add(equipped ? "<green>EQUIPPED" : (cost <= 0.0 || isAdmin
+                    ? "<yellow>Click <gray>to apply"
+                    : "<yellow>Click <gray>to review & confirm purchase"));
+            bind(inv, actions, 10 + i, makeButton(mat, title, lore), () -> {
+                if (equipped) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+                    return;
+                }
+                Runnable apply = () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                    if (tint.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, tint.defaultPrice())) {
+                        return false;
+                    }
+                    cur.setHeadlightColor(tint.id());
+                    cur.setLightsEnabled(true);
+                    vehicleManager.getActiveVehicle(cur.getVehicleUuid()).ifPresent(ActiveVehicle::markRenderDirty);
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.4f);
+                    return true;
+                }, () -> {
+                    OwnedVehicle latest = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (latest != null) {
+                        if (tint.defaultPrice() <= 0.0 || CityPermissions.isAdmin(player)) openHeadlightPickerMenu(player, latest);
+                        else openUpgradeTuningMenu(player, latest);
+                    }
+                });
+                if (tint.defaultPrice() <= 0.0 || CityPermissions.isAdmin(player)) {
+                    apply.run();
+                    return;
+                }
+                OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                if (cur == null) return;
+                Garage g = vehicleManager.getGarage(cur.getGarageName()).orElse(null);
+                if (!hasCustomizeAccess(player, cur, g, GaragePermission.TUNE)) {
+                    player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(cur)
+                            ? "<red>" + CityPermissions.describeTitleLock(cur)
+                            : "<red>You do not have permission to customize this vehicle."));
+                    return;
+                }
+                String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= tint.defaultPrice();
+                List<String> previewLore = buildPaymentConfirmPreviewLines(
+                        safeVehicleName(cur),
+                        "Headlight Tint",
+                        curTint.displayName(),
+                        tint.displayName(),
+                        economy.format(tint.defaultPrice()),
+                        balanceFmt,
+                        canAfford,
+                        false,
+                        null
+                );
+                openPaymentConfirmMenu(player, ovUuid, tint.displayName() + " Headlights",
+                        mat, title, previewLore, tint.defaultPrice(), true, apply, () -> {
+                            OwnedVehicle back = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                            if (back != null) openHeadlightPickerMenu(player, back);
+                            else player.closeInventory();
+                        });
+            });
+        }
+
+        bind(inv, actions, 18, makeButton(Material.ARROW, "<yellow>Back to Tuning", List.of("<gray>Return to Tuning Menu")), () -> {
+            OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+            if (cur != null) openUpgradeTuningMenu(player, cur);
+            else player.closeInventory();
+        });
+        bind(inv, actions, 26, makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")), player::closeInventory);
+        player.openInventory(inv);
+    }
+
+    void openPlateStylePickerMenu(Player player, OwnedVehicle ov) {
+        if (ov == null) return;
+        UUID ovUuid = ov.getVehicleUuid();
+        boolean isAdmin = CityPermissions.isAdmin(player);
+        LicensePlateStyle curStyle = LicensePlateStyle.fromId(ov.getPlateStyle());
+        String plateText = ov.getLicensePlate() != null ? ov.getLicensePlate() : "N/A";
+
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.COSMETIC_PICKER, ovUuid, ov.getGarageName(), "plates", 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 36, noItalic(
+                "<dark_gray>Plate Styles: <gold><vname>",
+                Placeholder.unparsed("vname", safeVehicleName(ov))
+        ));
+        fillRange(inv, 0, 35);
+        inv.setItem(4, makeButton(Material.NAME_TAG, "<yellow>3D License Plate Styles", List.of(
+                "<gray>Plate: <gold>" + plateText,
+                "<gray>Current: <white>" + curStyle.displayName(),
+                "<gray>Select a style to preview and confirm.")));
+
+        LicensePlateStyle[] styles = LicensePlateStyle.values();
+        for (int i = 0; i < styles.length && i < PICKER_SLOTS.length; i++) {
+            LicensePlateStyle style = styles[i];
+            boolean equipped = style == curStyle;
+            double cost = style.defaultPrice();
+            String priceText = cost <= 0.0 ? "<green>Free" : (isAdmin ? "<green>Free (Admin)" : "<gold>" + economy.format(cost));
+            Material mat = BlockColorPalette.matchPaintMaterial(style.argb() & 0xFFFFFF);
+            String title = style.textTag() + style.displayName();
+            List<String> lore = new ArrayList<>();
+            lore.add("<gray>Plate Preview: " + style.textTag() + plateText);
+            lore.add("<gray>Price: " + priceText);
+            lore.add(equipped ? "<green>EQUIPPED" : (cost <= 0.0 || isAdmin
+                    ? "<yellow>Click <gray>to apply"
+                    : "<yellow>Click <gray>to review & confirm purchase"));
+            bind(inv, actions, PICKER_SLOTS[i], makeButton(mat, title, lore), () -> {
+                if (equipped) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+                    return;
+                }
+                Runnable apply = () -> mutateUpgrade(player, ovUuid, GaragePermission.TUNE, (cur, t, g) -> {
+                    if (style.defaultPrice() > 0.0 && !CityPermissions.isAdmin(player) && !chargeOrWarn(player, style.defaultPrice())) {
+                        return false;
+                    }
+                    cur.setPlateStyle(style.id());
+                    vehicleManager.getActiveVehicle(cur.getVehicleUuid()).ifPresent(av -> vehicleManager.getRenderer().applyPlateStyle(av));
+                    player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 1.25f);
+                    return true;
+                }, () -> {
+                    OwnedVehicle latest = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                    if (latest != null) {
+                        if (style.defaultPrice() <= 0.0 || CityPermissions.isAdmin(player)) openPlateStylePickerMenu(player, latest);
+                        else openUpgradeTuningMenu(player, latest);
+                    }
+                });
+                if (style.defaultPrice() <= 0.0 || CityPermissions.isAdmin(player)) {
+                    apply.run();
+                    return;
+                }
+                OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                if (cur == null) return;
+                Garage g = vehicleManager.getGarage(cur.getGarageName()).orElse(null);
+                if (!hasCustomizeAccess(player, cur, g, GaragePermission.TUNE)) {
+                    player.sendMessage(MM.deserialize(CityPermissions.isTitleLocked(cur)
+                            ? "<red>" + CityPermissions.describeTitleLock(cur)
+                            : "<red>You do not have permission to customize this vehicle."));
+                    return;
+                }
+                String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+                boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= style.defaultPrice();
+                List<String> previewLore = buildPaymentConfirmPreviewLines(
+                        safeVehicleName(cur),
+                        "License Plate Style",
+                        curStyle.displayName(),
+                        style.displayName(),
+                        economy.format(style.defaultPrice()),
+                        balanceFmt,
+                        canAfford,
+                        false,
+                        null
+                );
+                openPaymentConfirmMenu(player, ovUuid, style.displayName() + " Plate",
+                        mat, title, previewLore, style.defaultPrice(), true, apply, () -> {
+                            OwnedVehicle back = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+                            if (back != null) openPlateStylePickerMenu(player, back);
+                            else player.closeInventory();
+                        });
+            });
+        }
+
+        bind(inv, actions, 27, makeButton(Material.ARROW, "<yellow>Back to Tuning", List.of("<gray>Return to Tuning Menu")), () -> {
+            OwnedVehicle cur = vehicleManager.getOwnedVehicle(ovUuid).orElse(null);
+            if (cur != null) openUpgradeTuningMenu(player, cur);
+            else player.closeInventory();
+        });
+        bind(inv, actions, 35, makeButton(Material.BARRIER, "<red>Close", List.of("<gray>Close menu")), player::closeInventory);
+        player.openInventory(inv);
     }
 
     private void applyPaintFromGui(Player player, UUID ovUuid, int colorRgb, double cost) {
@@ -1957,6 +2503,104 @@ public class GuiManager implements Listener {
                 vehicleManager.saveOwnedVehicle(active.getOwnedVehicle());
             });
         }
+    }
+
+    public static List<String> buildPaymentConfirmPreviewLines(
+            String vehicleLabel,
+            String actionSummary,
+            String currentValue,
+            String newValue,
+            String costFormatted,
+            String balanceFormatted,
+            boolean canAfford,
+            boolean adminFree,
+            String extraWarning
+    ) {
+        List<String> lines = new ArrayList<>();
+        if (vehicleLabel != null && !vehicleLabel.isBlank()) {
+            lines.add("<gray>Vehicle: <white>" + vehicleLabel);
+        }
+        if (actionSummary != null && !actionSummary.isBlank()) {
+            lines.add("<gray>Action: <aqua>" + actionSummary);
+        }
+        if (currentValue != null && !currentValue.isBlank() && newValue != null && !newValue.isBlank()) {
+            lines.add("<gray>Change: <white>" + currentValue + " <yellow>-> <green>" + newValue);
+        } else if (newValue != null && !newValue.isBlank()) {
+            lines.add("<gray>Selection: <green>" + newValue);
+        }
+        if (adminFree) {
+            lines.add("<gray>Cost: <green>Free (Admin)");
+        } else {
+            lines.add("<gray>Cost: <gold>" + (costFormatted != null ? costFormatted : "0"));
+            if (balanceFormatted != null && !balanceFormatted.isBlank()) {
+                lines.add("<gray>Your Balance: <white>" + balanceFormatted);
+            }
+        }
+        if (extraWarning != null && !extraWarning.isBlank()) {
+            lines.add("<red>" + extraWarning);
+        }
+        lines.add(canAfford || adminFree ? "<green>Ready to confirm" : "<red>Insufficient funds");
+        return lines;
+    }
+
+    void openPaymentConfirmMenu(
+            Player player,
+            UUID targetVehicleUuid,
+            String titleSuffix,
+            Material iconMat,
+            String iconTitle,
+            List<String> previewLore,
+            double cost,
+            boolean adminWaivesCost,
+            Runnable onConfirm,
+            Runnable onCancel
+    ) {
+        Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
+        CityMenuHolder holder = new CityMenuHolder(
+                MenuType.PAYMENT_CONFIRM, targetVehicleUuid, null, titleSuffix, 0, List.of(), List.of(), actions
+        );
+        Inventory inv = Bukkit.createInventory(holder, 27, noItalic(
+                "<dark_gray>Confirm Purchase: <gold><title>",
+                Placeholder.unparsed("title", titleSuffix != null ? titleSuffix : "Payment")
+        ));
+        fillRange(inv, 0, 26);
+
+        inv.setItem(13, makeButton(iconMat, iconTitle, previewLore != null ? previewLore : List.of()));
+
+        boolean free = cost <= 0.0 || (adminWaivesCost && CityPermissions.isAdmin(player));
+        boolean canAfford = free || !economy.isAvailable() || economy.getBalance(player) >= cost;
+        String costText = economy.format(Math.max(0.0, cost));
+        String balanceText = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "N/A";
+
+        if (canAfford) {
+            String btnLabel = free ? "<green>Confirm" : "<green>Confirm & Pay <gold>" + costText;
+            List<String> btnLore = free
+                    ? List.of("<gray>No money will be charged.", "<yellow>Click to confirm")
+                    : List.of("<gray>Charges <gold>" + costText + "</gold> from your balance.", "<yellow>Click to confirm");
+            bind(inv, actions, 11, makeButton(Material.LIME_CONCRETE, btnLabel, btnLore), () -> {
+                if (onConfirm != null) onConfirm.run();
+            });
+        } else {
+            bind(inv, actions, 11,
+                    makeButton(Material.RED_STAINED_GLASS_PANE, "<red>Insufficient Funds",
+                            List.of("<gray>Required: <gold>" + costText, "<gray>Your Balance: <white>" + balanceText)),
+                    () -> {
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+                        MessageService.sendOrFallback(messageService, player, "insufficient-funds",
+                                Map.of("amount", costText, "balance", balanceText),
+                                "<#ffcccc>Insufficient funds. Required: <#ccccff>%amount%</#ccccff> <gray>(Balance: %balance%)</gray>");
+                    });
+        }
+
+        bind(inv, actions, 15,
+                makeButton(Material.RED_CONCRETE, "<red>Cancel & Go Back",
+                        List.of("<gray>No money will be charged.", "<yellow>Click to go back")),
+                () -> {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.0f);
+                    if (onCancel != null) onCancel.run();
+                });
+
+        player.openInventory(inv);
     }
 
     boolean chargeOrWarn(Player player, double amount) {

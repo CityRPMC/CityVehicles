@@ -206,4 +206,75 @@ class WeaponMechanicsAndArmorUpgradeTest {
         assertTrue(stripJoined.contains(OwnedVehicle.getArmorTierLabel(2)));
         assertTrue(stripJoined.contains("not refunded"));
     }
+
+    @Test
+    void testPaymentConfirmPreviewAndCosmeticPricing() {
+        assertEquals(GuiManager.MenuType.COSMETIC_PICKER, GuiManager.MenuType.valueOf("COSMETIC_PICKER"));
+        assertEquals(GuiManager.MenuType.PAYMENT_CONFIRM, GuiManager.MenuType.valueOf("PAYMENT_CONFIRM"));
+
+        List<String> affordable = GuiManager.buildPaymentConfirmPreviewLines(
+                "Sedan (CITY-01)",
+                "Underglow",
+                "Off",
+                "Neon Cyan",
+                "$500.00",
+                "$1,250.00",
+                true,
+                false,
+                null
+        );
+        String affJoined = String.join("\n", affordable);
+        assertTrue(affJoined.contains("Sedan (CITY-01)"));
+        assertTrue(affJoined.contains("Off"));
+        assertTrue(affJoined.contains("->"));
+        assertTrue(affJoined.contains("Neon Cyan"));
+        assertTrue(affJoined.contains("$500.00"));
+        assertTrue(affJoined.contains("$1,250.00"));
+        assertTrue(affJoined.contains("Ready to confirm"));
+
+        List<String> broke = GuiManager.buildPaymentConfirmPreviewLines(
+                "Sedan (CITY-01)",
+                "Cut Replacement Smart Key",
+                "Key Gen 1",
+                "Key Gen 2",
+                "$150.00",
+                "$20.00",
+                false,
+                false,
+                "Warning: Re-keying permanently invalidates all lost keys."
+        );
+        String brokeJoined = String.join("\n", broke);
+        assertTrue(brokeJoined.contains("Insufficient funds"));
+        assertTrue(brokeJoined.contains("invalidates all lost keys"));
+
+        List<String> adminLines = GuiManager.buildPaymentConfirmPreviewLines(
+                "Sedan",
+                "Plate Style",
+                "Classic Dark",
+                "VIP Gold",
+                "$750.00",
+                "$0.00",
+                true,
+                true,
+                null
+        );
+        String adminJoined = String.join("\n", adminLines);
+        assertTrue(adminJoined.contains("Free (Admin)"));
+        assertFalse(adminJoined.contains("Your Balance"));
+
+        // Verify free vs paid defaults for cosmetic enums
+        assertEquals(0.0, com.cityvehicles.model.UnderglowPreset.OFF.defaultPrice(), 0.001);
+        assertEquals(500.0, com.cityvehicles.model.UnderglowPreset.CYAN.defaultPrice(), 0.001);
+        assertEquals(1000.0, com.cityvehicles.model.UnderglowPreset.RAINBOW.defaultPrice(), 0.001);
+
+        assertEquals(0.0, com.cityvehicles.model.HeadlightTint.WHITE.defaultPrice(), 0.001);
+        assertEquals(150.0, com.cityvehicles.model.HeadlightTint.WARM.defaultPrice(), 0.001);
+        assertEquals(300.0, com.cityvehicles.model.HeadlightTint.ICE.defaultPrice(), 0.001);
+
+        assertEquals(0.0, com.cityvehicles.model.LicensePlateStyle.CLASSIC.defaultPrice(), 0.001);
+        assertEquals(0.0, com.cityvehicles.model.LicensePlateStyle.POLICE.defaultPrice(), 0.001);
+        assertEquals(250.0, com.cityvehicles.model.LicensePlateStyle.WHITE.defaultPrice(), 0.001);
+        assertEquals(400.0, com.cityvehicles.model.LicensePlateStyle.MIDNIGHT.defaultPrice(), 0.001);
+        assertEquals(750.0, com.cityvehicles.model.LicensePlateStyle.GOLD.defaultPrice(), 0.001);
+    }
 }

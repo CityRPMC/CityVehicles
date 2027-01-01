@@ -158,7 +158,7 @@ final class ShopAndGuideMenus {
                         tpl, -1, "<gold><name>", Placeholder.unparsed("name", tpl.displayName()), lore
                 );
                 GuiManager.bind(inv, actions, slot++, icon,
-                        (p, clickType) -> handleTemplateClick(p, tpl, clickType.isRightClick()));
+                        (p, clickType) -> handleTemplateClick(p, tpl, clickType.isRightClick(), filter, sort, query, safePage));
             }
         }
 
@@ -232,7 +232,7 @@ final class ShopAndGuideMenus {
         });
     }
 
-    private void handleTemplateClick(Player player, VehicleTemplate tpl, boolean isRightClick) {
+    private void handleTemplateClick(Player player, VehicleTemplate tpl, boolean isRightClick, String filter, String sort, String query, int page) {
         if (!CityPermissions.canBuyVehicle(player, tpl)) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
             player.sendMessage(GuiManager.mm("<red>🔒 You do not have permission (<gray>"
@@ -276,24 +276,65 @@ final class ShopAndGuideMenus {
         double taxRate = configSupplier.get().getDouble("integrations.citytaxes.sales-tax-percent", 0.0);
         double tax = CityTaxesBridge.calculateSalesTax(tpl.buyPrice(), taxRate);
         double totalPrice = tpl.buyPrice() + tax;
-        if (!gui.chargeOrWarn(player, totalPrice)) return;
-        CityTaxesBridge taxesBridge = gui.getTaxesBridge();
-        if (tax > 0.0 && taxesBridge != null) {
-            taxesBridge.depositToTreasury(player, tax, "Sales tax: " + tpl.id());
+        Runnable executePurchase = () -> {
+            int curLimit = CityPermissions.resolveGarageVehicleLimit(player, configSupplier.get().getInt("limits.default-garage-vehicles", 10));
+            long curOwned = vehicleManager.countOwnedVehicles(player.getUniqueId());
+            if (curOwned >= curLimit) {
+                player.sendMessage(GuiManager.mm("<red>Garage full (<yellow>" + curOwned + "/" + curLimit + "</yellow>). Sell a vehicle or expand your garage limit."));
+                return;
+            }
+            double curTaxRate = configSupplier.get().getDouble("integrations.citytaxes.sales-tax-percent", 0.0);
+            double curTax = CityTaxesBridge.calculateSalesTax(tpl.buyPrice(), curTaxRate);
+            double curTotal = tpl.buyPrice() + curTax;
+            if (!gui.chargeOrWarn(player, curTotal)) return;
+            CityTaxesBridge taxesBridge = gui.getTaxesBridge();
+            if (curTax > 0.0 && taxesBridge != null) {
+                taxesBridge.depositToTreasury(player, curTax, "Sales tax: " + tpl.id());
+            }
+
+            OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
+            ov.setCustomName(tpl.displayName());
+            ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
+            ov.setCurrentHealth(tpl.stats().maxHealth());
+            vehicleManager.registerOwnedVehicle(ov);
+
+            player.closeInventory();
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+            String taxNote = curTax > 0.0 ? " (incl. " + economy.format(curTax) + " sales tax)" : "";
+            player.sendMessage(GuiManager.mm("<green>Purchased <gold><name></gold> for <green>"
+                            + economy.format(curTotal) + "</green>" + taxNote + "! Open <yellow>/garage</yellow> to spawn it.",
+                    Placeholder.unparsed("name", tpl.displayName())));
+        };
+        if (totalPrice > 0.0) {
+            String balanceFmt = economy.isAvailable() ? economy.format(economy.getBalance(player)) : "";
+            boolean canAfford = !economy.isAvailable() || economy.getBalance(player) >= totalPrice;
+            String taxDetail = tax > 0.0 ? "Includes " + economy.format(tax) + " sales tax" : null;
+            List<String> previewLore = GuiManager.buildPaymentConfirmPreviewLines(
+                    tpl.displayName(),
+                    "Dealership Purchase",
+                    null,
+                    tpl.displayName(),
+                    economy.format(totalPrice),
+                    balanceFmt,
+                    canAfford,
+                    false,
+                    taxDetail
+            );
+            gui.openPaymentConfirmMenu(
+                    player,
+                    null,
+                    tpl.displayName(),
+                    tpl.iconMaterial() != null ? tpl.iconMaterial() : Material.MINECART,
+                    "<gold>" + tpl.displayName(),
+                    previewLore,
+                    totalPrice,
+                    false,
+                    executePurchase,
+                    () -> openDealershipShop(player, filter, sort, query, page)
+            );
+            return;
         }
-
-        OwnedVehicle ov = new OwnedVehicle(UUID.randomUUID(), tpl.id(), player.getUniqueId());
-        ov.setCustomName(tpl.displayName());
-        ov.setCurrentFuel(tpl.stats().baseFuelTankLiters());
-        ov.setCurrentHealth(tpl.stats().maxHealth());
-        vehicleManager.registerOwnedVehicle(ov);
-
-        player.closeInventory();
-        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-        String taxNote = tax > 0.0 ? " (incl. " + economy.format(tax) + " sales tax)" : "";
-        player.sendMessage(GuiManager.mm("<green>✔ Purchased <gold><name></gold> for <green>"
-                        + economy.format(totalPrice) + "</green>" + taxNote + "! Open <yellow>/garage</yellow> to spawn it.",
-                Placeholder.unparsed("name", tpl.displayName())));
+        executePurchase.run();
     }
 
     static List<VehicleTemplate> filterAndSortTemplates(
