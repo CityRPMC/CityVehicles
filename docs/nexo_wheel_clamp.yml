@@ -1,12 +1,11 @@
-# Ready-to-drop Nexo item & crafting recipe definition for the CityVehicles Wheel Clamp (Boot).
-# Place this in your Nexo items/ and recipes/ folders (adjust material/model as desired).
-# CityVehicles detects the item automatically via PersistentDataContainer key `nexo:id = wheel_clamp`.
+# Example Nexo item and shaped recipe for the police wheel clamp.
+# Place in your Nexo items/ and recipes/ folders (adjust material/model as needed).
+# CityVehicles detects this item via PersistentDataContainer key `nexo:id = wheel_clamp`.
 
 wheel_clamp:
   itemname: "<gold>Police Wheel Clamp (Boot)"
   material: HEAVY_WEIGHTED_PRESSURE_PLATE
   lore:
-    - "<gray>Physical police enforcement boot."
     - "<gray>Immobilizes a vehicle until removed by police"
     - "<gray>or towed to an impound lot."
     - ""

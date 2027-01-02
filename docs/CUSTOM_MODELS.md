@@ -1,20 +1,20 @@
-# Adding Custom Vehicles & Rims to CityVehicles
+# Custom Vehicles and Wheel Rims
 
-CityVehicles ships 69 native Blockbench studio vehicles and 9 curated wheel rim finishes out of the box, and supports adding your own custom vehicles and rims without modifying the plugin JAR.
+You can add your own vehicles and wheel rims through config files without editing the plugin JAR.
 
-## 1. Adding a Custom Native `ItemDisplay` Vehicle
+## 1. Adding an `ItemDisplay` Vehicle
 
-1. Drop your Minecraft resource pack models into your server pack (Nexo / ItemsAdder / vanilla resource pack).
-   - Provide a `body` model and optional `body_tint` model (with `tintindex: 0` on paintable faces and `minecraft:dye` tint in its item definition) to support `/v paint` and VIP FX wraps.
-   - Provide `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` models centered around `[8, 8, 8]` so steering and rolling pivot accurately.
-   - Optional: provide `wheel_*_tint` models with `tintindex: 0` on spoke/alloy faces (`rim_*`) only so players can swap rim finishes without tinting the rubber tire.
+1. Add the vehicle models to your server resource pack (Nexo, ItemsAdder, or vanilla):
+   - Provide a `body` model. To support `/v paint` and animated wraps, add a `body_tint` model with `tintindex: 0` on paintable faces and a `minecraft:dye` tint in its item definition.
+   - Provide `wheel_fl`, `wheel_fr`, `wheel_rl`, and `wheel_rr` models centered on `[8, 8, 8]` so steering and rolling pivot around the axle.
+   - Optional: add `wheel_*_tint` models with `tintindex: 0` on spoke/alloy faces only (`rim_*`) so rim swaps do not tint the rubber tire.
 2. Copy `plugins/CityVehicles/vehicles/example-native-car.hjson.example` to `plugins/CityVehicles/vehicles/<your_id>.hjson`.
-3. Update `id`, `displayName`, `typeId`, `hitbox`, `parts` (seats), and `rig.parts` item model keys and offsets (in meters: `x` = left/right, `y` = up, `z` = forward).
-4. Run `/vadmin reload` to register the new vehicle live.
+3. Update `id`, `displayName`, `typeId`, `hitbox`, `parts` (seats), and `rig.parts` item model keys and offsets in meters (`x` = left/right, `y` = up, `z` = forward).
+4. Run `/vadmin reload`.
 
-## 2. Adding Custom Wheel Rims
+## 2. Adding Wheel Rims
 
-Drop a `.hjson` file into `plugins/CityVehicles/rims/<rim_id>.hjson`:
+Create a file at `plugins/CityVehicles/rims/<rim_id>.hjson`:
 
 ```hjson
 {
@@ -33,25 +33,25 @@ Drop a `.hjson` file into `plugins/CityVehicles/rims/<rim_id>.hjson`:
 }
 ```
 
-- **Color-tint rims** omit `itemModel` and automatically tint every native vehicle's `wheel_*_tint` spoke/alloy mesh.
-- **Custom 3D rim models** set `skin.itemModel: "myvehicles:rims/my_wheel"` to replace the wheel mesh completely.
-- Run `/vadmin reload` to pick up new rims immediately.
+- **Tint-only rims:** omit `itemModel` to dye each vehicle's `wheel_*_tint` mesh.
+- **Custom 3D rim models:** set `skin.itemModel: "myvehicles:rims/my_wheel"` to swap the wheel mesh.
+- Run `/vadmin reload` to load the new rim.
 
-## 3. Adding Optional ModelEngine (`.bbmodel`) Vehicles
+## 3. Adding ModelEngine R4 Vehicles
 
-If ModelEngine R4 is installed and `rendering.modelengine-enabled: true` is set in `config.yml`:
+With ModelEngine R4 installed and `rendering.modelengine-enabled: true` in `config.yml`:
 
-1. Place your `.bbmodel` blueprint in `plugins/ModelEngine/blueprints/`.
+1. Put your `.bbmodel` file in `plugins/ModelEngine/blueprints/`.
 2. Copy `plugins/CityVehicles/vehicles/example-modelengine-car.hjson.example` to `plugins/CityVehicles/vehicles/<your_id>.hjson`.
-3. Configure `modelId`, animations, and optional bone overrides (auto-detection discovers wheels, steering wheel, seats, headlights, and brakelights automatically).
+3. Set `modelId`, animations, and any bone overrides. Wheels, steering wheels, seats, headlights, and brake lights are detected by bone name by default.
 4. Run `/vadmin reload`.
 
-## 4. Rebuilding the Bundled Default Resource Pack
+## 4. Rebuilding the Bundled Resource Pack
 
-Source-of-truth Blockbench exports live in `assets_bbmodel/` (69 vehicles). Rebuild `src/main/resources/pack/CityVehicles-Pack.zip` and `src/main/resources/vehiclesplus/manifest.json` with:
+The 69 Blockbench source exports live in `assets_bbmodel/`. To rebuild `src/main/resources/pack/CityVehicles-Pack.zip` and `src/main/resources/vehiclesplus/manifest.json`:
 
 ```bash
 ./gradlew buildResourcePack
 ```
 
-(Or directly: `python3 scripts/build_default_pack.py`, requiring Python 3 and Pillow.)
+You can also run `python3 scripts/build_default_pack.py` directly (requires Python 3.10+ and Pillow).
