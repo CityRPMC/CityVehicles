@@ -466,8 +466,9 @@ integrations:
   cityhealth:
     # Real high-speed crash & pedestrian strike injuries via CityHealth DiseaseQueue
     crash-injuries-enabled: true
-    crash-speed-threshold-mph: 45.0
-    pedestrian-speed-threshold-mph: 22.0
-    crash-injury-chance: 0.45
+    crash-speed-threshold-mph: 65.0
+    pedestrian-speed-threshold-mph: 35.0
+    crash-injury-chance: 0.08
+    crash-injury-cooldown-seconds: 180
     # Riding in cv_ambulance (or with an authorized medic) gently stabilizes passengers
     ambulance-stabilization-enabled: true

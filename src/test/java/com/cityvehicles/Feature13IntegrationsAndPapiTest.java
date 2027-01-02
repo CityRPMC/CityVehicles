@@ -66,9 +66,17 @@ class Feature13IntegrationsAndPapiTest {
 
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(Path.of("src/main/resources/config.yml").toFile());
         assertTrue(cfg.getBoolean("integrations.cityhealth.crash-injuries-enabled", false));
-        assertEquals(45.0, cfg.getDouble("integrations.cityhealth.crash-speed-threshold-mph"), 1e-6);
-        assertEquals(22.0, cfg.getDouble("integrations.cityhealth.pedestrian-speed-threshold-mph"), 1e-6);
+        assertEquals(65.0, cfg.getDouble("integrations.cityhealth.crash-speed-threshold-mph"), 1e-6);
+        assertEquals(35.0, cfg.getDouble("integrations.cityhealth.pedestrian-speed-threshold-mph"), 1e-6);
+        assertEquals(0.08, cfg.getDouble("integrations.cityhealth.crash-injury-chance"), 1e-6);
+        assertEquals(180L, cfg.getLong("integrations.cityhealth.crash-injury-cooldown-seconds"));
         assertTrue(cfg.getBoolean("integrations.cityhealth.ambulance-stabilization-enabled", false));
+
+        assertTrue(CityHealthBridge.shouldAllowTraumaRoll(10_000L, null, null, 3_000L, 180_000L));
+        assertFalse(CityHealthBridge.shouldAllowTraumaRoll(12_999L, 10_000L, null, 3_000L, 180_000L));
+        assertTrue(CityHealthBridge.shouldAllowTraumaRoll(13_000L, 10_000L, null, 3_000L, 180_000L));
+        assertFalse(CityHealthBridge.shouldAllowTraumaRoll(189_999L, 10_000L, 10_000L, 3_000L, 180_000L));
+        assertTrue(CityHealthBridge.shouldAllowTraumaRoll(190_000L, 10_000L, 10_000L, 3_000L, 180_000L));
     }
 
     @Test

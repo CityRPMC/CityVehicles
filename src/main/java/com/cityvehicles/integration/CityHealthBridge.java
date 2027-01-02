@@ -13,7 +13,9 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -29,6 +31,13 @@ import java.util.concurrent.ThreadLocalRandom;
  * </ul>
  */
 public class CityHealthBridge {
+
+    private static final List<String> ALL_CRASH_INJURY_IDS = List.of("broken_leg", "broken_arm", "bleeding");
+    private static final long ROLL_DEBOUNCE_MS = 3_000L;
+    private static final long DEFAULT_COOLDOWN_SECONDS = 180L;
+
+    private final Map<UUID, Long> lastRollAttemptMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastInflictedTraumaMs = new ConcurrentHashMap<>();
 
     private Method getInstanceMethod;
     private Method getMedicalAuthMethod;
@@ -131,17 +140,34 @@ public class CityHealthBridge {
     }
 
     /**
+     * Pure testable debounce and post-injury cooldown check to prevent multi-tick roll spam
+     * and repeat injuries from a single crash sequence.
+     */
+    public static boolean shouldAllowTraumaRoll(
+            long nowMs,
+            Long lastRollMs,
+            Long lastInflictedMs,
+            long debounceMs,
+            long cooldownMs
+    ) {
+        if (lastRollMs != null && debounceMs > 0L && (nowMs - lastRollMs) < debounceMs) {
+            return false;
+        }
+        if (lastInflictedMs != null && cooldownMs > 0L && (nowMs - lastInflictedMs) < cooldownMs) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Inflicts a real registered CityHealth injury after a high-speed vehicle crash when enabled.
      */
     public boolean triggerCrashTrauma(Player player, double impactSpeedKmh, boolean enabled, double thresholdKmh, double chance) {
-        return triggerCrashTrauma(player, impactSpeedKmh, enabled, thresholdKmh, chance, false);
+        return triggerCrashTrauma(player, impactSpeedKmh, enabled, thresholdKmh, chance, false, DEFAULT_COOLDOWN_SECONDS);
     }
 
     /**
      * Inflicts a real registered CityHealth injury after a high-speed crash or pedestrian strike.
-     * Honors CityHealth's own {@code WorldPolicy}, {@code NewPlayerProtection}, {@code PlayerCache},
-     * and {@code InjuryDisease.canAffect} guards, and queues through {@code DiseaseQueue}.
-     * Falls back to mild vanilla Nausea/Slowness ONLY when CityHealth is not installed.
      */
     public boolean triggerCrashTrauma(
             Player player,
@@ -151,10 +177,40 @@ public class CityHealthBridge {
             double chance,
             boolean pedestrian
     ) {
+        return triggerCrashTrauma(player, impactSpeedKmh, enabled, thresholdKmh, chance, pedestrian, DEFAULT_COOLDOWN_SECONDS);
+    }
+
+    /**
+     * Inflicts a real registered CityHealth injury after a high-speed crash or pedestrian strike.
+     * Honors CityHealth's own {@code WorldPolicy}, {@code NewPlayerProtection}, {@code PlayerCache},
+     * and {@code InjuryDisease.canAffect} guards, enforces a 3s multi-tick roll debounce and
+     * per-player cooldown, avoids stacking multiple crash injuries, and queues through {@code DiseaseQueue}.
+     * Falls back to mild vanilla Nausea/Slowness ONLY when CityHealth is not installed.
+     */
+    public boolean triggerCrashTrauma(
+            Player player,
+            double impactSpeedKmh,
+            boolean enabled,
+            double thresholdKmh,
+            double chance,
+            boolean pedestrian,
+            long cooldownSeconds
+    ) {
         if (!enabled || player == null || impactSpeedKmh < thresholdKmh) return false;
-        double traumaResist = CitySwagBridge.getCrashTraumaReduction(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        long nowMs = System.currentTimeMillis();
+        long cooldownMs = Math.max(0L, cooldownSeconds) * 1000L;
+        if (!shouldAllowTraumaRoll(nowMs, lastRollAttemptMs.get(uuid), lastInflictedTraumaMs.get(uuid), ROLL_DEBOUNCE_MS, cooldownMs)) {
+            return false;
+        }
+        lastRollAttemptMs.put(uuid, nowMs);
+
+        double traumaResist = CitySwagBridge.getCrashTraumaReduction(uuid);
         double effectiveChance = Math.max(0.0, chance) * Math.max(0.0, 1.0 - traumaResist);
-        if (effectiveChance < 1.0 && ThreadLocalRandom.current().nextDouble() > effectiveChance) {
+        if (effectiveChance <= 0.0) {
+            return false;
+        }
+        if (effectiveChance < 1.0 && ThreadLocalRandom.current().nextDouble() >= effectiveChance) {
             return false;
         }
         if (ensureHooked() && getByIdMethod != null) {
@@ -168,12 +224,23 @@ public class CityHealthBridge {
                 return false;
             }
             if (playerCacheLoadedMethod != null
-                    && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "PlayerCache.isLoaded", playerCacheLoadedMethod, null, player.getUniqueId()))) {
+                    && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "PlayerCache.isLoaded", playerCacheLoadedMethod, null, uuid))) {
                 return false;
             }
             if (injuryCanAffectMethod != null
                     && Boolean.FALSE.equals(ReflectiveHook.invoke("CityHealth", "InjuryDisease.canAffect", injuryCanAffectMethod, null, player))) {
                 return false;
+            }
+
+            // Anti-stacking guard: never pile another crash injury onto an already-injured player
+            if (isInfectedMethod != null) {
+                for (String existingId : ALL_CRASH_INJURY_IDS) {
+                    Object existing = ReflectiveHook.invoke("CityHealth", "DiseaseRegistry.getById", getByIdMethod, null, existingId);
+                    if (existing != null
+                            && Boolean.TRUE.equals(ReflectiveHook.invoke("CityHealth", "Disease.isInfected", isInfectedMethod, existing, player))) {
+                        return false;
+                    }
+                }
             }
 
             List<String> candidates = new ArrayList<>(selectInjuryCandidates(impactSpeedKmh, thresholdKmh, pedestrian));
@@ -190,11 +257,13 @@ public class CityHealthBridge {
                     if (job != null) {
                         Object queued = ReflectiveHook.invoke("CityHealth", "DiseaseQueue.queue", queueSubmitMethod, null, job);
                         if (Boolean.TRUE.equals(queued)) {
+                            lastInflictedTraumaMs.put(uuid, nowMs);
                             return true;
                         }
                     }
                 } else if (onInfectSingleMethod != null) {
                     ReflectiveHook.invoke("CityHealth", "Disease.onInfect", onInfectSingleMethod, disease, player);
+                    lastInflictedTraumaMs.put(uuid, nowMs);
                     return true;
                 }
             }
@@ -203,6 +272,7 @@ public class CityHealthBridge {
         // Fallback only when CityHealth is absent
         player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 80, 0, true, false));
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 0, true, false));
+        lastInflictedTraumaMs.put(uuid, nowMs);
         return true;
     }
 
